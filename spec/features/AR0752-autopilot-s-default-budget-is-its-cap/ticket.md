@@ -45,3 +45,4 @@ Out:
 
 - 2026-11-27: Source: retro spec/retro/2026-11-27.md
 - 2026-11-29: Ticket approved by the owner: Autopilot's default budget is its cap; the owner: "AR-D744 yes, AR-D745 yes, AR-D746 yes, AR-D747 yes" (AR-D746)
+- 2026-11-29: Merge AR0752; the owner: "AR-D748 yes" (AR-D748)

@@ -6059,9 +6059,9 @@
   {
     "id": "AR0752",
     "title": "Autopilot's default budget is its cap",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0752-autopilot-s-default-budget-is-its-cap/ticket.md",
-    "updated": "2026-11-29T18:43:08.430Z"
+    "updated": "2026-11-29T18:48:58.616Z"
   },
   {
     "id": "AR0753",

@@ -6073,8 +6073,8 @@
   {
     "id": "AR0754",
     "title": "The memory-kill test at scope.test.ts:536 waits a fixed 20 s on CI and fails one main run in two",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0754-the-memory-kill-test-at-scope-test-ts-536-waits-a-fixed-20-s-on-ci-and-fails-one/ticket.md",
-    "updated": "2026-11-29T19:17:30.687Z"
+    "updated": "2026-11-29T19:23:11.923Z"
   }
 ]

@@ -45,4 +45,5 @@ Out:
 - Other slow tests, and CI's sharding or runner choice.
 
 ## Decisions
+- 2026-11-29: Ticket approved by the owner: The memory-kill test at scope.test.ts:536 waits a fixed 20 s on CI and fails one main run in two; the owner: "AR-D749 yes" (AR-D749)
 

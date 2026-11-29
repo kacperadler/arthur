@@ -44,7 +44,7 @@ test("a config without core options loads with every default filled, the env fil
 			agent: { command: "omp" },
 			timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 			quietHours: undefined,
-			jobs: { timeoutMinutes: 120, budgetUsd: 2, idleMinutes: 10, offlineGraceMinutes: 30, unsandboxed: false, cpu: Math.max(1, availableParallelism() - 1), memory: "70%" },
+			jobs: { timeoutMinutes: 240, budgetUsd: 2, idleMinutes: 10, offlineGraceMinutes: 30, unsandboxed: false, cpu: Math.max(1, availableParallelism() - 1), memory: "70%" },
 		},
 		plugins: [],
 	});

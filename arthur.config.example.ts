@@ -69,7 +69,7 @@ export default defineConfig({
 		// "HH:MM", both required; quiet from `from` up to `to`, across midnight when `from` is later; equal = never quiet;
 		// left out = no quiet hours
 		jobs: {
-			timeoutMinutes: 120, // one job's time; the resources plugin adds its CPU and memory
+			timeoutMinutes: 240, // one job's time; the resources plugin adds its CPU and memory
 			budgetUsd: 2, // one job's money; 0 = no limit
 			cpu: undefined, // cores all jobs together may use, the CPUQuota of their slice; undefined = host cores minus 1 (at least 1);
 			// this host's: a job on another machine gets that machine's own cores minus 1 and 70% of its memory

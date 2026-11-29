@@ -6045,9 +6045,9 @@
   {
     "id": "AR0750",
     "title": "The outcome counts every worker of a ticket, not only the last one",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0750-the-outcome-counts-every-worker-of-a-ticket-not-only-the-last-one/ticket.md",
-    "updated": "2026-11-29T18:02:00.231Z"
+    "updated": "2026-11-29T19:12:34.531Z"
   },
   {
     "id": "AR0751",
@@ -6069,5 +6069,12 @@
     "status": "merged",
     "path": "spec/features/AR0753-a-worker-tests-a-path-check-against-the-forms-the-reviewer-will-try/ticket.md",
     "updated": "2026-11-29T18:27:04.481Z"
+  },
+  {
+    "id": "AR0754",
+    "title": "The memory-kill test at scope.test.ts:536 waits a fixed 20 s on CI and fails one main run in two",
+    "status": "planning",
+    "path": "spec/features/AR0754-the-memory-kill-test-at-scope-test-ts-536-waits-a-fixed-20-s-on-ci-and-fails-one/ticket.md",
+    "updated": "2026-11-29T19:17:30.687Z"
   }
 ]

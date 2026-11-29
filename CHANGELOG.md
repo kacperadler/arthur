@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-11-29
+
+#### Changed
+
+- AR0753 A worker tests a path check against the forms the reviewer will try (b92dad1a)
+
 ### 2026-11-27
 
 #### Fixed

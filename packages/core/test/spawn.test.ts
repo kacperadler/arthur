@@ -59,7 +59,7 @@ test("arthur spawn prints the id of a worker on its own branch, with the record 
 	assert.equal(git(worktree, "branch", "--show-current"), `arthur/${id}`);
 	assert.equal(readFileSync(join(worktree, ".placed"), "utf8"), id);
 	const field = (name: string) => readFileSync(join(root, ".arthur/jobs", id, name), "utf8");
-	assert.deepEqual(["model", "budget", "timeout", "project", "worktree"].map(field), ["anthropic/opus", "3", "120", "acme", worktree]);
+	assert.deepEqual(["model", "budget", "timeout", "project", "worktree"].map(field), ["anthropic/opus", "3", "240", "acme", worktree]);
 	const [started] = readEvents(join(root, ".arthur"), 1);
 	assert.deepEqual([started?.name, (started?.data as { id: string }).id], ["job-started", id]);
 });

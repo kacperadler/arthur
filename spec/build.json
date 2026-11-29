@@ -6045,9 +6045,9 @@
   {
     "id": "AR0750",
     "title": "The outcome counts every worker of a ticket, not only the last one",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0750-the-outcome-counts-every-worker-of-a-ticket-not-only-the-last-one/ticket.md",
-    "updated": "2026-11-29T19:12:34.531Z"
+    "updated": "2026-11-29T19:19:16.506Z"
   },
   {
     "id": "AR0751",

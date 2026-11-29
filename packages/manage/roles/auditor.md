@@ -35,7 +35,7 @@ Why it matters: <one or two sentences>
 Scope: <the change you suggest, and what stays out>
 ```
 
-The `Takes` line is there only when the proposal takes up an open finding. The `Budget` line is there only when you expect the ticket to cost more than the autopilot default (orchestration's `autopilot.budgetUsd`, 1 USD when unset), for example one that adds a concurrency mechanism with a race test; the coordinator copies it into the ticket, and autopilot caps it at `autopilot.budgetMaxUsd`.
+The `Takes` line is there only when the proposal takes up an open finding. The `Budget` line is there only when you expect the ticket to cost more than the autopilot default (orchestration's `autopilot.budgetUsd`, 3 USD when unset), for example one that adds a concurrency mechanism with a race test; the coordinator copies it into the ticket, and autopilot caps it at `autopilot.budgetMaxUsd`.
 
 Each proposal becomes a ticket: `Why it matters` its Goal, the Evidence under it, `Scope` its Scope; the coordinator writes its Description and Done means. When a proposal must wait for another ticket, or for another of your proposals, end its Scope with `after AR0060` (or `after proposal 2`); the coordinator sets it with `arthur ticket after`.
 

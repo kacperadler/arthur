@@ -123,8 +123,8 @@ export default defineConfig({
 			plan: { budgetUsd: 5 }, // a plan job's budget (`arthur spawn --kind plan`), one resume at it, doubled; default 5
 			// `arthur ticket status <id> planned --autopilot`: a bug or cleanup from a finding or an audit, at most 3 Scope files, none on
 			// delivery's always-review list, set planned by policy. `budgetUsd`: its worker's budget unless `--budget` gives one, above 0;
-			// default 1. `budgetMaxUsd`: the most `--budget` may give; default 3. budgetUsd above budgetMaxUsd refuses the start
-			autopilot: { budgetUsd: 1, budgetMaxUsd: 3 },
+			// default 3. `budgetMaxUsd`: the most `--budget` may give; default 3. budgetUsd above budgetMaxUsd refuses the start
+			autopilot: { budgetUsd: 3, budgetMaxUsd: 3 },
 			// The morning report, in core.timeZone: the schedule entry orchestration.report, an action that sends the coordinator its
 			// procedure (built overnight, merged without the owner, waiting for approval or a decision, health). Needs schedule()
 			morningReport: { at: "08:00" },

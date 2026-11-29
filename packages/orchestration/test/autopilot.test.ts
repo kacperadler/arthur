@@ -52,8 +52,8 @@ async function refused(loaded: Loaded, problems: readonly string[], budgetUsd?: 
 
 test("a fix from a finding, 2 Scope files, none held, is set planned with the budget default and its record under Decisions", async () => {
 	const loaded = await load();
-	const record = "Pre-approved by policy: fix from F1 of AC0001, 2 Scope files, budget $1 of the $3 cap";
-	assert.equal(await loaded.preApprove(), `AC0002 planned: ${record}; spawn its worker with --budget 1`);
+	const record = "Pre-approved by policy: fix from F1 of AC0001, 2 Scope files, budget $3 of the $3 cap";
+	assert.equal(await loaded.preApprove(), `AC0002 planned: ${record}; spawn its worker with --budget 3`);
 	assert.equal(loaded.status(), "planned");
 	assert.equal(loaded.text(), ticketText().replace("- 2026-01-01: Source: F1 of AC0001\n", `- 2026-01-01: Source: F1 of AC0001\n- 2026-03-04: ${record}\n`));
 	assert.deepEqual(loaded.asked, [{ project: "acme", paths: ["src/a.ts", "test/a.test.ts"] }], "the files after Out: are not the ticket's");
@@ -118,6 +118,8 @@ test("the budget of the ticket's JSON block is taken when --budget is left out, 
 	const own = await withBudget('{ "id": "AC0002", "budget": 2.5 }');
 	assert.match(await own.preApprove(), /, budget \$2\.5 of the \$3 cap; spawn its worker with --budget 2\.5$/);
 	assert.match(await (await withBudget('{ "id": "AC0002", "budget": 2.5 }')).preApprove(1), /; spawn its worker with --budget 1$/, "--budget wins");
+	const configured = await load({}, { autopilot: { budgetUsd: 2 } });
+	assert.match(await configured.preApprove(), /, budget \$2 of the \$3 cap; spawn its worker with --budget 2$/, "autopilot.budgetUsd wins over the default");
 	await refused(await withBudget('{ "id": "AC0002", "budget": 4 }'), ["budget $4 is over the cap of $3 (autopilot.budgetMaxUsd)"]);
 	await refused(await withBudget('{ "id": "AC0002", "budget": 0 }'), ["budget $0; a pre-approved ticket needs a budget above 0 (--budget, the budget of its JSON block, or autopilot.budgetUsd)"]);
 	await refused(await withBudget('{ "id": "AC0002", "budget": "2" }'), ['budget "2"; a pre-approved ticket needs a budget above 0 (--budget, the budget of its JSON block, or autopilot.budgetUsd)']);

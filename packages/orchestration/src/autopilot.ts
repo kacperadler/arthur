@@ -7,8 +7,8 @@ import { section } from "./plans.ts";
 // Autopilot (spec/roadmap.md, entry 29): `arthur ticket status <id> planned --autopilot [--budget <usd>]`, which the core hands
 // to `ticket.autopilot`: a ticket pre-approved by policy instead of the owner's word. docs/commands/coordinator.md, "Autopilot".
 
-// When `autopilot` leaves them out: the budget of a pre-approved ticket's worker, and the most `--budget` may give it.
-export const AUTOPILOT_BUDGET = 1;
+// Unless `autopilot` sets them: a pre-approved ticket's worker's budget, the cap as at $1 every second fix ran out (AR0752); the most `--budget` may give.
+export const AUTOPILOT_BUDGET = 3;
 export const AUTOPILOT_CAP = 3;
 const SCOPE_FILES = 3;
 const KINDS = ["fix", "refactor", "chore", "docs", "test"];

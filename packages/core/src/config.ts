@@ -112,7 +112,7 @@ function withDefaults(config: ArthurConfig, file: string): LoadedConfig {
 			timeZone: core.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
 			quietHours: core.quietHours && { from: core.quietHours.from, to: core.quietHours.to },
 			jobs: {
-				timeoutMinutes: core.jobs?.timeoutMinutes ?? 120,
+				timeoutMinutes: core.jobs?.timeoutMinutes ?? 240,
 				budgetUsd: core.jobs?.budgetUsd ?? 2,
 				idleMinutes: core.jobs?.idleMinutes ?? 10,
 				cpu: core.jobs?.cpu ?? machineLimit().cpu,

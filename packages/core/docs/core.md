@@ -4,7 +4,7 @@ The core is always on and does no directing of its own: it loads `arthur.config.
 
 ```ts
 export default defineConfig({
-	core: { timeZone: "Europe/Warsaw", jobs: { timeoutMinutes: 120, budgetUsd: 2 } },
+	core: { timeZone: "Europe/Warsaw", jobs: { timeoutMinutes: 240, budgetUsd: 2 } },
 	plugins: [orchestration({})],
 });
 ```
@@ -18,7 +18,7 @@ In `core: { ... }` of `arthur.config.ts`; each may be left out. An unknown optio
 - `agent.command`: the coding agent's binary, which every job and the coordinator run. Default `omp`.
 - `timeZone`: the time zone of every time of day in the config, and of the clock every plugin shares. Default the system's.
 - `quietHours`: `{ from, to }`, each `"HH:MM"`: channels send without a notification from `from` up to `to`, across midnight when `from` is later; equal, never quiet. Default no quiet hours.
-- `jobs.timeoutMinutes`: minutes a job may run before it is stopped, 0 for no limit. Default 120.
+- `jobs.timeoutMinutes`: minutes a job may run before it is stopped, 0 for no limit. Default 240.
 - `jobs.budgetUsd`: USD a job may spend before it is stopped, 0 for no limit. Default 2.
 - `jobs.idleMinutes`: minutes without output or a tool call after which a running job is `idle`, 0 for never. Default 10.
 - `jobs.cpu`: the cores all jobs together may use, in one systemd slice. Default the machine's cores less one, at least 1.

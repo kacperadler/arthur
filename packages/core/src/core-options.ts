@@ -45,7 +45,7 @@ export const table: OptionTable = {
 	jobs: {
 		about: "Each job's limits, and the joint CPU and memory of all jobs together",
 		fields: {
-			timeoutMinutes: { about: "Minutes a job may run before it is stopped; 0 for no limit", default: "120", check: optional(atLeastZero) },
+			timeoutMinutes: { about: "Minutes a job may run before it is stopped; 0 for no limit", default: "240", check: optional(atLeastZero) },
 			budgetUsd: { about: "USD a job may spend before it is stopped; 0 for no limit", default: "2", check: optional(atLeastZero) },
 			idleMinutes: { about: "Minutes without output or a tool call after which a running job is idle; 0: never", default: "10", check: optional(atLeastZero) },
 			cpu: {

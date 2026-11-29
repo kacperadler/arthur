@@ -59,10 +59,11 @@ test("a review record kept before AR0474, with no cost, takes the cost from the 
 	assert.match(readFileSync(join(root, "spec/features/AC0002-cart/outcome.md"), "utf8"), /\n- Cost: worker \$0\.00, reviews n\/a; review rounds 1\n/);
 });
 
-test("the worker cost sums every worker of the ticket, an earlier one whose branch a fresh one took over too; another ticket's, another project's and a review's stay out; one worker is its own cost", async (t) => {
+test("the worker cost sums every worker of the ticket, an earlier one whose branch a fresh one took over too; another ticket's, no ticket's, another project's and a review's stay out; one worker is its own cost", async (t) => {
 	const { root, home, worker, review, merge } = await load(t);
 	await worker({ "shop.ts": "export const shop = 0;\n" }, `Ticket: ${TICKET}`, "Out of budget.", 2.5);
 	const cart = await worker({ "cart.ts": "export const cart = 1;\n" }, "Ticket: spec/features/AC0002-cart/ticket.md", "Done.", 4);
+	await worker({ "aside.ts": "export const aside = 1;\n" }, "No ticket here.", "Done.", 16);
 	const elsewhere = await worker({ "shop.ts": "export const shop = 2;\n" }, `Ticket: ${TICKET}`, "Done.", 8);
 	writeFileSync(join(home, "jobs", elsewhere.id, "project"), "web-shop");
 	const fresh = await worker({ "shop.ts": "export const shop = 1;\n" }, `Ticket: ${TICKET}`, "Done.", 1.25);

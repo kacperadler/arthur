@@ -59,6 +59,37 @@ test("a review record kept before AR0474, with no cost, takes the cost from the 
 	assert.match(readFileSync(join(root, "spec/features/AC0002-cart/outcome.md"), "utf8"), /\n- Cost: worker \$0\.00, reviews n\/a; review rounds 1\n/);
 });
 
+test("the worker cost sums every worker of the ticket, an earlier one whose branch a fresh one took over too; another ticket's, no ticket's, another project's and a review's stay out; one worker is its own cost; an earlier or the merged one without a cost is n/a", async (t) => {
+	const { root, fake, git, home, worker, review, merge } = await load(t);
+	await worker({ "shop.ts": "export const shop = 0;\n" }, `Ticket: ${TICKET}`, "Out of budget.", 2.5);
+	const cart = await worker({ "cart.ts": "export const cart = 1;\n" }, "Ticket: spec/features/AC0002-cart/ticket.md", "Done.", 4);
+	await worker({ "aside.ts": "export const aside = 1;\n" }, "No ticket here.", "Done.", 16);
+	const elsewhere = await worker({ "shop.ts": "export const shop = 2;\n" }, `Ticket: ${TICKET}`, "Done.", 8);
+	writeFileSync(join(home, "jobs", elsewhere.id, "project"), "web-shop");
+	const fresh = await worker({ "shop.ts": "export const shop = 1;\n" }, `Ticket: ${TICKET}`, "Done.", 1.25);
+	await review(fresh.id, "Clean.\n\nPASS", 0.37);
+	assert.equal((await merge(fresh.id, "--decision", OWNER)).err, "");
+	assert.match(readFileSync(join(root, FOLDER, "outcome.md"), "utf8"), /\n- Cost: worker \$3\.75, reviews \$0\.37; review rounds 1\n/);
+	assert.equal((await merge(cart.id, "--unreviewed", "--decision", OWNER)).err, "");
+	assert.match(readFileSync(join(root, "spec/features/AC0002-cart/outcome.md"), "utf8"), /\n- Cost: worker \$4\.00, reviews \$0\.00; review rounds 0\n/);
+	// An earlier worker of AC0003 whose cost file is gone: the sum is unknown, never the fresh one's alone.
+	const unpaid = await worker({ "pay.ts": "export const pay = 0;\n" }, "Ticket: spec/features/AC0003-pay/ticket.md", "Out of budget.", 3);
+	rmSync(join(home, "jobs", unpaid.id, "cost"));
+	const pay = await worker({ "pay.ts": "export const pay = 1;\n" }, "Ticket: spec/features/AC0003-pay/ticket.md", "Done.", 2);
+	assert.equal((await merge(pay.id, "--unreviewed", "--decision", OWNER)).err, "");
+	assert.match(readFileSync(join(root, "spec/features/AC0003-pay/outcome.md"), "utf8"), /\n- Cost: worker n\/a, reviews \$0\.00; review rounds 0\n/);
+	// The merged worker itself without a cost file, on a ticket of its own.
+	const { id, path: ship } = fake.host.board.create("Ship", "acme");
+	writeFileSync(join(root, ship), `# ${id} - Ship\n\n\`\`\`json\n{ "id": "${id}" }\n\`\`\`\n`);
+	fake.host.board.move(id, "planned");
+	git(root, "add", "--all");
+	git(root, "commit", "--quiet", "-m", "Ship");
+	const alone = await worker({ "ship.ts": "export const ship = 1;\n" }, `Ticket: ${ship}`, "Done.", 5);
+	rmSync(join(home, "jobs", alone.id, "cost"));
+	assert.equal((await merge(alone.id, "--unreviewed", "--decision", OWNER)).err, "");
+	assert.match(readFileSync(join(root, dirname(ship), "outcome.md"), "utf8"), /\n- Cost: worker n\/a, reviews \$0\.00; review rounds 0\n/);
+});
+
 test("each merge that went in rebuilds CHANGELOG.md and commits it; one edited by hand and left uncommitted is no dirt for the next merge", async (t) => {
 	const { root, git, worker, merge } = await load(t);
 	const first = await worker();

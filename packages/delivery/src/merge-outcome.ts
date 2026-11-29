@@ -4,6 +4,7 @@ import { checkConfig } from "@arthur/core/git-config";
 import type { Host, JobRecord, Ticket } from "@arthur/core/plugin";
 import { writeChangelog } from "./changelog.ts";
 import type { Step } from "./merge-checks.ts";
+import { FEATURE } from "./review-command.ts";
 import { reviewsOf } from "./review-records.ts";
 
 // What `arthur merge` does for the ticket once its branch is in and the checks passed (spec/roadmap.md, entry 54): files the
@@ -51,6 +52,9 @@ export function settleTicket(host: Host, merged: Merged, log: (line: string) => 
 	const records = host.jobs.list();
 	const live = (id: string) => records.find((record) => record.id === id)?.cost;
 	const dollars = (costs: readonly (string | undefined)[]) => (costs.some((cost) => cost === undefined || cost === "") ? "n/a" : `$${costs.reduce((sum, cost) => sum + Number(cost), 0).toFixed(2)}`);
+	// Every worker of the ticket counts, an earlier one a fresh one took over from too (AR0750); the merged job always, n/a if its record is gone.
+	const others = records.filter((record) => record.kind === "worker" && record.id !== job.id && record.project === job.project);
+	const workers = [job.id, ...others.filter((record) => record.tickets.some((path) => FEATURE.exec(path)?.[1] === folder)).map((record) => record.id)];
 	const left = findings(host, merged, notesOf(filed(), job.branch));
 	for (const line of left) log(line);
 	const text = [
@@ -59,7 +63,7 @@ export function settleTicket(host: Host, merged: Merged, log: (line: string) => 
 		`- Merged: ${host.clock.local().date}, \`${merged.hash}\``,
 		`- Branch: ${job.branch}`,
 		`- Reviews: ${reviews.join(", ") || "none"}${merged.gap && `; merged unreviewed (--unreviewed): ${merged.gap}`}`,
-		`- Cost: worker ${dollars([live(job.id)])}, reviews ${dollars(ended.map(([review]) => live(review.id) ?? review.cost))}; review rounds ${reviews.length}`,
+		`- Cost: worker ${dollars(workers.map(live))}, reviews ${dollars(ended.map(([review]) => live(review.id) ?? review.cost))}; review rounds ${reviews.length}`,
 		...["", "## What went in", "", ...wentIn(host, merged)],
 		...["", "## Checks on main", "", ...(merged.steps.length > 0 ? merged.steps.map((each) => `- \`${each.command}\`: ${each.result}`) : ["- no checks"])],
 		...["", "## Left open", "", ...left, ""],

@@ -52,8 +52,7 @@ export function settleTicket(host: Host, merged: Merged, log: (line: string) => 
 	const records = host.jobs.list();
 	const live = (id: string) => records.find((record) => record.id === id)?.cost;
 	const dollars = (costs: readonly (string | undefined)[]) => (costs.some((cost) => cost === undefined || cost === "") ? "n/a" : `$${costs.reduce((sum, cost) => sum + Number(cost), 0).toFixed(2)}`);
-	// Every worker of the ticket counts, a fresh one that took over an earlier worker's branch too (AR0750); the merged one by
-	// its id, so its record gone is n/a.
+	// Every worker of the ticket counts, an earlier one a fresh one took over from too (AR0750); the merged one by its id, so its record gone is n/a.
 	const others = records.filter((record) => record.kind === "worker" && record.id !== job.id && record.project === job.project);
 	const workers = [job.id, ...others.filter((record) => record.tickets.some((path) => FEATURE.exec(path)?.[1] === folder)).map((record) => record.id)];
 	const left = findings(host, merged, notesOf(filed(), job.branch));

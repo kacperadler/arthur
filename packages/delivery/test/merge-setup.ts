@@ -25,7 +25,7 @@ export const OWNER = "AC-D1";
 // The checks run through the fake `npm` of fake-npm.ts, `npm()` its calls: both fakes are on PATH once a worker or review ran.
 // `projects.install` answers `answer` (`installAs` sets it, an Error thrown), each request noted in `installs` with main's HEAD;
 // `decision.owner` answers as orchestration does, "" for OWNER, each request noted in `owner`.
-// `worker(files, task, message)` runs a worker on AC0001 that commits `files` and ends on `message`; `review(job, message, cost)` runs a review ending on `message`, costing `cost` USD;
+// `worker(files, task, message, cost)` runs a worker on AC0001 that commits `files`, ends on `message` and costs `cost` USD; `review(job, message, cost)` runs a review ending on `message`, costing `cost` USD;
 // `merge(...args)` runs `arthur merge` as the CLI does, a throw being `arthur merge: <message>` and exit code 1; an `uncapped:`
 // line, there only on a host without a user manager, goes to `uncapped`, apart from its other lines, and a `no sandbox:` line,
 // there only on a host without the sandbox (merge-checks.test.ts tests it), nowhere; `hear(fn)` has `fn` see each line printed,
@@ -93,8 +93,8 @@ export async function load(t: TestContext, options: Parameters<typeof delivery>[
 		if (Object.keys(changes).length > 0) git(worktree, "commit", "--quiet", "-m", `change ${Object.keys(changes).join(" ")}`);
 		return git(worktree, "rev-parse", "HEAD");
 	};
-	const worker = async (changes: Readonly<Record<string, string>> = { "shop.ts": "export const shop = 1;\n" }, task = `Ticket: ${TICKET}`, message = "Done.") => {
-		agent({ steps: [{ message }] });
+	const worker = async (changes: Readonly<Record<string, string>> = { "shop.ts": "export const shop = 1;\n" }, task = `Ticket: ${TICKET}`, message = "Done.", cost = 0) => {
+		agent({ steps: [{ message, cost }] });
 		const job = await fake.host.jobs.spawn({ task });
 		await ended(job.id);
 		return { id: job.id, branch: job.branch ?? "", worktree: job.worktree, tip: commit(job.worktree, changes) };

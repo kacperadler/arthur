@@ -42,3 +42,4 @@ Out:
 ## Decisions
 
 - 2026-11-27: Source: retro spec/retro/2026-11-27.md
+- 2026-11-29: Ticket approved by the owner: The outcome counts every worker of a ticket, not only the last one; the owner: "AR-D744 yes, AR-D745 yes, AR-D746 yes, AR-D747 yes" (AR-D744)

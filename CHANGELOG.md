@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Changed
 
+- AR0751 A job's default time limit covers check, test and mutate on 2 cores (74b95f9a)
 - AR0752 Autopilot's default budget is its cap (bce8b0b9)
 - AR0753 A worker tests a path check against the forms the reviewer will try (b92dad1a)
 

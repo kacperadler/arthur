@@ -6052,9 +6052,9 @@
   {
     "id": "AR0751",
     "title": "A job's default time limit covers check, test and mutate on 2 cores",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0751-a-job-s-default-time-limit-covers-check-test-and-mutate-on-2-cores/ticket.md",
-    "updated": "2026-11-29T18:02:01.250Z"
+    "updated": "2026-11-29T19:11:43.298Z"
   },
   {
     "id": "AR0752",

@@ -28,7 +28,7 @@ test("the options of arthur.config.example.ts pass, and none at all pass with th
 			roles: { reviewer: ["docs", "github"], planner: [] },
 		},
 		plan: { budgetUsd: 5 },
-		autopilot: { budgetUsd: 1, budgetMaxUsd: 3 },
+		autopilot: { budgetUsd: 3, budgetMaxUsd: 3 },
 		morningReport: { at: "08:00" },
 	};
 	assert.deepEqual(paths(example), []);
@@ -177,9 +177,9 @@ test("the limits pass at their edge: no wait for the previous agent, a delay of 
 	assert.deepEqual(paths({ coordinator: { exitWaitSeconds: -1 } }), ["coordinator.exitWaitSeconds: expected a whole number of at least 0, got -1"]);
 });
 
-test("autopilot's budget above its cap is refused, its defaults (1, cap 3) counted; equal to the cap passes", () => {
+test("autopilot's budget above its cap is refused, its defaults (3, cap 3) counted; equal to the cap passes", () => {
 	assert.deepEqual(paths({ autopilot: { budgetUsd: 3 } }), []);
 	assert.deepEqual(paths({ autopilot: { budgetUsd: 2, budgetMaxUsd: 2 } }), []);
 	assert.deepEqual(paths({ autopilot: { budgetUsd: 3.5 } }), ["autopilot.budgetUsd: expected at most autopilot.budgetMaxUsd (3), got 3.5"]);
-	assert.deepEqual(paths({ autopilot: { budgetMaxUsd: 0.5 } }), ["autopilot.budgetUsd: expected at most autopilot.budgetMaxUsd (0.5), got 1"]);
+	assert.deepEqual(paths({ autopilot: { budgetMaxUsd: 2 } }), ["autopilot.budgetUsd: expected at most autopilot.budgetMaxUsd (2), got 3"]);
 });

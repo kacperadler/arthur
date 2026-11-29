@@ -20,7 +20,7 @@ plugins: [
 - `roles`: each role's `model` and `thinking` by role name (worker, reviewer, planner, ...); a `model` may be an ordered list, the first available at the job's start used, but for `roles.project`, the project agents', one model name. `roles.quick.model` is not a role: omp's quick model for every job and the coordinator.
 - `mcp`: MCP servers defined once by name in `servers`, each `{ command, args?, env? }` or `{ url, headers? }`, a secret as `{ valueEnv }`; `all`, the servers every role gets; `roles`, a role's own list, which replaces `all` for it.
 - `plan.budgetUsd`: a plan job's budget in USD; it resumes once at it, doubled. Default 5.
-- `autopilot.budgetUsd`, `autopilot.budgetMaxUsd`: a ticket set planned by policy, its worker's budget unless `--budget` or the ticket gives one (default 1), and the most `--budget` may give (default 3).
+- `autopilot.budgetUsd`, `autopilot.budgetMaxUsd`: a ticket set planned by policy, its worker's budget unless `--budget` or the ticket gives one (default 3), and the most `--budget` may give (default 3).
 - `morningReport.at`: when the morning report, a schedule entry, is sent, in `core.timeZone`.
 
 Each command's page, what `arthur <command> --help` prints, is in [`commands/`](commands/); `arthur coordinator --help` holds the coordinator's process, its context and its options.

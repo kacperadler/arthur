@@ -532,7 +532,8 @@ test("once its scope counts an out-of-memory kill a job ends limit: memory, at s
 
 // The kernel's and systemd's part (AR0740): the joint slice's cap is the only one, the kernel kills the hog there, and systemd
 // stops the job's scope with SIGTERM, which the wrapper took for arthur stop. The kernel's log names the hog where this user
-// may read it (the groups adm and systemd-journal).
+// may read it (the groups adm and systemd-journal). It waits for each of those states in turn, and says what held when one did
+// not come (AR0754): of a run that fails on CI only its annotation is readable without a token.
 test("a job without a cap whose process the kernel kills at the joint slice's cap ends limit: memory, not stopped, its log naming the process", needsManager, async (t) => {
 	const unit = `${jobSlice.slice}.slice`;
 	// No swap beyond the joint cap, so the hog reaches it; the slice keeps its swap for the other tests.
@@ -543,9 +544,19 @@ test("a job without a cap whose process the kernel kills at the joint slice's ca
 	const { home, jobs } = setup(agent, { ...jobSlice, memory: "300M" });
 	writeFileSync(on, "");
 	const job = await jobs.spawn({ task: "Hog." });
-	assert.equal(await endedWith(home, job.id), ABOVE);
-	const log = readFileSync(join(home, "jobs", job.id, "log"), "utf8");
+	const folder = join(home, "jobs", job.id);
+	// A wait in vain fails with what held then: the slice's memory events, whether the hog and the wrapper run, the job's log.
+	const told = <T>(wait: Promise<T>) =>
+		wait.catch((error: Error) => {
+			const [hogs, wrapper] = [hog, join(folder, "pid")].map((file) => (running(Number(read(file))) ? "runs" : "is gone"));
+			const events = read(`/sys/fs/cgroup${show(unit, "ControlGroup")}/memory.events`)?.replaceAll("\n", ", ");
+			return assert.fail(`${error.message}; the slice's memory.events: ${events}; the hog ${hogs}, the wrapper ${wrapper}; the job's log:\n${read(join(folder, "log"))}`);
+		});
+	const pid = Number(await told(until("the hog's start", () => read(hog))));
+	await told(until("the hog's end at the joint slice's cap", () => !running(pid)));
+	assert.equal(await told(endedWith(home, job.id)), ABOVE);
+	const log = readFileSync(join(folder, "log"), "utf8");
 	assert.doesNotMatch(log, /arthur stop/);
 	const readable = spawnSync("journalctl", ["-k", "-n", "1", "-o", "cat", "--no-pager"], { encoding: "utf8" }).stdout?.trim();
-	assert.match(log, readable ? new RegExp(`\\] the kernel: .*Killed process ${read(hog)} \\(`) : /\] the kernel's log names no process killed in arthur-job-/);
+	assert.match(log, readable ? new RegExp(`\\] the kernel: .*Killed process ${pid} \\(`) : /\] the kernel's log names no process killed in arthur-job-/);
 });

@@ -6076,5 +6076,12 @@
     "status": "merged",
     "path": "spec/features/AR0754-the-memory-kill-test-at-scope-test-ts-536-waits-a-fixed-20-s-on-ci-and-fails-one/ticket.md",
     "updated": "2026-11-29T20:05:04.324Z"
+  },
+  {
+    "id": "AR0755",
+    "title": "bun install --frozen-lockfile hangs or fails with EACCES on its tempdir inside a sandboxed job",
+    "status": "planning",
+    "path": "spec/features/AR0755-bun-install-frozen-lockfile-hangs-or-fails-with-eacces-on-its-tempdir-inside-a/ticket.md",
+    "updated": "2026-11-30T22:00:08.249Z"
   }
 ]

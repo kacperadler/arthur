@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { temporaryFolder, until } from "@arthur/core/testing";
 import { fakeNpm } from "./fake-npm.ts";
 
-// The merge tests' fake npm (fake-npm.ts), held against the real one on PATH: both answer the same to what a merge runs.
+// The merge tests' fake npm (fake-npm.ts), held against the real one on PATH, the SIGTERM case aside: both answer the same to what a merge runs.
 
 // `wait` ends on its own after 10 s, so a failed test leaves no process for long.
 const SCRIPTS = {
@@ -45,16 +45,16 @@ test("the fake npm answers as the real one: the script's output after npm's two 
 	assert.equal(calls(), "run check\ntest\nrun --silent commit-msg -- a b c'd \nrun term\n", "each call of the fake noted, none of the real one");
 });
 
-test("a SIGTERM sent to npm while its script runs is the script's to handle, for the fake as for the real one: npm ends when the script does, on its status", async (t) => {
+// The fake alone: the real npm adds its SIGTERM forwarder only once spawning the script returns (@npmcli/run-script's
+// run-script-pkg.js), so the script can print `ready` first and npm die of the signal, the script never sent it (AR0757).
+test("a SIGTERM sent to the fake npm while its script runs is the script's to handle, as the real one forwards it: npm ends when the script does, on its status", async (t) => {
 	const { project, fake } = load();
-	for (const npm of [fake, "npm"]) {
-		const child = spawn(npm, ["run", "wait"], { cwd: project, env, stdio: ["ignore", "pipe", "inherit"] });
-		t.after(() => child.kill("SIGKILL"));
-		let out = "";
-		child.stdout.on("data", (chunk: Buffer) => (out += chunk));
-		await until(`${npm} to run the script`, () => out.endsWith("ready\n"));
-		child.kill("SIGTERM");
-		const [status, signal] = await once(child, "close");
-		assert.deepEqual({ status, signal, out }, { status: 5, signal: null, out: `${banner("wait")}ready\ncaught\n` }, npm);
-	}
+	const child = spawn(fake, ["run", "wait"], { cwd: project, env, stdio: ["ignore", "pipe", "inherit"] });
+	t.after(() => child.kill("SIGKILL"));
+	let out = "";
+	child.stdout.on("data", (chunk: Buffer) => (out += chunk));
+	await until("the fake npm to run the script", () => out.endsWith("ready\n"));
+	child.kill("SIGTERM");
+	const [status, signal] = await once(child, "close");
+	assert.deepEqual({ status, signal, out }, { status: 5, signal: null, out: `${banner("wait")}ready\ncaught\n` });
 });

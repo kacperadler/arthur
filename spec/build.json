@@ -6083,5 +6083,26 @@
     "status": "planning",
     "path": "spec/features/AR0755-bun-install-frozen-lockfile-hangs-or-fails-with-eacces-on-its-tempdir-inside-a/ticket.md",
     "updated": "2026-11-30T22:00:08.249Z"
+  },
+  {
+    "id": "AR0756",
+    "title": "Examples, docs, roles and commit-board still keep the schedule file in the public spec/schedule.json (AR-D741)",
+    "status": "planning",
+    "path": "spec/features/AR0756-examples-docs-roles-and-commit-board-still-keep-the-schedule-file-in-the-public/ticket.md",
+    "updated": "2026-12-01T01:05:09.294Z"
+  },
+  {
+    "id": "AR0757",
+    "title": "The fake-npm test fails under load: real npm dies of the SIGTERM before its script catches it",
+    "status": "planned",
+    "path": "spec/features/AR0757-the-fake-npm-test-fails-under-load-real-npm-dies-of-the-sigterm-before-its/ticket.md",
+    "updated": "2026-12-01T01:06:02.311Z"
+  },
+  {
+    "id": "AR0758",
+    "title": "A job with no memory cap of its own keeps systemd OOM stop, so a second kill can SIGKILL its wrapper",
+    "status": "planning",
+    "path": "spec/features/AR0758-a-job-with-no-memory-cap-of-its-own-keeps-systemd-oom-stop-so-a-second-kill-can/ticket.md",
+    "updated": "2026-12-01T01:05:10.087Z"
   }
 ]

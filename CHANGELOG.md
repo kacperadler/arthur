@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-01
+
+#### Changed
+
+- AR0757 The fake-npm test fails under load: real npm dies of the SIGTERM before its script catches it (5d755630)
+
 ### 2026-11-29
 
 #### Changed

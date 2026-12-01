@@ -6094,9 +6094,9 @@
   {
     "id": "AR0757",
     "title": "The fake-npm test fails under load: real npm dies of the SIGTERM before its script catches it",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0757-the-fake-npm-test-fails-under-load-real-npm-dies-of-the-sigterm-before-its/ticket.md",
-    "updated": "2026-12-01T01:06:02.311Z"
+    "updated": "2026-12-01T01:42:51.406Z"
   },
   {
     "id": "AR0758",

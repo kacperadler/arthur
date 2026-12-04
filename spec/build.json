@@ -6104,5 +6104,19 @@
     "status": "planning",
     "path": "spec/features/AR0758-a-job-with-no-memory-cap-of-its-own-keeps-systemd-oom-stop-so-a-second-kill-can/ticket.md",
     "updated": "2026-12-01T01:05:10.087Z"
+  },
+  {
+    "id": "AR0759",
+    "title": "arthur dokploy env set writes the secret value into the event log, the activity log and /log replies",
+    "status": "planning",
+    "path": "spec/features/AR0759-arthur-dokploy-env-set-writes-the-secret-value-into-the-event-log-the-activity/ticket.md",
+    "updated": "2026-12-04T01:16:37.768Z"
+  },
+  {
+    "id": "AR0760",
+    "title": "A project-list change makes every running job commit check fail with EACCES until the job is continued",
+    "status": "planning",
+    "path": "spec/features/AR0760-a-project-list-change-makes-every-running-job-commit-check-fail-with-eacces/ticket.md",
+    "updated": "2026-12-04T01:16:38.172Z"
   }
 ]

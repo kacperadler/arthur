@@ -1,23 +1,35 @@
 import { isDeepStrictEqual, parseEnv } from "node:util";
 import { call, field, type Instance, NOTHING, text } from "./dokploy-api.ts";
 
-// `arthur dokploy env <app> names|set <NAME> <value>` (AR0654): the names of an app's environment, never a value, and one
-// variable set on the owner's word, every other line of the env kept: docs/commands/dokploy.md. `postgres create` sets its URL
-// the same way (AR0681).
+// `arthur dokploy env <app> names|set <NAME>` (AR0654): the names of an app's environment, never a value, and one variable set
+// on the owner's word, every other line of the env kept: docs/commands/dokploy.md. `postgres create` sets its URL the same way
+// (AR0681). The value comes on standard input, never as a word, which Arthur's event and activity logs keep (AR0759).
 
 // What Dokploy holds as text, or none: an env, build args, build secrets.
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 // Every variable but `name`, as a dotenv parser reads them (Dokploy reads the env with dotenv).
 const others = (env: string, name: string) => Object.fromEntries(Object.entries(parseEnv(env)).filter(([key]) => key !== name));
 
-export async function envCommand(instance: Instance, id: string, [action, name = "", value = ""]: readonly string[], next: (then: string) => string): Promise<number> {
+export async function envCommand(instance: Instance, id: string, [action, name = "", word]: readonly string[], next: (then: string) => string): Promise<number> {
 	if (action === "set" && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error(`${text(name)} is not a variable name: a letter or _, then letters, digits and _; ${NOTHING}`);
+	const value = action === "set" ? await piped(name, word) : "";
 	const item = await call(instance, "application.one", { applicationId: id }, `app ${id}`);
 	if (action === "set") return setVariable(instance, item, id, name, value, [], next);
 	const heading = `${text(field(item, "name"))} (${id}) on instance ${instance.label}`;
 	const names = Object.keys(parseEnv(textOf(field(item, "env")))).toSorted().map(text);
 	console.log(names.length === 0 ? `${heading}: no variables` : [heading, ...names].join("\n"));
 	return 0;
+}
+
+// The value of `name` as piped in, one newline at its end dropped (`echo` adds it); `word`, a value given on the command line,
+// is refused, as are a terminal (the value would show as typed) and no input at all, which would set the value empty unasked.
+async function piped(name: string, word: string | undefined): Promise<string> {
+	const pipe = `pipe it in: printf '%s' "$VALUE" | arthur dokploy env <app> set ${name}; ${NOTHING}`;
+	if (word !== undefined) throw new Error(`env set reads the value of ${name} on standard input, never as a word, which Arthur's logs keep: ${pipe}`);
+	if (process.stdin.isTTY === true) throw new Error(`env set reads the value of ${name} on standard input, which is a terminal here: ${pipe}`);
+	const input = Buffer.concat(await Array.fromAsync(process.stdin, (chunk: Buffer | string) => Buffer.from(chunk))).toString("utf8");
+	if (input === "") throw new Error(`env set got nothing on standard input for ${name} (a lone newline sets it empty): ${pipe}`);
+	return input.replace(/\n$/, "");
 }
 
 // `name` set to `value` in the env of `item`, the app `id` as `application.one` answered it; `hide`: more values Dokploy's error

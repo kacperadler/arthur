@@ -1,15 +1,15 @@
 // The words of `arthur dokploy` (AR0681, AR0682): its verb, the words after it and its flags, or nothing for wrong usage, which the
 // command answers with the usage line and exit code 2. docs/commands/dokploy.md.
 
-export const USAGE = "usage: arthur dokploy apps|app [<app>]|status [<app>]|upload [<app>] <file or folder> [--replace-source]|deploy [<app>]|create <name> --dokploy-project <name> [--environment <name>]|setup <app> [--dockerfile <path>] [--context <path>] [--domain <host> --port <n>] [--volume <name>:<path>]|env <app> names|env <app> set <NAME> <value>|source <app> --repo <owner>/<name> --branch <branch> [--build-path <path>] [--github <name>] [--replace-source]|postgres create <app> <name> [--version <n>] [--env <NAME>]|postgres status <postgres>|postgres backup <postgres> --destination <name> --schedule <cron> [--keep <n>], each [--instance <name>]; --project <name> for another project than the main one";
+export const USAGE = "usage: arthur dokploy apps|app [<app>]|status [<app>]|upload [<app>] <file or folder> [--replace-source]|deploy [<app>]|create <name> --dokploy-project <name> [--environment <name>]|setup <app> [--dockerfile <path>] [--context <path>] [--domain <host> --port <n>] [--volume <name>:<path>]|env <app> names|env <app> set <NAME> (its value on stdin)|source <app> --repo <owner>/<name> --branch <branch> [--build-path <path>] [--github <name>] [--replace-source]|postgres create <app> <name> [--version <n>] [--env <NAME>]|postgres status <postgres>|postgres backup <postgres> --destination <name> --schedule <cron> [--keep <n>], each [--instance <name>]; --project <name> for another project than the main one";
 // Whether the words after a verb and its flags make a call of it.
 type Fits = (rest: readonly string[], one: (flag: string) => string | undefined, flags: readonly string[]) => boolean;
 // Each verb's flags besides `--instance`, and its call: `upload` takes its path and the app; `env` `names`, or `set` with a name
-// and a value, which alone may be empty or start with `-`; `setup` at least one of its flags, `--domain` and `--port` together.
+// and at most one word more, unchecked, for env set's refusal of a value as a word; `setup` at least one of its flags, `--domain` and `--port` together.
 const VERBS: Readonly<Record<string, readonly [readonly string[], Fits]>> = {
 	...{ apps: [[], (rest) => rest.length === 0], app: [[], (rest) => rest.length < 2], status: [[], (rest) => rest.length < 2], deploy: [[], (rest) => rest.length < 2] },
 	upload: [["--replace-source"], (rest) => rest.length === 1 || rest.length === 2],
-	env: [[], (rest) => (rest[1] === "names" && rest.length === 2) || (rest[1] === "set" && rest.length === 4)],
+	env: [[], (rest) => (rest[1] === "names" && rest.length === 2) || (rest[1] === "set" && (rest.length === 3 || rest.length === 4))],
 	create: [["--dokploy-project", "--environment"], (rest, one) => rest.length === 1 && one("--dokploy-project") !== undefined],
 	setup: [
 		["--dockerfile", "--context", "--domain", "--port", "--volume"],

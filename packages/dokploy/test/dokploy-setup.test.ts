@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Readable } from "node:stream";
 import { type TestContext, test } from "node:test";
-import { fakeHost } from "@arthur/core/testing";
+import { fileURLToPath } from "node:url";
+import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { type DokployOptions, dokploy } from "../src/dokploy.ts";
 import { type FakeApp, fakeDokploy, SECRETS, type Seen, TOKEN, trpcError } from "./fake-dokploy.ts";
 
@@ -58,6 +63,18 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 
 // The writes a fake saw: each POST's procedure and body.
 const posts = (seen: readonly Seen[]) => seen.filter(({ method }) => method === "POST").map(({ path, sent }) => [path.replace("/api/", ""), sent?.fields]);
+
+// `call` with `input` on the process's standard input, as a pipe gives it, or a terminal there (`tty`); the real one restored after.
+async function piped<T>(input: string, call: () => Promise<T>, tty = false): Promise<T> {
+	const real = Object.getOwnPropertyDescriptor(process, "stdin");
+	const stream = Object.assign(Readable.from(input === "" ? [] : [Buffer.from(input)]), tty ? { isTTY: true } : {});
+	Object.defineProperty(process, "stdin", { configurable: true, value: stream });
+	try {
+		return await call();
+	} finally {
+		if (real !== undefined) Object.defineProperty(process, "stdin", real);
+	}
+}
 
 test("create makes the app in the project's default environment, or the one --environment names, and says how to set it up", async (t) => {
 	const { main, client, run } = await load(t);
@@ -169,7 +186,7 @@ test("env set adds or replaces one variable, sends every other line and the buil
 	const { main, run } = await load(t);
 	const said: string[] = [];
 	const set = async (app: string, name: string, value: string) => {
-		const { code, out, err } = await run("shop", "env", app, "set", name, value);
+		const { code, out, err } = await piped(value, () => run("shop", "env", app, "set", name));
 		said.push(out, err);
 		assert.equal(code, 0);
 		return out;
@@ -179,11 +196,11 @@ test("env set adds or replaces one variable, sends every other line and the buil
 	assert.deepEqual(posts(main.seen), [["application.saveEnvironment", { applicationId: ENVED.id, env: `${KEPT}SESSION_SECRET=s3cr3tSession`, ...kept }]]);
 	assert.equal(await set(ENVED.id, "API_KEY", "s3cr3tNewKey"), "Env app (kXx3env04) on instance (unnamed): API_KEY replaced, on 1 line; every other line kept; a deploy applies it: arthur dokploy deploy kXx3env04 --project shop");
 	assert.equal(main.live.find((app) => app.id === ENVED.id)?.env, `${KEPT.replace("export API_KEY=s3cr3tApiKey", "API_KEY=s3cr3tNewKey")}SESSION_SECRET=s3cr3tSession`);
-	// A value as the panel would hold it, else quoted; empty, or starting with -, as given.
+	// A value as the panel would hold it, else quoted; one newline at its end dropped, as echo adds it, so a lone one sets it empty.
 	assert.match(await set(FRESH.id, "NOTE", "a #b"), /NOTE added/);
 	assert.equal(main.live.find((app) => app.id === FRESH.id)?.env, "NOTE='a #b'");
-	await set(FRESH.id, "DASH", "-x");
-	await set(FRESH.id, "EMPTY", "");
+	await set(FRESH.id, "DASH", "-x\n");
+	await set(FRESH.id, "EMPTY", "\n");
 	assert.equal(main.live.find((app) => app.id === FRESH.id)?.env, "NOTE='a #b'\nDASH=-x\nEMPTY=");
 	main.seen.length = 0;
 	assert.equal(await set(FRESH.id, "DASH", "-x"), "Fresh (kXx3fresh03) on instance (unnamed): DASH already holds that value; nothing was sent");
@@ -192,14 +209,19 @@ test("env set adds or replaces one variable, sends every other line and the buil
 	for (const secret of [...SECRETS, "s3cr3tSession", "s3cr3tNewKey", "s3cr3tApiKey", "s3cr3tInCert", "a #b"]) assert.ok(!said.join("\n").includes(secret), `printed: ${secret}`);
 });
 
-test("env set refuses a name that is none before any request, and after the read a value no line can hold or a name inside another value", async (t) => {
+test("env set refuses before any request a name that is none, a value given as a word, a terminal and no input; after the read a value no line can hold or a name inside another value", async (t) => {
 	const { main, run } = await load(t);
-	for (const name of ["1A", "A-B", "A B", "A=B"]) assert.equal(await refusal(run("shop", "env", FRESH.id, "set", name, "v")), `${name} is not a variable name: a letter or _, then letters, digits and _; ${NOTHING}`, name);
+	for (const name of ["1A", "A-B", "A B", "A=B"]) assert.equal(await refusal(piped("v", () => run("shop", "env", FRESH.id, "set", name))), `${name} is not a variable name: a letter or _, then letters, digits and _; ${NOTHING}`, name);
+	const pipe = `pipe it in: printf '%s' "$VALUE" | arthur dokploy env <app> set A; ${NOTHING}`;
+	// A value as a word is refused even with one piped in, and one starting with - is that refusal, not the usage line.
+	for (const word of ["s3cr3tWord", "-x", ""]) assert.equal(await refusal(piped("v", () => run("shop", "env", FRESH.id, "set", "A", word))), `env set reads the value of A on standard input, never as a word, which Arthur's logs keep: ${pipe}`, word);
+	assert.equal(await refusal(piped("v", () => run("shop", "env", FRESH.id, "set", "A"), true)), `env set reads the value of A on standard input, which is a terminal here: ${pipe}`);
+	assert.equal(await refusal(piped("", () => run("shop", "env", FRESH.id, "set", "A"))), `env set got nothing on standard input for A (a lone newline sets it empty): ${pipe}`);
 	assert.deepEqual(main.seen, []);
-	assert.equal(await refusal(run("shop", "env", FRESH.id, "set", "A", "x' \"#y")), "Fresh (kXx3fresh03) on instance (unnamed): the value of A cannot be written as a line that reads back as given, as it is or in either quotes; set it in Dokploy's panel; nothing was sent");
+	assert.equal(await refusal(piped("x' \"#y", () => run("shop", "env", FRESH.id, "set", "A"))), "Fresh (kXx3fresh03) on instance (unnamed): the value of A cannot be written as a line that reads back as given, as it is or in either quotes; set it in Dokploy's panel; nothing was sent");
 	const inside = "the env holds TLS_KEY over several lines or inside another value, so a line set here would change another; set it in Dokploy's panel; nothing was sent";
-	assert.equal(await refusal(run("shop", "env", ENVED.id, "set", "TLS_KEY", "new")), `Env app (kXx3env04) on instance (unnamed): ${inside}`);
-	assert.equal(await refusal(run("shop", "env", ENVED.id, "set", "CERT", "short")), `Env app (kXx3env04) on instance (unnamed): ${inside.replace("TLS_KEY", "CERT")}`);
+	assert.equal(await refusal(piped("new", () => run("shop", "env", ENVED.id, "set", "TLS_KEY"))), `Env app (kXx3env04) on instance (unnamed): ${inside}`);
+	assert.equal(await refusal(piped("short", () => run("shop", "env", ENVED.id, "set", "CERT"))), `Env app (kXx3env04) on instance (unnamed): ${inside.replace("TLS_KEY", "CERT")}`);
 	assert.deepEqual(posts(main.seen), []);
 });
 
@@ -207,8 +229,39 @@ test("env set hides from Dokploy's error every value it sent; a read error is as
 	const { main, run } = await load(t);
 	// A database error quotes the query's parameters: the whole env, a value of it, and the build secrets.
 	main.scripted.set("application.saveEnvironment", trpcError(500, "INTERNAL_SERVER_ERROR", `Failed query: update "application" params: ${KEPT}NEW=s3cr3tNew,s3cr3tApiKey,SENTRY_AUTH=s3cr3tBuildSecret`, "application.saveEnvironment"));
-	const said = await refusal(run("shop", "env", ENVED.id, "set", "NEW", "s3cr3tNew"));
+	const said = await refusal(piped("s3cr3tNew", () => run("shop", "env", ENVED.id, "set", "NEW")));
 	assert.equal(said, 'instance (unnamed): 500 for the env of app kXx3env04: Failed query: update "application" params: [hidden],[hidden],[hidden]');
 	main.scripted.set("application.one", trpcError(403, "FORBIDDEN", "You don't have access to this service", "application.one"));
 	assert.equal(await refusal(run("shop", "env", ENVED.id, "names")), "instance (unnamed): 403: the token's user may not read app kXx3env04: You don't have access to this service");
+});
+
+// AR0759: through the real CLI, as the coordinator runs it, the value piped in reaches the app and no log line holds it.
+test("env set run by arthur takes the value on stdin; its command-ran holds env <app> set <NAME> only, and a word refused sends nothing", async (t) => {
+	const main = await fakeDokploy(t, { apps: [FRESH] });
+	const folder = temporaryFolder();
+	const plugin = fileURLToPath(new URL("../src/dokploy.ts", import.meta.url));
+	const projects = `{ name: "projects", setup(host) { host.provide("projects", () => [{ name: "shop", path: import.meta.dirname, prefix: "SH" }]); } }`;
+	const plugins = `${projects}, { name: "orchestration", setup() {} }, dokploy({ instances: [{ url: ${JSON.stringify(main.url)}, tokenEnv: "ARTHUR_DOKPLOY_TOKEN" }] })`;
+	writeFileSync(join(folder, "arthur.config.ts"), `import { dokploy } from ${JSON.stringify(plugin)};\nexport default { plugins: [${plugins}] };\n`);
+	const cli = fileURLToPath(import.meta.resolve("@arthur/core/plugin").replace(/plugin\.ts$/, "cli.ts"));
+	const env = { PATH: process.env.PATH ?? "", XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_DOKPLOY_TOKEN: TOKEN };
+	const arthur = (input: string, ...args: string[]) => {
+		const { promise, resolve } = Promise.withResolvers<{ code: number; out: string; err: string }>();
+		const child = execFile(process.execPath, [cli, "dokploy", ...args], { cwd: folder, env }, (error, out, err) => resolve({ code: error === null ? 0 : Number(error.code), out, err }));
+		child.stdin?.end(input);
+		return promise;
+	};
+	const secret = "sk_live_51Hxyz0123456789";
+	const set = await arthur(`${secret}\n`, "env", FRESH.id, "set", "STRIPE_SECRET_KEY");
+	assert.deepEqual(set, { code: 0, out: `Fresh (kXx3fresh03) on instance (unnamed): STRIPE_SECRET_KEY added; every other line kept; a deploy applies it: arthur dokploy deploy ${FRESH.id}\n`, err: "" });
+	assert.equal(main.live.find((app) => app.id === FRESH.id)?.env, `STRIPE_SECRET_KEY=${secret}`);
+	main.seen.length = 0;
+	const word = await arthur(secret, "env", FRESH.id, "set", "OTHER", "s3cr3tAsWord");
+	assert.equal(word.code, 1);
+	assert.match(word.err, /^arthur dokploy: env set reads the value of OTHER on standard input, never as a word/);
+	assert.deepEqual(main.seen, []);
+	const log = readFileSync(join(folder, ".arthur", "events.jsonl"), "utf8");
+	const ran = log.trim().split("\n").map((line) => JSON.parse(line)).filter((event) => event.name === "command-ran");
+	assert.deepEqual(ran.map(({ data }) => data.args), [["env", FRESH.id, "set", "STRIPE_SECRET_KEY"], ["env", FRESH.id, "set", "OTHER", "s3cr3tAsWord"]]);
+	assert.ok(!log.includes(secret), "the value piped in is in no log line");
 });

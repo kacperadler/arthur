@@ -6108,9 +6108,9 @@
   {
     "id": "AR0759",
     "title": "arthur dokploy env set writes the secret value into the event log, the activity log and /log replies",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0759-arthur-dokploy-env-set-writes-the-secret-value-into-the-event-log-the-activity/ticket.md",
-    "updated": "2026-12-05T16:37:06.674Z"
+    "updated": "2026-12-05T17:14:21.435Z"
   },
   {
     "id": "AR0760",

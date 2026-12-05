@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0759 arthur dokploy env set writes the secret value into the event log, the activity log and /log replies (af3accf2)
 - AR0760 A project-list change makes every running job commit check fail with EACCES until the job is continued (cb924637)
 
 ### 2026-12-01

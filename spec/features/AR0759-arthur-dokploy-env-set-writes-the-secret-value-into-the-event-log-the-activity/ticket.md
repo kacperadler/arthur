@@ -50,3 +50,4 @@ Out:
 ## Decisions
 
 - 2026-12-04: Source: audit spec/quality/2026-12-04.md
+- 2026-12-05: Ticket approved by the owner: arthur dokploy env set writes the secret value into the event log, the activity log and /log replies; the owner: "AR-D751 yes" (AR-D751)

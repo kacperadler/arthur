@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-05
+
+#### Fixed
+
+- AR0760 A project-list change makes every running job commit check fail with EACCES until the job is continued (cb924637)
+
 ### 2026-12-01
 
 #### Changed

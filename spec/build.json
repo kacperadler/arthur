@@ -6108,15 +6108,15 @@
   {
     "id": "AR0759",
     "title": "arthur dokploy env set writes the secret value into the event log, the activity log and /log replies",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0759-arthur-dokploy-env-set-writes-the-secret-value-into-the-event-log-the-activity/ticket.md",
-    "updated": "2026-12-05T14:45:29.335Z"
+    "updated": "2026-12-05T14:45:47.521Z"
   },
   {
     "id": "AR0760",
     "title": "A project-list change makes every running job commit check fail with EACCES until the job is continued",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0760-a-project-list-change-makes-every-running-job-commit-check-fail-with-eacces/ticket.md",
-    "updated": "2026-12-05T14:45:37.118Z"
+    "updated": "2026-12-05T15:21:47.392Z"
   }
 ]

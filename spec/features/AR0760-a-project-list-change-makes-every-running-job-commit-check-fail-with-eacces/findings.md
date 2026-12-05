@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/job-sandbox.ts:116`, `:49-52` of its script
 - What: the sandbox shows `<home>/projects` by opening it when the run starts; a shown path that is not there then is skipped. A home where the projects plugin first loads while jobs run (the plugin newly added to `arthur.config.ts`) gets the folder after those runs started, so they cannot read its lists until continued: `test/other-projects.ts:37-38` sees `prefixes` with `existsSync` (Landlock does not refuse a stat) and its `readFileSync` throws EACCES, refusing every commit; the worktree guard falls back to the record's list. [INFERENCE] from the script's `except OSError: continue` on a missing shown path; not run.
 - Suggestion: have the projects plugin make `<home>/projects` at its setup even with no list to keep, or have the spawn make it before the wrapper starts; the core writing a plugin's folder stays out.
-- Status: open
+- Status: deferred (client summary)

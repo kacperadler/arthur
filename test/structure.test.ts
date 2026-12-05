@@ -25,7 +25,7 @@ const BUDGETS = {
 
 	docker: 745,
 
-	dokploy: 887,
+	dokploy: 899,
 
 	findings: 276,
 

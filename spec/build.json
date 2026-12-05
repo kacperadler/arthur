@@ -6115,8 +6115,8 @@
   {
     "id": "AR0760",
     "title": "A project-list change makes every running job commit check fail with EACCES until the job is continued",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0760-a-project-list-change-makes-every-running-job-commit-check-fail-with-eacces/ticket.md",
-    "updated": "2026-12-04T01:16:38.172Z"
+    "updated": "2026-12-05T14:45:37.118Z"
   }
 ]

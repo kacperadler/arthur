@@ -46,3 +46,4 @@ Out:
 ## Decisions
 
 - 2026-12-04: Source: audit spec/quality/2026-12-04.md
+- 2026-12-05: Ticket approved by the owner: A project-list change makes every running job commit check fail with EACCES until the job is continued; the owner: "AR-D752 yes" (AR-D752)

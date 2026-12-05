@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -358,8 +358,8 @@ test("the hidden ~/.ssh, Git's and gh's credentials and the guarded list's ssh l
 	// The env file is the launch's list's, never one a `guarded` file the job wrote in its record names (AR0512).
 	writeFileSync(join(record, "guarded"), `env ${join(folder, "planted-env")}\n`);
 	const guarded = `env ${join(folder, "env")}\nssh ${join(folder, "planted")}\n`;
-	// The rest of the list is the home's (AR0590): hidden whole, with the record and the projects plugin's lists shown.
-	const home = [realpathSync(folder), `+${record}`, ...["checkouts", "folders", "prefixes"].map((name) => `+${join(folder, "projects", name)}`)];
+	// The rest of the list is the home's (AR0590): hidden whole, with the record and the projects plugin's folder shown (AR0760).
+	const home = [realpathSync(folder), `+${record}`, `+${join(folder, "projects")}`];
 	for (const [where, expected] of [[folder, [account, join(folder, ".ssh")]], [user, [account]], [`${user}/`, [account]], ["", [account]], [undefined, [account]]] as const) {
 		where === undefined ? delete process.env.HOME : (process.env.HOME = where);
 		assert.deepEqual(hidden(record, { project: "", root: "", worktree: "" }, guarded), [join(folder, "env"), ...expected, ...expected.flatMap((ssh) => stores(dirname(ssh))), ...home], `HOME=${where}`);
@@ -372,7 +372,7 @@ test("the hidden credentials take $XDG_CONFIG_HOME's git/credentials and gh and 
 	const user = userInfo().homedir;
 	const record = join(folder, "jobs", "2026-11-09-worker-0a1b2c3d");
 	mkdirSync(record, { recursive: true });
-	const home = [realpathSync(folder), `+${record}`, ...["checkouts", "folders", "prefixes"].map((name) => `+${join(folder, "projects", name)}`)];
+	const home = [realpathSync(folder), `+${record}`, `+${join(folder, "projects")}`];
 	const [xdg, gh] = [join(folder, "xdg"), join(folder, "gh-config")];
 	const rows: ReadonlyArray<readonly [string | undefined, string | undefined, readonly string[]]> = [
 		[xdg, gh, [join(xdg, "git", "credentials"), join(xdg, "gh"), gh]],
@@ -391,7 +391,7 @@ test("the hidden credentials take $XDG_CONFIG_HOME's git/credentials and gh and 
 	assert.equal(existsSync(xdg) || existsSync(gh), false, "none of them exists");
 });
 
-test("hidden: the home whole, but shown the job's own record, its project's other records, the projects plugin's lists and its own folder of each extension; a record of no project shows none but itself; a home holding the job's checkout stays (AR0590, AR0687)", () => {
+test("hidden: the home whole, but shown the job's own record, its project's other records, the projects plugin's folder and its own folder of each extension; a record of no project shows none but itself; a home holding the job's checkout stays (AR0590, AR0687, AR0760)", () => {
 	const home = realpathSync(temporaryFolder());
 	const [own = "", sibling = "", theirs = "", none = "", unnamed = ""] = ["0a0a0001", "0a0a0002", "0b0b0001", "0c0c0001", "0c0c0002"].map((hex) => join(home, "jobs", `2026-10-30-worker-${hex}`));
 	// The job's own record names shop2, as its agent may have rewritten it: the project the wrapper was given counts (AR0597).
@@ -400,13 +400,13 @@ test("hidden: the home whole, but shown the job's own record, its project's othe
 		writeFileSync(join(record, "kind"), "worker");
 		if (project !== undefined) writeFileSync(join(record, "project"), project);
 	}
-	const lists = ["checkouts", "folders", "prefixes"].map((name) => `+${join(home, "projects", name)}`);
+	const projects = `+${join(home, "projects")}`;
 	const ofHome = (record: string, project: string, root = "") => hidden(record, { project, root, worktree: "" }, "").filter((path) => path.startsWith(home) || path.startsWith("+")).sort();
-	assert.deepEqual(ofHome(own, "shop1"), [home, `+${own}`, `+${sibling}`, ...lists].sort());
-	assert.deepEqual(ofHome(none, ""), [home, `+${none}`, ...lists].sort(), "no other record of no project");
+	assert.deepEqual(ofHome(own, "shop1"), [home, `+${own}`, `+${sibling}`, projects].sort());
+	assert.deepEqual(ofHome(none, ""), [home, `+${none}`, projects].sort(), "no other record of no project");
 	// The checks extension reads back the job's checks in its run's end (AR0687): its own folder of delivery's, never another job's.
 	writeFileSync(join(own, "extensions"), `${join("..", "..", "delivery", "src", "checks-extension.ts")}\n`);
-	assert.deepEqual(ofHome(own, "shop1"), [home, `+${own}`, `+${sibling}`, ...lists, `+${join(home, "delivery", "2026-10-30-worker-0a0a0001")}`].sort());
+	assert.deepEqual(ofHome(own, "shop1"), [home, `+${own}`, `+${sibling}`, projects, `+${join(home, "delivery", "2026-10-30-worker-0a0a0001")}`].sort());
 	assert.deepEqual(ofHome(own, "shop1", join(home, "shop1")), [], "a home that holds the job's main checkout is not hidden, as that checkout is not");
 });
 
@@ -908,6 +908,33 @@ test("a job of shop1 gets Permission denied on shop2's checkout, its project fol
 	assert.equal(git(shop1, "log", "--format=%s", "-1", `arthur/${job.id}`), "sandboxed");
 	const log = readFileSync(join(home, "jobs", job.id, "log"), "utf8");
 	assert.equal(log.includes(`, ${home}, (shown: ${join(home, "jobs", job.id)}), `), true, "the log names the home hidden and its record shown");
+});
+
+test("a job reads a list the projects plugin renames over the old one while it runs, and one it makes then; an entry made beside its folder stays hidden (AR0760)", { skip: bare }, async () => {
+	const { folder, root, home } = repository();
+	const [lists, gate] = [join(home, "projects"), join(folder, "gate")];
+	mkdirSync(lists, { recursive: true });
+	writeFileSync(join(lists, "prefixes"), "acme AC\n");
+	// What it reads before and after the rewrite, `first` moved into place whole; the gate, outside the home, says the lists were rewritten.
+	const later = `if cat '${join(home, "later")}' >/dev/null 2>"$ARTHUR_JOB/err"; then echo 'later read'; elif grep -q 'Permission denied' "$ARTHUR_JOB/err"; then echo 'later denied'; fi`;
+	const reads = `cat '${join(lists, "prefixes")}' 2>&1; cat '${join(lists, "checkouts")}' 2>&1; ${later}`;
+	const agent = join(folder, "agent");
+	writeFileSync(agent, `#!/bin/sh\ncat '${join(lists, "prefixes")}' > "$ARTHUR_JOB/read" 2>&1; mv "$ARTHUR_JOB/read" "$ARTHUR_JOB/first"\nwhile [ ! -e '${gate}' ]; do sleep 0.05; done\n{ ${reads}; } > "$ARTHUR_JOB/second"\n`, { mode: 0o755 });
+	const time = clock("UTC", undefined, () => new Date("2026-12-05T08:00:00Z"));
+	const jobs = jobRunner(home, root, join(root, "env"), { timeoutMinutes: 120, budgetUsd: 2, idleMinutes: 10, offlineGraceMinutes: 30, unsandboxed: true, ...jobSlice }, agent, time, eventBus(home), () => []);
+	const job = await jobs.spawn({ task: "Read." });
+	const record = join(home, "jobs", job.id);
+	await until("the first read", () => existsSync(join(record, "first")));
+	assert.equal(readFileSync(join(record, "first"), "utf8"), "acme AC\n");
+	// As the plugin's keep writes each list: a temporary name renamed over the old file, a new inode; `checkouts` made only now.
+	for (const [name, text] of [["prefixes", "acme AC\nshop SH\n"], ["checkouts", `acme ${root}\nshop ${join(folder, "shop")}\n`]] as const) {
+		writeFileSync(join(lists, `${name}.tmp`), text);
+		renameSync(join(lists, `${name}.tmp`), join(lists, name));
+	}
+	writeFileSync(join(home, "later"), "made after the run started\n");
+	writeFileSync(gate, "");
+	await until("job-ended", () => readEvents(home, 1).find((event) => event.name === "job-ended"));
+	assert.equal(readFileSync(join(record, "second"), "utf8"), `acme AC\nshop SH\nacme ${root}\nshop ${join(folder, "shop")}\nlater denied\n`);
 });
 
 test("a job whose agent rewrote its record's project, root and worktree is not continued; one continued while a process rewrites them still hides the other project and refuses writes outside its worktree (AR0597)", { skip: bare }, async () => {

@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-06
+
+#### Fixed
+
+- AR0755 bun install --frozen-lockfile hangs or fails with EACCES on its tempdir inside a sandboxed job (fe674472)
+
 ### 2026-12-05
 
 #### Fixed

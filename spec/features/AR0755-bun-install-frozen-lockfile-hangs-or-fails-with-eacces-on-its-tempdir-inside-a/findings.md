@@ -20,4 +20,12 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/wrapper.ts:126`, `packages/core/src/job-install.ts:13`
 - What: `bun install --frozen-lockfile` as a job's install step (the job's sandbox, `cached` over the record's `cache`) ended 0 in every run tried, bun 1.4.2: the tarball project of F1 in 26 to 40 ms, and through a real wrapper in the new test of `packages/core/test/sandbox.test.ts`; a project with a `postinstall` of its own and one in its dependency, 1035 ms; a project of 7 registry dependencies (33 packages, a 91 MB cache) with a cold cache, 3 runs through `sandboxed` and `cached` of 28.1 to 28.6 s, and 3 more inside this job's own sandbox, hidden paths and all, of 28.1 to 28.8 s. `strace -f` of one of those shows no refused write and no wait: bun reads the network for the whole run (5833 `recvfrom` in 7 of its seconds), so its time is the download. `curl` of `typescript-5.6.3.tgz` (4.17 MB) from the same host took 27.7 s (150 KB/s) right after those runs and 3.8 s (1.1 MB/s) minutes later, when two other hosts gave 1.1 MB/s as well. An inference, not confirmed: every job's cache starts cold (AR0454), bun prints nothing while it downloads into a pipe, and at such a rate an install of some hundreds of MB, or several jobs installing at once, takes minutes and looks hung in the job's log. Not tried: that project's own lockfile and lifecycle scripts, and several installs at once.
 - Suggestion: A ticket of its own, as the Scope says of a cause outside its files: time that project's install with an empty cache outside any job, and keep the output of a slow one run with `--verbose`, which names each package as bun extracts it. If the time is the download, decide there how a job's install starts warm without writing a shared cache. The sandbox stays as it is: it refuses nothing the install step's bun writes.
-- Status: open
+- Status: deferred (client summary)
+
+## F3. the install-step hang is still unexplained
+
+- Kind: fix
+- Found by: 2026-12-06-review-34763696 (review), 2026-12-06
+- Where: `packages/core/src/wrapper.ts:126`
+- What: F2 already covers it and asks for its own ticket; nothing new to add.
+- Status: deferred (client summary)

@@ -6010,9 +6010,9 @@
   {
     "id": "AR0745",
     "title": "A failed check on main resets main past a commit made during the checks, and deletes its files",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0745-a-failed-check-on-main-resets-main-past-a-commit-made-during-the-checks-and/ticket.md",
-    "updated": "2026-12-06T09:34:09.912Z"
+    "updated": "2026-12-06T09:34:25.493Z"
   },
   {
     "id": "AR0746",
@@ -6080,9 +6080,9 @@
   {
     "id": "AR0755",
     "title": "bun install --frozen-lockfile hangs or fails with EACCES on its tempdir inside a sandboxed job",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0755-bun-install-frozen-lockfile-hangs-or-fails-with-eacces-on-its-tempdir-inside-a/ticket.md",
-    "updated": "2026-12-06T09:34:10.374Z"
+    "updated": "2026-12-06T11:32:59.583Z"
   },
   {
     "id": "AR0756",
@@ -6101,9 +6101,9 @@
   {
     "id": "AR0758",
     "title": "A job with no memory cap of its own keeps systemd OOM stop, so a second kill can SIGKILL its wrapper",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0758-a-job-with-no-memory-cap-of-its-own-keeps-systemd-oom-stop-so-a-second-kill-can/ticket.md",
-    "updated": "2026-12-06T09:34:10.834Z"
+    "updated": "2026-12-06T09:34:27.668Z"
   },
   {
     "id": "AR0759",

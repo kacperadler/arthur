@@ -600,7 +600,7 @@ test("a job's install runs in its sandbox: it writes its worktree and its own ca
 	assert.match(install ?? "", new RegExp(`^${worktree}, ${record}, `));
 });
 
-test("a job's agent that runs npm ci itself writes npm's cache in the record, the install's, never the shared one the arthur run's npm_config_cache names (AR0456)", { skip: bare }, async (t) => {
+test("a job's agent that runs npm ci itself writes npm's cache in the record, the install's, never the shared one the arthur run's npm_config_cache names; its bun's cache is named there too (AR0456, AR0755)", { skip: bare }, async (t) => {
 	const { folder, root, home } = repository();
 	// A lockfile whose one dependency is a tarball in the repository, so `npm ci` fills a cache and reaches no registry.
 	const build = { ...process.env, npm_config_cache: join(folder, "build-cache"), npm_config_audit: "false", npm_config_fund: "false", npm_config_update_notifier: "false" };
@@ -615,8 +615,8 @@ test("a job's agent that runs npm ci itself writes npm's cache in the record, th
 	mkdirSync(join(user, ".npm"), { recursive: true });
 	mkdirSync(temporary);
 	const agent = join(folder, "agent");
-	writeFileSync(agent, '#!/bin/sh\nnpm ci > "$ARTHUR_JOB/ci" 2>&1\necho "exit $?" >> "$ARTHUR_JOB/ci"\n', { mode: 0o755 });
-	const env = { HOME: user, npm_config_cache: join(user, ".npm"), npm_config_audit: "false", npm_config_fund: "false", npm_config_update_notifier: "false" };
+	writeFileSync(agent, '#!/bin/sh\nnpm ci > "$ARTHUR_JOB/ci" 2>&1\necho "exit $?" >> "$ARTHUR_JOB/ci"\necho "$BUN_INSTALL_CACHE_DIR" > "$ARTHUR_JOB/bun"\n', { mode: 0o755 });
+	const env = { HOME: user, npm_config_cache: join(user, ".npm"), BUN_INSTALL_CACHE_DIR: join(user, ".bun"), npm_config_audit: "false", npm_config_fund: "false", npm_config_update_notifier: "false" };
 	const child = spawn(process.execPath, ["--input-type=module", "-e", runner, JSON.stringify([home, root, agent, jobSlice, { TMPDIR: temporary }])], { env: { ...process.env, ...env }, stdio: ["pipe", "inherit", "inherit"] });
 	t.after(() => child.kill("SIGKILL"));
 	await until("job-ended", () => readEvents(home, 1).find((event) => event.name === "job-ended"));
@@ -626,8 +626,44 @@ test("a job's agent that runs npm ci itself writes npm's cache in the record, th
 	assert.match(readFileSync(join(record, "ci"), "utf8"), /added 1 package[^]*\nexit 0\n$/);
 	assert.equal(existsSync(join(worktree, "node_modules", "dep", "package.json")), true);
 	assert.equal(existsSync(join(record, "cache", "npm", "_cacache", "index-v5")), true, "npm's cache is the record's");
+	assert.equal(readFileSync(join(record, "bun"), "utf8"), `${join(record, "cache", "bun")}\n`, "bun's cache is the record's, whatever the arthur run's environment names");
 	assert.deepEqual(readdirSync(join(user, ".npm")), [], "the shared cache is untouched");
 	assert.match(readFileSync(join(record, "log"), "utf8"), /\] sandbox: the agent writes only in /);
+});
+
+// Why the test of a real `bun install` skips: no sandbox here, or no `bun` on the PATH.
+const noBun = bare ?? (spawnSync("bun", ["--version"]).error ? "bun is not on the PATH" : undefined);
+
+test("a job's install and its agent each run bun install --frozen-lockfile to exit 0 within 20 s, bun's cache in the record, never the shared one the arthur run's BUN_INSTALL_CACHE_DIR names (AR0755)", { skip: noBun }, async (t) => {
+	const { folder, root, home } = repository();
+	// A lockfile whose one dependency is a tarball in the repository, so `bun install` moves a package from its tempdir into its cache and reaches no registry.
+	mkdirSync(join(folder, "package"));
+	writeFileSync(join(folder, "package", "package.json"), '{ "name": "dep", "version": "1.0.0" }\n');
+	execFileSync("tar", ["-czf", join(root, "dep-1.0.0.tgz"), "-C", folder, "package"]);
+	writeFileSync(join(root, "package.json"), '{ "name": "acme", "version": "1.0.0", "dependencies": { "dep": "./dep-1.0.0.tgz" } }\n');
+	execFileSync("bun", ["install"], { cwd: root, env: { ...process.env, BUN_INSTALL_CACHE_DIR: join(folder, "build-cache") }, stdio: "ignore" });
+	git(root, "add", "dep-1.0.0.tgz", "package.json", "bun.lock");
+	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "lockfile");
+	const [user, temporary] = [join(folder, "user"), join(folder, "tmp")];
+	const shared = join(user, ".bun", "install", "cache");
+	mkdirSync(shared, { recursive: true });
+	mkdirSync(temporary);
+	// The install's output and exit status in the worktree's file `name`; `timeout` ends one that hangs, with 124.
+	const bun = (name: string) => `timeout 20 bun install --frozen-lockfile > ${name} 2>&1; echo "exit $?" >> ${name}`;
+	const agent = join(folder, "agent");
+	writeFileSync(agent, `#!/bin/sh\nrm -rf node_modules\n${bun("agent.out")}\n`, { mode: 0o755 });
+	const child = spawn(process.execPath, ["--input-type=module", "-e", runner, JSON.stringify([home, root, agent, jobSlice, { TMPDIR: temporary, ARTHUR_INSTALL: bun("install.out") }])], { env: { ...process.env, HOME: user, BUN_INSTALL_CACHE_DIR: shared }, stdio: ["pipe", "inherit", "inherit"] });
+	t.after(() => child.kill("SIGKILL"));
+	await until("job-ended", () => readEvents(home, 1).find((event) => event.name === "job-ended"), { deadlineMs: 60_000 });
+	const [id = ""] = readdirSync(join(home, "jobs"));
+	const record = join(home, "jobs", id);
+	const worktree = readFileSync(join(record, "worktree"), "utf8");
+	for (const name of ["install.out", "agent.out"]) assert.match(readFileSync(join(worktree, name), "utf8"), /\n1 package installed[^]*\nexit 0\n$/, name);
+	assert.equal(existsSync(join(worktree, "node_modules", "dep", "package.json")), true);
+	assert.equal(existsSync(join(record, "cache", "bun", "dep")), true, "bun's cache is the record's");
+	assert.deepEqual(readdirSync(shared), [], "the shared cache is untouched");
+	const log = readFileSync(join(record, "log"), "utf8");
+	for (const who of ["the install", "the agent"]) assert.match(log, new RegExp(`\\] sandbox: ${who} writes only in `), who);
 });
 
 test("a job's install, its agent across a continue after it emptied its record's guarded file, and a merge step cannot read the env file nor ~/.ssh, $HOME's nor the user account's where $HOME is elsewhere (AR0508, AR0512, AR0515)", { skip: bare }, async (t) => {

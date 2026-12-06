@@ -152,9 +152,11 @@ export function noSandbox(paths: readonly string[], agent: string): string | und
 }
 
 // `env`'s arguments that run `sh -c <command>` with Git's signing off (`unsigned`) and the package managers' caches in `folder`, a
-// cache of its own (AR0454): npm's (`npm_config_cache`), bun's (`BUN_INSTALL_CACHE_DIR`), pnpm's and uv's (`XDG_CACHE_HOME`), pnpm's store
-// (`$PNPM_HOME/store`) and composer's, never the shared ones, where branch code would leave what a later process outside any sandbox runs (`~/.npm/_npx`).
-export const cached = (folder: string, command: string): string[] => [`npm_config_cache=${join(folder, "npm")}`, `BUN_INSTALL_CACHE_DIR=${join(folder, "bun")}`, `XDG_CACHE_HOME=${folder}`, `PNPM_HOME=${join(folder, "pnpm-home")}`, `COMPOSER_CACHE_DIR=${join(folder, "composer")}`, ...Object.entries(unsigned(process.env)).map(([name, value]) => `${name}=${value}`), "sh", "-c", command];
+// cache of its own (AR0454): npm's and bun's (`agentCaches`), pnpm's and uv's (`XDG_CACHE_HOME`), pnpm's store (`$PNPM_HOME/store`)
+// and composer's, never the shared ones, where branch code would leave what a later process outside any sandbox runs (`~/.npm/_npx`).
+export const cached = (folder: string, command: string): string[] => [...Object.entries({ ...agentCaches(folder), XDG_CACHE_HOME: folder, PNPM_HOME: join(folder, "pnpm-home"), COMPOSER_CACHE_DIR: join(folder, "composer"), ...unsigned(process.env) }).map(([name, value]) => `${name}=${value}`), "sh", "-c", command];
+// Of those, the agent's own too (AR0456, AR0755): bun, shut out of its cache, ends `unable to write files to tempdir: EACCES`, wherever its tempdir is.
+export const agentCaches = (folder: string): Record<string, string> => ({ npm_config_cache: join(folder, "npm"), BUN_INSTALL_CACHE_DIR: join(folder, "bun") });
 // Git's commit and tag signing off (AR0516), after the config entries `env` gives Git, which stay: a job's agent, its install and a merge step read no key in `~/.ssh` (AR0508), so they commit unsigned; Arthur's merge commit, made outside, stays signed.
 export const unsigned = (env: NodeJS.ProcessEnv, given = Number.parseInt(env.GIT_CONFIG_COUNT ?? "", 10) || 0): Record<string, string> => ({ GIT_CONFIG_COUNT: `${given + 2}`, [`GIT_CONFIG_KEY_${given}`]: "commit.gpgSign", [`GIT_CONFIG_VALUE_${given}`]: "false", [`GIT_CONFIG_KEY_${given + 1}`]: "tag.gpgSign", [`GIT_CONFIG_VALUE_${given + 1}`]: "false" });
 

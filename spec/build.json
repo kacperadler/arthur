@@ -6010,9 +6010,9 @@
   {
     "id": "AR0745",
     "title": "A failed check on main resets main past a commit made during the checks, and deletes its files",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0745-a-failed-check-on-main-resets-main-past-a-commit-made-during-the-checks-and/ticket.md",
-    "updated": "2026-12-06T09:34:25.493Z"
+    "updated": "2026-12-06T15:42:00.456Z"
   },
   {
     "id": "AR0746",
@@ -6101,9 +6101,9 @@
   {
     "id": "AR0758",
     "title": "A job with no memory cap of its own keeps systemd OOM stop, so a second kill can SIGKILL its wrapper",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0758-a-job-with-no-memory-cap-of-its-own-keeps-systemd-oom-stop-so-a-second-kill-can/ticket.md",
-    "updated": "2026-12-06T09:34:27.668Z"
+    "updated": "2026-12-06T14:38:22.950Z"
   },
   {
     "id": "AR0759",

@@ -9,6 +9,7 @@ import { writeChangelog } from "./changelog.ts";
 import { endWait } from "./ci-wait.ts";
 import { failed, mainChecks, reinstall, stepRunner } from "./merge-checks.ts";
 import { settleTicket } from "./merge-outcome.ts";
+import { resetMerge } from "./merge-reset.ts";
 import { FEATURE } from "./review-command.ts";
 import { noReview, reviewsOf } from "./review-records.ts";
 import { lastMerge, saveLastMerge } from "./take-main.ts";
@@ -54,7 +55,7 @@ export function mergeCommand(host: Host, procedure: URL, held: (path: string) =>
 type Mode = { readonly unreviewed: boolean; readonly decision: string | undefined; readonly auto: boolean; readonly ci: boolean; readonly held: (path: string) => boolean; readonly stepSeconds: number };
 
 // One merge per project at a time, from its first look at main to any end (AR0468): a second one during the first's checks
-// would merge on top of its unchecked commit, which a failed check resets under it. Core's lock, a dead holder's taken over.
+// would merge on top of its unchecked commit, which a failed check could then not reset. Core's lock, a dead holder's taken over.
 async function locked(host: Host, name: string, mode: Mode) {
 	const job = host.jobs.list().find((each) => each.id === name || each.id.endsWith(`-${name}`));
 	if (job === undefined) throw new Error(`no job ${name}; arthur jobs lists them`);
@@ -154,11 +155,9 @@ async function merge(host: Host, job: JobRecord, mode: Mode): Promise<{ readonly
 		if (steps.length === 0) console.log("no checks: package.json declares no check or test script");
 		const failing = steps.filter(failed).map((each) => each.command);
 		if (failing.length > 0) {
-			// `--keep`, unlike `--hard`, keeps the board's uncommitted moves, which the merge never touches. The checks ran a while: a job may have written the config since.
-			const refusal = checkConfig(root).refusal;
-			const reset = refusal === "" ? git("reset", "--quiet", "--keep", before) : { status: 1, stdout: "", stderr: refusal };
-			if (reset.status !== 0) throw new Error(`check failed on main (${failing.join(", ")}), and main could not be reset to ${before.slice(0, 7)}: ${last(reset)}`);
-			throw new Error(`check failed on main (${failing.join(", ")}); main reset to ${before.slice(0, 7)}, branch kept${reinstall(ask, runner, host.folder, steps, console.log)}`);
+			// "" once main is back (merge-reset.ts); else main is as it is, the merge's own install with it.
+			const kept = resetMerge(root, git, made, before);
+			throw new Error(`check failed on main (${failing.join(", ")})${kept || `; main reset to ${before.slice(0, 7)}, branch kept${reinstall(ask, runner, host.folder, steps, console.log)}`}`);
 		}
 		saveLastMerge(host, job.project, made);
 		endWait(host, job.id);

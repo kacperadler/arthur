@@ -452,7 +452,7 @@ test("a test's memory sample and scope reach the wrapper only under node's test 
 	assert.deepEqual(await started(), ["ARTHUR_GUARDED"]);
 });
 
-// What `systemd-run` gets between the scope's name and `--` for a job with these caps where `systemctl --version` says this.
+// What `systemd-run` gets before `--`, the scope's properties last, for a job with these caps where `systemctl --version` says this.
 // From systemd 253 on every scope gets OOMPolicy continue, that of a job without a memory cap too (AR0758), so no kill stops
 // the scope with the wrapper in it; an older systemd takes none on a scope.
 const [CAP, CONTINUE] = [["-p", "MemoryMax=300M", "-p", "MemorySwapMax=0"], ["-p", "OOMPolicy=continue"]];
@@ -470,9 +470,10 @@ for (const [name, version, caps, properties] of PROPERTIES)
 		const args = join(temporaryFolder(), "args");
 		onPath(t, { systemctl: `[ "$1" = --version ] && echo '${version}'; exit 0`, "systemd-run": `printf '%s\\n' "$@" > '${args}'; exit 1` });
 		const { jobs } = setup(fakeAgent({ steps: [{ message: "Done." }] }), jobSlice, () => [caps]);
-		await jobs.spawn({ task: "Go." });
+		const job = await jobs.spawn({ task: "Go." });
 		const given = readFileSync(args, "utf8").split("\n");
-		assert.deepEqual(given.slice(given.findIndex((arg) => arg.startsWith("--unit=")) + 1, given.indexOf("--")), properties);
+		const slice = `${jobSlice.slice}${caps.feature === undefined ? "" : `-${caps.feature.name}`}.slice`;
+		assert.deepEqual(given.slice(0, given.indexOf("--")), ["--user", "--scope", "--quiet", "--collect", `--slice=${slice}`, `--unit=arthur-job-${job.id}.scope`, ...properties]);
 	});
 
 test("a job over its ticket's memory cap ends limit: memory naming the ticket, and the ticket's other job, whose process was not killed, runs on", needsManager, async () => {

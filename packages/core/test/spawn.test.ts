@@ -108,7 +108,8 @@ test("a wrapper that systemd-run did not start: arthur spawn prints the id, then
 	assert.equal(git(join(dirname(root), ".arthur-worktrees", id), "branch", "--show-current"), `arthur/${id}`);
 	const args = (tool: string) => readFileSync(join(bin, `${tool}.args`), "utf8").trimEnd().split("\n").map((line) => line.split(" "));
 	const slice = `${jobSlice.slice}.slice`;
-	assert.deepEqual(args("systemctl").map((line) => line.slice(0, 4)), [["--user", "set-property", "--runtime", slice]], "the kit's slice named by ARTHUR_JOB_SLICE, never Arthur's own");
+	// Then the systemd's version, asked for every job's scope: from 253 on it takes OOMPolicy (AR0758).
+	assert.deepEqual(args("systemctl").map((line) => line.slice(0, 4)), [["--user", "set-property", "--runtime", slice], ["--version"]], "the kit's slice named by ARTHUR_JOB_SLICE, never Arthur's own");
 	assert.ok(args("systemd-run")[0]?.includes(`--slice=${slice}`), args("systemd-run").join("\n"));
 });
 

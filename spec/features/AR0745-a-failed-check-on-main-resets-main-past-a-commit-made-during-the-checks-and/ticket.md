@@ -49,3 +49,4 @@ Out:
 - 2026-11-27: Source: audit spec/quality/2026-11-27.md
 - 2026-11-27: Source: F3 of AR0738
 - 2026-12-06: Ticket approved by the owner: A failed check on main resets main past a commit made during the checks, and deletes its files; the owner: "AR-D753 approve, AR-D754 approve, AR-D755 approve" (AR-D753)
+- 2026-12-06: Merge AR0745; the owner: "AR-D756 1" (AR-D756)

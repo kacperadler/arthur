@@ -50,7 +50,7 @@ export function commitBoardCommand(host: Host, stepSeconds: number): Command {
 export function commitPaths(host: Host, stepSeconds: number, { project, subject, paths }: Commit): string {
 	const root = host.board.projects().find((each) => each.name === project)?.path;
 	if (root === undefined) throw new Error(`no project ${project} in the project list`);
-	// The merge's own lock: a check that fails on main resets it, and a commit made on top of the merge commit meanwhile would go with it.
+	// The merge's own lock: a failed check resets main only from its merge commit, so a commit made on top meanwhile would keep the failed merge there.
 	mkdirSync(join(host.folder, project), { recursive: true });
 	const lock = takeLock(join(host.folder, project, "merge.lock"));
 	if ("heldBy" in lock) throw new Error(`main of ${project} is held by pid ${lock.heldBy}, a merge or another commit; nothing committed: run it again once that ended`);

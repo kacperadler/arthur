@@ -17,7 +17,7 @@ Every other change in the checkout stays as it was, staged or unstaged: code, th
 
 ## Steps
 
-1. Takes the project's merge lock (`<delivery folder>/<project>/merge.lock`, `arthur merge --help`) for as long as it runs: a check that fails on main resets it, and a commit made on top of the merge commit meanwhile would go with it.
+1. Takes the project's merge lock (`<delivery folder>/<project>/merge.lock`, `arthur merge --help`) for as long as it runs: a check that fails on main resets it only from its merge commit, so a commit made on top of that commit meanwhile would keep the failed merge on main.
 2. Asks the checkout's own Git config, as `arthur merge` does, before any git call that could run a program it names; every git call runs with the hooks off.
 3. Lists the changed files the paths above name (`git status`, then each entry held against the paths again, since Git also lists what is below a folder named as one), and refuses the whole commit when one of them is a symlink or a folder.
 4. Stages exactly those files, then runs the project's own check, since the hooks are off: when the `package.json` HEAD holds declares a `commit-msg` script, `npm run --silent commit-msg -- <Git's COMMIT_EDITMSG file>` in the checkout, with the subject written there, the way Git runs a `commit-msg` hook, in the sandbox of a merge's steps and on the PATH the nvm plugin answers for the checkout (`arthur merge --help`, step 8). npm reads the script from the checkout's own `package.json`, so an uncommitted change of that file or of a file the script runs changes the check. Arthur's own runs `node test/other-projects.ts`, so a board file that names another project of the owner never reaches GitHub. A project that declares no such script commits without a check.

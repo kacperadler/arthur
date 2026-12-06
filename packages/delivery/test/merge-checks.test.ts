@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { fakeHost, jobSlice, temporaryFolder } from "@arthur/core/testing";
 import { stepRunner } from "../src/merge-checks.ts";
+import { load, OWNER } from "./merge-setup.ts";
 
 // Main's checkout `acme` with a `src` folder and the fake host's env file in it, as the host hides it, the temporary folder
 // moved beside it, so a write beside the checkout is outside every writable path, a shared cache there (uv's, as the merge's
@@ -403,4 +404,58 @@ test("a python3 that fails once on a clone's .git after a step is asked again, s
 		assert.deepEqual(kept(), before, "the owner's clones are the same ones");
 		assert.equal(git(join(root, "tools", "scratch"), "log", "--format=%s"), "notes", "the clone keeps its history");
 	}
+});
+
+// The reset after a failed check (merge-reset.ts): a merge (merge-setup.ts) of a branch whose `npm test` fails on main, with
+// `during` run once while its checks run: `nvm.path` is asked as they begin, the merge commit `made` HEAD, and the failing
+// check runs after it. `before` is main's commit before the merge.
+async function failing(t: TestContext, during: (root: string) => void) {
+	const loaded = await load(t);
+	const job = await loaded.worker({ broken: "", "shop.ts": "export const shop = 1;\n" });
+	await loaded.review(job.id, "PASS");
+	const before = loaded.head();
+	let made = "";
+	loaded.fake.provide("nvm.path", () => {
+		if (made === "" && loaded.head() !== before) {
+			made = loaded.head();
+			during(loaded.root);
+		}
+		return "";
+	});
+	const merged = await loaded.merge(job.id, "--decision", OWNER);
+	return { ...loaded, job, before, made, merged };
+}
+
+test("a commit made on main while a failing check runs stays, its file with it, on the merge main is not reset from: the refusal names the commit and the rebase that takes the merge out from under it, which keeps the commit and the board's moves", async (t) => {
+	const { root, git, job, before, made, merged, head, bun } = await failing(t, (root) => {
+		writeFileSync(join(root, "owner.md"), "# The owner's\n");
+		execFileSync("git", ["-C", root, "add", "owner.md"]);
+		execFileSync("git", ["-C", root, "commit", "--quiet", "-m", "the owner's"]);
+	});
+	const [to, was, top] = [before, made, head()].map((hash) => hash.slice(0, 7));
+	const undo = `git -C ${root} rebase --autostash --onto ${to} ${was}`;
+	assert.equal(merged.err, `arthur merge: check failed on main (npm test), and main was not reset to ${to}: it moved from the merge commit ${was} to ${top} while the checks ran and is left as it is, ${top} and its files kept; where ${top} is a commit on top of the merge, ${undo} takes the merge out from under it`);
+	assert.deepEqual([git(root, "log", "-1", "--format=%s"), git(root, "rev-parse", "HEAD^"), git(root, "rev-parse", "HEAD^^2")], ["the owner's", made, job.tip]);
+	assert.deepEqual([readFileSync(join(root, "owner.md"), "utf8"), existsSync(join(root, "broken"))], ["# The owner's\n", true]);
+	assert.equal(bun(), "install --frozen-lockfile\n", "main keeps the merge and its install: nothing is reinstalled");
+	// The command the refusal names, as it is written there.
+	execFileSync("sh", ["-c", undo], { stdio: "pipe" });
+	assert.deepEqual([git(root, "log", "-1", "--format=%s"), git(root, "rev-parse", "HEAD^"), git(root, "status", "--porcelain", "--untracked-files=no")], ["the owner's", before, "M spec/build.json"]);
+	assert.deepEqual([readFileSync(join(root, "owner.md"), "utf8"), existsSync(join(root, "broken"))], ["# The owner's\n", false]);
+});
+
+test("a reset Git refuses after a failed check, a local change to a file the merge changed, puts main back on its merge commit, no file moved and the change kept, and says git's line", async (t) => {
+	const local = "export const shop = 'changed here';\n";
+	const { root, git, before, made, merged, head, bun } = await failing(t, (root) => writeFileSync(join(root, "shop.ts"), local));
+	assert.equal(merged.err, `arthur merge: check failed on main (npm test), and main could not be reset to ${before.slice(0, 7)}: error: Entry 'shop.ts' not uptodate. Cannot merge.`);
+	assert.deepEqual([head(), readFileSync(join(root, "shop.ts"), "utf8"), existsSync(join(root, "broken"))], [made, local, true]);
+	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "M shop.ts\n M spec/build.json");
+	assert.equal(bun(), "install --frozen-lockfile\n", "main keeps the merge and its install: nothing is reinstalled");
+});
+
+test("a reset after a failed check that finds main's branch locked, as another git process holds it, leaves main on its merge commit and says git's first line, not that a commit landed", async (t) => {
+	const { root, before, made, merged, head } = await failing(t, (root) => writeFileSync(join(root, ".git", "refs", "heads", "main.lock"), ""));
+	const [start, end] = [`arthur merge: check failed on main (npm test), and main could not be reset to ${before.slice(0, 7)}: fatal: update_ref failed for ref 'HEAD': `, `'${join(root, ".git", "refs", "heads", "main.lock")}': File exists.`];
+	assert.deepEqual([merged.err.slice(0, start.length), merged.err.slice(-end.length)], [start, end], merged.err);
+	assert.equal(head(), made);
 });

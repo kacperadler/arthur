@@ -21,3 +21,12 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: with `OOMPolicy=continue` on every job's scope from systemd 253 on (AR0758), systemd stops no job's scope after an out-of-memory kill there. The comment of `watchMemory` ("systemd stops a scope after an out-of-memory kill in it") and the one on the wrapper's SIGTERM handler read as if it still did; AR0758's Scope keeps `job-memory.ts` as it is, so they were left. The check itself (`watching.check() ?? halt("stop")`) now serves only a scope started before AR0758 and an `arthur stop` that comes within a second of a kill; by F1, no systemd before 253 sends that SIGTERM either (an inference from systemd's source, not run).
 - Suggestion: reword the two comments to name the cases left; decide with F1 whether the SIGTERM check stays. What stays out: the sampler's own reading of `memory.events`.
 - Status: open
+
+## F3. A test run that `npm run mutate` cuts at its deadline can leave a test's job running, and the kit's folder in /tmp
+
+- Kind: test
+- Found by: 2026-12-06-worker-b1af99c5 (worker), 2026-12-06
+- Where: `test/mutate.ts:249`, `packages/core/src/job-scope.ts:68`
+- What: at the end of this job two processes of its test runs were still there, 1 h 36 min old: a wrapper (`packages/core/src/wrapper.ts`, job `2026-12-06-worker-2f267abe` of a test, task `Go.`) and its fake agent, whose run was `{"steps":[{"waitFor":".../never"}]}`; the kit's folder of that test run was still in `/tmp` as well. `passes` in `test/mutate.ts` ends a test run at the deadline with SIGKILL and then kills its process group; `launch` starts a wrapper `detached`, in a group of its own, so that kill does not reach it, and a test file killed with SIGKILL runs neither its own cleanup nor the kit's at exit. An inference from the time they started, about where a call of `npm run mutate` that printed `not run (time)` ended: these two came from such a cut. `arthur stop`'s signal, SIGTERM to the wrapper, ended both, and the job's log said `ended: stopped`.
+- Suggestion: have `test/mutate.ts` end a cut run with SIGTERM first, which the kit turns into its exit cleanup, and SIGKILL only after a grace; or have it kill what is left of the processes started under the run's temporary folder. What stays out: a wrapper's own life when no test run is cut.
+- Status: open

@@ -19,6 +19,8 @@ import { type AgentRun, fakeAgent, jobSlice, temporaryFolder, until } from "../s
 // Every job here runs in the kit's slice, `jobSlice`, never Arthur's own, and the kit removes it when the process exits.
 const manager = spawnSync("systemctl", ["--user", "show-environment"]).status === 0;
 const needsManager = { skip: !manager && "no systemd user manager" };
+// The systemd here, 0 without one: from 253 on a scope takes `OOMPolicy`.
+const systemd = Number(/^systemd (\d+)/.exec(spawnSync("systemctl", ["--version"], { encoding: "utf8" }).stdout ?? "")?.[1] ?? 0);
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const show = (unit: string, property: string) => execFileSync("systemctl", ["--user", "show", unit, "-p", property, "--value"], { encoding: "utf8" }).trim();
 
@@ -267,7 +269,7 @@ function hogging(mb: number, run: AgentRun): { readonly agent: string; readonly 
 // The reason job `id` ended with, once its record says it ended.
 const endedWith = (home: string, id: string) => until(`${id}'s end`, () => read(join(home, "jobs", id, "state")) === "ended" && read(join(home, "jobs", id, "reason")));
 
-test("a job's own caps go on its scope: its CPUQuota, at most the machine's cores, and its MemoryMax with no swap", needsManager, async () => {
+test("a job's own caps go on its scope: its CPUQuota, at most the machine's cores, and its MemoryMax with no swap; one without a memory cap gets OOMPolicy continue from systemd 253 on", needsManager, async () => {
 	const gate = join(temporaryFolder(), "gate");
 	const cores = availableParallelism();
 	const { home, jobs } = setup(fakeAgent({ steps: [{ waitFor: gate }, { message: "Done." }] }), jobSlice, (spawn) => [spawn.task === "Small." ? { cpu: 0.5, memory: "300M" } : { cpu: cores + 2 }]);
@@ -276,6 +278,8 @@ test("a job's own caps go on its scope: its CPUQuota, at most the machine's core
 	const unit = (id: string) => `arthur-job-${id}.scope`;
 	assert.deepEqual(["CPUQuotaPerSecUSec", "MemoryMax", "MemorySwapMax"].map((property) => show(unit(small.id), property)), ["500ms", String(300 * 2 ** 20), "0"]);
 	assert.deepEqual(["CPUQuotaPerSecUSec", "MemoryMax"].map((property) => show(unit(large.id), property)), [`${cores}s`, "infinity"]);
+	// Without a memory cap too (AR0758): a kill at a cap above the job does not stop its scope, so the wrapper's sample ends the job.
+	if (systemd >= 253) assert.equal(show(unit(large.id), "OOMPolicy"), "continue");
 	assert.deepEqual([read(join(home, "jobs", small.id, "cpu")), read(join(home, "jobs", small.id, "memory"))], ["0.5", "300M"]);
 	writeFileSync(gate, "");
 	for (const job of [small, large]) assert.equal(await endedWith(home, job.id), "finished", "CPU over its cap is slowed, not stopped");
@@ -448,23 +452,29 @@ test("a test's memory sample and scope reach the wrapper only under node's test 
 	assert.deepEqual(await started(), ["ARTHUR_GUARDED"]);
 });
 
-test("a systemd older than 253, which takes no OOMPolicy on a scope, gets the memory cap without it", async (t) => {
-	const args = join(temporaryFolder(), "args");
-	onPath(t, { systemctl: '[ "$1" = --version ] && echo "systemd 249 (249.11-0ubuntu3)"; exit 0', "systemd-run": `printf '%s\\n' "$@" > '${args}'; exit 1` });
-	const { jobs } = setup(fakeAgent({ steps: [{ message: "Done." }] }), jobSlice, () => [{ memory: "300M" }]);
-	await jobs.spawn({ task: "Go." });
-	const given = readFileSync(args, "utf8").split("\n");
-	assert.deepEqual(given.slice(given.indexOf("-p"), given.indexOf("--")), ["-p", "MemoryMax=300M", "-p", "MemorySwapMax=0"]);
-});
-
-test("a job with its ticket's memory cap and none of its own gets OOMPolicy continue from systemd 253 on, so a kill over the ticket's cap leaves its wrapper", async (t) => {
-	const args = join(temporaryFolder(), "args");
-	onPath(t, { systemctl: '[ "$1" = --version ] && echo "systemd 255 (255.4-1ubuntu8)"; exit 0', "systemd-run": `printf '%s\\n' "$@" > '${args}'; exit 1` });
-	const { jobs } = setup(fakeAgent({ steps: [{ message: "Done." }] }), jobSlice, () => [{ feature: { name: "AC0001", memory: "300M" } }]);
-	await jobs.spawn({ task: "Go." });
-	const given = readFileSync(args, "utf8").split("\n");
-	assert.deepEqual(given.slice(given.indexOf("-p"), given.indexOf("--")), ["-p", "OOMPolicy=continue"]);
-});
+// What `systemd-run` gets before `--`, the scope's properties last, for a job with these caps where `systemctl --version` says this.
+// From systemd 253 on every scope gets OOMPolicy continue, that of a job without a memory cap too (AR0758), so no kill stops
+// the scope with the wrapper in it; an older systemd takes none on a scope.
+const [CAP, CONTINUE] = [["-p", "MemoryMax=300M", "-p", "MemorySwapMax=0"], ["-p", "OOMPolicy=continue"]];
+const [V252, V253] = ["systemd 252 (252.39-1~deb12u1)", "systemd 253 (253.5-1ubuntu6)"];
+const PROPERTIES: readonly (readonly [string, string, Caps, readonly string[]])[] = [
+	["a job without a cap on systemd 253 gets OOMPolicy continue", V253, {}, CONTINUE],
+	["a job without a cap on systemd 252 gets none", V252, {}, []],
+	["a job without a cap where systemctl names no version gets none", "", {}, []],
+	["a job with a memory cap on systemd 253 gets the cap and OOMPolicy continue", V253, { memory: "300M" }, [...CAP, ...CONTINUE]],
+	["a job with a memory cap on systemd 252 gets the cap alone", V252, { memory: "300M" }, CAP],
+	["a job with its ticket's memory cap alone on systemd 255 gets OOMPolicy continue", "systemd 255 (255.4-1ubuntu8)", { feature: { name: "AC0001", memory: "300M" } }, CONTINUE],
+];
+for (const [name, version, caps, properties] of PROPERTIES)
+	test(`the scope's properties: ${name}`, async (t) => {
+		const args = join(temporaryFolder(), "args");
+		onPath(t, { systemctl: `[ "$1" = --version ] && echo '${version}'; exit 0`, "systemd-run": `printf '%s\\n' "$@" > '${args}'; exit 1` });
+		const { jobs } = setup(fakeAgent({ steps: [{ message: "Done." }] }), jobSlice, () => [caps]);
+		const job = await jobs.spawn({ task: "Go." });
+		const given = readFileSync(args, "utf8").split("\n");
+		const slice = `${jobSlice.slice}${caps.feature === undefined ? "" : `-${caps.feature.name}`}.slice`;
+		assert.deepEqual(given.slice(0, given.indexOf("--")), ["--user", "--scope", "--quiet", "--collect", `--slice=${slice}`, `--unit=arthur-job-${job.id}.scope`, ...properties]);
+	});
 
 test("a job over its ticket's memory cap ends limit: memory naming the ticket, and the ticket's other job, whose process was not killed, runs on", needsManager, async () => {
 	const gate = join(temporaryFolder(), "gate");
@@ -485,9 +495,10 @@ test("a job over its ticket's memory cap ends limit: memory naming the ticket, a
 
 const ABOVE = "limit: memory: the kernel killed a process of the job, out of memory at a cap above the job: the one all jobs share, or the machine's";
 
-// systemd stops a scope after an out-of-memory kill in it, unless its OOMPolicy is continue: SIGTERM to each of its processes,
-// the wrapper among them (AR0740). The scope here is a folder of the test's (`ARTHUR_TEST_SCOPE`) and the kernel's log a
-// `journalctl` of its own, so the wrapper's part runs without a user manager, inside a job too; the kernel's is the test below.
+// systemd stops a scope after an out-of-memory kill in it, unless its OOMPolicy is continue, as every job's is from systemd 253
+// on (AR0758): SIGTERM to each of its processes, the wrapper among them (AR0740). The scope here is a folder of the test's
+// (`ARTHUR_TEST_SCOPE`) and the kernel's log a `journalctl` of its own, so the wrapper's part runs without a user manager,
+// inside a job too; the kernel's is the test below.
 test("once its scope counts an out-of-memory kill a job ends limit: memory, at systemd's SIGTERM or the next sample, its log naming the killed process; a SIGTERM without a kill is arthur stop's", async (t) => {
 	noManager(t);
 	const folder = temporaryFolder();
@@ -530,10 +541,12 @@ test("once its scope counts an out-of-memory kill a job ends limit: memory, at s
 	assert.doesNotMatch(log, /the kernel|limit: memory/);
 });
 
-// The kernel's and systemd's part (AR0740): the joint slice's cap is the only one, the kernel kills the hog there, and systemd
-// stops the job's scope with SIGTERM, which the wrapper took for arthur stop. The kernel's log names the hog where this user
-// may read it (the groups adm and systemd-journal). It waits for each of those states in turn, and says what held when one did
-// not come (AR0754): of a run that fails on CI only its annotation is readable without a token.
+// The kernel's and systemd's part: the joint slice's cap is the only one and the kernel kills the hog there. Without OOMPolicy
+// continue systemd then stopped the job's scope with SIGTERM, which the wrapper took for arthur stop (AR0740), and with SIGKILL,
+// the wrapper's too, at a second kill while it stopped (AR0758); with it, from systemd 253 on, the scope runs on and the
+// wrapper's sample ends the job. The kernel's log names the hog where this user may read it (the groups adm and
+// systemd-journal). It waits for each of those states in turn, and says what held when one did not come (AR0754): of a run
+// that fails on CI only its annotation is readable without a token.
 test("a job without a cap whose process the kernel kills at the joint slice's cap ends limit: memory, not stopped, its log naming the process", needsManager, async (t) => {
 	const unit = `${jobSlice.slice}.slice`;
 	// No swap beyond the joint cap, so the hog reaches it; the slice keeps its swap for the other tests.

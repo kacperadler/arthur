@@ -10,6 +10,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0745 A failed check on main resets main past a commit made during the checks, and deletes its files (f14fd513)
 - AR0755 bun install --frozen-lockfile hangs or fails with EACCES on its tempdir inside a sandboxed job (fe674472)
+- AR0758 A job with no memory cap of its own keeps systemd OOM stop, so a second kill can SIGKILL its wrapper (95111704)
 
 ### 2026-12-05
 

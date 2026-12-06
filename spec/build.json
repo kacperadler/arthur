@@ -6101,9 +6101,9 @@
   {
     "id": "AR0758",
     "title": "A job with no memory cap of its own keeps systemd OOM stop, so a second kill can SIGKILL its wrapper",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0758-a-job-with-no-memory-cap-of-its-own-keeps-systemd-oom-stop-so-a-second-kill-can/ticket.md",
-    "updated": "2026-12-06T15:50:02.435Z"
+    "updated": "2026-12-06T15:58:16.939Z"
   },
   {
     "id": "AR0759",

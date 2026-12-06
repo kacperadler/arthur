@@ -39,3 +39,4 @@ Out:
 - Projects' own install scripts.
 
 ## Decisions
+- 2026-12-06: Ticket approved by the owner: bun install --frozen-lockfile hangs or fails with EACCES on its tempdir inside a sandboxed job; the owner: "AR-D753 approve, AR-D754 approve, AR-D755 approve" (AR-D754)

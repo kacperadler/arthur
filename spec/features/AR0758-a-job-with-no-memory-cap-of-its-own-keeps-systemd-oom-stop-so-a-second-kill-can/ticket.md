@@ -47,3 +47,4 @@ Out:
 
 - 2026-12-01: Source: audit spec/quality/2026-12-01.md
 - 2026-12-01: Source: F2 of AR0754
+- 2026-12-06: Ticket approved by the owner: A job with no memory cap of its own keeps systemd OOM stop, so a second kill can SIGKILL its wrapper; the owner: "AR-D753 approve, AR-D754 approve, AR-D755 approve" (AR-D755)

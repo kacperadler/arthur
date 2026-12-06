@@ -4,13 +4,14 @@
 {
   "id": "AR0755",
   "title": "bun install --frozen-lockfile hangs or fails with EACCES on its tempdir inside a sandboxed job",
-  "date": "2026-11-30"
+  "date": "2026-11-30",
+  "budget": 9.69
 }
 ```
 
 ## Description
 
-<!-- Two or three sentences: what changes, and for whom. -->
+A Bun project's install, the job's own install step or the agent's `bun install --frozen-lockfile` inside a sandboxed job, hangs or fails with `EACCES` on Bun's tempdir, so the job cannot install and its agent works without dependencies. After this change Bun installs inside a sandboxed job as npm does, with its cache and tempdir in paths the sandbox lets it write.
 
 ## Goal
 
@@ -20,12 +21,19 @@ In a sandboxed worker of a Bun project on 2026-11-30, the job's install step `bu
 
 ## Done means
 
-<!-- To write with the owner: the cause first (a repro in a sandboxed job), then the fix and the test that fails before it. -->
+1. The cause found first, by a repro in a sandboxed job (the sandbox of `packages/core/src/job-sandbox.ts`) on a small Bun project with a lockfile: which path Bun writes that the sandbox refuses, for the install step (`stepSandbox`, which already sets `BUN_INSTALL_CACHE_DIR`) and for the agent's own command (`writable`). The finding names that path and the command's output.
+2. A new test in `packages/core/test/sandbox.test.ts` runs `bun install --frozen-lockfile` (skipped with its reason where `bun` is not on the PATH) inside the sandbox and asserts it ends 0 within a time limit; it fails on main today.
+3. The fix gives Bun only the path it needs (its cache or tempdir in the job's own folder, as `cached` does for npm), never the whole home folder.
+4. `npm test` and `npm run check` pass.
 
 ## Scope
 
 In:
-<!-- To write once the cause is known. -->
+- `packages/core/src/job-sandbox.ts`: Bun's cache and tempdir for the agent's commands and the install step.
+- `packages/core/src/job-install.ts`: only if the cause is in the install step.
+- `packages/core/test/sandbox.test.ts`: the test of Done means 2.
+
+A cause outside these files is reported as a finding and becomes a new ticket, not a larger one.
 
 Out:
 - Projects' own install scripts.

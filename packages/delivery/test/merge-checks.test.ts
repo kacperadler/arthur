@@ -433,7 +433,7 @@ test("a commit made on main while a failing check runs stays, its file with it, 
 		execFileSync("git", ["-C", root, "commit", "--quiet", "-m", "the owner's"]);
 	});
 	const [to, was, top] = [before, made, head()].map((hash) => hash.slice(0, 7));
-	const undo = `git -C ${root} rebase --autostash --onto ${to} ${was}`;
+	const undo = `git -C ${root} rebase --autostash --onto ${to} ${was} main`;
 	assert.equal(merged.err, `arthur merge: check failed on main (npm test), and main was not reset to ${to}: it moved from the merge commit ${was} to ${top} while the checks ran and is left as it is, ${top} and its files kept; where ${top} is a commit on top of the merge, ${undo} takes the merge out from under it`);
 	assert.deepEqual([git(root, "log", "-1", "--format=%s"), git(root, "rev-parse", "HEAD^"), git(root, "rev-parse", "HEAD^^2")], ["the owner's", made, job.tip]);
 	assert.deepEqual([readFileSync(join(root, "owner.md"), "utf8"), existsSync(join(root, "broken"))], ["# The owner's\n", true]);
@@ -455,7 +455,41 @@ test("a reset Git refuses after a failed check, a local change to a file the mer
 
 test("a reset after a failed check that finds main's branch locked, as another git process holds it, leaves main on its merge commit and says git's first line, not that a commit landed", async (t) => {
 	const { root, before, made, merged, head } = await failing(t, (root) => writeFileSync(join(root, ".git", "refs", "heads", "main.lock"), ""));
-	const [start, end] = [`arthur merge: check failed on main (npm test), and main could not be reset to ${before.slice(0, 7)}: fatal: update_ref failed for ref 'HEAD': `, `'${join(root, ".git", "refs", "heads", "main.lock")}': File exists.`];
+	const [start, end] = [`arthur merge: check failed on main (npm test), and main could not be reset to ${before.slice(0, 7)}: fatal: update_ref failed for ref 'refs/heads/main': `, `'${join(root, ".git", "refs", "heads", "main.lock")}': File exists.`];
 	assert.deepEqual([merged.err.slice(0, start.length), merged.err.slice(-end.length)], [start, end], merged.err);
+	assert.equal(head(), made);
+});
+
+test("a failed check's reset moves main itself when the checkout switched to another branch or a detached HEAD while the checks ran: main goes back, the checkout and its branch stay as they are, nothing reinstalled", async (t) => {
+	for (const [switched, on] of [[["checkout", "--quiet", "-b", "experiment"], "experiment"], [["checkout", "--quiet", "--detach"], "a detached HEAD"]] as const) {
+		const { root, git, before, made, merged, head, bun } = await failing(t, (root) => execFileSync("git", ["-C", root, ...switched]));
+		assert.equal(merged.err, `arthur merge: check failed on main (npm test); main reset to ${before.slice(0, 7)}, branch kept; the checkout is on ${on}, not main: its files and dependencies are left as they are`);
+		assert.deepEqual([git(root, "rev-parse", "main"), head(), existsSync(join(root, "broken"))], [before, made, true], "main is back; the checkout is still the merge commit, its files with it");
+		assert.equal(git(root, "branch", "--show-current"), on === "experiment" ? on : "", "the checkout is still where it was switched to");
+		assert.equal(bun(), "install --frozen-lockfile\n", "the checkout is not main's: nothing is reinstalled");
+	}
+});
+
+test("when main itself moved during the checks and the checkout switched to another branch, the refusal names main's commit, not the checkout's, and its rebase is of main", async (t) => {
+	const { root, git, before, made, merged, head } = await failing(t, (root) => {
+		const run = (...words: string[]) => execFileSync("git", ["-C", root, ...words], { stdio: "pipe" });
+		writeFileSync(join(root, "owner.md"), "# The owner's\n");
+		run("add", "owner.md");
+		run("commit", "--quiet", "-m", "the owner's");
+		run("checkout", "--quiet", "-b", "experiment");
+		run("commit", "--quiet", "--allow-empty", "-m", "an experiment");
+	});
+	const [to, was, top] = [before, made, git(root, "rev-parse", "main")].map((hash) => hash.slice(0, 7));
+	assert.notEqual(head().slice(0, 7), top);
+	const undo = `git -C ${root} rebase --autostash --onto ${to} ${was} main`;
+	assert.equal(merged.err, `arthur merge: check failed on main (npm test), and main was not reset to ${to}: it moved from the merge commit ${was} to ${top} while the checks ran and is left as it is, ${top} and its files kept; where ${top} is a commit on top of the merge, ${undo} takes the merge out from under it`);
+	const experiment = head();
+	execFileSync("sh", ["-c", undo], { stdio: "pipe" });
+	assert.deepEqual([git(root, "log", "-1", "--format=%s", "main"), git(root, "rev-parse", "main^"), git(root, "rev-parse", "experiment")], ["the owner's", before, experiment], "the rebase moved main, not the other branch");
+});
+
+test("a failed check's reset that finds main's branch deleted during the checks says git's first line, not that main moved", async (t) => {
+	const { before, made, merged, head } = await failing(t, (root) => execFileSync("sh", ["-c", `git -C '${root}' checkout --quiet -b experiment && git -C '${root}' branch --quiet -D main`]));
+	assert.match(merged.err, new RegExp(`^arthur merge: check failed on main \\(npm test\\), and main could not be reset to ${before.slice(0, 7)}: fatal: update_ref failed for ref 'refs/heads/main': `));
 	assert.equal(head(), made);
 });

@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-08
+
+#### Fixed
+
+- AR0761 A failed check's reset moves the checked-out branch, not main, and still says main was reset (8711feb4)
+
 ### 2026-12-06
 
 #### Fixed

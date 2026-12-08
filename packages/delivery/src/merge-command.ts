@@ -155,8 +155,8 @@ async function merge(host: Host, job: JobRecord, mode: Mode): Promise<{ readonly
 		if (steps.length === 0) console.log("no checks: package.json declares no check or test script");
 		const failing = steps.filter(failed).map((each) => each.command);
 		if (failing.length > 0) {
-			// "" once main is back (merge-reset.ts); else main is as it is, the merge's own install with it.
-			const kept = resetMerge(root, git, made, before);
+			// "" once main and its checkout are back (merge-reset.ts); else main is as it is, the merge's own install with it, or the checkout is another branch's.
+			const kept = resetMerge(root, git, main, made, before);
 			throw new Error(`check failed on main (${failing.join(", ")})${kept || `; main reset to ${before.slice(0, 7)}, branch kept${reinstall(ask, runner, host.folder, steps, console.log)}`}`);
 		}
 		saveLastMerge(host, job.project, made);

@@ -461,11 +461,11 @@ test("a reset after a failed check that finds main's branch locked, as another g
 });
 
 test("a failed check's reset moves main itself when the checkout switched to another branch or a detached HEAD while the checks ran: main goes back, the checkout and its branch stay as they are, nothing reinstalled", async (t) => {
-	for (const [switched, on] of [[["checkout", "--quiet", "-b", "experiment"], "experiment"], [["checkout", "--quiet", "--detach"], "a detached HEAD"]] as const) {
+	for (const [switched, on] of [[["checkout", "--quiet", "-b", "experiment"], "experiment"], [["checkout", "--quiet", "--detach"], ""]] as const) {
 		const { root, git, before, made, merged, head, bun } = await failing(t, (root) => execFileSync("git", ["-C", root, ...switched]));
-		assert.equal(merged.err, `arthur merge: check failed on main (npm test); main reset to ${before.slice(0, 7)}, branch kept; the checkout is on ${on}, not main: its files and dependencies are left as they are`);
+		assert.equal(merged.err, `arthur merge: check failed on main (npm test); main reset to ${before.slice(0, 7)}, branch kept; the checkout is no longer on main: its files and dependencies are left as they are`);
 		assert.deepEqual([git(root, "rev-parse", "main"), head(), existsSync(join(root, "broken"))], [before, made, true], "main is back; the checkout is still the merge commit, its files with it");
-		assert.equal(git(root, "branch", "--show-current"), on === "experiment" ? on : "", "the checkout is still where it was switched to");
+		assert.equal(git(root, "branch", "--show-current"), on, "the checkout is still where it was switched to");
 		assert.equal(bun(), "install --frozen-lockfile\n", "the checkout is not main's: nothing is reinstalled");
 	}
 });

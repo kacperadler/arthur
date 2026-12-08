@@ -6118,5 +6118,19 @@
     "status": "merged",
     "path": "spec/features/AR0760-a-project-list-change-makes-every-running-job-commit-check-fail-with-eacces/ticket.md",
     "updated": "2026-12-05T15:21:47.392Z"
+  },
+  {
+    "id": "AR0761",
+    "title": "A failed check's reset moves the checked-out branch, not main, and still says main was reset",
+    "status": "planning",
+    "path": "spec/features/AR0761-a-failed-check-s-reset-moves-the-checked-out-branch-not-main-and-still-says-main/ticket.md",
+    "updated": "2026-12-08T01:04:13.527Z"
+  },
+  {
+    "id": "AR0762",
+    "title": "On systemd 252 an out-of-memory kill in a job's scope kills its wrapper, and the job ends failed: process gone",
+    "status": "planning",
+    "path": "spec/features/AR0762-on-systemd-252-an-out-of-memory-kill-in-a-job-s-scope-kills-its-wrapper-and-the/ticket.md",
+    "updated": "2026-12-08T01:04:13.940Z"
   }
 ]

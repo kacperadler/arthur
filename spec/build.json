@@ -6122,9 +6122,9 @@
   {
     "id": "AR0761",
     "title": "A failed check's reset moves the checked-out branch, not main, and still says main was reset",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0761-a-failed-check-s-reset-moves-the-checked-out-branch-not-main-and-still-says-main/ticket.md",
-    "updated": "2026-12-08T01:04:13.527Z"
+    "updated": "2026-12-08T15:24:25.485Z"
   },
   {
     "id": "AR0762",

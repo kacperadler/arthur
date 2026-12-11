@@ -236,9 +236,19 @@ test("a merge that died half done is left as it is, run again by nothing, while 
 	writeFileSync(join(own, "merging"), `${job.id}\nmain\n`);
 	writeFileSync(join(root, ".git/refs/heads/main.lock"), "");
 	await plugin.start?.();
-	t.after(() => plugin.stop?.());
+	await plugin.stop?.();
 	assert.deepEqual([git(root, "rev-parse", "HEAD"), existsSync(join(root, `${job.id}.ts`)), merge.asked()], [merged, true, []]);
 	assert.match(told(fake).at(-1) ?? "", new RegExp(`^${why}, and main could not be reset to ${to}: fatal: .*cannot lock ref 'refs/heads/main': .+; its merge does not run again on its own: arthur merge --auto ${job.id}$`));
+	// Its lock on the index: main moves back to the merge commit, and the wake names the last line of Git's several.
+	rmSync(join(root, ".git/refs/heads/main.lock"));
+	writeFileSync(join(root, ".git/index.lock"), "");
+	writeFileSync(join(own, "merge.lock"), `${spawnSync("true").pid ?? 0}\n`);
+	writeFileSync(join(own, "merging"), `${job.id}\nmain\n`);
+	await plugin.start?.();
+	t.after(() => plugin.stop?.());
+	assert.deepEqual([git(root, "rev-parse", "HEAD"), merge.asked()], [merged, []]);
+	const refused = `git read-tree -m -u ${merged.slice(0, 7)} ${to} refused: remove the file manually to continue.`;
+	assert.equal(told(fake).at(-1), `${why}: main still holds its merge commit ${merged.slice(0, 7)}, as ${refused}; reset main to ${to} in ${root}, then arthur merge --auto ${job.id}`);
 });
 
 test("a merge that died half done in a project whose autoMerge is off since is rolled back, not run again: the coordinator is told it waits for the owner's decision", async (t) => {

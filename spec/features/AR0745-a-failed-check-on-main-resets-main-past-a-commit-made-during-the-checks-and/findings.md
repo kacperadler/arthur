@@ -20,7 +20,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/delivery/src/merge-reset.ts:15-28`, `packages/delivery/src/merge-recovery.ts:34-41`
 - What: both run `git update-ref HEAD <parent> <merge>`, `git read-tree -m -u <merge> <parent>` and, when that refuses, `git update-ref HEAD <merge> <parent>`. AR0745's Scope left `merge-recovery.ts` out, so the new file repeats it, and delivery's line budget went from 2477 to 2506.
 - Suggestion: `recoverMerge` calls the move of `merge-reset.ts` and keeps its own messages; the budget goes down by what the call saves. Out: any change of what either says.
-- Status: deferred (client summary)
+- Status: ticket AR0763
 
 ## F3. a branch other than main, checked out at a different commit during the checks, is reported as main having moved; this adds to F1
 

@@ -11,7 +11,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/cli.ts:50`
 - What: `arthur dokploy env <app> set <NAME> <value>` is now refused before any request (`env set reads the value of <NAME> on standard input, never as a word, ...`), but the core logs `command-ran` with the full `args` after every command, refused or not, so the value typed by mistake still lands in `events.jsonl`, the activity day files and `/log`. The dokploy test "env set run by arthur takes the value on stdin ..." shows it: the second `command-ran` holds `["env", <app>, "set", "OTHER", "s3cr3tAsWord"]`. The doc's refusal line says so, so the owner knows to replace such a secret.
 - Suggestion: let a command declare which of its words are never logged (or have the core log only the words up to a plugin-given count for a refused call), so a mistyped secret never reaches the log; out: cleaning lines already written.
-- Status: deferred (client summary)
+- Status: ticket AR0764
 
 ## F2. `env set` waits forever on a standard input that stays open
 

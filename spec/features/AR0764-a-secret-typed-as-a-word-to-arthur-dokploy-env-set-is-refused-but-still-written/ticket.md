@@ -49,3 +49,4 @@ Out:
 
 - 2026-12-11: Source: audit spec/quality/2026-12-11.md
 - 2026-12-11: Source: F1 of AR0759
+- 2026-12-11: Ticket approved by the owner: AR0764, a mistyped dokploy secret is kept out of every log; the owner: "AR-D762 yes, AR-D763 yes" (AR-D763)

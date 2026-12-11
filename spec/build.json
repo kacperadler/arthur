@@ -6136,15 +6136,15 @@
   {
     "id": "AR0763",
     "title": "Recovering a merge that died half done moves the checked-out branch, not main, and merges again into that branch",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0763-recovering-a-merge-that-died-half-done-moves-the-checked-out-branch-not-main-and/ticket.md",
-    "updated": "2026-12-11T01:11:49.301Z"
+    "updated": "2026-12-11T18:58:43.993Z"
   },
   {
     "id": "AR0764",
     "title": "A secret typed as a word to arthur dokploy env set is refused, but still written to the event log, the activity log and /log replies",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0764-a-secret-typed-as-a-word-to-arthur-dokploy-env-set-is-refused-but-still-written/ticket.md",
-    "updated": "2026-12-11T01:11:49.715Z"
+    "updated": "2026-12-11T18:58:44.472Z"
   }
 ]

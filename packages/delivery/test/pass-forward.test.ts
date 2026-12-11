@@ -213,6 +213,8 @@ test("a merge that died half done is left as it is, run again by nothing, while 
 		[["checkout", "--quiet", "-b", "experiment"], "", unknown("experiment")],
 		[["checkout", "--quiet", "--detach"], "main", away("a detached HEAD")],
 		[["checkout", "--quiet", "--detach"], "", unknown("a detached HEAD")],
+		// A branch elsewhere: only main, as merging records it, holds the merge commit.
+		[["checkout", "--quiet", "-b", "experiment", before], "main", away("experiment")],
 		[["status"], "", unknown("main")],
 	] as const) {
 		git(root, ...checkout);
@@ -223,7 +225,8 @@ test("a merge that died half done is left as it is, run again by nothing, while 
 		await plugin.start?.();
 		await plugin.stop?.();
 		const name = `${checkout.join(" ")}, main recorded: ${recorded || "none"}`;
-		assert.deepEqual([git(root, "rev-parse", "main"), git(root, "rev-parse", "HEAD"), existsSync(join(root, `${job.id}.ts`)), merge.asked()], [merged, merged, true, []], name);
+		const at = checkout.at(-1) === before ? before : merged;
+		assert.deepEqual([git(root, "rev-parse", "main"), git(root, "rev-parse", "HEAD"), existsSync(join(root, `${job.id}.ts`)), merge.asked()], [merged, at, at === merged, []], name);
 		assert.deepEqual([told(fake).slice(heard), readdirSync(own)], [[said], []], name);
 		git(root, "checkout", "--quiet", "main");
 		spawnSync("git", ["-C", root, "branch", "--quiet", "-D", "experiment"]);

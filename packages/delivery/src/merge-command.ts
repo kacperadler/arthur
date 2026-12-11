@@ -64,19 +64,19 @@ async function locked(host: Host, name: string, mode: Mode) {
 	// A cache folder (the steps', below) that a merge killed before its `finally` left goes at a later merge's start once a day old; a younger one may be a running merge's (AR0470). Its `_` keeps every other folder here out: no project's name, job's id, `hand-backs`, `merge-runs`, `review-needed` or `reviews` has one.
 	spawnSync("find", [host.folder, "-mindepth", "1", "-maxdepth", "1", "-name", "cache_*", "-mmin", "+1440", "-exec", "rm", "-rf", "{}", "+"]);
 	const lock = takeLock(join(own, "merge.lock"));
-	if ("heldBy" in lock) throw new Error(`a merge of ${(existsSync(merging) && readFileSync(merging, "utf8").trim()) || `pid ${lock.heldBy}`} is in progress on ${job.project}`);
+	if ("heldBy" in lock) throw new Error(`a merge of ${(existsSync(merging) && readFileSync(merging, "utf8").split("\n")[0]) || `pid ${lock.heldBy}`} is in progress on ${job.project}`);
 	try {
-		writeFileSync(`${merging}.${process.pid}`, `${job.id}\n`);
-		renameSync(`${merging}.${process.pid}`, merging);
-		return await merge(host, job, mode);
+		const record = (text: string) => (writeFileSync(`${merging}.${process.pid}`, text), renameSync(`${merging}.${process.pid}`, merging));
+		record(`${job.id}\n`);
+		return await merge(host, job, mode, record);
 	} finally {
 		rmSync(merging, { force: true });
 		lock.release();
 	}
 }
 
-// Merges, and returns main as `github.push` takes it, with the job and its ticket, which the prune after it frees.
-async function merge(host: Host, job: JobRecord, mode: Mode): Promise<{ readonly project: string; readonly branch: string; readonly job: string; readonly ticket: string | undefined }> {
+// Merges, and returns main as `github.push` takes it, with the job and its ticket, which the prune after it frees; `record` writes `merging`.
+async function merge(host: Host, job: JobRecord, mode: Mode, record: (text: string) => void): Promise<{ readonly project: string; readonly branch: string; readonly job: string; readonly ticket: string | undefined }> {
 	if (job.branch === "") throw new Error(`${job.id} is a ${job.kind} job, read-only: it has no branch to merge`);
 	if (host.jobs.running().includes(job.id)) throw new Error(`${job.id} is in a run (${job.state}); merge its branch once the run has ended`);
 	const root = host.board.projects().find((project) => project.name === job.project)?.path;
@@ -92,6 +92,8 @@ async function merge(host: Host, job: JobRecord, mode: Mode): Promise<{ readonly
 	if (tip === "") throw new Error(`${job.branch} is not in ${root}: pruned, or not brought back from its machine`);
 	const main = git("symbolic-ref", "--quiet", "--short", "HEAD").stdout.trim();
 	if (main === "") throw new Error(`${root} has no branch checked out (a detached HEAD); check out its main branch first`);
+	// Main beside the job, so a recovery of this merge, should it die, moves main alone (merge-recovery.ts, AR0763).
+	record(`${job.id}\n${main}\n`);
 	const identity = identityRequirement(job.project, root);
 	const said = await identity.check();
 	if (said !== "ok") throw new Error(`git has no identity for the merge commit: ${said.replace(/^missing: /, "")}; set one: ${identity.fix}; main is unchanged`);

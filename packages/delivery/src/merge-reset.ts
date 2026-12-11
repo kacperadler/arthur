@@ -2,7 +2,7 @@ import { checkConfig } from "@arthur/core/git-config";
 
 type Git = (...words: string[]) => { readonly status: number | null; readonly stdout: string; readonly stderr: string };
 
-// After a failed check (AR0745): main's own branch, whatever HEAD points to (AR0761), goes back from the merge commit `made` to `before`,
+// After a failed check (AR0745) or a dead merge (AR0763): main's own branch, whatever HEAD is (AR0761), goes back from the merge commit `made` to `before`,
 // only from `made`, so a commit made on it since stays; while HEAD is main, its files follow as `git reset --keep`'s. "" once both are back.
 export function resetMerge(root: string, git: Git, main: string, made: string, before: string): string {
 	const [was, to, ref] = [made.slice(0, 7), before.slice(0, 7), `refs/heads/${main}`];

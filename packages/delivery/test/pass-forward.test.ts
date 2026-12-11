@@ -131,7 +131,7 @@ test("arthur run looks for the end of a merge an earlier one started every 5 sec
 	assert.equal(told(fake).length, 1, "stopped: no look");
 });
 
-test("arthur run's start rolls back a merge that died half done, keeping the board, removes its lock and runs it again; a live lock, a merge whose checks passed or one a remote holds, and a HEAD that is not the dead job's merge commit are left alone", async (t) => {
+test("arthur run's start rolls back a merge that died half done, keeping the board, removes its lock and runs it again; a live lock, a merge whose checks passed or one a remote holds, and a main that is not the dead job's merge commit are left alone", async (t) => {
 	const merge = fakeMerge(t);
 	const { root, fake, git, worker, setAutoMerge, plugin } = await load(t);
 	setAutoMerge(true);
@@ -142,7 +142,7 @@ test("arthur run's start rolls back a merge that died half done, keeping the boa
 	const merged = git(root, "rev-parse", "HEAD");
 	merge.answer("merged again\n", "", 0);
 	const own = join(fake.host.folder, "acme");
-	const holder = (pid: number) => (mkdirSync(own, { recursive: true }), writeFileSync(join(own, "merge.lock"), `${pid}\n`), writeFileSync(join(own, "merging"), `${job.id}\n`));
+	const holder = (pid: number) => (mkdirSync(own, { recursive: true }), writeFileSync(join(own, "merge.lock"), `${pid}\n`), writeFileSync(join(own, "merging"), `${job.id}\nmain\n`));
 	const dead = spawnSync("true").pid ?? 0;
 	const tree = `${merged}^{tree}`;
 	const side = git(root, "commit-tree", `${before}^{tree}`, "-p", before, "-m", "side");
@@ -194,6 +194,50 @@ test("arthur run's start rolls back a merge that died half done, keeping the boa
 	assert.equal(existsSync(killed), false);
 });
 
+test("a merge that died half done is left as it is, run again by nothing, while the checkout is not on the main its merging records, or it records none; the coordinator is told, naming the branches; a reset Git refuses is told too", async (t) => {
+	const merge = fakeMerge(t);
+	const { root, fake, git, worker, setAutoMerge, plugin } = await load(t);
+	setAutoMerge(true);
+	const job = await worker();
+	const before = git(root, "rev-parse", "HEAD");
+	git(root, "-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "--quiet", "--no-ff", "-m", "Merge AC0001: shop", job.branch);
+	const merged = git(root, "rev-parse", "HEAD");
+	const own = join(fake.host.folder, "acme");
+	const [why, to] = [`The merge of ${job.id} on acme died half done, its process gone`, before.slice(0, 7)];
+	const left = `${why}: its merge commit ${merged.slice(0, 7)} of ${job.branch} is left as it is and no merge runs again`;
+	const away = (checkout: string) => `${left} on main, as the checkout is on ${checkout}, not main; check out main in ${root}, reset it to ${to}, then arthur merge --auto ${job.id}`;
+	const unknown = (checkout: string) => `${left}, as it recorded no main branch; the checkout is on ${checkout}: where that is main, reset it to ${to} in ${root}, then arthur merge --auto ${job.id}`;
+	for (const [checkout, recorded, said] of [
+		// The owner's own branch at the merge commit (AR0763): neither it nor main moves.
+		[["checkout", "--quiet", "-b", "experiment"], "main", away("experiment")],
+		[["checkout", "--quiet", "-b", "experiment"], "", unknown("experiment")],
+		[["checkout", "--quiet", "--detach"], "main", away("a detached HEAD")],
+		[["checkout", "--quiet", "--detach"], "", unknown("a detached HEAD")],
+		[["status"], "", unknown("main")],
+	] as const) {
+		git(root, ...checkout);
+		mkdirSync(own, { recursive: true });
+		writeFileSync(join(own, "merge.lock"), `${spawnSync("true").pid ?? 0}\n`);
+		writeFileSync(join(own, "merging"), `${job.id}\n${recorded}\n`);
+		const heard = told(fake).length;
+		await plugin.start?.();
+		await plugin.stop?.();
+		const name = `${checkout.join(" ")}, main recorded: ${recorded || "none"}`;
+		assert.deepEqual([git(root, "rev-parse", "main"), git(root, "rev-parse", "HEAD"), existsSync(join(root, `${job.id}.ts`)), merge.asked()], [merged, merged, true, []], name);
+		assert.deepEqual([told(fake).slice(heard), readdirSync(own)], [[said], []], name);
+		git(root, "checkout", "--quiet", "main");
+		spawnSync("git", ["-C", root, "branch", "--quiet", "-D", "experiment"]);
+	}
+	// Git's lock on main, another git process's: main and its files stay on the merge commit, and the coordinator is told.
+	writeFileSync(join(own, "merge.lock"), `${spawnSync("true").pid ?? 0}\n`);
+	writeFileSync(join(own, "merging"), `${job.id}\nmain\n`);
+	writeFileSync(join(root, ".git/refs/heads/main.lock"), "");
+	await plugin.start?.();
+	t.after(() => plugin.stop?.());
+	assert.deepEqual([git(root, "rev-parse", "HEAD"), existsSync(join(root, `${job.id}.ts`)), merge.asked()], [merged, true, []]);
+	assert.match(told(fake).at(-1) ?? "", new RegExp(`^${why}, and main could not be reset to ${to}: fatal: .*cannot lock ref 'refs/heads/main': .+; its merge does not run again on its own: arthur merge --auto ${job.id}$`));
+});
+
 test("a merge that died half done in a project whose autoMerge is off since is rolled back, not run again: the coordinator is told it waits for the owner's decision", async (t) => {
 	const merge = fakeMerge(t);
 	const { root, fake, git, worker, setAutoMerge, plugin } = await load(t);
@@ -204,7 +248,7 @@ test("a merge that died half done in a project whose autoMerge is off since is r
 	const own = join(fake.host.folder, "acme");
 	mkdirSync(own, { recursive: true });
 	writeFileSync(join(own, "merge.lock"), `${spawnSync("true").pid ?? 0}\n`);
-	writeFileSync(join(own, "merging"), `${job.id}\n`);
+	writeFileSync(join(own, "merging"), `${job.id}\nmain\n`);
 	setAutoMerge(false);
 	await plugin.start?.();
 	t.after(() => plugin.stop?.());

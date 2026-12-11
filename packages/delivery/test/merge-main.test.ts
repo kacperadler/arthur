@@ -242,10 +242,10 @@ test("a second merge of the project while the first runs its checks is refused n
 	await review(first.id, "PASS");
 	await review(second.id, "PASS");
 	// `nvm.path` is asked as the checks on main begin, the first's merge commit HEAD: the second merge starts then.
-	let [during, seen]: [Promise<unknown>?, unknown?] = [];
+	let [during, seen, recorded]: [Promise<unknown>?, unknown?, string?] = [];
 	let armed = false;
 	fake.provide("nvm.path", () => {
-		if (armed && during === undefined) [during, seen] = [Promise.try(() => fake.commands.find((each) => each.name === "merge")?.run({ args: [second.id], project: undefined })).catch((error: Error) => error.message), fake.collect("delivery.merging")];
+		if (armed && during === undefined) [during, seen, recorded] = [Promise.try(() => fake.commands.find((each) => each.name === "merge")?.run({ args: [second.id], project: undefined })).catch((error: Error) => error.message), fake.collect("delivery.merging"), readFileSync(join(fake.host.folder, "acme", "merging"), "utf8")];
 		return "";
 	});
 	const merges = () => fake.collect("delivery.merging");
@@ -255,6 +255,7 @@ test("a second merge of the project while the first runs its checks is refused n
 	assert.match(failed.err, /^arthur merge: check failed on main \(npm test\); main reset to /);
 	assert.equal(await during, `a merge of ${first.id} is in progress on acme`);
 	assert.deepEqual([seen, merges()], [[[{ project: "acme", job: first.id }]], [[]]], "named during its checks, in this process; none after its end");
+	assert.equal(recorded, `${first.id}\nmain\n`, "main recorded beside the job, for a recovery should the merge die");
 	assert.equal(head(), before);
 	assert.notEqual(spawnSync("git", ["-C", root, "merge-base", "--is-ancestor", second.tip, "HEAD"]).status, 0, "the second branch is not on main");
 	// A merge of another process (this test's parent stands for it) that has not named its job yet: named by its pid.

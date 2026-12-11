@@ -3,7 +3,7 @@ import { call, field, type Instance, NOTHING, text } from "./dokploy-api.ts";
 
 // `arthur dokploy env <app> names|set <NAME>` (AR0654): the names of an app's environment, never a value, and one variable set
 // on the owner's word, every other line of the env kept: docs/commands/dokploy.md. `postgres create` sets its URL the same way
-// (AR0681). The value comes on standard input, never as a word, which Arthur's event and activity logs keep (AR0759).
+// (AR0681). The value comes on standard input, never as a word, which the process list shows (AR0759).
 
 // What Dokploy holds as text, or none: an env, build args, build secrets.
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -25,7 +25,7 @@ export async function envCommand(instance: Instance, id: string, [action, name =
 // is refused, as are a terminal (the value would show as typed) and no input at all, which would set the value empty unasked.
 async function piped(name: string, word: string | undefined): Promise<string> {
 	const pipe = `pipe it in: printf '%s' "$VALUE" | arthur dokploy env <app> set ${name}; ${NOTHING}`;
-	if (word !== undefined) throw new Error(`env set reads the value of ${name} on standard input, never as a word, which Arthur's logs keep: ${pipe}`);
+	if (word !== undefined) throw new Error(`env set reads the value of ${name} on standard input, never as a word, which the process list shows: ${pipe}`);
 	if (process.stdin.isTTY === true) throw new Error(`env set reads the value of ${name} on standard input, which is a terminal here: ${pipe}`);
 	const input = Buffer.concat(await Array.fromAsync(process.stdin, (chunk: Buffer | string) => Buffer.from(chunk))).toString("utf8");
 	if (input === "") throw new Error(`env set got nothing on standard input for ${name} (a lone newline sets it empty): ${pipe}`);

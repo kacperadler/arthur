@@ -214,7 +214,7 @@ test("env set refuses before any request a name that is none, a value given as a
 	for (const name of ["1A", "A-B", "A B", "A=B"]) assert.equal(await refusal(piped("v", () => run("shop", "env", FRESH.id, "set", name))), `${name} is not a variable name: a letter or _, then letters, digits and _; ${NOTHING}`, name);
 	const pipe = `pipe it in: printf '%s' "$VALUE" | arthur dokploy env <app> set A; ${NOTHING}`;
 	// A value as a word is refused even with one piped in, and one starting with - is that refusal, not the usage line.
-	for (const word of ["s3cr3tWord", "-x", ""]) assert.equal(await refusal(piped("v", () => run("shop", "env", FRESH.id, "set", "A", word))), `env set reads the value of A on standard input, never as a word, which Arthur's logs keep: ${pipe}`, word);
+	for (const word of ["s3cr3tWord", "-x", ""]) assert.equal(await refusal(piped("v", () => run("shop", "env", FRESH.id, "set", "A", word))), `env set reads the value of A on standard input, never as a word, which the process list shows: ${pipe}`, word);
 	assert.equal(await refusal(piped("v", () => run("shop", "env", FRESH.id, "set", "A"), true)), `env set reads the value of A on standard input, which is a terminal here: ${pipe}`);
 	assert.equal(await refusal(piped("", () => run("shop", "env", FRESH.id, "set", "A"))), `env set got nothing on standard input for A (a lone newline sets it empty): ${pipe}`);
 	assert.deepEqual(main.seen, []);
@@ -235,8 +235,9 @@ test("env set hides from Dokploy's error every value it sent; a read error is as
 	assert.equal(await refusal(run("shop", "env", ENVED.id, "names")), "instance (unnamed): 403: the token's user may not read app kXx3env04: You don't have access to this service");
 });
 
-// AR0759: through the real CLI, as the coordinator runs it, the value piped in reaches the app and no log line holds it.
-test("env set run by arthur takes the value on stdin; its command-ran holds env <app> set <NAME> only, and a word refused sends nothing", async (t) => {
+// AR0759: through the real CLI, as the coordinator runs it, the value piped in reaches the app and no log line holds it; AR0764:
+// nor a value typed as a word, refused, with a flag before it or not.
+test("env set run by arthur takes the value on stdin; its command-ran holds env <app> set <NAME> at most, and a word refused sends nothing and is in no log line", async (t) => {
 	const main = await fakeDokploy(t, { apps: [FRESH] });
 	const folder = temporaryFolder();
 	const plugin = fileURLToPath(new URL("../src/dokploy.ts", import.meta.url));
@@ -260,8 +261,10 @@ test("env set run by arthur takes the value on stdin; its command-ran holds env 
 	assert.equal(word.code, 1);
 	assert.match(word.err, /^arthur dokploy: env set reads the value of OTHER on standard input, never as a word/);
 	assert.deepEqual(main.seen, []);
+	const flagged = await arthur(secret, "env", FRESH.id, "--instance", "x", "set", "OTHER", "s3cr3tAfterFlag");
+	assert.match(flagged.err, /^arthur dokploy: /);
 	const log = readFileSync(join(folder, ".arthur", "events.jsonl"), "utf8");
 	const ran = log.trim().split("\n").map((line) => JSON.parse(line)).filter((event) => event.name === "command-ran");
-	assert.deepEqual(ran.map(({ data }) => data.args), [["env", FRESH.id, "set", "STRIPE_SECRET_KEY"], ["env", FRESH.id, "set", "OTHER", "s3cr3tAsWord"]]);
-	assert.ok(!log.includes(secret), "the value piped in is in no log line");
+	assert.deepEqual(ran.map(({ data }) => data.args), [["env", FRESH.id, "set", "STRIPE_SECRET_KEY"], ["env", FRESH.id, "set", "OTHER"], ["env", FRESH.id, "--instance", "x"]]);
+	for (const value of [secret, "s3cr3tAsWord", "s3cr3tAfterFlag"]) assert.ok(!log.includes(value), `${value} is in no log line`);
 });

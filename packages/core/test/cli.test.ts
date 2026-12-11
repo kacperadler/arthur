@@ -63,19 +63,21 @@ test("ARTHUR_PROJECT is the default of --project: a command gets it, --project w
 });
 
 // AR0528: who ran what, after it returned; the config's plugin answers `actor` as the coordinator once `coordinator.md` exists.
-test("each command run logs command-ran with its arguments, --project and exit code, stamped with who ran it; an unknown command, --help and a config that does not load log none", () => {
-	const folder = project(CONFIG.replace("import { rmSync }", "import { existsSync, rmSync }").replace('rmSync(doc("gone"));', 'rmSync(doc("gone"));\n\thost.provide("actor", () => (existsSync(doc("coordinator")) ? { actor: "coordinator", on: [7, 9] } : undefined));'));
-	assert.equal(arthur(folder, "echo", "a b", "--project", "acme").status, 3);
-	assert.equal(arthur(folder, "boom").status, 1);
+// AR0764: `boom` keeps its first word in the log, `quiet` none, `echo`, without loggedWords, every one.
+test("each command run logs command-ran with its arguments up to its loggedWords, --project and exit code, stamped with who ran it; an unknown command, --help and a config that does not load log none", () => {
+	const own = CONFIG.replace("import { rmSync }", "import { existsSync, rmSync }").replace('name: "boom", doc: doc("boom")', 'name: "boom", doc: doc("boom"), loggedWords: 1').replace('name: "quiet", doc: doc("quiet")', 'name: "quiet", doc: doc("quiet"), loggedWords: 0');
+	const folder = project(own.replace('rmSync(doc("gone"));', 'rmSync(doc("gone"));\n\thost.provide("actor", () => (existsSync(doc("coordinator")) ? { actor: "coordinator", on: [7, 9] } : undefined));'));
+	assert.equal(arthur(folder, "echo", "a b", "--project", "acme", "c", "s3cr3t").status, 3);
+	assert.equal(arthur(folder, "boom", "kept", "s3cr3t").status, 1);
 	assert.equal(arthur(folder, "echo", "--project", "blog").status, 1);
 	for (const [args, code] of [[["nothing"], 2], [["echo", "--help"], 0], [["--project"], 2]] as const) assert.equal(arthur(folder, ...args).status, code, args.join(" "));
 	writeFileSync(join(folder, "coordinator.md"), "");
-	assert.equal(arthur(folder, "quiet").status, 0);
+	assert.equal(arthur(folder, "quiet", "s3cr3t").status, 0);
 	const terminal = { actor: `user:terminal:${userInfo().username}` };
 	const logged = readFileSync(join(folder, ".arthur", "events.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
 	assert.deepEqual(logged.map(({ plugin, by, name, data }) => [plugin, by, name, data]), [
-		["core", terminal, "command-ran", { command: "echo", args: ["a b"], project: "acme", code: 3 }],
-		["core", terminal, "command-ran", { command: "boom", args: [], code: 1 }],
+		["core", terminal, "command-ran", { command: "echo", args: ["a b", "c", "s3cr3t"], project: "acme", code: 3 }],
+		["core", terminal, "command-ran", { command: "boom", args: ["kept"], code: 1 }],
 		["core", terminal, "command-ran", { command: "echo", args: [], project: "blog", code: 1 }],
 		["core", { actor: "coordinator", on: [7, 9] }, "command-ran", { command: "quiet", args: [], code: 0 }],
 	]);

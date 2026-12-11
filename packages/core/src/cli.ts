@@ -47,7 +47,7 @@ async function main(argv: readonly string[]): Promise<number> {
 	// append then. Never inside a job, whose sandbox keeps it from the log; without a load there is no log. A log it cannot write
 	// (a read-only home) costs that line, said, not the command's own code.
 	try {
-		if (job === undefined) append?.("command-ran", { command: name, args, ...(project === undefined ? {} : { project }), code });
+		if (job === undefined) append?.("command-ran", { command: name, args: args.slice(0, command.loggedWords), ...(project === undefined ? {} : { project }), code });
 	} catch (error) {
 		console.error(`arthur ${name}: command-ran not logged: ${error instanceof Error ? error.message : String(error)}`);
 	}

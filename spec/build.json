@@ -6143,9 +6143,9 @@
   {
     "id": "AR0764",
     "title": "A secret typed as a word to arthur dokploy env set is refused, but still written to the event log, the activity log and /log replies",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0764-a-secret-typed-as-a-word-to-arthur-dokploy-env-set-is-refused-but-still-written/ticket.md",
-    "updated": "2026-12-11T18:58:51.362Z"
+    "updated": "2026-12-11T20:30:10.563Z"
   },
   {
     "id": "AR0765",

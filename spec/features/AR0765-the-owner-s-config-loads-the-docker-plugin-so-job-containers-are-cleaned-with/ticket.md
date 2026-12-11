@@ -42,3 +42,4 @@ Out:
 ## Decisions
 
 - 2026-12-11: Source: the owner's question on the diagram, 2026-12-11
+- 2026-12-11: Ticket approved by the owner: AR0765, load the docker plugin in the owner config; the owner: "AR-D764 yes" (AR-D764)

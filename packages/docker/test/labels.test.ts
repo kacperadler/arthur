@@ -201,7 +201,8 @@ test("nothing for a project with docker.project(false), a machine without the la
 	await alone.setup(docker());
 	const job = await alone.host.jobs.spawn({ task: "Build it." });
 	await until("the job's end", () => readFileSync(join(dirname(alone.host.folder), "jobs", job.id, "state"), "utf8") === "ended" || undefined);
-	assert.doesNotMatch(readFileSync(join(job.worktree, ".agent-env"), "utf8"), /COMPOSE_PROJECT_NAME|docker\/jobs/, "without machines.labels, no machine has the label");
+	// This job's own name and shim folder: a run inside a docker job inherits that job's, which say nothing of this one.
+	assert.doesNotMatch(readFileSync(join(job.worktree, ".agent-env"), "utf8"), new RegExp(`arthur-${job.id.slice(-8)}|docker/jobs/${job.id}`), "without machines.labels, no machine has the label");
 });
 
 test("the label but no docker on the machine: no script, no variable, and one notice per machine, said once", async () => {

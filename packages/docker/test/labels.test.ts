@@ -139,7 +139,9 @@ const bin = temporaryFolder();
 const fake = fakeDocker(bin);
 const agent = fakeAgent({ steps: [{ message: "Done." }] });
 writeFileSync(join(bin, "omp"), `#!/bin/sh\nenv > "$PWD/.agent-env"\nexec '${agent}' "$@"\n`, { mode: 0o755 });
-process.env.PATH = [bin, process.env.PATH].join(delimiter);
+// Without the compose project and script of a job this test may run in (AR0764 F2), so the agent notes only what these jobs get.
+delete process.env.COMPOSE_PROJECT_NAME;
+process.env.PATH = [bin, ...(process.env.PATH ?? "").split(delimiter).filter((entry) => !/\/docker\/jobs\/[^/]+$/.test(entry))].join(delimiter);
 // Commands here run in a folder of the test's own, so a mutant that writes a relative path (npm run mutate) leaves nothing in the checkout.
 process.chdir(temporaryFolder());
 // A PATH with `sh` alone: a machine without docker.

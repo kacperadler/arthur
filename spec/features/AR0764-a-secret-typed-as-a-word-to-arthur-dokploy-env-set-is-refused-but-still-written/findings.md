@@ -20,4 +20,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/docker/test/labels.test.ts:204`
 - What: the test spawns a fake job whose `.agent-env` inherits the test process's environment, then asserts it holds no `COMPOSE_PROJECT_NAME` and no `docker/jobs`. A job that runs `npm test` on a machine labelled `tools: docker` has both (`COMPOSE_PROJECT_NAME=arthur-<id>`, and `<home>/docker/jobs/<id>` first on `PATH`), so the test fails there on any branch: 12 pass, 1 fail when run alone in this job. With the job's docker variable and `PATH` entry left out (`env -u COMPOSE_PROJECT_NAME PATH=<node>:/usr/local/bin:/usr/bin:/bin node --import @arthur/core/testing --test packages/docker/test/labels.test.ts`), 13 pass.
 - Suggestion: the test removes `COMPOSE_PROJECT_NAME` and any `docker/jobs/<id>` entry of `PATH` from its own environment before it spawns the fake jobs, so it checks only what the docker plugin adds. The docker plugin itself stays as it is.
-- Status: open
+- Status: fixed in 68e31056

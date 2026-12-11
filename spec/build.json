@@ -6153,5 +6153,26 @@
     "status": "done",
     "path": "spec/features/AR0765-the-owner-s-config-loads-the-docker-plugin-so-job-containers-are-cleaned-with/ticket.md",
     "updated": "2026-12-11T19:02:36.803Z"
+  },
+  {
+    "id": "AR0766",
+    "title": "An audit ticket that autopilot refuses is put to the owner in the same turn",
+    "status": "planning",
+    "path": "spec/features/AR0766-an-audit-ticket-that-autopilot-refuses-is-put-to-the-owner-in-the-same-turn/ticket.md",
+    "updated": "2026-12-11T21:36:05.087Z"
+  },
+  {
+    "id": "AR0767",
+    "title": "An audit's Scope keeps In every place the defect lives",
+    "status": "planning",
+    "path": "spec/features/AR0767-an-audit-s-scope-keeps-in-every-place-the-defect-lives/ticket.md",
+    "updated": "2026-12-11T21:36:05.635Z"
+  },
+  {
+    "id": "AR0768",
+    "title": "The repeats digest stops offering a class for plan questions",
+    "status": "planning",
+    "path": "spec/features/AR0768-the-repeats-digest-stops-offering-a-class-for-plan-questions/ticket.md",
+    "updated": "2026-12-11T21:36:06.135Z"
   }
 ]

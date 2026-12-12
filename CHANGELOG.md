@@ -15,6 +15,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Changed
 
 - AR0766 An audit ticket that autopilot refuses is put to the owner in the same turn (c9001aa0)
+- AR0768 The repeats digest stops offering a class for plan questions (a598debe)
 
 ### 2026-12-08
 

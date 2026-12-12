@@ -130,6 +130,15 @@ test("a command whose inJob is anything but true or absent is refused at registr
 	assert.deepEqual(commands.names(), ["jobs", "merge"]);
 });
 
+test("a command whose loggedWords is anything but a whole number of 0 or more, or absent, is refused at registration; 0 and more register", () => {
+	const commands = commandRegistry();
+	for (const [value, said] of [[-1, "-1"], [1.5, "1.5"], ["4", '"4"'], [Number.NaN, "null"], [Number.POSITIVE_INFINITY, "null"], [null, "null"], [true, "true"]] as const)
+		assert.throws(() => commands.register("core", { ...command("dokploy"), loggedWords: value as unknown as number }), { message: `command dokploy: loggedWords is 0 or more words, or absent; got ${said}` });
+	commands.register("core", { ...command("unlogged"), loggedWords: 0 });
+	commands.register("core", { ...command("dokploy"), loggedWords: 4 });
+	assert.deepEqual([commands.find("unlogged")?.loggedWords, commands.find("dokploy")?.loggedWords], [0, 4]);
+});
+
 test("route gives a phone command the text after its name, trimmed, and empty when there is none", async () => {
 	const commands = commandRegistry();
 	const texts: string[] = [];

@@ -22,6 +22,8 @@ export type Command = {
 	readonly phone?: { readonly about: string; readonly reply: (text: string, from: PhoneFrom) => string | Promise<string> };
 	// `true`: it runs inside a job too (inside-job.ts); absent, the CLI refuses it there before it runs (`arthur help --help`).
 	readonly inJob?: true;
+	// How many of its leading words its `command-ran` keeps, the rest left out of every log (a value typed where a name goes); absent, all.
+	readonly loggedWords?: number;
 };
 
 // Where `/name text` came from: the channel (its plugin's name), the place the message names (a topic, a channel id) and the named instance (a bot); the reply goes back there.
@@ -58,13 +60,14 @@ export function commandRegistry(): CommandRegistry {
 	const phone = () => sorted().flatMap(({ name, phone }) => (phone ? [{ name, about: phone.about }] : []));
 	return {
 		register(owner: string, command: Command) {
-			const { name, doc } = command;
+			const { name, doc, loggedWords: words = 0 } = command;
 			if (typeof name !== "string" || !NAME.test(name)) throw new Error(`command ${JSON.stringify(name)}: expected a name of lowercase letters, digits and dashes`);
 			const first = commands.get(name);
 			if (first) throw new Error(`command ${name}: registered by ${first.owner} and by ${owner}; a command belongs to one plugin`);
 			if (!(doc instanceof URL) || doc.protocol !== "file:") throw new Error(`command ${name}: no doc file; register it with doc: new URL("../docs/commands/${name}.md", import.meta.url)`);
 			if (!existsSync(doc)) throw new Error(`command ${name}: its doc file ${fileURLToPath(doc)} does not exist`);
 			if (command.inJob !== undefined && command.inJob !== true) throw new Error(`command ${name}: inJob is true or absent; got ${JSON.stringify(command.inJob)}`);
+			if (!Number.isInteger(words) || words < 0) throw new Error(`command ${name}: loggedWords is 0 or more words, or absent; got ${JSON.stringify(words)}`);
 			if (command.phone) {
 				if (!PHONE_NAME.test(name)) throw new Error(`command ${name}: a phone command's name has no dash and at most 32 characters, as a channel's menu needs`);
 				const { about } = command.phone;

@@ -54,3 +54,4 @@ Out:
 - 2026-12-11: Source: F1 of AR0761
 - 2026-12-11: Source: F2 of AR0745
 - 2026-12-11: Ticket approved by the owner: AR0763, a merge recovery moves only main back; the owner: "AR-D762 yes, AR-D763 yes" (AR-D762)
+- 2026-12-12: Merge AR0763 into main; the owner: "AR-D770 yes" (AR-D770)

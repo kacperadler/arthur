@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0763 Recovering a merge that died half done moves the checked-out branch, not main, and merges again into that branch (42bd9d6b)
 - AR0764 A secret typed as a word to arthur dokploy env set is refused, but still written to the event log, the activity log and /log replies (7dbf9f6f)
 - AR0769 arthur dokploy env logs its first 4 words, so a secret typed in two typo shapes still reaches the logs (c9e05b2f)
 

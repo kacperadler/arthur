@@ -6136,9 +6136,9 @@
   {
     "id": "AR0763",
     "title": "Recovering a merge that died half done moves the checked-out branch, not main, and merges again into that branch",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0763-recovering-a-merge-that-died-half-done-moves-the-checked-out-branch-not-main-and/ticket.md",
-    "updated": "2026-12-12T10:09:27.662Z"
+    "updated": "2026-12-12T15:37:46.538Z"
   },
   {
     "id": "AR0764",

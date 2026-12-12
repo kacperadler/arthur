@@ -6157,23 +6157,23 @@
   {
     "id": "AR0766",
     "title": "An audit ticket that autopilot refuses is put to the owner in the same turn",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0766-an-audit-ticket-that-autopilot-refuses-is-put-to-the-owner-in-the-same-turn/ticket.md",
-    "updated": "2026-12-12T15:44:43.518Z"
+    "updated": "2026-12-12T16:33:55.639Z"
   },
   {
     "id": "AR0767",
     "title": "An audit's Scope keeps In every place the defect lives",
-    "status": "planned",
+    "status": "review",
     "path": "spec/features/AR0767-an-audit-s-scope-keeps-in-every-place-the-defect-lives/ticket.md",
-    "updated": "2026-12-12T15:44:44.017Z"
+    "updated": "2026-12-12T16:21:47.843Z"
   },
   {
     "id": "AR0768",
     "title": "The repeats digest stops offering a class for plan questions",
-    "status": "planned",
+    "status": "review",
     "path": "spec/features/AR0768-the-repeats-digest-stops-offering-a-class-for-plan-questions/ticket.md",
-    "updated": "2026-12-12T15:44:44.507Z"
+    "updated": "2026-12-12T16:24:41.637Z"
   },
   {
     "id": "AR0769",

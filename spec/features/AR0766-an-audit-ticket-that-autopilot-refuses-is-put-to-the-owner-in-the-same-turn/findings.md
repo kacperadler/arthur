@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `evals/baseline.json`, key `manage/audit-autopilot`
 - What: this branch adds to `packages/manage/evals/audit-autopilot/scenario.json` the expected call `arthur decision ask --kind plan` for SH0017 with the feat budget $7.80, and a `never` for asking the pre-approved SH0016. The baseline's rate for the scenario was measured by a real model against the scenario without them, so the next `arthur eval` compares a new rate with an old question. A job cannot run the real agent to measure it.
 - Suggestion: after the merge, the coordinator runs `arthur eval manage/audit-autopilot --save-baseline` in the main checkout and commits `evals/baseline.json`. Nothing else changes.
-- Status: open
+- Status: deferred (client summary)

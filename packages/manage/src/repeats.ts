@@ -126,9 +126,9 @@ function decided(asks: readonly Asked[], states: readonly State[], project: stri
 	];
 }
 
-// What a shape needs: nothing when an approved class names every ask; a code default when the owner's picks split; a ready
-// proposal when 3 or more of his answers decided the same; else why no class fits.
+// What a shape needs, the first that holds (docs/commands/repeats.md): none for a plan question, which no class answers (AR-D603); else a class or why none.
 function candidate(list: readonly Asked[], covering: readonly (State & { readonly names: number })[], picks: number, project: string): string {
+	if (list[0]?.ask.kind === "plan") return "a plan question always goes to the owner (AR-D603): no class answers it";
 	const covered = covering.find((state) => state.state === "approved" && state.names === list.length);
 	if (covered !== undefined) return `covered by ${covered.id}`;
 	if (picks > 1) return "picks split: a code default";

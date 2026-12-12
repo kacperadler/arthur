@@ -6178,8 +6178,8 @@
   {
     "id": "AR0769",
     "title": "arthur dokploy env logs its first 4 words, so a secret typed in two typo shapes still reaches the logs",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0769-arthur-dokploy-env-logs-its-first-4-words-so-a-secret-typed-in-two-typo-shapes/ticket.md",
-    "updated": "2026-12-12T10:07:07.065Z"
+    "updated": "2026-12-12T10:39:55.714Z"
   }
 ]

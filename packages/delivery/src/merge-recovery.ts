@@ -37,13 +37,13 @@ export function recoverMerge(host: Host, project: string): { readonly job: strin
 		const [left, redo] = [`: its merge commit ${was} of ${job.branch} is left as it is and no merge runs again`, `then arthur merge --auto ${job.id}`];
 		if (main === "") return tell(`${left}, as it recorded no main branch; the checkout is on ${head}: where that is main, reset it to ${to} in ${root}, ${redo}`);
 		if (head !== main) return tell(`${left} on ${main}, as the checkout is on ${head}, not ${main}; check out ${main} in ${root}, reset it to ${to}, ${redo}`);
-		// Main moves only from the merge commit read above, its files as `git reset --keep`'s, the board's moves kept (merge-reset.ts).
+		// Main moves from the merge commit only, its files as `git reset --keep`'s (merge-reset.ts); a read-tree run before a refusal is the refusing one.
 		const tree: { ran?: SpawnSyncReturns<string> } = {};
 		const kept = resetMerge(root, (...words) => (words[0] === "read-tree" ? (tree.ran = git(...words)) : git(...words)), main, hash, parent);
-		const said = tree.ran?.status === 0 ? "" : (tree.ran?.stderr.trim() || tree.ran?.stdout.trim() || "").split("\n").at(-1);
+		if (kept === "") return { job: job.id, hash, why: `${why}: main went back from its merge commit ${was} to ${to}, the board kept.` };
+		const said = tree.ran?.stderr.trim().split("\n").at(-1);
 		if (said) return tell(`: main still holds its merge commit ${was}, as git read-tree -m -u ${was} ${to} refused: ${said}; reset main to ${to} in ${root}, ${redo}`);
-		if (kept !== "") return tell(`${kept}; its merge does not run again on its own: arthur merge --auto ${job.id}`);
-		return { job: job.id, hash, why: `${why}: main went back from its merge commit ${was} to ${to}, the board kept.` };
+		return tell(`${kept}; its merge does not run again on its own: arthur merge --auto ${job.id}`);
 	} finally {
 		rmSync(join(own, "merging"), { force: true });
 		lock.release();

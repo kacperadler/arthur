@@ -247,7 +247,11 @@ test("a merge that died half done is left as it is, run again by nothing, while 
 	await plugin.start?.();
 	t.after(() => plugin.stop?.());
 	assert.deepEqual([git(root, "rev-parse", "HEAD"), merge.asked()], [merged, []]);
-	const refused = `git read-tree -m -u ${merged.slice(0, 7)} ${to} refused: remove the file manually to continue.`;
+	// Git's words differ by version: the same refusal, asked of this Git while its index lock still stands, gives the expected lines.
+	const lines = spawnSync("git", ["-C", root, "read-tree", "-m", "-u", merged, before], { encoding: "utf8" }).stderr.trim().split("\n");
+	assert.ok(lines.length > 1 && (lines.at(-1) ?? "") !== "", "Git's refusal has several lines, its last not empty");
+	assert.equal(git(root, "rev-parse", "HEAD"), merged, "the refusal moved nothing");
+	const refused = `git read-tree -m -u ${merged.slice(0, 7)} ${to} refused: ${lines.at(-1)}`;
 	assert.equal(told(fake).at(-1), `${why}: main still holds its merge commit ${merged.slice(0, 7)}, as ${refused}; reset main to ${to} in ${root}, then arthur merge --auto ${job.id}`);
 });
 

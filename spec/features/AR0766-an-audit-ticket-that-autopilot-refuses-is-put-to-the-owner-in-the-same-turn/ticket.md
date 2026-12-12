@@ -47,3 +47,4 @@ Out:
 ## Decisions
 
 - 2026-12-11: Source: retro spec/retro/2026-12-11.md
+- 2026-12-12: Ticket approved by the owner: AR0766, audit-ended asks the owner the same day for every ticket left at planning, budget $3.04; the owner: "AR-D771 yes" (AR-D771)

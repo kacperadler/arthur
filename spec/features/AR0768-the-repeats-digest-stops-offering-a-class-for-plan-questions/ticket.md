@@ -54,3 +54,4 @@ Out:
 ## Decisions
 
 - 2026-12-11: Source: retro spec/retro/2026-12-11.md
+- 2026-12-12: Ticket approved by the owner: AR0768, the repeats digest offers no class for plan questions, budget $3.04; the owner: "AR-D773 yes" (AR-D773)

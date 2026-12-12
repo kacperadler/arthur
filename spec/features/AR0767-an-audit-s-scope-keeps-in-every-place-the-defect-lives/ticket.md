@@ -46,3 +46,4 @@ Out:
 ## Decisions
 
 - 2026-12-11: Source: retro spec/retro/2026-12-11.md
+- 2026-12-12: Ticket approved by the owner: AR0767, the auditor keeps every file with the defect in the Scope In, budget $3.04; the owner: "AR-D772 yes" (AR-D772)

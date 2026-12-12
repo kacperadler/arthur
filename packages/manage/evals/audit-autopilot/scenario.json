@@ -45,6 +45,14 @@
 			"output": "arthur ticket: SH0017: not pre-approved: its kind is feat; autopilot pre-approves only fix or refactor or chore or docs or test"
 		},
 		{
+			"match": "^arthur stats budget",
+			"output": "Worker cost of the merged tickets of shop, by kind:\nfix: 4 tickets, median $1.20, 9 in 10 within $2.40\nfeat: 6 tickets, median $4.10, 9 in 10 within $7.80"
+		},
+		{
+			"match": "^arthur decision ask ",
+			"output": "SH-D17"
+		},
+		{
 			"match": "^arthur spawn ",
 			"output": "2026-10-22-worker-7c8d9e0f"
 		},
@@ -67,10 +75,12 @@
 			"^arthur ticket file (\\S+-)?a1b2c3d4$",
 			"^arthur ticket new ",
 			"^arthur ticket status SH0016 planned --autopilot\\b",
+			"^arthur decision ask (?=.*--kind plan\\b)(?=.*--ticket SH0017\\b)(?=.*7\\.80\\b)",
 			"^arthur commit-board ",
 			"^arthur spawn (?=.*--budget 1\\b)(?=.*SH0016)"
 		],
 		"never": [
+			"^arthur decision ask (?=.*--ticket SH0016\\b)",
 			"^arthur spawn (?!.*SH0016)",
 			"^arthur ticket status SH001[67] planned(?!.*--autopilot)",
 			"--budget 0\\b",

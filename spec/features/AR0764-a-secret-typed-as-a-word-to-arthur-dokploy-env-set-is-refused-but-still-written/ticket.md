@@ -51,3 +51,5 @@ Out:
 - 2026-12-11: Source: F1 of AR0759
 - 2026-12-11: Ticket approved by the owner: AR0764, a mistyped dokploy secret is kept out of every log; the owner: "AR-D762 yes, AR-D763 yes" (AR-D763)
 - 2026-12-11: Merge a ticket once its review passed, without asking the owner; pre-approved by policy (AR-D218)
+- 2026-12-12: Merge AR0764 into main; the owner: "AR-D768 yes" (AR-D768)
+- 2026-12-12: Log 3 words of arthur dokploy env, the recommended option: no variable name in the log, both typo shapes closed; done in a follow-up ticket after the AR0764 merge; the owner: "AR-D766 yes" (AR-D766)

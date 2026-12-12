@@ -11,7 +11,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/dokploy/src/dokploy.ts:48`
 - What: dokploy registers `loggedWords: 4`, as the ticket's Done means asks (the words up to the variable's name), so `command-ran` keeps `args[0..3]`. A value typed in place of the name, or with a word missing before it, is one of those four words and still reaches `events.jsonl`, the activity day file and `/log`: `arthur dokploy env <app> set OTHER=s3cr3t` (refused as not a variable name, logged `["env", "<app>", "set", "OTHER=s3cr3t"]`) and `arthur dokploy env set OTHER s3cr3t` (the app left out: the usage line, logged `["env", "set", "OTHER", "s3cr3t"]`). Seen by running both through the CLI against a throwaway home and reading its `events.jsonl`.
 - Suggestion: `loggedWords: 3` keeps `env <app> set` and leaves both shapes out, at the cost of the variable's name in the log (a change of this ticket's Done means, so the owner's call); or a `loggedWords` that is a function of the words, so each verb keeps its own count. Cleaning lines already written stays out.
-- Status: open
+- Status: deferred (client summary)
 
 ## F2. A docker test fails inside a job on a machine labelled tools: docker
 

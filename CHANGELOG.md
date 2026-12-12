@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-12
+
+#### Fixed
+
+- AR0764 A secret typed as a word to arthur dokploy env set is refused, but still written to the event log, the activity log and /log replies (7dbf9f6f)
+
 ### 2026-12-08
 
 #### Fixed

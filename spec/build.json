@@ -6143,9 +6143,9 @@
   {
     "id": "AR0764",
     "title": "A secret typed as a word to arthur dokploy env set is refused, but still written to the event log, the activity log and /log replies",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0764-a-secret-typed-as-a-word-to-arthur-dokploy-env-set-is-refused-but-still-written/ticket.md",
-    "updated": "2026-12-11T20:30:10.563Z"
+    "updated": "2026-12-12T09:07:20.068Z"
   },
   {
     "id": "AR0765",
@@ -6174,5 +6174,12 @@
     "status": "planning",
     "path": "spec/features/AR0768-the-repeats-digest-stops-offering-a-class-for-plan-questions/ticket.md",
     "updated": "2026-12-11T21:36:06.135Z"
+  },
+  {
+    "id": "AR0769",
+    "title": "arthur dokploy env logs its first 4 words, so a secret typed in two typo shapes still reaches the logs",
+    "status": "planning",
+    "path": "spec/features/AR0769-arthur-dokploy-env-logs-its-first-4-words-so-a-secret-typed-in-two-typo-shapes/ticket.md",
+    "updated": "2026-12-12T09:04:25.596Z"
   }
 ]

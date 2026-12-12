@@ -6136,9 +6136,9 @@
   {
     "id": "AR0763",
     "title": "Recovering a merge that died half done moves the checked-out branch, not main, and merges again into that branch",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0763-recovering-a-merge-that-died-half-done-moves-the-checked-out-branch-not-main-and/ticket.md",
-    "updated": "2026-12-12T04:22:57.039Z"
+    "updated": "2026-12-12T10:09:27.662Z"
   },
   {
     "id": "AR0764",
@@ -6178,8 +6178,8 @@
   {
     "id": "AR0769",
     "title": "arthur dokploy env logs its first 4 words, so a secret typed in two typo shapes still reaches the logs",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0769-arthur-dokploy-env-logs-its-first-4-words-so-a-secret-typed-in-two-typo-shapes/ticket.md",
-    "updated": "2026-12-12T09:07:50.325Z"
+    "updated": "2026-12-12T10:07:07.065Z"
   }
 ]

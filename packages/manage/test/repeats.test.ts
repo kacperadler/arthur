@@ -155,6 +155,24 @@ test("repeated shapes: a ready class proposal, picks split as a code default, a 
 	assert.match(two.out, /\n- Candidate: decided texts differ: one fresh owner answer backs a class\n/, "3 asks with 3 different decisions is no class");
 });
 
+// 3 plan questions and 3 merges, each decided the same by the owner; and an approved class of plan questions naming all 3.
+const PLANS = [30, 31, 32].flatMap((n) => [ask(n, "plan", `Approve the plan of AC000${n - 25}?`, ["Approve", "Not yet"], { ticket: `AC000${n - 25}` }), answer(n, "Approve the plan", `AC-D${n} 1`, 1)]);
+const MERGES = [33, 34, 35].flatMap((n) => [ask(n, "merge", `AC000${n - 25} is ready: merge it?`, ["Merge", "Wait"]), answer(n, "Merge it", `AC-D${n} 1`, 1)]);
+const PLAN_CLASS = [ask(36, "class", "Pre-approve plans?", ["Approve the class", "Refuse it"], { class: { kind: "plan", match: "plan", decided: "Approve the plan", backedBy: ["AC-D30"], agreed: 3, scored: 3 } }), answer(36, "Class approved", "AC-D36 1", 1)];
+const PLAN = "\n- Candidate: a plan question always goes to the owner (AR-D603): no class answers it";
+
+test("a shape of plan questions gets no class, even one an approved class names; a merge shape of the same size still does", async (t) => {
+	const { out } = await (await load(t, [...PLANS, ...MERGES])).command();
+	const shapes = out.split("\n### ").slice(1).map((each) => each.split("\n\n## ")[0]?.trim());
+	assert.deepEqual(shapes.map((each) => each?.split("\n")[0]), ["1. `plan: approve / not yet`: 3 asks", "2. `merge: merge / wait`: 3 asks"]);
+	assert.match(shapes[0] ?? "", /\n- Answered: policy 0, standing grant 0, owner 3, closed 0\n- Picks: "approve" 3\n/);
+	assert.ok(shapes[0]?.endsWith(PLAN), shapes[0]);
+	assert.doesNotMatch(out, /--kind plan/, "no class proposal for the plan questions");
+	assert.ok(shapes[1]?.endsWith("\n- Candidate: `arthur decision class propose --project acme --kind merge --match 'is ready merge it' --decided 'Merge it' --backed-by AC-D33 AC-D34 AC-D35`"), shapes[1]);
+	const covered = (await (await load(t, [...PLANS, ...PLAN_CLASS])).command()).out;
+	assert.ok(covered.includes(`\n- Class: AC-D36 approved, names 3 of 3${PLAN}\n`), covered);
+});
+
 test("the recurring issues of the ticket history: finding chains, FAILs, blocked jobs by cause, budgets per package, drops", async (t) => {
 	const jobs = [ask(16, "job", "merge-checks.ts is 204 lines, over the 200-line limit: may it stay?", [], { job: JOB }), ask(17, "job", "Should AC0004 be closed as done?", [], { job: JOB })];
 	const env = await load(t, [...ENTRIES, ...jobs]);

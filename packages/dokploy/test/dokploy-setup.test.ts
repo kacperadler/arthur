@@ -236,8 +236,9 @@ test("env set hides from Dokploy's error every value it sent; a read error is as
 });
 
 // AR0759: through the real CLI, as the coordinator runs it, the value piped in reaches the app and no log line holds it; AR0764:
-// nor a value typed as a word, refused, with a flag before it or not.
-test("env set run by arthur takes the value on stdin; its command-ran holds env <app> set <NAME> at most, and a word refused sends nothing and is in no log line", async (t) => {
+// nor a value typed as a word, refused, with a flag before it or not; AR0769: nor one in either typo shape, `NAME=value` as one
+// word or the app left out, as `command-ran` keeps 3 words.
+test("env set run by arthur takes the value on stdin; its command-ran holds env <app> set at most, and a word refused sends nothing and is in no log line", async (t) => {
 	const main = await fakeDokploy(t, { apps: [FRESH] });
 	const folder = temporaryFolder();
 	const plugin = fileURLToPath(new URL("../src/dokploy.ts", import.meta.url));
@@ -263,8 +264,14 @@ test("env set run by arthur takes the value on stdin; its command-ran holds env 
 	assert.deepEqual(main.seen, []);
 	const flagged = await arthur(secret, "env", FRESH.id, "--instance", "x", "set", "OTHER", "s3cr3tAfterFlag");
 	assert.match(flagged.err, /^arthur dokploy: /);
+	const joined = await arthur(secret, "env", FRESH.id, "set", "OTHER=s3cr3tJoined");
+	assert.match(joined.err, /^arthur dokploy: OTHER=s3cr3tJoined is not a variable name/);
+	const appless = await arthur(secret, "env", "set", "OTHER", "s3cr3tNoApp");
+	assert.deepEqual([appless.code, appless.err.startsWith("usage: arthur dokploy ")], [2, true]);
+	assert.deepEqual(main.seen, []);
 	const log = readFileSync(join(folder, ".arthur", "events.jsonl"), "utf8");
 	const ran = log.trim().split("\n").map((line) => JSON.parse(line)).filter((event) => event.name === "command-ran");
-	assert.deepEqual(ran.map(({ data }) => data.args), [["env", FRESH.id, "set", "STRIPE_SECRET_KEY"], ["env", FRESH.id, "set", "OTHER"], ["env", FRESH.id, "--instance", "x"]]);
-	for (const value of [secret, "s3cr3tAsWord", "s3cr3tAfterFlag"]) assert.ok(!log.includes(value), `${value} is in no log line`);
+	const app = ["env", FRESH.id, "set"];
+	assert.deepEqual(ran.map(({ data }) => data.args), [app, app, ["env", FRESH.id, "--instance"], app, ["env", "set", "OTHER"]]);
+	for (const value of [secret, "s3cr3tAsWord", "s3cr3tAfterFlag", "s3cr3tJoined", "s3cr3tNoApp"]) assert.ok(!log.includes(value), `${value} is in no log line`);
 });

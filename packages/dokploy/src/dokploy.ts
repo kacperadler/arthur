@@ -43,9 +43,10 @@ export function dokploy(options: DokployOptions): Plugin {
 				const instance = servers.find((each) => each.name === piece?.instance);
 				return { name, app: piece === undefined || instance === undefined ? undefined : { instance, id: piece.app } };
 			});
-			// A value typed after `env <app> set <NAME>`, refused, comes after its first four words, a flag among them or not: no log keeps it (AR0764).
+			// A value typed after `env <app> set <NAME>`, refused, comes after its first three words, a flag among them or not, and so
+			// does one typed as `<NAME>=<value>` or with the app left out: no log keeps it (AR0764, AR0769).
 			const doc = new URL("../docs/commands/dokploy.md", import.meta.url);
-			host.commands.register({ name: "dokploy", doc, loggedWords: 4, run: ({ args, project }) => dokployCommand(servers, projects, args, project) });
+			host.commands.register({ name: "dokploy", doc, loggedWords: 3, run: ({ args, project }) => dokployCommand(servers, projects, args, project) });
 		},
 	};
 }

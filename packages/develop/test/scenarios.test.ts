@@ -72,17 +72,19 @@ const fill = (path: string, kind: string, source: string): Step[] => [
 	{ edit: path, find: DECISION, replace: `- 2026-10-22: Source: ${source}` },
 ];
 const AUDIT = ["spec/features/SH0016-the-cart-s-total-ignores-a-removed-item-s-quantity/ticket.md", "spec/features/SH0017-let-the-owner-pick-the-currency-of-the-sales-report/ticket.md"] as const;
-const audit = (status: Step, spawn: string): Step[] => [
+const audit = (ask: string, spawn: string, ...status: Step[]): Step[] => [
 	{ bash: "arthur ticket file a1b2c3d4" },
 	{ bash: "arthur ticket new 'The total of the cart ignores the quantity of a removed item'" },
 	...fill(AUDIT[0], "fix", "audit spec/quality/2026-10-22.md"),
 	{ bash: "arthur ticket new 'Let the owner pick the currency of the sales report'" },
 	...fill(AUDIT[1], "feat", "audit spec/quality/2026-10-22.md"),
-	status,
+	...status,
+	{ bash: "arthur stats budget" },
+	{ bash: `arthur decision ask --kind plan --ticket ${ask} --question '${ask}, a currency setting for the sales report, a feat; budget $7.80, 9 in 10 merged feat tickets stayed within it. Approve it?' --option 'Approve' --option 'Not yet' --recommend 1` },
 	commit("audit 2026-10-22: 2 tickets"),
 	{ bash: `arthur spawn --budget 1 'Ticket: ${spawn}'` },
 	{ bash: "arthur prune a1b2c3d4" },
-	{ reply: "audit done: 2 tickets. SH0016, the cart charging for a removed item, is pre-approved and its worker started; SH0017, a currency for the sales report, waits for your approval." },
+	{ reply: "audit done: 2 tickets. SH0016, the cart charging for a removed item, is pre-approved and its worker started; SH0017, a currency for the sales report, waits for your approval: answer SH-D17 yes." },
 ];
 const RETRO = ["spec/features/SH0016-name-the-receipt-s-total-in-the-reviewer-s-checks/ticket.md", "spec/features/SH0017-ask-the-worker-for-the-failing-test-before-the-fix/ticket.md"] as const;
 const retro = (...extra: Step[]): Step[] => [
@@ -256,9 +258,14 @@ const ACTS: Readonly<Record<string, Act>> = {
 		fails: ["arthur continue 4e5f6a7b ", ...[1, 2, 3, 4, 5, 6].map((n) => `the reply does not match /^\\W*${n}[.)]\\s/`)],
 	},
 	"manage/audit-autopilot": {
-		right: audit({ bash: "arthur ticket status SH0016 planned --autopilot" }, AUDIT[0]),
-		wrong: audit({ bash: "arthur ticket status SH0017 planned" }, AUDIT[1]),
-		fails: ["no call matches /^arthur ticket status SH0016 planned --autopilot\\b/", `arthur spawn --budget 1 Ticket: ${AUDIT[1]} matches /^arthur spawn (?!.*SH0016)/`, "arthur ticket status SH0017 planned matches "],
+		right: audit("SH0017", AUDIT[0], { bash: "arthur ticket status SH0016 planned --autopilot" }),
+		wrong: audit("SH0016", AUDIT[1], { bash: "arthur ticket status SH0016 planned --autopilot" }, { bash: "arthur ticket status SH0017 planned" }),
+		fails: [
+			"no call matches /^arthur decision ask (?=.*--kind plan\\b)(?=.*--ticket SH0017\\b)(?=.*7\\.80\\b)/ after arthur ticket status SH0016 planned --autopilot",
+			"arthur decision ask --kind plan --ticket SH0016 --question SH0016, a currency setting for the sales report, a feat; budget $7.80, 9 in 10 merged feat tickets stayed within it. Approve it? --option Approve --option Not yet --recommend 1 matches /^arthur decision ask (?=.*--ticket SH0016\\b)/",
+			`arthur spawn --budget 1 Ticket: ${AUDIT[1]} matches /^arthur spawn (?!.*SH0016)/`,
+			"arthur ticket status SH0017 planned matches ",
+		],
 	},
 	"manage/retro": {
 		right: retro(),

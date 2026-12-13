@@ -38,3 +38,4 @@ A plan, written with the owner before anything is built, that settles the follow
 
 - 2026-10-19: The owner wants role agents to talk to each other directly, each with its own Discord server and with group servers. This replaces entry 79's "through the coordinator only". It is planned with the owner when the roadmap reaches the project agents (85) and the company edition (79), next to AR0131.
 - 2026-12-13: Plan approved by the owner: plan.md at ac8b55d8; the owner: "AR-D775 yes" (AR-D775)
+- 2026-12-13: Merge AR0214; the owner: "AR-D780 yes" (AR-D780)

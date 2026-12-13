@@ -24,7 +24,8 @@ const lines = (file: string): Record<string, unknown>[] => (existsSync(file) ? r
 
 // The plugin on a fake host in Warsaw at `now`, started as `arthur run` starts it, its printed lines caught; the test provides
 // orchestration's `orchestration.sessions`, the coordinator's and one project agent per name in `agents`, in a chat of the
-// channel `test` at the place of its name by the channel's unnamed bot, its `chat.project` for those chats, and its
+// channel `test` at the place of its name by the channel's unnamed bot, its `chat.project` for those chats (and `gone`, a
+// project whose agent the list no longer holds, for the place `gone`), and its
 // `coordinator.restart`, which notes `fresh` (and in `restarted` the project, `coordinator` for none) and ends every agent
 // started in that session, as killing its session does.
 // No LLM probe, and `notices` leaves out the start notice (start-notice.test.ts). `code` is what its restart guard watches;
@@ -36,7 +37,7 @@ export async function load(t: TestContext, options: SessionOptions, now: string,
 	t.mock.method(console, "error", (text: string) => void err.push(text));
 	const fake = fakeHost({ name: "session", options: { compactAt: [], ...options }, timeZone: "Europe/Warsaw", now: new Date(now), code });
 	fake.provide("orchestration.sessions", () => sessions(agents));
-	fake.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => (channel === "test" && instance === undefined && agents.includes(place ?? "") ? place : undefined));
+	fake.provide("chat.project", ({ channel, instance, place = "" }: PhoneFrom) => (channel === "test" && instance === undefined && [...agents, "gone"].includes(place) ? place : undefined));
 	const plugin = session({ probeLlm: false, ...options }, 100);
 	await fake.setup(plugin);
 	const [restarts, restarted, agentsUp, gates, ended] = [[] as boolean[], [] as string[], [] as { child: ChildProcess; project: string }[], temporaryFolder(), [] as number[]];

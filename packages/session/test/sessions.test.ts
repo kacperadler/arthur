@@ -109,6 +109,7 @@ test("/restart restarts the session of the project the host names for its chat: 
 		[{ channel: "other", place: "shop" }, "coordinator"],
 		[{ channel: "test", place: "shop", instance: "second" }, "coordinator"],
 		[{ channel: "test" }, "coordinator"],
+		[{ channel: "test", place: "gone" }, "coordinator"],
 	] as const) {
 		assert.equal(await box.route("/restart", from), none(who === "shop" ? "project agent of shop" : "coordinator"), JSON.stringify(from));
 		assert.equal(box.restarted.at(-1), who, JSON.stringify(from));

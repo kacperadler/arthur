@@ -1667,9 +1667,9 @@
   {
     "id": "AR0214",
     "title": "Plan: role agents talk to each other, each with its own chat place",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0214-plan-role-agents-talk-to-each-other-each-with-its-own-chat-place/ticket.md",
-    "updated": "2026-12-13T18:06:52.864Z"
+    "updated": "2026-12-13T18:11:27.093Z"
   },
   {
     "id": "AR0215",
@@ -6222,8 +6222,8 @@
   {
     "id": "AR0774",
     "title": "marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0774-marketing-meta-the-plugin-its-page-token-arthur-meta-status-and-the-reads/ticket.md",
-    "updated": "2026-12-13T18:07:18.454Z"
+    "updated": "2026-12-13T18:10:54.665Z"
   }
 ]

@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `spec/decisions.jsonl:1556-1557` (AR-D774)
 - What: the question and the answer of AR-D774 name a real client of the owner and the project built for it, in Arthur's public repository; the review criteria forbid a committed file naming a real client or what is built for it. `git grep -c -i '<the client name>'` finds these 2 lines and no others.
 - Suggestion: the coordinator's role (or `arthur decision ask`) writes a made-up name or the project's prefix for work outside Arthur in Arthur's own decision log; whether to rewrite the two lines already pushed (history keeps them) is the owner's call. Out: the rest of the log.
-- Status: open
+- Status: deferred (client summary)

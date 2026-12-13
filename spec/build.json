@@ -6243,8 +6243,8 @@
   {
     "id": "AR0777",
     "title": "The session test of an unwritable session folder counts the compact line before stdout has delivered it, so a busy merge check fails it",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0777-the-session-test-of-an-unwritable-session-folder-counts-the-compact-line-before/ticket.md",
-    "updated": "2026-12-13T21:09:12.640Z"
+    "updated": "2026-12-13T21:20:33.727Z"
   }
 ]

@@ -34,3 +34,4 @@ Out:
 - `packages/session/src/session.ts` and every other test.
 
 ## Decisions
+- 2026-12-13: Ticket approved by the owner: AR0777, the flaky session test waits for the line it counts, budget $9.69; the owner: "AR-D785 yes" (AR-D785)

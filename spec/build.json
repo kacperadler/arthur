@@ -6229,9 +6229,9 @@
   {
     "id": "AR0775",
     "title": "Plan: one project agent for several projects, in one chat place",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0775-plan-one-project-agent-for-several-projects-in-one-chat-place/ticket.md",
-    "updated": "2026-12-13T20:05:22.279Z"
+    "updated": "2026-12-13T21:09:09.417Z"
   },
   {
     "id": "AR0776",
@@ -6239,5 +6239,12 @@
     "status": "in-progress",
     "path": "spec/features/AR0776-phone-commands-in-a-project-agent-s-chat-answer-for-that-project-board-jobs-and/ticket.md",
     "updated": "2026-12-13T19:44:46.716Z"
+  },
+  {
+    "id": "AR0777",
+    "title": "The session test of an unwritable session folder counts the compact line before stdout has delivered it, so a busy merge check fails it",
+    "status": "planning",
+    "path": "spec/features/AR0777-the-session-test-of-an-unwritable-session-folder-counts-the-compact-line-before/ticket.md",
+    "updated": "2026-12-13T21:09:12.640Z"
   }
 ]

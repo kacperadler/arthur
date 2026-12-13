@@ -23,14 +23,14 @@ export function statsCommand(host: Host): void {
 		inJob: true,
 		phone: {
 			about: "spend at list price, the last 7 days by default: the total, by role, the top 3 tickets; or one ticket's runs",
-			reply(text) {
+			reply(text, from) {
 				if (host.job !== undefined) return HIDDEN;
 				const words = text.split(/\s+/).filter((word) => word !== "");
 				const ticket = words.find((word) => TICKET.test(word));
 				const rest = words.filter((word) => word !== ticket);
 				const since = parseSince(rest[0] ?? "7d", host.clock);
 				if (rest.length > 1 || since === undefined) return PHONE_USAGE;
-				return spend(host, { since, ticket }, true);
+				return spend(host, { since, ticket, project: from.project }, true);
 			},
 		},
 		async run({ args, project }) {

@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
-import type { Command } from "../src/commands.ts";
+import type { Command, PhoneFrom } from "../src/commands.ts";
 import { commandRegistry } from "../src/commands.ts";
 import type { LoadedConfig } from "../src/config.ts";
 import { loadPlugins } from "../src/host.ts";
@@ -188,4 +188,18 @@ test("the fake host records the commands a plugin registers, routes to them, and
 	assert.throws(() => fake.host.commands.register(command("jobs")), { message: /command jobs: registered by orchestration and by orchestration/ });
 	assert.throws(() => fake.host.commands.register({ ...command("attach"), doc: pathToFileURL(join(docs, "none.md")) }), { message: /does not exist/ });
 	assert.deepEqual(fake.commands, [jobs]);
+});
+
+test("the host's route gives a phone command the project chat.project answers for its place, never a channel's own; none answering, none", async () => {
+	const fake = fakeHost({ name: "telegram" });
+	const [seen, asked] = [[] as unknown[], [] as unknown[]];
+	fake.host.commands.register(command("board", { about: "the board", reply: (_, from) => (seen.push(from), "ok") }));
+	await fake.host.commands.route("/board", { channel: "telegram", place: "7", project: "forged" });
+	fake.provide("chat.project", (from: PhoneFrom) => (asked.push(from), from.place === "7" ? "shop" : undefined));
+	await fake.host.commands.route("/board", { channel: "telegram", place: "7", instance: "work", project: "forged" });
+	await fake.host.commands.route("/board", { channel: "telegram", place: "8", project: "forged" });
+	await fake.host.commands.route("/board");
+	const [shop, other] = [{ channel: "telegram", place: "7", instance: "work" }, { channel: "telegram", place: "8" }];
+	assert.deepEqual(seen, [{ channel: "telegram", place: "7" }, { ...shop, project: "shop" }, other, {}]);
+	assert.deepEqual(asked, [shop, other, {}], "the mapping gets the channel, bot and place alone");
 });

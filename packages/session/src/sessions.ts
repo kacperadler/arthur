@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Host, PhoneFrom } from "@arthur/core/plugin";
+import type { Host } from "@arthur/core/plugin";
 
 // The sessions this plugin keeps (spec/roadmap.md, entry 88): the coordinator's in the plugin's folder, and each project
 // agent orchestration runs (`orchestration.sessions`) in `agents/<project>/`, each with its own handoff, request, `agent` pid,
@@ -16,14 +16,6 @@ export function sessionList(host: Host): Session[] {
 	const agents = listed.flatMap(({ name, project, chat }) => (project === undefined || chat === undefined ? [] : [{ name, project, chat, folder: join(host.folder, "agents", project) }]));
 	for (const { folder } of agents) mkdirSync(folder, { recursive: true });
 	return [{ name: "coordinator", folder: host.folder }, ...agents];
-}
-
-// The session whose chat a phone command came from: its channel, bot and place, a chat naming no bot being its channel's main
-// one (`channel.main`); else the coordinator's, as orchestration routes that chat's messages.
-export function sessionFrom(host: Host, list: readonly Session[], from: PhoneFrom): Session {
-	const main = Object.fromEntries(host.collectEach("channel.main").flatMap((each) => ("error" in each ? [] : [[each.plugin, each.value]])));
-	const found = list.find(({ chat }) => chat !== undefined && chat.plugin === from.channel && (chat.instance ?? main[chat.plugin]) === from.instance && chat.place === from.place);
-	return found ?? (list[0] as Session);
 }
 
 // Where a session's notice goes: an agent's chat, by its bot, to its place; the coordinator's to every channel.

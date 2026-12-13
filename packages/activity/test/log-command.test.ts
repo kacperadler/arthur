@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import type { PhoneFrom } from "@arthur/core/plugin";
 import { type FakeHost, fakeHost } from "@arthur/core/testing";
 import type { Line } from "../src/activity-line.ts";
 import { type ActivityOptions, activity } from "../src/activity.ts";
@@ -196,6 +197,16 @@ test("/log on a channel: today's last 30 lines by default, a day, a ticket, a jo
 	assert.equal(await route("/log AC0013 job 0000000b"), "no activity to show on 2026-11-13");
 	assert.equal(await route("/log 2026-11-11"), "no activity to show on 2026-11-11");
 	for (const text of ["/log job", "/log nope", "/log today yesterday", "/log AC0012 AC0013", "/log ac0012", "/log AC012", "/log --all", "/log 2026-02-30", "/log 2026-11"]) assert.equal(await route(text), PHONE_USAGE, text);
+});
+
+test("/log in acme's agent's chat: acme's lines alone; in any other place, every project's", async (t) => {
+	const { fake, route } = await load(t);
+	const chat = { channel: "test", instance: "acme", place: "4" };
+	// Orchestration's `chat.project` as it answers with acme's agent in that chat.
+	fake.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => (channel === chat.channel && instance === chat.instance && place === chat.place ? "acme" : undefined));
+	assert.equal(await route("/log", chat), shown(11, 12, 16, 23));
+	assert.equal(await route("/log AC0012", chat), shown(12, 16));
+	for (const from of [{ channel: "test", instance: "acme" }, { ...chat, instance: "other" }, { ...chat, place: "5" }, undefined]) assert.equal(await route("/log", from), shown(...visible), JSON.stringify(from));
 });
 
 test("/log keeps the last 30 lines, a first line saying how many there were; 30 exactly has none", async (t) => {

@@ -98,7 +98,7 @@ test("a project agent's fresh start waits only for its project's jobs and merges
 	}
 });
 
-test("/restart restarts the session of the chat it came from: shop's from its place by its bot, the coordinator's from any other; arthur restart the one --project names", async (t) => {
+test("/restart restarts the session of the project the host names for its chat: shop's from its place, the coordinator's from any other; arthur restart the one --project names", async (t) => {
 	const box = await loaded(t, {}, "2026-10-18T12:00:00+02:00", [], ["shop"]);
 	await box.start();
 	const none = (who: string) => `no ${who} is running, so no handoff is asked; its next start goes on with --continue`;
@@ -108,14 +108,12 @@ test("/restart restarts the session of the chat it came from: shop's from its pl
 		[{ channel: "test", place: "9" }, "coordinator"],
 		[{ channel: "other", place: "shop" }, "coordinator"],
 		[{ channel: "test", place: "shop", instance: "second" }, "coordinator"],
+		[{ channel: "test" }, "coordinator"],
+		[{ channel: "test", place: "gone" }, "coordinator"],
 	] as const) {
 		assert.equal(await box.route("/restart", from), none(who === "shop" ? "project agent of shop" : "coordinator"), JSON.stringify(from));
 		assert.equal(box.restarted.at(-1), who, JSON.stringify(from));
 	}
-	box.fake.provide("channel.main", () => "first");
-	await box.route("/restart", { channel: "test", place: "shop", instance: "first" });
-	await box.route("/restart", { channel: "test", place: "shop" });
-	assert.deepEqual(box.restarted.slice(-2), ["shop", "coordinator"], "a chat naming no bot is the main bot's");
 	const run = box.fake.commands.find((command) => command.name === "restart")?.run;
 	for (const [project, who] of [["shop", "shop"], ["acme", "coordinator"], [undefined, "coordinator"]] as const) {
 		assert.equal(await run?.({ args: [], project }), 0);
@@ -123,7 +121,7 @@ test("/restart restarts the session of the chat it came from: shop's from its pl
 	}
 	assert.equal(await run?.({ args: ["fresh"], project: "shop" }), 0);
 	assert.deepEqual([box.restarted.at(-1), box.restarts.at(-1)], ["shop", true]);
-	const [job, shop] = [box.job("2026-10-18-worker-0000000a"), { channel: "test", place: "shop", instance: "first" }];
+	const [job, shop] = [box.job("2026-10-18-worker-0000000a"), { channel: "test", place: "shop" }];
 	assert.equal(await box.route("/restart", shop), none("project agent of shop"), "acme's job holds only the coordinator's");
 	assert.equal(box.restarted.at(-1), "shop");
 	assert.equal(await box.route("/restart"), "error: 1 job running: 0000000a; run /stopall first");

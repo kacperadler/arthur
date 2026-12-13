@@ -1,6 +1,6 @@
 # arthur board
 
-Usage: `arthur board [PREFIX] [all | KIND | --kind KIND]`; on a channel `/board [PREFIX] [all | KIND]`. Without `PREFIX`, the main project (or `--project <name>` in the shell). Comes with the `orchestration` plugin, which every config holds.
+Usage: `arthur board [PREFIX] [all | KIND | --kind KIND]`; on a channel `/board [PREFIX] [all | KIND]`. Without `PREFIX`, the main project (or `--project <name>` in the shell); on a channel, sent in a project agent's chat (its channel, bot and place, as its messages reach that agent: `arthur coordinator --help`, "Project agents"), that agent's project, in any other place the main one. Comes with the `orchestration` plugin, which every config holds.
 
 The ticket board of the project whose ticket prefix is `PREFIX` (`AR`, in either case), as text, answered from `spec/build.json` and each ticket's `ticket.md` without the model: one line per ticket (id, status, Kind, title, and `after <ids>` while any ticket it waits for is not merged), the open tickets first in the order of their statuses, then the merged ones newest first, then the dropped ones; `the board is empty` when there is none. The Kind is the word of the `- Kind:` line under the ticket's Goal, `-` without one (`arthur ticket --help`).
 

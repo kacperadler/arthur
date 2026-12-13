@@ -22,7 +22,7 @@ export function repeatsCommand(host: Host): void {
 			reply: (text, from) => {
 				const retro = /^retro(?:\s+([\s\S]*))?$/.exec(text.trim());
 				if (text.trim() === "") return sendDigest(host, from);
-				return retro === null ? "usage: /repeats [retro [<focus>]]" : startRetro(host, undefined, retro[1]?.trim() ?? "");
+				return retro === null ? "usage: /repeats [retro [<focus>]]" : startRetro(host, from.project, retro[1]?.trim() ?? "");
 			},
 		},
 		async run({ args, project }) {
@@ -48,11 +48,11 @@ async function startRetro(host: Host, project: string | undefined, focus: string
 	return `retro: started job ${job.id}`;
 }
 
-// `/repeats`: the main project's digest as a page in manage's own folder, written whole and renamed, then sent.
+// `/repeats`: the digest of the chat's project (else the main one) as a page in manage's own folder, written whole and renamed, then sent.
 function sendDigest(host: Host, from: PhoneFrom): Promise<string> {
 	const name = `repeats-${host.clock.local().date}.html`;
 	const file = join(host.folder, name);
-	writeFileSync(`${file}.tmp`, reportPage(repeats(host, undefined), RED));
+	writeFileSync(`${file}.tmp`, reportPage(repeats(host, from.project), RED));
 	renameSync(`${file}.tmp`, file);
 	return sendFile(host, from, file, name);
 }

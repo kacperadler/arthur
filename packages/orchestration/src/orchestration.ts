@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Host, Plugin } from "@arthur/core/plugin";
+import type { Host, PhoneFrom, Plugin } from "@arthur/core/plugin";
 import { actor } from "./actor.ts";
 import { agentCommand } from "./agent-command.ts";
 import { autopilot } from "./autopilot.ts";
@@ -100,6 +100,8 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			host.provide("actor", actor(sessions));
 			// For the core's `arthur send`: the chat of the project agent whose session this process runs in; none in any other.
 			host.provide("actor.chat", () => sessionOf(sessions)?.chat);
+			// For the core's phone commands: the project whose agent gets the messages of the place `/name text` came from, as the inbox routes them.
+			host.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => sessionFor(sessions, { channel, instance, place }, mainBots(host)).project);
 			const at = (host.options as OrchestrationOptions).morningReport?.at;
 			const report = { id: "report", at, option: "morningReport.at", action: { message: "Write the morning report.", procedure: fileURLToPath(new URL("../roles/coordinator/morning-report.md", import.meta.url)) } };
 			if (at !== undefined && host.collect("schedule.register", host.name, [report], host.package).length === 0)

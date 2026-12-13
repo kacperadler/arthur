@@ -65,16 +65,16 @@ function projectRoot(host: Host, project: string | undefined): string {
 
 const noPage = (root: string) => `no retro page yet: ${RETROS.folder}/ in ${root} holds none; a retro's filing writes one beside its report`;
 
-// `/retro`: the main project's newest page, sent as a file by the channel the command came from, to its place.
+// `/retro`: the newest page of the chat's project (else the main one), sent as a file by the channel the command came from, to its place.
 async function sendPage(host: Host, from: PhoneFrom): Promise<string> {
-	const root = projectRoot(host, undefined);
+	const root = projectRoot(host, from.project);
 	const [page] = newest(root, RETROS, "html");
 	return page === undefined ? noPage(root) : sendFile(host, from, join(root, page), page);
 }
 
-// `file`, named `name` in each line, sent by the channel the phone command came from, to its place (`/retro`, `/repeats`).
+// `file`, named `name` in each line, sent by the channel the phone command came from, by its bot, to its place (`/retro`, `/repeats`).
 export async function sendFile(host: Host, from: PhoneFrom, file: string, name: string): Promise<string> {
-	const message = { files: [file], ...(from.place === undefined ? {} : { place: from.place }) };
+	const message = { files: [file], ...(from.place === undefined ? {} : { place: from.place }), ...(from.instance === undefined ? {} : { instance: from.instance }) };
 	const answers = host.collectEach("channel.send", message).filter((answer) => from.channel === undefined || answer.plugin === from.channel);
 	if (answers.length === 0) return `${name} not sent: ${from.channel === undefined ? "no plugin provides" : `${from.channel} provides no`} channel.send`;
 	const lines = await Promise.all(

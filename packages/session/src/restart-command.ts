@@ -4,12 +4,12 @@ import type { Host } from "@arthur/core/plugin";
 import { agentUp, put, REQUEST, type Request, readRequest } from "./request.ts";
 import { busy, due, RESTART_WAIT_SECONDS, restart } from "./restart.ts";
 import { servicePid } from "./service.ts";
-import { type Session, sessionFrom, who } from "./sessions.ts";
+import { type Session, who } from "./sessions.ts";
 
 // `arthur restart [fresh]` and the phone command `/restart [fresh]`, answered without the model (spec/roadmap.md, entries 36 and
-// 88): `/restart` restarts the session of the chat it came from, the coordinator's for any other chat; `arthur restart` the
-// session of the project it names (`--project`, a project agent's own by default), else the coordinator's:
-// docs/commands/restart.md.
+// 88): `/restart` restarts the session of the project whose agent's chat it came from (the host's `project`), the coordinator's
+// for any other chat; `arthur restart` the session of the project it names (`--project`, a project agent's own by default), else
+// the coordinator's: docs/commands/restart.md.
 export function registerRestart(host: Host, sessions: readonly Session[]): void {
 	const answer = (text: string, session: Session): { readonly code: number; readonly line: string } => {
 		const word = text.trim();
@@ -50,7 +50,7 @@ export function registerRestart(host: Host, sessions: readonly Session[]): void 
 		},
 		phone: {
 			about: "Restart this chat's agent (the coordinator, or a project agent in its chat) after its handoff, and arthur run too while a restart is due; /restart fresh starts a new conversation; refused while a job or a merge runs",
-			reply: (text, from) => answer(text, sessionFrom(host, sessions, from)).line,
+			reply: (text, from) => answer(text, sessions.find((each) => each.project === from.project) ?? (sessions[0] as Session)).line,
 		},
 	});
 }

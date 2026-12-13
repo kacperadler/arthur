@@ -71,6 +71,8 @@ The filters combine; each narrows every section, the total too.
 
 `/stats [today|yesterday|<n>d|YYYY-MM-DD] [<ticket id>]`, in either order, on a channel: answered without the model, every project, the last 7 days by default. Without a ticket, the total, by role and the 3 most expensive tickets; with one, its runs as `--ticket` prints them. Any other words reply `usage: /stats [today|yesterday|<n>d|YYYY-MM-DD] [<ticket id>]`.
 
+Sent in a project agent's chat (its channel, bot and place, as its messages reach that agent: `arthur coordinator --help`, "Project agents"), `/stats` is that agent's project's spend alone, as `--project` narrows it; in any other place, every project's.
+
 ## Refused
 
 - Wrong usage (an unknown flag, a word after `stats` but `tickets`, `budget` and `windows`, a flag without its value, a `--since` none of the above) prints the usage line and exits 2.

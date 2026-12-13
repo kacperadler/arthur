@@ -9,17 +9,17 @@ import { orchestration } from "../src/orchestration.ts";
 
 const CLI = fileURLToPath(import.meta.resolve("@arthur/core/plugin").replace(/plugin\.ts$/, "cli.ts"));
 
-// Two projects, `demo` (the main one) and `shop`, prefixes DM and SH unless `prefixes` names others, with the plugin set up
-// on the fake host, and each command's reply reached through `route`, as a channel reaches it.
-async function setup(prefixes: readonly [string, string] = ["DM", "SH"]) {
+// Two projects, `demo` (the main one) and `shop`, prefixes DM and SH unless `prefixes` names others, `shop`'s agent in `chat`
+// when given, with the plugin set up on the fake host, and each command's reply reached through `route`, as a channel reaches it.
+async function setup(prefixes: readonly [string, string] = ["DM", "SH"], chat?: object) {
 	const fake = fakeHost({ name: "orchestration" });
 	const [demo, shop] = [temporaryFolder(), temporaryFolder()];
 	fake.provide("projects", () => [
 		{ name: "demo", path: demo, prefix: prefixes[0] },
-		{ name: "shop", path: shop, prefix: prefixes[1] },
+		{ name: "shop", path: shop, prefix: prefixes[1], ...(chat === undefined ? {} : { pieces: { orchestration: { chat } } }) },
 	]);
 	await fake.setup(orchestration());
-	return { route: fake.host.commands.route, commands: fake.host.commands, demo, shop };
+	return { route: fake.host.commands.route, commands: fake.host.commands, demo, shop, fake };
 }
 
 // A board written by hand: for each spec, `count` tickets of `status`, numbered on from 1, each with a `ticket.md`, whose
@@ -137,6 +137,30 @@ test("/task of a ticket whose ticket.md is gone says it cannot read it", async (
 	mkdirSync(join(demo, "spec"));
 	writeFileSync(join(demo, "spec", "build.json"), JSON.stringify([{ id: "DM0001", title: "Gone", status: "planned", path: "spec/features/DM0001-gone/ticket.md", updated: "2026-10-16T00:00:00Z" }]));
 	assert.match(await route("/task 1"), /^\/task failed: DM0001: cannot read spec\/features\/DM0001-gone\/ticket\.md: ENOENT/);
+});
+
+test("in shop's agent's chat, by its bot, /board, /task and /plan answer for shop unless they name a project; any other place for the main one", async () => {
+	const { route, demo, shop, fake } = await setup(undefined, { plugin: "test", place: "4" });
+	tickets(demo, "DM", [["planned", 1]]);
+	tickets(shop, "SH", [["done", 1]]);
+	writeFileSync(join(shop, "spec/features/SH0001-ticket/plan.md"), "# Plan of SH0001\n");
+	const [demoBoard, shopBoard, demoTask] = ["DM0001 planned     -        Ticket DM0001", "SH0001 done        -        Ticket SH0001", "DM0001 planned\n# DM0001 - the ticket\n"];
+	const chat = { channel: "test", place: "4" };
+	assert.equal(await route("/board", chat), shopBoard);
+	assert.equal(await route("/board all", chat), shopBoard);
+	assert.equal(await route("/task 1", chat), "SH0001 done\n# SH0001 - the ticket\n");
+	assert.equal(await route("/plan 1", chat), "SH0001 done\n# Plan of SH0001\n");
+	assert.equal(await route("/board DM", chat), demoBoard, "a prefix named wins");
+	assert.equal(await route("/task DM1", chat), demoTask);
+	// The main chat, a place no project has, another bot in shop's place, another channel, Arthur's own route.
+	for (const from of [{ channel: "test" }, { channel: "test", place: "5" }, { ...chat, instance: "other" }, { channel: "telegram", place: "4" }, undefined]) {
+		assert.equal(await route("/board", from), demoBoard, JSON.stringify(from));
+		assert.equal(await route("/task 1", from), demoTask, JSON.stringify(from));
+	}
+	// A chat that names no bot is its channel's main one's, as the inbox routes it.
+	fake.provide("channel.main", () => "first");
+	assert.equal(await route("/board", { ...chat, instance: "first" }), shopBoard);
+	assert.equal(await route("/board", chat), demoBoard);
 });
 
 test("in the shell: arthur board and task, their usage, an unknown --project, and --help", () => {

@@ -105,10 +105,11 @@ export function pluginHost(
 		collectEach: <T>(name: string, ...args: readonly unknown[]) => names.collectEach(name, args) as Answer<T>[],
 		commands: {
 			register: (command) => commands.register(own.name, command),
-			// Each `/name text` a channel hands over is logged first, so the events its reply makes come after it; a job gets none.
-			route: (text, from) => {
-				if (own.job === undefined) bus.emit(own.name, "phone-command", { ...from, channel: from?.channel ?? own.name, text });
-				return commands.route(text, from);
+			// A channel's `/name text` is logged first, so its reply's events come after it (none in a job); the command gets its chat's project (`chat.project`).
+			route: (text, from = {}) => {
+				if (own.job === undefined) bus.emit(own.name, "phone-command", { ...from, channel: from.channel ?? own.name, text });
+				const { project: _, ...where } = from, [project] = names.collect("chat.project", [where]);
+				return commands.route(text, typeof project === "string" ? { ...where, project } : where);
 			},
 			phone: commands.phone,
 			docs: commands.docs,

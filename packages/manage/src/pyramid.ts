@@ -44,10 +44,10 @@ export function pyramid(host: Host, options: PyramidOptions | undefined): void {
 		doc: new URL("../docs/commands/pyramid.md", import.meta.url),
 		phone: {
 			about: "a pyramid audit of a project: one planning ticket and a before and after page; /pyramid [<project>] [<focus>]",
-			reply: (text) => {
+			reply: (text, from) => {
 				const [first = "", ...rest] = text.trim().split(/\s+/);
 				const named = host.board.projects().some((each) => each.name === first);
-				return start(host, named ? first : undefined, (named ? rest.join(" ") : text).trim());
+				return start(host, named ? first : from.project, (named ? rest.join(" ") : text).trim());
 			},
 		},
 		async run({ args, project }) {

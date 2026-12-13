@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import type { Started } from "@arthur/core/plugin";
+import type { PhoneFrom, Started } from "@arthur/core/plugin";
 import { fakeAgent, fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { manage } from "../src/manage.ts";
 import { RETRO_TASK } from "../src/retro.ts";
@@ -54,7 +54,7 @@ const BOARD: [string, string, string, Record<string, string>][] = [
 	["AC0004", "dropped", ticket("AC0004", "2026-10-20", "- 2026-10-20: core 70 to 90 lines of tests, in their own files."), {}],
 ];
 
-async function load(t: TestContext, entries: readonly unknown[] | (() => never) = ENTRIES) {
+async function load(t: TestContext, entries: readonly unknown[] | (() => never) = ENTRIES, more: readonly object[] = []) {
 	const root = join(temporaryFolder(), "acme");
 	for (const name of ["core", "web"]) mkdirSync(join(root, "packages", name), { recursive: true });
 	const board = BOARD.map(([id, status, text, files]) => {
@@ -72,7 +72,7 @@ async function load(t: TestContext, entries: readonly unknown[] | (() => never) 
 		process.env.PATH = PATH;
 	});
 	const fake = fakeHost({ name: "manage", now: NOW, root });
-	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
+	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }, ...more]);
 	fake.provide("decision.entries", ({ project }: { project: string }) => (typeof entries === "function" ? entries() : project === "acme" ? entries : []));
 	await fake.setup(manage({}));
 	const command = async (...args: string[]) => {
@@ -242,6 +242,25 @@ test("/repeats sends the digest as a page in the report style from manage's own 
 	assert.ok(page.includes("<code>arthur decision class propose --project acme --kind budget --match 'raise the web line budget from to for'"), "a backticked span is code");
 	assert.equal(await fake.host.commands.route("/repeats", { channel: "telegram" }), "repeats-2026-10-21.html not sent: telegram provides no channel.send");
 	assert.equal(await fake.host.commands.route("/repeats now"), "usage: /repeats [retro [<focus>]]");
+});
+
+test("/repeats and /repeats retro in shop's agent's chat: shop's digest, a retro on shop; in any other place, acme's", async (t) => {
+	const shop = join(temporaryFolder(), "shop");
+	mkdirSync(join(shop, "spec"), { recursive: true });
+	writeFileSync(join(shop, "spec/build.json"), "[]");
+	execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: shop });
+	execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"], { cwd: shop });
+	const env = await load(t, ENTRIES, [{ name: "shop", path: shop, prefix: "SH" }]);
+	const chat = { channel: "test", instance: "shop", place: "4" };
+	// Orchestration's `chat.project` as it answers with shop's agent in that chat.
+	env.fake.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => (channel === chat.channel && instance === chat.instance && place === chat.place ? "shop" : undefined));
+	const titles: unknown[] = [];
+	env.fake.provide("channel.send", (message: { files: string[] }) => async () => (titles.push(/<title>([^<]*)/.exec(readFileSync(message.files[0] ?? "", "utf8"))?.[1]), "sent 1 file in 1 message"));
+	for (const from of [chat, { ...chat, instance: "other" }, { ...chat, place: "5" }, { channel: "test", instance: "shop" }]) await env.fake.host.commands.route("/repeats", from);
+	assert.deepEqual(titles, ["Repeats of shop", "Repeats of acme", "Repeats of acme", "Repeats of acme"]);
+	const answer = await env.fake.host.commands.route("/repeats retro budget asks", chat);
+	const [retro] = env.retros();
+	assert.deepEqual([answer, retro?.project, env.read(retro?.id ?? "", "task")], [`retro: started job ${retro?.id}`, "shop", `${RETRO_TASK}\n\nFocus: decisions: budget asks`]);
 });
 
 test("--retro and /repeats retro start the retro kind with the focus on decisions, its prompt holding the digest; /retro starts none", async (t) => {

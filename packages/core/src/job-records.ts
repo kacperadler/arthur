@@ -55,7 +55,7 @@ export function jobUpkeep(home: string, time: Clock, bus: Bus, keep: (job: Finis
 		});
 	const running = (): string[] => records().filter(inRun).map((job) => job.id);
 	return {
-		list: (state?: string) => jobsText(home, time, state),
+		list: (state?: string, project?: string) => jobsText(home, time, state, project),
 		// With `halt`, resolves once the stopped run is over.
 		block(id: string, reason: string, halt = false): Promise<unknown> {
 			blockJob(home, id, reason, bus, time.now(), halt);
@@ -114,10 +114,10 @@ export function jobUpkeep(home: string, time: Clock, bus: Bus, keep: (job: Finis
 	};
 }
 
-// `only` keeps the jobs in that state.
-function jobsText(home: string, time: Clock, only?: string): string {
-	const ids = jobIds(home).filter((id) => only === undefined || field(home, id)("state") === only);
-	if (ids.length === 0) return only === undefined ? "no jobs" : `no ${only} jobs`;
+// `only` keeps the jobs in that state, `project` those of that project (`/jobs` in its agent's chat).
+function jobsText(home: string, time: Clock, only?: string, project?: string): string {
+	const ids = jobIds(home).filter((id) => (only === undefined || field(home, id)("state") === only) && (project === undefined || field(home, id)("project") === project));
+	if (ids.length === 0) return `no ${only === undefined ? "" : `${only} `}jobs${project === undefined ? "" : ` of project ${project}`}`;
 	const many = new Set(ids.map((id) => field(home, id)("project"))).size > 1;
 	// Each state's group, in the order of STATES; a state written by hand after them.
 	const groups = new Map<string, string[]>(STATES.map((state) => [state, []]));

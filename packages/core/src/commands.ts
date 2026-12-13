@@ -27,7 +27,8 @@ export type Command = {
 };
 
 // Where `/name text` came from: the channel (its plugin's name), the place the message names (a topic, a channel id) and the named instance (a bot); the reply goes back there.
-export type PhoneFrom = { readonly channel?: string; readonly place?: string; readonly instance?: string };
+// `project`: the project whose agent's chat that place is, set by the host from orchestration's `chat.project`; none in any other place.
+export type PhoneFrom = { readonly channel?: string; readonly place?: string; readonly instance?: string; readonly project?: string };
 
 // What a plugin sees as `host.commands`.
 export type Commands = {

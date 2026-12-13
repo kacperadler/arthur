@@ -1667,9 +1667,9 @@
   {
     "id": "AR0214",
     "title": "Plan: role agents talk to each other, each with its own chat place",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0214-plan-role-agents-talk-to-each-other-each-with-its-own-chat-place/ticket.md",
-    "updated": "2026-12-13T17:01:49.882Z"
+    "updated": "2026-12-13T17:13:40.141Z"
   },
   {
     "id": "AR0215",
@@ -6202,9 +6202,19 @@
   {
     "id": "AR0772",
     "title": "Plan: marketing-meta reads each ad result, says which ads work and proposes changes, applied only on the owner word",
-    "status": "planning",
+    "status": "dropped",
     "path": "spec/features/AR0772-plan-marketing-meta-reads-each-ad-result-says-which-ads-work-and-proposes/ticket.md",
-    "updated": "2026-12-13T17:11:26.577Z",
+    "updated": "2026-12-13T17:15:14.770Z",
+    "after": [
+      "AR0770"
+    ]
+  },
+  {
+    "id": "AR0773",
+    "title": "Plan: marketing-meta creates and runs ad campaigns, reads ad and post stats, and improves the ads, each change on the owner word",
+    "status": "planning",
+    "path": "spec/features/AR0773-plan-marketing-meta-creates-and-runs-ad-campaigns-reads-ad-and-post-stats-and/ticket.md",
+    "updated": "2026-12-13T17:15:15.653Z",
     "after": [
       "AR0770"
     ]

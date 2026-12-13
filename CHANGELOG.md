@@ -12,6 +12,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0770 Plan: a marketing-meta plugin that drafts, schedules and reads a project Facebook Page and Instagram account, publishing only on the owner word (03f7519e)
 - AR0773 Plan: marketing-meta creates and runs ad campaigns, reads ad and post stats, and improves the ads, each change on the owner word (6bf2fe6a)
 - AR0775 Plan: one project agent for several projects, in one chat place (3c050d9b)
+- AR0776 Phone commands in a project agent's chat answer for that project: /board, /jobs and the other project-scoped ones (ee931472)
 
 #### Fixed
 

@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/job-commands.ts:59`
 - What: `/stopall` takes no project in the shell (`arthur stopall`), so AR0776's Done means leave it out, and it stays "stop every running job of every project" wherever it is sent. Sent in a project agent's chat, where `/board` and `/jobs` now answer for that project alone, it stops the jobs of every other project too, the coordinator's included. Reproduce: two projects with running jobs, one with an agent in a chat; send `/stopall` there; both projects' jobs end `stopped`.
 - Suggestion: the owner decides whether `/stopall` in a project agent's chat stops that project's jobs alone (`from.project`, as `/jobs` reads it, with `stopAll` filtering `running()` by the record's `project`), or keeps stopping every job with a reply that says so. The shell form stays as it is.
-- Status: open
+- Status: deferred (client summary)

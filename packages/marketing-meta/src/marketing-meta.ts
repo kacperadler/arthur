@@ -1,0 +1,79 @@
+import type { Plugin } from "@arthur/core/plugin";
+import type { Instance } from "./graph-api.ts";
+import { metaCommand } from "./meta-command.ts";
+import { requirements } from "./meta-doctor.ts";
+import { API_URL, checkOptions } from "./meta-options.ts";
+import { type MetaPiece, type Project, type Served } from "./meta-page.ts";
+import { dailyCheck } from "./meta-token.ts";
+
+// The marketing-meta plugin (spec/roadmap.md, entry 122): a project's Facebook Page and the Instagram account linked
+// to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv` names. `arthur meta`
+// reads the token's health, the published posts and the scheduled ones; the drafts and every write to Meta come with
+// entries 123 and 124. docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
+
+export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string };
+
+export type MarketingMetaOptions = { readonly enabled?: boolean; readonly instances: readonly InstanceOptions[]; readonly apiUrl?: string };
+
+// A day in milliseconds: how often `start()` reads each token's health.
+const DAY = 24 * 60 * 60 * 1000;
+
+export function marketingMeta(options: MarketingMetaOptions): Plugin {
+	let servers: readonly Instance[] = [];
+	let look = () => {};
+	let timer: NodeJS.Timeout | undefined;
+	return {
+		name: "marketing-meta",
+		module: import.meta.url,
+		options,
+		requires: ["projects"],
+		check: checkOptions,
+		// A refusal names the project and the key, never a value.
+		piece(value, options) {
+			const { instance, page, instagram, ...rest } = (typeof value === "object" && value !== null && !Array.isArray(value) ? value : {}) as Readonly<Record<string, unknown>>;
+			if (Object.keys(rest).length > 0 || typeof page !== "string" || (instance !== undefined && typeof instance !== "string") || (instagram !== undefined && typeof instagram !== "string")) return "expected { instance?, page, instagram? }, each a string";
+			if (!/^\d{1,20}$/.test(page)) return "page is not a Facebook Page id: 1 to 20 digits";
+			if (instagram !== undefined && !/^\d{1,20}$/.test(instagram)) return "instagram is not an Instagram account id: 1 to 20 digits";
+			const names = (options as MarketingMetaOptions).instances.map((each) => each.name);
+			const known = `marketing-meta's instances: ${names.map((name) => name ?? "(unnamed)").join(", ")}`;
+			if (!names.includes(instance)) return instance === undefined ? `it names no instance and marketing-meta has no unnamed one; ${known}` : `its instance is not an instance of marketing-meta; ${known}`;
+			return undefined;
+		},
+		setup(host) {
+			const { instances, apiUrl = API_URL } = host.options as MarketingMetaOptions;
+			const parsed = new URL(apiUrl);
+			const base = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+			servers = instances.map((each, index) => server(host.env, each, index, base));
+			const [list] = host.collect<readonly { readonly name: string; readonly pieces?: { readonly "marketing-meta"?: MetaPiece } }[]>("projects");
+			const projects: Project[] = (list ?? []).map(({ name, pieces }) => ({ name, piece: pieces?.["marketing-meta"] }));
+			const served = projects.flatMap(({ name, piece }): Served[] => {
+				const instance = servers.find((each) => each.name === piece?.instance);
+				return piece === undefined || instance === undefined ? [] : [{ name, instance, piece }];
+			});
+			const doc = new URL("../docs/commands/meta.md", import.meta.url);
+			host.commands.register({ name: "meta", doc, run: ({ args, project }) => metaCommand(servers, projects, () => host.collect("actor"), args, project) });
+			host.provide("doctor", () => requirements(servers, served));
+			look = () => void dailyCheck(servers, () => host.clock.now(), (text) => void host.events.emit("notice", { text }));
+		},
+		// Only `arthur run` runs it: the token's health once a day, a notice when it is invalid, lacks a permission, or
+		// ends within 14 days.
+		start() {
+			look();
+			timer = setInterval(look, DAY);
+		},
+		stop() {
+			clearInterval(timer);
+		},
+	};
+}
+
+// The instance at `instances[index]`, its token from the variable it names; a token a header cannot carry refuses the
+// load, naming the option and the variable, never the value.
+function server(env: Readonly<Record<string, string>>, { name, tokenEnv }: InstanceOptions, index: number, base: string): Instance {
+	const token = env[tokenEnv] ?? "";
+	if (!/^[\x21-\x7e]+$/.test(token)) throw new Error(`instances[${index}].tokenEnv: ${tokenEnv} is empty or holds a space or a character outside ASCII, which a header cannot carry`);
+	return { name, label: name ?? "(unnamed)", tokenEnv, base, token };
+}
+
+// A project file's piece: `marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914" })`.
+marketingMeta.project = (piece: MetaPiece) => ({ "marketing-meta": piece });

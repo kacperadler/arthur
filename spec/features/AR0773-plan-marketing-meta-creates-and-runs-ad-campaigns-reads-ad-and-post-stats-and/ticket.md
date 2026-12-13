@@ -47,3 +47,4 @@ Out:
 - Any change on Meta, and any spend, without the owner's yes.
 
 ## Decisions
+- 2026-12-13: Plan approved by the owner: plan.md at 1f140736; the owner: "AR-D779 yes" (AR-D779)

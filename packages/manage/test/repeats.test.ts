@@ -258,9 +258,9 @@ test("/repeats and /repeats retro in shop's agent's chat: shop's digest, a retro
 	env.fake.provide("channel.send", (message: { files: string[] }) => async () => (titles.push(/<title>([^<]*)/.exec(readFileSync(message.files[0] ?? "", "utf8"))?.[1]), "sent 1 file in 1 message"));
 	for (const from of [chat, { ...chat, instance: "other" }, { ...chat, place: "5" }, { channel: "test", instance: "shop" }]) await env.fake.host.commands.route("/repeats", from);
 	assert.deepEqual(titles, ["Repeats of shop", "Repeats of acme", "Repeats of acme", "Repeats of acme"]);
-	const answer = await env.fake.host.commands.route("/repeats retro", chat);
+	const answer = await env.fake.host.commands.route("/repeats retro budget asks", chat);
 	const [retro] = env.retros();
-	assert.deepEqual([answer, retro?.project], [`retro: started job ${retro?.id}`, "shop"]);
+	assert.deepEqual([answer, retro?.project, env.read(retro?.id ?? "", "task")], [`retro: started job ${retro?.id}`, "shop", `${RETRO_TASK}\n\nFocus: decisions: budget asks`]);
 });
 
 test("--retro and /repeats retro start the retro kind with the focus on decisions, its prompt holding the digest; /retro starts none", async (t) => {

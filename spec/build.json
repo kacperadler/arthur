@@ -6236,8 +6236,8 @@
   {
     "id": "AR0776",
     "title": "Phone commands in a project agent's chat answer for that project: /board, /jobs and the other project-scoped ones",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0776-phone-commands-in-a-project-agent-s-chat-answer-for-that-project-board-jobs-and/ticket.md",
-    "updated": "2026-12-13T19:07:28.643Z"
+    "updated": "2026-12-13T19:08:55.190Z"
   }
 ]

@@ -44,3 +44,4 @@ Out:
 - The project agent's own answers (its turns), which already have its project's context.
 
 ## Decisions
+- 2026-12-13: Ticket approved by the owner: AR0776, project-scoped phone commands answer for the chat project, budget $13.62; the owner: "AR-D782 yes" (AR-D782)

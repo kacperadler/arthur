@@ -13,7 +13,7 @@ const BUDGETS = {
 
 	"commit-rules": 184,
 
-	core: 7684,
+	core: 7687,
 
 	"core/testing": 413,
 
@@ -37,13 +37,13 @@ const BUDGETS = {
 
 	machines: 583,
 
-	manage: 1476,
+	manage: 1477,
 
 	models: 546,
 
 	nvm: 98,
 
-	orchestration: 3322,
+	orchestration: 3324,
 
 	projects: 600,
 

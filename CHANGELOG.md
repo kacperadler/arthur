@@ -13,6 +13,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0773 Plan: marketing-meta creates and runs ad campaigns, reads ad and post stats, and improves the ads, each change on the owner word (6bf2fe6a)
 - AR0775 Plan: one project agent for several projects, in one chat place (3c050d9b)
 
+#### Fixed
+
+- AR0777 The session test of an unwritable session folder counts the compact line before stdout has delivered it, so a busy merge check fails it (1da41b58)
+
 ### 2026-12-12
 
 #### Fixed

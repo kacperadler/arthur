@@ -1667,9 +1667,9 @@
   {
     "id": "AR0214",
     "title": "Plan: role agents talk to each other, each with its own chat place",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0214-plan-role-agents-talk-to-each-other-each-with-its-own-chat-place/ticket.md",
-    "updated": "2026-12-13T17:13:40.141Z"
+    "updated": "2026-12-13T17:26:23.170Z"
   },
   {
     "id": "AR0215",

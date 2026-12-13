@@ -1667,9 +1667,9 @@
   {
     "id": "AR0214",
     "title": "Plan: role agents talk to each other, each with its own chat place",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0214-plan-role-agents-talk-to-each-other-each-with-its-own-chat-place/ticket.md",
-    "updated": "2026-12-13T16:41:21.392Z"
+    "updated": "2026-12-13T17:26:23.170Z"
   },
   {
     "id": "AR0215",
@@ -6185,8 +6185,38 @@
   {
     "id": "AR0770",
     "title": "Plan: a marketing-meta plugin that drafts, schedules and reads a project Facebook Page and Instagram account, publishing only on the owner word",
-    "status": "planning",
+    "status": "merged",
     "path": "spec/features/AR0770-plan-a-marketing-meta-plugin-that-drafts-schedules-and-reads-a-project-facebook/ticket.md",
-    "updated": "2026-12-13T16:26:54.410Z"
+    "updated": "2026-12-13T17:31:11.137Z"
+  },
+  {
+    "id": "AR0771",
+    "title": "marketing-meta: read and answer comments and messages on the Facebook Page and Instagram, on the owner word",
+    "status": "planning",
+    "path": "spec/features/AR0771-marketing-meta-read-and-answer-comments-and-messages-on-the-facebook-page-and/ticket.md",
+    "updated": "2026-12-13T16:48:42.561Z",
+    "after": [
+      "AR0770"
+    ]
+  },
+  {
+    "id": "AR0772",
+    "title": "Plan: marketing-meta reads each ad result, says which ads work and proposes changes, applied only on the owner word",
+    "status": "dropped",
+    "path": "spec/features/AR0772-plan-marketing-meta-reads-each-ad-result-says-which-ads-work-and-proposes/ticket.md",
+    "updated": "2026-12-13T17:15:14.770Z",
+    "after": [
+      "AR0770"
+    ]
+  },
+  {
+    "id": "AR0773",
+    "title": "Plan: marketing-meta creates and runs ad campaigns, reads ad and post stats, and improves the ads, each change on the owner word",
+    "status": "planned",
+    "path": "spec/features/AR0773-plan-marketing-meta-creates-and-runs-ad-campaigns-reads-ad-and-post-stats-and/ticket.md",
+    "updated": "2026-12-13T17:26:08.504Z",
+    "after": [
+      "AR0770"
+    ]
   }
 ]

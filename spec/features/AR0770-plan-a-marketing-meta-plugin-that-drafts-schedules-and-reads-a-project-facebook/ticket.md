@@ -32,3 +32,4 @@ The owner, 2026-12-13: "i wanna add marketing-meta plugin so the marketing agent
 - `spec/roadmap.md` holds the entries, each with Done means and edge cases (an expired token, a removed permission, a post Meta refuses, a schedule time in the past, a Page without a linked Instagram account, rate limiting).
 
 ## Decisions
+- 2026-12-13: Plan approved by the owner: plan.md at afdb4f90; the owner: "AR-D778 yes" (AR-D778)

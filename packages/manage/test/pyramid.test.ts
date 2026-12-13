@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
+import type { PhoneFrom } from "@arthur/core/plugin";
 import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import { AUDIT_TASK } from "../src/audit.ts";
 import { type ManageOptions, manage } from "../src/manage.ts";
@@ -119,6 +120,19 @@ test("refused for a project without a board and while one runs for that project;
 	assert.equal(env.read(env.started((await env.command(undefined)).out), "task"), PYRAMID_TASK, "no focus, the task alone");
 	assert.deepEqual(await env.command(undefined, "a", "b"), { code: 2, out: "", err: "usage: arthur pyramid [--project <name>] ['<focus>']" });
 	assert.deepEqual(await env.command(undefined, "--deep"), { code: 2, out: "", err: "usage: arthur pyramid [--project <name>] ['<focus>']" });
+});
+
+test("/pyramid in beta's agent's chat starts on beta unless it names a project; in any other place on the main one", async (t) => {
+	const env = await load(t);
+	const chat = { channel: "test", instance: "beta", place: "4" };
+	// Orchestration's `chat.project` as it answers with beta's agent in that chat.
+	env.fake.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => (channel === chat.channel && instance === chat.instance && place === chat.place ? "beta" : undefined));
+	const noBoard = `refused by manage: project beta has no board, ${join(env.beta, "spec/build.json")}: arthur init beta first`;
+	assert.equal(await env.fake.host.commands.route("/pyramid the CI", chat), `/pyramid failed: ${noBoard}`);
+	const named = env.started(await env.fake.host.commands.route("/pyramid gamma the CI", chat));
+	const elsewhere = env.started(await env.fake.host.commands.route("/pyramid the CI", { ...chat, instance: "other" }));
+	assert.deepEqual([named, elsewhere].map((id) => [env.jobs.list().find((job) => job.id === id)?.project, env.read(id, "task")]), [["gamma", `${PYRAMID_TASK}\n\nFocus: the CI`], ["acme", `${PYRAMID_TASK}\n\nFocus: the CI`]]);
+	await Promise.all([env.ended(named), env.ended(elsewhere)]);
 });
 
 test("a project with no Arthur history: every ledger section none, and the line that sends the job to its git log", async (t) => {

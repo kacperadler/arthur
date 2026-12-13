@@ -67,7 +67,7 @@ export function logCommand(host: Host): Command {
 		doc: new URL("../docs/commands/log.md", import.meta.url),
 		phone: {
 			about: "the activity log, the last 30 lines of today by default: /log yesterday, /log AR0012, /log job <id>",
-			reply(text) {
+			reply(text, from) {
 				const words = text.split(/\s+/).filter((each) => each !== "");
 				const at = words.indexOf("job");
 				const job = at < 0 ? undefined : words[at + 1];
@@ -76,7 +76,7 @@ export function logCommand(host: Host): Command {
 				const others = rest.filter((each) => each !== ticket);
 				const date = day(others[0] ?? "today", host.clock);
 				if ((at >= 0 && job === undefined) || others.length > 1 || date === undefined) return PHONE_USAGE;
-				const lines = kept(host.folder, { date, ticket, job });
+				const lines = kept(host.folder, { date, ticket, job, project: from.project });
 				if (lines.length === 0) return none(date);
 				const head = lines.length > PHONE_LINES ? [`the last ${PHONE_LINES} of ${lines.length} lines on ${date}; arthur log shows them all`] : [];
 				return [...head, ...lines.slice(-PHONE_LINES).map((line) => shown(host.clock, line))].join("\n");

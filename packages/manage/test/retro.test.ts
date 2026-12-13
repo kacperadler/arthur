@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
+import type { PhoneFrom } from "@arthur/core/plugin";
 import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import { type ManageOptions, manage } from "../src/manage.ts";
 import { reportPage } from "../src/report-file.ts";
@@ -22,7 +23,7 @@ const TIMEOUT_RULE = "\n- Run each check (the project's tests, its type check) i
 
 const folder = (id: string) => `spec/features/${id}-t`;
 
-async function load(t: TestContext, options: ManageOptions = {}, run: AgentRun = { steps: [{ message: MESSAGE }] }) {
+async function load(t: TestContext, options: ManageOptions = {}, run: AgentRun = { steps: [{ message: MESSAGE }] }, more: readonly object[] = []) {
 	const root = join(temporaryFolder(), "acme");
 	mkdirSync(join(root, "spec"), { recursive: true });
 	writeFileSync(join(root, "spec/vision.md"), "# Vision\n");
@@ -60,7 +61,7 @@ async function load(t: TestContext, options: ManageOptions = {}, run: AgentRun =
 		process.env.PATH = PATH;
 	});
 	const fake = fakeHost({ name: "manage", options, now: NOW, root });
-	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
+	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }, ...more]);
 	const entries: Record<string, unknown>[] = [];
 	// The release notice's entry, which every load registers, is release-notice.test.ts's.
 	fake.provide("schedule.register", (plugin: unknown, list: Record<string, unknown>[]) => void entries.push(...list.flatMap((each) => (each.id === "release" ? [] : [{ plugin, ...each }]))));
@@ -352,6 +353,23 @@ test("/retro with no page answers so; with pages it sends the newest through the
 	assert.equal(await env.fake.host.commands.route("/retro now"), "usage: /retro");
 	assert.deepEqual(await env.command("retro"), { code: 0, out: "spec/retro/2026-10-21-2.html", err: "" });
 	assert.deepEqual(await env.command("retro", "x"), { code: 2, out: "", err: "usage: arthur retro [--project <name>]" });
+});
+
+test("/retro in shop's agent's chat sends shop's newest page there by its bot; in any other place acme's", async (t) => {
+	const shop = temporaryFolder();
+	mkdirSync(join(shop, "spec/retro"), { recursive: true });
+	writeFileSync(join(shop, "spec/build.json"), "[]");
+	writeFileSync(join(shop, "spec/retro/2026-10-20.html"), "shop's");
+	const env = await load(t, {}, undefined, [{ name: "shop", path: shop, prefix: "SH" }]);
+	const chat = { channel: "test", instance: "shop", place: "4" };
+	// Orchestration's `chat.project` as it answers with shop's agent in that chat.
+	env.fake.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => (channel === chat.channel && instance === chat.instance && place === chat.place ? "shop" : undefined));
+	const sent: unknown[] = [];
+	env.fake.provide("channel.send", (message: unknown) => async () => (sent.push(message), "sent 1 file in 1 message"));
+	assert.equal(await env.fake.host.commands.route("/retro", chat), "spec/retro/2026-10-20.html: test: sent 1 file in 1 message");
+	assert.deepEqual(sent, [{ files: [join(shop, "spec/retro/2026-10-20.html")], place: "4", instance: "shop" }]);
+	const none = `no retro page yet: spec/retro/ in ${env.root} holds none; a retro's filing writes one beside its report`;
+	for (const from of [{ ...chat, instance: "other" }, { ...chat, place: "5" }, { channel: "test", instance: "shop" }]) assert.equal(await env.fake.host.commands.route("/retro", from), none, JSON.stringify(from));
 });
 
 test("the wake of a retro carries its procedure, of no other kind", async (t) => {

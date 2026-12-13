@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import type { PhoneFrom } from "@arthur/core/plugin";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { stats } from "../src/stats.ts";
 
@@ -192,6 +193,16 @@ test("/stats answers the total, by role and the top 3 tickets, or a ticket's run
 	const top = full.indexOf("Most expensive tickets:");
 	assert.equal(await fake.host.commands.route("/stats  yesterday "), [...full.slice(0, full.indexOf("By project:")), ...full.slice(top, top + 3)].join("\n"));
 	for (const text of ["/stats 7d 30d", "/stats nope", "/stats AC0012 AC0013", "/stats ac0012", "/stats AC012"]) assert.equal(await fake.host.commands.route(text), "usage: /stats [today|yesterday|<n>d|YYYY-MM-DD] [<ticket id>]", text);
+});
+
+test("/stats in other's agent's chat: other's spend alone; in any other place, every project's", async (t) => {
+	const { fake } = await load(t);
+	const chat = { channel: "test", instance: "other", place: "4" };
+	// Orchestration's `chat.project` as it answers with other's agent in that chat.
+	fake.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => (channel === chat.channel && instance === chat.instance && place === chat.place ? "other" : undefined));
+	assert.equal((await fake.host.commands.route("/stats", chat)).split("\n")[0], `Spend ${SINCE}, project other: $1.50 at list price, 2 runs (1 failed or stopped), 0h01m`);
+	const every = [...TOTAL, ...ROLES, ...TICKETS].join("\n");
+	for (const from of [{ channel: "test", instance: "other" }, { ...chat, instance: "shop" }, { ...chat, place: "5" }, undefined]) assert.equal(await fake.host.commands.route("/stats", from), every, JSON.stringify(from));
 });
 
 test("inside a job the spend view and /stats say the home is hidden, arthur stats exiting 1; arthur stats tickets and arthur stats budget still run", async (t) => {

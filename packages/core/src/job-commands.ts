@@ -48,7 +48,7 @@ export function jobCommands(home: () => string, jobs: () => JobRunner, emit: () 
 				if (follow === undefined) return console.log(jobs().list(state));
 				if (state !== undefined) return usage("jobs", "--follow goes without --state");
 				await followJob(home(), follow, (line) => console.log(line));
-			}, { about: "every project's jobs by state, one line each, with the short id", reply: () => jobs().list() }),
+			}, { about: "jobs by state, one line each, with the short id; in a project's chat, its own", reply: (_, from) => jobs().list(undefined, from.project) }),
 			inJob: true,
 		},
 		command("prune", -1, async (ids, { all }) => {

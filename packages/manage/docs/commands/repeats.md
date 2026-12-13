@@ -36,6 +36,8 @@ With no decision in the period the decisions are `None in the log.`, the issues 
 
 `/repeats` writes the main project's digest as one self-contained page, `.arthur/manage/repeats-<date>.html` (`<date>` today in `core.timeZone`, written to a temporary name and renamed), and sends it as a file through the channel the command came from, to its place, as `/retro` sends a page (`arthur retro --help`): `repeats-<date>.html: <channel>: <what the channel said>`, or why it was not sent. The page follows the base style of `.agents/arthur/criteria/report.md`: ink `#0a0a0a` on white with blue `#0033ff` as the accent, one light colour scheme, a black header holding the title and the `Since` line, then the sections in a centred `main` at most 900 px wide, their headings centred, each backticked span as `code` on grey, each list a list, and red `#d40000` only for the lines of the overrides and the loose matches.
 
+Sent in a project agent's chat (its channel, bot and place, as its messages reach that agent: `arthur coordinator --help`, "Project agents"), `/repeats` writes and sends that agent's project's digest instead of the main project's, and `/repeats retro` starts the retro on that project; in any other place, the main project's.
+
 ## The decisions retro
 
 `arthur repeats --retro ['<focus>']` and `/repeats retro [<focus>]` start the retro kind (docs/manage.md, "The retro") and print `retro: started job <id>`. Its task is the retro's own with `Focus: decisions: <focus>` under it (`Focus: decisions` without a focus); its prompt, as every retro's, holds this digest for the retro's period, from the day of the last retro's commit. `/retro` alone never starts a job: it sends the newest retro's page.

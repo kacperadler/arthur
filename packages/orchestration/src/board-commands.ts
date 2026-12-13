@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Command, Host } from "@arthur/core/plugin";
 
-// `/board`, `/task` and `/plan`, also as `arthur <name>`: docs/commands/board.md, task.md and plan.md.
+// `/board`, `/task` and `/plan`, also as `arthur <name>`, on a channel for the chat's project: docs/commands/board.md, task.md and plan.md.
 
 type Board = Host["board"];
 
@@ -27,7 +27,7 @@ function command(name: string, usage: string, about: string, reply: Reply): Comm
 		name,
 		doc: new URL(`../docs/commands/${name}.md`, import.meta.url),
 		inJob: true,
-		phone: { about, reply: (text) => reply(text.split(/\s+/).filter(Boolean), undefined) ?? `usage: /${name} ${usage}` },
+		phone: { about, reply: (text, from) => reply(text.split(/\s+/).filter(Boolean), from.project) ?? `usage: /${name} ${usage}` },
 		run({ args, project }) {
 			const answer = reply(args, project);
 			if (answer === undefined) {

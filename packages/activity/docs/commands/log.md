@@ -33,6 +33,8 @@ The filters combine: a line shows when it passes each one given.
 
 `/log [today|yesterday|<date>] [<ticket id>] [job <id>]`, the words in any order, on a channel: the last 30 lines of that day, today by default, as `arthur log` prints them, the commands that only read hidden. With more, a first line says so: `the last 30 of <N> lines on <date>; arthur log shows them all`. A channel splits a long reply. Any other words reply `usage: /log [today|yesterday|<date>] [<ticket id>] [job <id>]`.
 
+Sent in a project agent's chat (its channel, bot and place, as its messages reach that agent: `arthur coordinator --help`, "Project agents"), `/log` shows only the lines that name that agent's project, as `--project` does; in any other place, every project's.
+
 ## Refused
 
 - Wrong usage (an unknown flag, a word after `log`, a flag without its value, a `--day` none of the above) prints the usage line and exits 2.

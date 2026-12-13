@@ -52,8 +52,8 @@ function record(home: string, id: string, keys: Readonly<Record<string, string>>
 	utimesSync(join(folder, "kind"), born, born);
 }
 
-test("arthur jobs: every project's jobs grouped by state, newest first, one line each with the short id and the reason; no jobs says so", () => {
-	const { home, jobs } = setup();
+test("arthur jobs: every project's jobs grouped by state, newest first, one line each with the short id and the reason; no jobs says so; /jobs in a project's chat, its own", async () => {
+	const { home, jobs, commands } = setup();
 	assert.equal(jobs.list(), "no jobs");
 	const hours = (count: number) => new Date(NOW.getTime() - count * 3_600_000);
 	record(home, "2026-10-16-worker-0000000a", { task: "Ticket: spec/features/AR0018-jobs/ticket.md.", state: "working", cost: "0.4" }, hours(2), hours(1.25));
@@ -87,6 +87,11 @@ test("arthur jobs: every project's jobs grouped by state, newest first, one line
 	assert.equal(jobs.list("blocked").split("\n").slice(1).map((line) => line.split("  ")[5]).join(" "), "00000011 0000000e");
 	assert.equal(jobs.list("ended").split("\n")[0], "ended");
 	assert.equal(jobs.list("working"), "working\nAR0018  worker  working  1h15m  $0.40/$2.00  0000000a");
+	const shop = "ended\n-  worker  ended  08:30  $0.00/$2.00  0000000d  failed: the agent exited 1";
+	assert.equal(await commands.route("/jobs", { channel: "test", place: "7", project: "shop" }), shop, "in shop's chat, shop's jobs alone, without the project");
+	assert.equal(await commands.route("/jobs", { channel: "test", place: "7" }), jobs.list(), "in any other place, every project's");
+	assert.equal(await commands.route("/jobs", { project: "blog" }), "no jobs of project blog");
+	assert.equal(jobs.list("blocked", "shop"), "no blocked jobs of project shop");
 	rmSync(join(home, "jobs", "2026-10-16-worker-0000000f"), { recursive: true });
 	assert.equal(jobs.list("idle"), "no idle jobs");
 });

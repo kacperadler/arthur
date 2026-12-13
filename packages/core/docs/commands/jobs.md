@@ -18,6 +18,8 @@ AR0018  worker  blocked  1h15m  $0.40/$2.00  acme  436045b4  user: may I drop th
 
 `--state <state>` shows only the jobs in that state, `no <state> jobs` when there is none.
 
+On a channel, `/jobs` sent in a project agent's chat (its channel, bot and place, as its messages reach that agent: `arthur coordinator --help`, "Project agents") lists that agent's project's jobs alone, so without the project, `no jobs of project <name>` when there is none; in any other place, every project's.
+
 ## --follow <id>
 
 `arthur jobs --follow <id>`, by its full or short id, prints one job's run as it happens, read from its record alone, without the model: its `log` from the first line, then each line as the wrapper writes it (`arthur spawn --help`, the record's `log`): `[arthur <time>] ...` notes, one line per tool call with its path, command or pattern, `> <line>` per line of the agent's text, and what the agent printed on stderr. A line is printed once its line break is written. A line `state: <state> (<reason>)` comes at the start and after each change of the state or its reason, once the move has written `state` (`state: without a state` for a record that has none yet). It wakes on each change in the record's folder, so it costs nothing while the job is quiet.

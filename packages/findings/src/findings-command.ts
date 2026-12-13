@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import type { Command, Host } from "@arthur/core/plugin";
 
 // `/findings <id>`, also `arthur findings <id>` (moved from orchestration, spec/roadmap.md, entries 18 and 83): a ticket's
-// `findings.md`, from its worker's branch before the merge. docs/commands/findings.md.
+// `findings.md`, from its worker's branch before the merge; on a channel, a bare number is of the project whose agent's chat
+// the place is. docs/commands/findings.md.
 
 const USAGE = "<id>";
 
@@ -13,7 +14,7 @@ export function findingsCommand(host: Host): Command {
 		name: "findings",
 		doc: new URL("../docs/commands/findings.md", import.meta.url),
 		inJob: true,
-		phone: { about: "a ticket's findings.md: /findings 14, /findings AR14", reply: (text) => reply(host, text.split(/\s+/).filter(Boolean), undefined) ?? `usage: /findings ${USAGE}` },
+		phone: { about: "a ticket's findings.md: /findings 14, /findings AR14", reply: (text, from) => reply(host, text.split(/\s+/).filter(Boolean), from.project) ?? `usage: /findings ${USAGE}` },
 		run({ args, project }) {
 			const answer = reply(host, args, project);
 			if (answer === undefined) {

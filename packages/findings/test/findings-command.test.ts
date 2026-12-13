@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import type { PhoneFrom } from "@arthur/core/plugin";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { findings } from "../src/findings.ts";
 
@@ -19,7 +20,7 @@ async function setup() {
 		{ name: "shop", path: shop, prefix: "SH" },
 	]);
 	await fake.setup(findings());
-	return { route: fake.host.commands.route, commands: fake.host.commands, context: () => fake.collect("coordinator.context"), demo, home: dirname(fake.host.folder) };
+	return { route: fake.host.commands.route, commands: fake.host.commands, context: () => fake.collect("coordinator.context"), demo, shop, fake, home: dirname(fake.host.folder) };
 }
 
 // A board written by hand: `count` tickets of `status`, numbered from 1, each with a `ticket.md`.
@@ -56,6 +57,21 @@ test("/findings: the file as it is; a ticket without the file, or with an empty 
 	mkdirSync(join(folder("DM0001"), "findings.md"));
 	assert.match(await route("/findings 1"), /^\/findings failed: DM0001: cannot read spec\/features\/DM0001-ticket\/findings\.md: EISDIR/);
 	for (const text of ["/findings", "/findings 1 2", "/findings DM-1", "/findings 1DM"]) assert.equal(await route(text), "usage: /findings <id>", text);
+});
+
+// Shop's agent talks in the place `4` of the channel `test`, by its bot `shop`.
+const SHOP = { channel: "test", instance: "shop", place: "4" };
+
+test("/findings in shop's agent's chat: a bare number is shop's ticket, a prefix still names its project; any other place, the main project's", async () => {
+	const { route, demo, shop, fake } = await setup();
+	tickets(demo, "DM", "in-progress", 1);
+	tickets(shop, "SH", "in-progress", 1);
+	// Orchestration's `chat.project` as it answers for that chat.
+	fake.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => (channel === SHOP.channel && instance === SHOP.instance && place === SHOP.place ? "shop" : undefined));
+	const none = (id: string) => `${id}: no findings (spec/features/${id}-ticket/findings.md does not exist)`;
+	assert.equal(await route("/findings 1", SHOP), none("SH0001"));
+	assert.equal(await route("/findings DM1", SHOP), none("DM0001"));
+	for (const from of [{ channel: "test", instance: "shop" }, { ...SHOP, instance: "other" }, { ...SHOP, place: "5" }, undefined]) assert.equal(await route("/findings 1", from), none("DM0001"), JSON.stringify(from));
 });
 
 test("/findings: the newest unmerged branch of a job of the ticket whose findings.md is not main's, headed; otherwise main's", async () => {

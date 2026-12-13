@@ -1667,9 +1667,9 @@
   {
     "id": "AR0214",
     "title": "Plan: role agents talk to each other, each with its own chat place",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0214-plan-role-agents-talk-to-each-other-each-with-its-own-chat-place/ticket.md",
-    "updated": "2026-12-13T16:57:20.856Z"
+    "updated": "2026-12-13T17:01:49.882Z"
   },
   {
     "id": "AR0215",
@@ -6185,9 +6185,9 @@
   {
     "id": "AR0770",
     "title": "Plan: a marketing-meta plugin that drafts, schedules and reads a project Facebook Page and Instagram account, publishing only on the owner word",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0770-plan-a-marketing-meta-plugin-that-drafts-schedules-and-reads-a-project-facebook/ticket.md",
-    "updated": "2026-12-13T16:26:54.410Z"
+    "updated": "2026-12-13T17:07:00.299Z"
   },
   {
     "id": "AR0771",

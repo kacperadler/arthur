@@ -100,7 +100,6 @@ To run Arthur in a clone after `npm ci`, with `node_modules/.bin` on your `PATH`
 import { defineConfig } from "@arthur/core";
 import { orchestration } from "@arthur/orchestration";
 import { projects } from "@arthur/projects";
-
 export default defineConfig({ plugins: [orchestration({}), projects({ folders: ["projects/arthur"] })] });
 // projects/arthur/project.config.ts
 import { projects } from "@arthur/projects";

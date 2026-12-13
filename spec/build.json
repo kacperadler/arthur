@@ -1667,9 +1667,9 @@
   {
     "id": "AR0214",
     "title": "Plan: role agents talk to each other, each with its own chat place",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0214-plan-role-agents-talk-to-each-other-each-with-its-own-chat-place/ticket.md",
-    "updated": "2026-12-13T17:26:23.170Z"
+    "updated": "2026-12-13T18:11:27.093Z"
   },
   {
     "id": "AR0215",
@@ -6212,11 +6212,32 @@
   {
     "id": "AR0773",
     "title": "Plan: marketing-meta creates and runs ad campaigns, reads ad and post stats, and improves the ads, each change on the owner word",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0773-plan-marketing-meta-creates-and-runs-ad-campaigns-reads-ad-and-post-stats-and/ticket.md",
-    "updated": "2026-12-13T17:26:08.504Z",
+    "updated": "2026-12-13T18:05:04.653Z",
     "after": [
       "AR0770"
     ]
+  },
+  {
+    "id": "AR0774",
+    "title": "marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122)",
+    "status": "planned",
+    "path": "spec/features/AR0774-marketing-meta-the-plugin-its-page-token-arthur-meta-status-and-the-reads/ticket.md",
+    "updated": "2026-12-13T18:10:54.665Z"
+  },
+  {
+    "id": "AR0775",
+    "title": "Plan: one project agent for several projects, in one chat place",
+    "status": "planned",
+    "path": "spec/features/AR0775-plan-one-project-agent-for-several-projects-in-one-chat-place/ticket.md",
+    "updated": "2026-12-13T19:17:45.379Z"
+  },
+  {
+    "id": "AR0776",
+    "title": "Phone commands in a project agent's chat answer for that project: /board, /jobs and the other project-scoped ones",
+    "status": "planned",
+    "path": "spec/features/AR0776-phone-commands-in-a-project-agent-s-chat-answer-for-that-project-board-jobs-and/ticket.md",
+    "updated": "2026-12-13T19:08:55.190Z"
   }
 ]

@@ -42,3 +42,4 @@ Out:
 - Moving any project to such an agent: the owner's config change after the code exists.
 
 ## Decisions
+- 2026-12-13: Plan approved by the owner: plan.md at 1e291e64; the owner: "AR-D783 yes" (AR-D783)

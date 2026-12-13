@@ -6232,5 +6232,12 @@
     "status": "planning",
     "path": "spec/features/AR0775-plan-one-project-agent-for-several-projects-in-one-chat-place/ticket.md",
     "updated": "2026-12-13T19:06:09.064Z"
+  },
+  {
+    "id": "AR0776",
+    "title": "Phone commands in a project agent's chat answer for that project: /board, /jobs and the other project-scoped ones",
+    "status": "planning",
+    "path": "spec/features/AR0776-phone-commands-in-a-project-agent-s-chat-answer-for-that-project-board-jobs-and/ticket.md",
+    "updated": "2026-12-13T19:07:28.643Z"
   }
 ]

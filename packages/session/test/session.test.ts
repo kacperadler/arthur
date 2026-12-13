@@ -226,8 +226,10 @@ test("in arthur run a tick that throws in an unwritable session folder is told o
 	chmodSync(sessionFolder, 0o755);
 	chmodSync(failed, 0o755);
 	chmodSync(mark, 0o644);
-	await until("the next ticks done", () => !existsSync(request) && !existsSync(mark) && readdirSync(failed).length === 0);
-	assert.equal(out.join("").split("session: compact: done; the handoff is empty, so nothing is read back\n").length, 2, out.join(""));
+	const done = () => out.join("").split("session: compact: done; the handoff is empty, so nothing is read back\n").length - 1;
+	// The request is removed before its line is printed, so the wait also holds until stdout has delivered the line it counts.
+	await until("the next ticks done", () => !existsSync(request) && !existsSync(mark) && readdirSync(failed).length === 0 && done() >= 1);
+	assert.equal(done(), 1, out.join(""));
 	run.kill("SIGTERM");
 	const [code] = await once(run, "exit");
 	assert.equal(code, 0);

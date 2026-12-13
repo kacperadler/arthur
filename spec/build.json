@@ -6222,9 +6222,9 @@
   {
     "id": "AR0774",
     "title": "marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122)",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0774-marketing-meta-the-plugin-its-page-token-arthur-meta-status-and-the-reads/ticket.md",
-    "updated": "2026-12-13T19:44:45.051Z"
+    "updated": "2026-12-13T22:38:44.129Z"
   },
   {
     "id": "AR0775",
@@ -6236,9 +6236,9 @@
   {
     "id": "AR0776",
     "title": "Phone commands in a project agent's chat answer for that project: /board, /jobs and the other project-scoped ones",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0776-phone-commands-in-a-project-agent-s-chat-answer-for-that-project-board-jobs-and/ticket.md",
-    "updated": "2026-12-13T19:44:46.716Z"
+    "updated": "2026-12-13T22:03:17.572Z"
   },
   {
     "id": "AR0777",

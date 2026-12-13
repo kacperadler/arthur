@@ -41,3 +41,4 @@ Out:
 
 ## Decisions
 - 2026-12-13: Ticket approved by the owner: AR0774, roadmap 122 of marketing-meta, on the Fable model, budget $13.62, started once the owner allows jobs; the owner: "AR-D781 yes" (AR-D781)
+- 2026-12-13: Continue AR0774 on the Fable model with no budget limit (--budget 0); the owner: "AR-D784 - continue with no limit" (AR-D784)

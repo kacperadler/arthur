@@ -216,8 +216,8 @@ test("an empty error message falls back to the HTTP reason, only 200 to 299 read
 	// Error 300 is no permission code: the line stays the plain one.
 	graph.scripted.set("scheduled_posts", graphError(400, 300, "(#300) Not a permission error"));
 	assert.match(await refusal(run(undefined, "scheduled")), /^instance \(unnamed\): error 300 for the scheduled posts of shop: \(#300\) Not a permission error$/);
-	// A wait that is no number is never printed as one.
-	graph.scripted.set("scheduled_posts", graphError(400, 4, "(#4) Limit reached", undefined, { "x-business-use-case-usage": JSON.stringify({ p: [{ estimated_time_to_regain_access: "soon" }] }) }));
+	// A wait that is no number, "19" as text too, is never printed as one.
+	graph.scripted.set("scheduled_posts", graphError(400, 4, "(#4) Limit reached", undefined, { "x-business-use-case-usage": JSON.stringify({ p: [{ estimated_time_to_regain_access: "19" }] }) }));
 	assert.match(await refusal(run(undefined, "scheduled")), /wait a few minutes, then try again/);
 	// A field Meta sends as a number prints as its digits, not unknown.
 	graph.scripted.set("scheduled_posts", { status: 200, body: { data: [{ id: 9, message: "x", scheduled_publish_time: 1798675200 }], paging: { cursors: { before: "b", after: "a" } } } });

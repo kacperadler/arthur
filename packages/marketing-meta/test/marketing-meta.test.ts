@@ -26,6 +26,7 @@ test("checkOptions refuses an unknown option, a wrong instance list and a double
 	assert.match(checkOptions({ instances: [null] })[0]?.problem ?? "", /^expected an instance \{ name\?, tokenEnv \}, got /);
 	assert.deepEqual(checkOptions({ instances: {}, nope: 1 }).map(({ path }) => path), ["nope", "instances"]);
 	assert.deepEqual(checkOptions({ instances: [{ name: "b2b", tokenEnv: "ARTHUR_MARKETING_META_B2B_TOKEN" }] }), [], "digits in a name");
+	assert.deepEqual(checkOptions({ instances: [{ name: "client-2", tokenEnv: "ARTHUR_MARKETING_META_CLIENT_2_TOKEN" }] }), [], "a digit after a dash");
 	// The table's own check, which arthur setup walks: one instance is enough, none is not.
 	const instances = table.instances as { check(value: unknown): string | undefined };
 	assert.equal(instances.check(INSTANCES), undefined);
@@ -47,7 +48,7 @@ test("the piece checks its shape, the ids and the instance, and a load with a ba
 	const piece = (value: unknown) => plugin.piece?.(value, { instances: [...INSTANCES, { name: "client", tokenEnv: "X" }] });
 	assert.equal(piece({ page: "134895793791914" }), undefined);
 	assert.equal(piece({ instance: "client", page: "134895793791914", instagram: "17841405822304914" }), undefined);
-	for (const bad of [null, [], "x", { page: 7 }, { page: "1", instagram: 7 }, { page: "1", extra: 1 }]) assert.equal(piece(bad), "expected { instance?, page, instagram? }, each a string", JSON.stringify(bad));
+	for (const bad of [undefined, null, [], "x", { page: 7 }, { page: "1", instagram: 7 }, { page: "1", extra: 1 }]) assert.equal(piece(bad), "expected { instance?, page, instagram? }, each a string", JSON.stringify(bad) ?? "undefined");
 	assert.equal(piece({ page: "no" }), "page is not a Facebook Page id: 1 to 20 digits");
 	assert.equal(piece({ page: "134895793791914", instagram: "@acmeshop" }), "instagram is not an Instagram account id: 1 to 20 digits");
 	assert.equal(piece({ instance: "other", page: "1" }), "its instance is not an instance of marketing-meta; marketing-meta's instances: (unnamed), client");

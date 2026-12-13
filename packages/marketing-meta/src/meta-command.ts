@@ -35,10 +35,12 @@ export async function metaCommand(servers: readonly Instance[], projects: readon
 	if (piece === undefined) throw new Error(`project ${target} has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/${target}/project.config.ts`);
 	const instance = servers.find((each) => each.name === piece.instance);
 	if (instance === undefined) throw new Error(`project ${target} names the instance ${piece.instance ?? "(unnamed)"}, which marketing-meta does not have`);
-	// A printed line never holds the token, whatever Meta's text held.
-	const print = (line: string) => console.log(line.replaceAll(instance.token, "[token]"));
-	if (verb === "status") for (const line of await status(instance, piece, target)) print(line);
-	if (verb === "posts") for (const line of await posts(instance, piece, target, network, limit)) print(line);
+	// A printed line never holds a token, whatever Meta's text held: the instance's, and the Page's own `access_token`
+	// once a read of the Page carried it.
+	const hide = [instance.token];
+	const print = (line: string) => console.log(hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
+	if (verb === "status") for (const line of await status(instance, piece, target, hide)) print(line);
+	if (verb === "posts") for (const line of await posts(instance, piece, target, network, limit, hide)) print(line);
 	if (verb === "scheduled") for (const line of await scheduled(instance, piece, target)) print(line);
 	return 0;
 }
@@ -49,13 +51,14 @@ function usage(): number {
 }
 
 // The token's health, the Page's name, the Instagram username and the posts it may still publish today.
-async function status(instance: Instance, piece: MetaPiece, project: string): Promise<string[]> {
+async function status(instance: Instance, piece: MetaPiece, project: string, hide: string[]): Promise<string[]> {
 	const health = await tokenHealth(instance);
 	const lacks = missing(health.scopes);
 	const lines = [
 		`instance ${instance.label}: token ${health.valid ? "valid" : "invalid (is_valid false)"}, expires ${expiry(health.expiresAt)}, permissions ${lacks.length === 0 ? `all ${PERMISSIONS.length}` : `missing ${lacks.join(", ")}`}`,
 	];
 	const page = await readPage(instance, piece, project);
+	hide.push(page.token);
 	lines.push(`page: ${page.name} (${piece.page})`);
 	if (piece.instagram === undefined) return [...lines, "instagram: none in the project's piece; the Facebook Page alone"];
 	const user = await instagramUser(instance, piece.instagram, project);
@@ -83,7 +86,7 @@ function items(answer: unknown): readonly unknown[] {
 // The latest published posts of the networks `--network` keeps, together, the newest first
 // (https://developers.facebook.com/docs/graph-api/reference/page/published_posts/,
 // https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media).
-async function posts(instance: Instance, piece: MetaPiece, project: string, network: string | undefined, limit: number): Promise<string[]> {
+async function posts(instance: Instance, piece: MetaPiece, project: string, network: string | undefined, limit: number, hide: string[]): Promise<string[]> {
 	if (network === "instagram" && piece.instagram === undefined) throw new Error(`project ${project} names no instagram in its marketingMeta.project(...); its Facebook Page alone`);
 	const all: Line[] = [];
 	if (network !== "instagram") {
@@ -92,7 +95,7 @@ async function posts(instance: Instance, piece: MetaPiece, project: string, netw
 	}
 	if (network !== "facebook" && piece.instagram !== undefined) {
 		// The read of the Page that checks the linked account, before anything of Instagram is asked.
-		await readPage(instance, piece, project);
+		hide.push((await readPage(instance, piece, project)).token);
 		const answer = await call(instance, `${piece.instagram}/media`, { fields: "id,caption,timestamp,permalink", limit: String(limit) }, `the Instagram posts of ${project}`, "instagram_basic");
 		all.push(...items(answer).map((item) => line("instagram", item, "timestamp", "permalink", "caption")));
 	}

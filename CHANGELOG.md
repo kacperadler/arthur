@@ -10,6 +10,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0214 Plan: role agents talk to each other, each with its own chat place (d3029101)
 - AR0770 Plan: a marketing-meta plugin that drafts, schedules and reads a project Facebook Page and Instagram account, publishing only on the owner word (03f7519e)
+- AR0773 Plan: marketing-meta creates and runs ad campaigns, reads ad and post stats, and improves the ads, each change on the owner word (6bf2fe6a)
 
 ### 2026-12-12
 

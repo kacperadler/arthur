@@ -6212,9 +6212,9 @@
   {
     "id": "AR0773",
     "title": "Plan: marketing-meta creates and runs ad campaigns, reads ad and post stats, and improves the ads, each change on the owner word",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0773-plan-marketing-meta-creates-and-runs-ad-campaigns-reads-ad-and-post-stats-and/ticket.md",
-    "updated": "2026-12-13T19:56:07.562Z",
+    "updated": "2026-12-13T20:04:59.061Z",
     "after": [
       "AR0770"
     ]

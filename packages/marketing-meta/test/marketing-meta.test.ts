@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fakeHost } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { checkOptions } from "../src/meta-options.ts";
+import { checkOptions, table } from "../src/meta-options.ts";
 import { TOKEN } from "./fake-graph.ts";
 
 // The marketing-meta plugin's options, its piece and its load refusals, against the fake host (spec/roadmap.md,
@@ -21,6 +21,15 @@ test("checkOptions refuses an unknown option, a wrong instance list and a double
 	assert.deepEqual(checkOptions({ instances: [{}] }), [{ path: "instances[0].tokenEnv", problem: "expected the name of an env variable, got nothing" }]);
 	assert.deepEqual(checkOptions({ instances: [{ tokenEnv: "A" }, { tokenEnv: "B" }] }), [{ path: "instances[1]", problem: "instances[0] has no name either; at most one instance is unnamed" }]);
 	assert.deepEqual(checkOptions({ instances: [{ name: "client", tokenEnv: "A" }, { name: "client", tokenEnv: "B" }] }), [{ path: "instances[1].name", problem: "client is the name of instances[0] too" }]);
+	// A null entry is a problem line, never a crash, and a wrong list keeps the problems found before it.
+	assert.deepEqual(checkOptions({ instances: [null] }).map(({ path }) => path), ["instances[0]"]);
+	assert.match(checkOptions({ instances: [null] })[0]?.problem ?? "", /^expected an instance \{ name\?, tokenEnv \}, got /);
+	assert.deepEqual(checkOptions({ instances: {}, nope: 1 }).map(({ path }) => path), ["nope", "instances"]);
+	assert.deepEqual(checkOptions({ instances: [{ name: "b2b", tokenEnv: "ARTHUR_MARKETING_META_B2B_TOKEN" }] }), [], "digits in a name");
+	// The table's own check, which arthur setup walks: one instance is enough, none is not.
+	const instances = table.instances as { check(value: unknown): string | undefined };
+	assert.equal(instances.check(INSTANCES), undefined);
+	assert.equal(instances.check([]), "a list of at least one instance");
 });
 
 test("apiUrl takes https anywhere and http on loopback alone; off loopback it is refused at load", () => {
@@ -28,6 +37,9 @@ test("apiUrl takes https anywhere and http on loopback alone; off loopback it is
 		assert.deepEqual(checkOptions({ instances: INSTANCES, apiUrl: good }), [], good);
 	for (const bad of ["http://graph.facebook.com/v27.0", "http://10.0.0.5:3000", "ftp://x", "graph.facebook.com", 7])
 		assert.deepEqual(checkOptions({ instances: INSTANCES, apiUrl: bad }).map(({ path }) => path), ["apiUrl"], String(bad));
+	assert.deepEqual(checkOptions({ instances: INSTANCES, apiUrl: "http://10.0.0.5:3000" }), [
+		{ path: "apiUrl", problem: 'expected an https URL, or an http one on loopback (localhost, 127.0.0.0/8, ::1), got "http://10.0.0.5:3000"' },
+	]);
 });
 
 test("the piece checks its shape, the ids and the instance, and a load with a bad piece is refused naming the project", async () => {
@@ -65,6 +77,7 @@ test("setup registers arthur meta with its doc page and provides doctor; the plu
 	fake.provide("projects", () => [{ name: "shop", pieces: marketingMeta.project({ page: "134895793791914" }) }]);
 	const plugin = marketingMeta({ instances: INSTANCES });
 	assert.deepEqual(plugin.requires, ["projects"]);
+	assert.ok((plugin.module ?? "").endsWith("packages/marketing-meta/src/marketing-meta.ts"), plugin.module);
 	await fake.setup(plugin);
 	const command = fake.commands.find((each) => each.name === "meta");
 	assert.ok(command !== undefined, "arthur meta is registered");

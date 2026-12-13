@@ -208,6 +208,22 @@ test("a redirect is never followed and an answer that is not JSON is refused, ea
 	assert.match(await refusal(run(undefined, "scheduled")), /the answer for the scheduled posts of shop is not JSON/);
 });
 
+test("an empty error message falls back to the HTTP reason, only 200 to 299 read as a permission, a strange wait stays a few minutes, a numeric field still prints", async (t) => {
+	const graph = await fakeGraph(t);
+	const run = await load(t, graph.url);
+	graph.scripted.set("scheduled_posts", graphError(400, 1, ""));
+	assert.match(await refusal(run(undefined, "scheduled")), /^instance \(unnamed\): error 1 for the scheduled posts of shop: Bad Request$/);
+	// Error 300 is no permission code: the line stays the plain one.
+	graph.scripted.set("scheduled_posts", graphError(400, 300, "(#300) Not a permission error"));
+	assert.match(await refusal(run(undefined, "scheduled")), /^instance \(unnamed\): error 300 for the scheduled posts of shop: \(#300\) Not a permission error$/);
+	// A wait that is no number is never printed as one.
+	graph.scripted.set("scheduled_posts", graphError(400, 4, "(#4) Limit reached", undefined, { "x-business-use-case-usage": JSON.stringify({ p: [{ estimated_time_to_regain_access: "soon" }] }) }));
+	assert.match(await refusal(run(undefined, "scheduled")), /wait a few minutes, then try again/);
+	// A field Meta sends as a number prints as its digits, not unknown.
+	graph.scripted.set("scheduled_posts", { status: 200, body: { data: [{ id: 9, message: "x", scheduled_publish_time: 1798675200 }], paging: { cursors: { before: "b", after: "a" } } } });
+	assert.deepEqual(await run(undefined, "scheduled"), { code: 0, out: "facebook 9 2026-12-31T00:00:00.000Z x", err: "" });
+});
+
 test("a Page with no linked Instagram account while the piece names one, or linked to another, is refused at use", async (t) => {
 	const bare = await fakeGraph(t, { page: { id: PAGE.id, name: PAGE.name } });
 	const run = await load(t, bare.url);

@@ -20,6 +20,9 @@ test("tokenHealth reads is_valid, scopes and expires_at from debug_token, sendin
 	assert.deepEqual(graph.seen.map(({ path, query, auth }) => [path, query.input_token, auth]), [["/v27.0/debug_token", TOKEN, `Bearer ${TOKEN}`]]);
 	const bad = await fakeGraph(t, { token: { is_valid: false } });
 	assert.deepEqual(await tokenHealth(instance(bad.url)), { valid: false, scopes: SCOPES, expiresAt: 0 });
+	// An answer without expires_at reads as never ending, not as 1970.
+	bad.scripted.set("debug_token", { status: 200, body: { data: { is_valid: true, scopes: SCOPES } } });
+	assert.deepEqual(await tokenHealth(instance(bad.url)), { valid: true, scopes: SCOPES, expiresAt: 0 });
 });
 
 test("problems names an invalid token, each missing permission and an end within 14 days; a healthy never-ending token has none", () => {
@@ -87,7 +90,8 @@ test("the doctor requirements check the token, its permissions, the Page and the
 	const [requirements = []] = fake.collect<readonly { name: string; check(): Promise<string>; costs: string; fix: string }[]>("doctor");
 	assert.deepEqual(requirements.map(({ name }) => name), ["meta token ((unnamed))", "meta page (shop)"]);
 	assert.deepEqual(await Promise.all(requirements.map((each) => each.check())), ["ok (expires never, all 6 permissions)", "ok (page Acme Shop, instagram @acmeshop)"]);
-	for (const each of requirements) assert.ok(each.costs !== "" && each.fix !== "", each.name);
+	assert.deepEqual(requirements.map(({ costs }) => costs), ["arthur meta cannot read the Pages and Instagram accounts of this instance's projects", "arthur meta cannot read shop's posts"]);
+	assert.deepEqual([...new Set(requirements.map(({ fix }) => fix))], ["follow the setup steps of packages/marketing-meta/docs/marketing-meta.md, then run arthur doctor"]);
 });
 
 test("a doctor check answers missing: for an invalid token, missing permissions, a dead call and a wrong Instagram link, never ok", async (t) => {
@@ -100,6 +104,10 @@ test("a doctor check answers missing: for an invalid token, missing permissions,
 	const two = await loaded(t, lacking.url, shop);
 	const [[short] = []] = two.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
 	assert.match((await short?.check()) ?? "", /^missing: the Page token lacks pages_show_list, pages_read_engagement, pages_manage_posts, instagram_content_publish, instagram_manage_contents; grant them in Graph API Explorer/);
+	// One missing permission is enough for a missing: line.
+	const almost = await loaded(t, (await fakeGraph(t, { token: { scopes: SCOPES.slice(0, 5) } })).url, shop);
+	const [[nearly] = []] = almost.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
+	assert.equal(await nearly?.check(), `missing: the Page token lacks instagram_manage_contents; grant them in Graph API Explorer, then ${RENEW}`);
 	const dead = await fakeGraph(t);
 	dead.scripted.set("debug_token", graphError(401, 190, "Session has expired", 460));
 	dead.scripted.set("page", graphError(403, 200, "(#200) Permissions error"));

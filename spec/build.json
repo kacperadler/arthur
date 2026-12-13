@@ -6181,5 +6181,12 @@
     "status": "merged",
     "path": "spec/features/AR0769-arthur-dokploy-env-logs-its-first-4-words-so-a-secret-typed-in-two-typo-shapes/ticket.md",
     "updated": "2026-12-12T10:39:55.714Z"
+  },
+  {
+    "id": "AR0770",
+    "title": "Plan: a marketing-meta plugin that drafts, schedules and reads a project Facebook Page and Instagram account, publishing only on the owner word",
+    "status": "planning",
+    "path": "spec/features/AR0770-plan-a-marketing-meta-plugin-that-drafts-schedules-and-reads-a-project-facebook/ticket.md",
+    "updated": "2026-12-13T16:26:54.410Z"
   }
 ]

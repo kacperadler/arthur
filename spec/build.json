@@ -6225,5 +6225,12 @@
     "status": "planned",
     "path": "spec/features/AR0774-marketing-meta-the-plugin-its-page-token-arthur-meta-status-and-the-reads/ticket.md",
     "updated": "2026-12-13T18:10:54.665Z"
+  },
+  {
+    "id": "AR0775",
+    "title": "Plan: one project agent for several projects, in one chat place",
+    "status": "planning",
+    "path": "spec/features/AR0775-plan-one-project-agent-for-several-projects-in-one-chat-place/ticket.md",
+    "updated": "2026-12-13T19:06:09.064Z"
   }
 ]

@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-14
+
+#### Added
+
+- AR0774 marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122) (27735155)
+
 ### 2026-12-13
 
 #### Added

@@ -6222,9 +6222,9 @@
   {
     "id": "AR0774",
     "title": "marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122)",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0774-marketing-meta-the-plugin-its-page-token-arthur-meta-status-and-the-reads/ticket.md",
-    "updated": "2026-12-13T22:38:44.129Z"
+    "updated": "2026-12-14T09:47:41.738Z"
   },
   {
     "id": "AR0775",
@@ -6246,5 +6246,12 @@
     "status": "merged",
     "path": "spec/features/AR0777-the-session-test-of-an-unwritable-session-folder-counts-the-compact-line-before/ticket.md",
     "updated": "2026-12-13T21:43:17.110Z"
+  },
+  {
+    "id": "AR0778",
+    "title": "marketing-meta: drafts, and Facebook publish, schedule, unschedule and delete on the owner word (roadmap 123)",
+    "status": "planning",
+    "path": "spec/features/AR0778-marketing-meta-drafts-and-facebook-publish-schedule-unschedule-and-delete-on-the/ticket.md",
+    "updated": "2026-12-14T09:44:54.205Z"
   }
 ]

@@ -1,9 +1,8 @@
 import { call, field, type Instance, text } from "./graph-api.ts";
 
 // A project's piece and the reads of its Page and Instagram account (spec/roadmap.md, entry 122). At use the Page is
-// read with `fields=access_token,instagram_business_account`, and one with no linked Instagram account while the piece
-// names one, or linked to another, is refused; the answer's own `access_token` is read by later entries' writes and is
-// never printed.
+// read with `fields=access_token,instagram_business_account`, and one with no linked Instagram account while the
+// piece names one, or linked to another, is refused; the answer's own `access_token` joins `instance.hide`.
 
 // A project's piece: its Facebook Page and the Instagram account linked to it, on the instance it names, else the unnamed one.
 export type MetaPiece = { readonly instance?: string; readonly page: string; readonly instagram?: string };
@@ -14,18 +13,19 @@ export type Project = { readonly name: string; readonly piece: MetaPiece | undef
 // A project with a piece, its instance resolved: what the doctor requirement checks.
 export type Served = { readonly name: string; readonly instance: Instance; readonly piece: MetaPiece };
 
-// The Page as the piece names it (https://developers.facebook.com/docs/graph-api/reference/page/): its name, the
-// linked Instagram account checked against the piece, and the answer's own `access_token`, which the caller masks in
-// every printed line and never shows.
-export async function readPage(instance: Instance, piece: MetaPiece, project: string): Promise<{ readonly name: string; readonly instagram: string | undefined; readonly token: string }> {
+// The Page as the piece names it (https://developers.facebook.com/docs/graph-api/reference/page/): its name, with
+// the linked Instagram account checked against the piece. The answer's own `access_token` goes into `instance.hide`,
+// masked `[token]` in every printed and failing line, and is never returned.
+export async function readPage(instance: Instance, piece: MetaPiece, project: string): Promise<{ readonly name: string }> {
 	const answer = await call(instance, piece.page, { fields: "name,access_token,instagram_business_account" }, `the Page of ${project}`, "pages_read_engagement");
+	const token = field(answer, "access_token");
+	if (typeof token === "string" && token !== "" && !instance.hide.includes(token)) instance.hide.push(token);
 	const linked = field(field(answer, "instagram_business_account"), "id");
 	if (piece.instagram !== undefined) {
 		if (typeof linked !== "string") throw new Error(`instance ${instance.label}: Page ${piece.page} has no linked Instagram account, but ${project}'s marketingMeta.project(...) names ${piece.instagram}; link the account in the Page's settings`);
 		if (linked !== piece.instagram) throw new Error(`instance ${instance.label}: Page ${piece.page} is linked to Instagram account ${linked}, not ${piece.instagram}, which ${project}'s marketingMeta.project(...) names`);
 	}
-	const token = field(answer, "access_token");
-	return { name: text(field(answer, "name")), instagram: typeof linked === "string" ? linked : undefined, token: typeof token === "string" ? token : "" };
+	return { name: text(field(answer, "name")) };
 }
 
 // The Instagram account's username (https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user).

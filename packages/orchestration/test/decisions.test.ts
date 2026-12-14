@@ -109,19 +109,23 @@ test("an ask is refused, naming why and writing nothing: an empty question, anot
 	const refused = (why: string): Ran => [1, `arthur decision ask: refused: ${why}`];
 	assert.deepEqual(await decision("ask", "--kind", "plan", "--question", "  "), refused("an empty question: --question <what the owner decides>"));
 	assert.deepEqual(await decision("ask", "--kind", "plan"), refused("an empty question: --question <what the owner decides>"));
-	assert.deepEqual(await decision("ask", "--kind", "vote", "--question", "Go?"), refused('kind "vote": one of job, question, plan, review, budget, merge'));
-	assert.deepEqual(await decision("ask", "--question", "Go?"), refused('kind "": one of job, question, plan, review, budget, merge'));
+	assert.deepEqual(await decision("ask", "--kind", "vote", "--question", "Go?"), refused('kind "vote": one of job, question, plan, review, budget, merge, outside'));
+	assert.deepEqual(await decision("ask", "--question", "Go?"), refused('kind "": one of job, question, plan, review, budget, merge, outside'));
 	assert.deepEqual(await decision("ask", "--kind", "plan", "--question", "Go?", "--ticket", "AC0099"), refused("--ticket AC0099 is not on the board of project acme"));
 	assert.deepEqual(await decision("ask", "--kind", "plan", "--question", "Go?", "--ticket", "SH0001"), refused("--ticket SH0001 is not on the board of project acme"));
 	assert.deepEqual(await decision("ask", "--kind", "plan", "--question", "Go?", "--option", "a", "--option", "b", "--recommend", "3"), refused("--recommend 3: no such option; 2 offered (--option)"));
 	assert.deepEqual(await decision("ask", "--kind", "question", "--question", "Go?", "--recommend", "1"), refused("--recommend 1: no such option; 0 offered (--option)"));
 	// A plan or a merge goes on only on the option his answer picks, its approval (AR0677).
 	for (const kind of ["plan", "merge"]) assert.deepEqual(await decision("ask", "--kind", kind, "--question", "Go?", "--ticket", "AC0001"), refused(`a ${kind} question needs --option '<the approval>'`), kind);
+	// Entry 123: an outside question carries the write's exact key as its one --what, with the approval as an option.
+	assert.deepEqual(await decision("ask", "--kind", "outside", "--question", "Go?", "--what", "meta publish acme/3 3f9a0c1d2b4e"), refused("an outside question needs --option '<the approval>'"));
+	assert.deepEqual(await decision("ask", "--kind", "outside", "--question", "Go?", "--option", "Go"), refused("an outside question needs exactly one --what '<key>', the exact key the refused write printed"));
+	assert.deepEqual(await decision("ask", "--kind", "outside", "--question", "Go?", "--option", "Go", "--what", "meta publish acme/3 a", "--what", "meta publish acme/3 b"), refused("an outside question needs exactly one --what '<key>', the exact key the refused write printed"));
 	assert.deepEqual(await run("decision", ["ask", "--kind", "plan", "--question", "Go?"], "nowhere"), refused("unknown project nowhere; projects: acme, shop"));
 	assert.equal(existsSync(file()), false);
 	for (const args of [["ask", "--kind", "plan", "--question", "Go?", "extra"], ["ask", "--kind"], ["ask", "--kind", "plan", "--kind", "job", "--question", "Go?"], ["ask", "--color", "red"], ["vote"], [], ["answer"], ["close"]]) {
 		const [code, said] = await decision(...args);
-		assert.deepEqual([code, said.split("\n")[0]], [2, "usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--job <id>] [--what --unreviewed|--no-ci]... [--option <text>]... [--recommend <n or text>]"], args.join(" "));
+		assert.deepEqual([code, said.split("\n")[0]], [2, "usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--job <id>] [--what --unreviewed|--no-ci|<key>]... [--option <text>]... [--recommend <n or text>]"], args.join(" "));
 	}
 	assert.equal(existsSync(file()), false);
 });
@@ -251,10 +255,11 @@ test("a merge, a merge flag, a plan, --budget 0 and take-main need the owner's m
 	const plain = await ask("--kind", "merge", "--ticket", "AC0001");
 	const job = await ask("--kind", "merge", "--job", JOB);
 	const plan = await ask("--kind", "plan", "--ticket", "AC0002");
+	const outside = await ask("--kind", "outside", "--what", "meta publish acme/3 3f9a0c1d2b4e");
 	const question = await ask("--kind", "question");
 	ownerSaid(folder, 1, "Yes, go ahead. AC-D12 and AC-D20 too");
 	const answer = (id: string, words = "yes, go ahead") => run("decision", ["answer", id, "--decided", "Go", "--picked", "1", words]);
-	const high = [[flags, "lets through --unreviewed and --no-ci"], [budget, "lets through --budget 0"], [take, "lets through arthur take-main"], [plain, "lets through arthur merge"], [job, "lets through arthur merge"], [plan, "lets through arthur ticket status AC0002 planned"]] as const;
+	const high = [[flags, "lets through --unreviewed and --no-ci"], [budget, "lets through --budget 0"], [take, "lets through arthur take-main"], [plain, "lets through arthur merge"], [job, "lets through arthur merge"], [plan, "lets through arthur ticket status AC0002 planned"], [outside, "lets through meta publish acme/3 3f9a0c1d2b4e"]] as const;
 	for (const [id, what] of high) assert.deepEqual(await answer(id), [1, `arthur decision answer: refused: ${id} ${what}: the owner's message must name ${id} too, as in "${id} yes"; ask him to answer with its id`]);
 	// AR0677: a bare "yes" sent after the ask, naming no id, sets no ticket planned and merges nothing.
 	ownerSaid(folder, 2, "yes");
@@ -632,7 +637,7 @@ test("arthur decisions: no log says so and creates none; words, --open, --kind a
 	assert.deepEqual(await decisions("--open"), [0, lines.plan]);
 	assert.deepEqual(await decisions("--kind", "question"), [0, lines.colour]);
 	assert.deepEqual(await decisions("--ticket", "ac0001"), [0, lines.plan]);
-	assert.deepEqual(await decisions("--kind", "vote"), [1, "arthur decisions: --kind vote: one of job, question, plan, review, budget, merge"]);
+	assert.deepEqual(await decisions("--kind", "vote"), [1, "arthur decisions: --kind vote: one of job, question, plan, review, budget, merge, outside"]);
 	const usage = "usage: arthur decisions [<words>] [--open] [--kind <kind>] [--ticket <id>], arthur decisions <id>, or arthur decisions --classes";
 	for (const args of [["--kind"], ["--classes", "--open"], ["--classes", "budget"]]) assert.deepEqual(await decisions(...args), [2, usage], args.join(" "));
 	assert.deepEqual(await decisions("--classes"), [0, "no classes yet"]);
@@ -888,10 +893,10 @@ test("a proposal is refused, naming why and writing nothing: no backing decision
 	assert.deepEqual(await propose("--backed-by", "AC-D1", "AC-D8"), refused('AC-D8 decided "Cut code instead", not the class\'s "Raise the line budget"'));
 	assert.deepEqual(await propose("--backed-by", "AC-D6"), refused("AC-D6 is a question question, not budget"));
 	assert.deepEqual(await propose("--backed-by", "AC-D7"), refused('AC-D7 does not name every word of --match "line budget": Raise the budget of uptime?'));
-	assert.deepEqual(await decision("class", "propose", "--kind", "class", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused("--kind class: a class never approves a class; one of job, question, plan, review, budget, merge"));
-	assert.deepEqual(await decision("class", "propose", "--kind", "vote", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused('kind "vote": one of job, question, plan, review, budget, merge'));
-	// AR0779: a plan or merge question is only ever the owner's word; no class of either kind can be proposed.
-	for (const kind of ["plan", "merge"]) assert.deepEqual(await decision("class", "propose", "--kind", kind, "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused(`--kind ${kind}: a ${kind} question is only ever the owner's word (AR-D603, AR0779)`), kind);
+	assert.deepEqual(await decision("class", "propose", "--kind", "class", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused("--kind class: a class never approves a class; one of job, question, plan, review, budget, merge, outside"));
+	assert.deepEqual(await decision("class", "propose", "--kind", "vote", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused('kind "vote": one of job, question, plan, review, budget, merge, outside'));
+	// AR0779, and entry 123's outside kind: those questions are only ever the owner's word; no class of the kinds can be proposed.
+	for (const kind of ["plan", "merge", "outside"]) assert.deepEqual(await decision("class", "propose", "--kind", kind, "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused(`--kind ${kind}: ${kind === "outside" ? "an" : "a"} ${kind} question is only ever the owner's word (AR-D603, AR0779)`), kind);
 	assert.deepEqual(await decision("class", "propose", "--kind", "budget", "--match", " - ", "--decided", "Raise", "--backed-by", "AC-D1"), refused("--match names no word: the words every question of the class names"));
 	assert.deepEqual(await decision("class", "propose", "--kind", "budget", "--match", "line", "--backed-by", "AC-D1"), refused("no --decided: the class's decision in one English line"));
 	assert.deepEqual(await run("decision", ["class", "propose", "--kind", "budget", "--match", "line", "--decided", "Raise", "--backed-by", "AC-D1"], "nowhere"), refused("unknown project nowhere; projects: acme, shop"));

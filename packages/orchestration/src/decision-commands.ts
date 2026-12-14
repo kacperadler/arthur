@@ -13,7 +13,7 @@ import { type Session, sessionOf } from "./sessions.ts";
 // docs/commands/decision.md and decisions.md.
 
 const USAGE = [
-	"usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--job <id>] [--what --unreviewed|--no-ci]... [--option <text>]... [--recommend <n or text>]",
+	"usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--job <id>] [--what --unreviewed|--no-ci|<key>]... [--option <text>]... [--recommend <n or text>]",
 	"       arthur decision answer <id> --decided <one line> [--picked <n>] <the owner's words>",
 	"       arthur decision close <id> <reason>",
 	"       arthur decision class propose --kind <kind> --match <text> --decided <one line> --backed-by <id>...",
@@ -74,8 +74,8 @@ export function decisionCommands(host: Host, sessions: readonly Session[]): Comm
 			const [verb = "", ...rest] = args;
 			const sub = verb === "class" ? (rest[0] ?? "") : "";
 			const read = verb === "ask" ? parse(rest, ["--kind", "--question", "--ticket", "--job", "--what", "--option", "--recommend"], ["--what", "--option"]) : sub === "propose" ? parse(rest.slice(1), ["--kind", "--match", "--decided", "--backed-by"], ["--backed-by"]) : parse(sub === "" ? rest : rest.slice(1), verb === "answer" ? ["--decided", "--picked"] : []);
-			// `ask` takes no words, and `--what` only a merge flag with --kind merge (AR0533); `propose` only the ids after --backed-by, the others an id first.
-			const words = read === undefined ? false : sub === "propose" ? read.words.length === 0 || read.flags["--backed-by"] !== undefined : (verb === "ask") === (read.words.length === 0) && (read.flags["--what"] ?? []).every((flag) => read.flags["--kind"]?.[0] === "merge" && ["--unreviewed", "--no-ci"].includes(flag));
+			// `ask` takes no words; `--what` only with --kind merge (a flag, AR0533) or outside (its key); `propose` only ids after --backed-by, the rest an id first.
+			const words = read === undefined ? false : sub === "propose" ? read.words.length === 0 || read.flags["--backed-by"] !== undefined : (verb === "ask") === (read.words.length === 0) && (read.flags["--what"] ?? []).every((flag) => (read.flags["--kind"]?.[0] === "merge" && ["--unreviewed", "--no-ci"].includes(flag)) || read.flags["--kind"]?.[0] === "outside");
 			if (read === undefined || !words || !["ask", "answer", "close", "class"].includes(verb) || (verb === "class" && !["propose", "revoke"].includes(sub))) {
 				console.error(USAGE);
 				return 2;

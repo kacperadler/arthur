@@ -62,7 +62,7 @@ flowchart TD
     github[github<br/>polls CI and PRs<br/>arthur github: PR and issue reads and writes, origin's branches]
     delivery[delivery<br/>review, merge]
     dokploy[dokploy<br/>the owner's Dokploy servers<br/>reads, uploads, deploys, sets up apps]
-    meta[marketing-meta<br/>a project's Facebook Page and Instagram<br/>token health, posts, scheduled]
+    meta[marketing-meta<br/>a project's Facebook Page and Instagram<br/>reads, drafts, Facebook writes on the owner's word]
     commit[commit-rules<br/>regex, words, file]
     projects ~~~ nvm ~~~ findings ~~~ youtrack ~~~ github ~~~ delivery ~~~ dokploy ~~~ meta ~~~ commit
   end

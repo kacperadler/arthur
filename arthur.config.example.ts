@@ -314,9 +314,10 @@ export default defineConfig({
 			],
 		}),
 
-		// A project's posts on its Facebook Page and the Instagram account linked to it, read through `arthur meta
-		// status|posts|scheduled` (roadmap 122); drafts and each publish, schedule, unschedule or delete, only on the owner's
-		// recorded decision, come with roadmap 123 and 124. One instance per Meta app of the owner; each holds a long-lived
+		// A project's posts on its Facebook Page and the Instagram account linked to it: read through `arthur meta
+		// status|posts|scheduled` (roadmap 122); drafts, and each Facebook publish, schedule, unschedule or delete, only on
+		// the owner's recorded decision (roadmap 123); Instagram's writes come with roadmap 124. One instance per Meta app
+		// of the owner; each holds a long-lived
 		// Page token in the variable its tokenEnv names, the unnamed one's in ARTHUR_MARKETING_META_TOKEN, a named one's in
 		// ARTHUR_MARKETING_META_<INSTANCE>_TOKEN. `apiUrl` defaults to https://graph.facebook.com/v27.0 (https, or http on
 		// loopback only); a project's Page is its `marketingMeta.project({ instance?, page, instagram? })`.

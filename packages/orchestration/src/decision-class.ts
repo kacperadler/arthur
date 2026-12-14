@@ -15,7 +15,7 @@ const same = (a: string, b: string) => oneLine(a).toLowerCase() === oneLine(b).t
 export function propose(host: Host, project: Project, given: { readonly kind: string; readonly match: string; readonly decided: string; readonly backedBy: readonly string[] }): { readonly id: string; readonly class: Class; readonly unwritten?: string } {
 	const { kind, backedBy } = given;
 	if (kind === CLASS) throw new Error(`--kind ${CLASS}: a class never approves a class; one of ${KINDS.join(", ")}`);
-	if (kind === "plan" || kind === "merge") throw new Error(`--kind ${kind}: a ${kind} question is only ever the owner's word (AR-D603, AR0779)`);
+	if (kind === "plan" || kind === "merge" || kind === "outside") throw new Error(`--kind ${kind}: ${kind === "outside" ? "an" : "a"} ${kind} question is only ever the owner's word (AR-D603, AR0779)`);
 	if (!KINDS.includes(kind)) throw new Error(`kind ${JSON.stringify(kind)}: one of ${KINDS.join(", ")}`);
 	const [match, decided] = [oneLine(given.match), oneLine(given.decided)];
 	if (words(match).length === 0) throw new Error("--match names no word: the words every question of the class names");

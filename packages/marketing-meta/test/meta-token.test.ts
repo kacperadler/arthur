@@ -12,7 +12,7 @@ const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN };
 const RENEW = "renew it: steps 2 and 3 of packages/marketing-meta/docs/marketing-meta.md";
 const SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "instagram_manage_contents"];
 
-const instance = (url: string) => ({ name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: url, token: TOKEN });
+const instance = (url: string) => ({ name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: url, token: TOKEN, hide: [TOKEN] });
 
 test("tokenHealth reads is_valid, scopes and expires_at from debug_token, sending the token in the header and input_token as documented", async (t) => {
 	const graph = await fakeGraph(t, { token: { expires_at: 1798675200, scopes: ["instagram_basic"] } });

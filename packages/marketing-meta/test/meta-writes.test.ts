@@ -130,14 +130,33 @@ test("a post Meta refuses (100, 324, 368) is recorded failed with Meta's line; o
 		assert.equal(said, `instance (unnamed): error ${code} for the photo post of shop/1: ${line}; facebook recorded failed on draft shop/1: it goes out again only on a new yes`);
 		assert.deepEqual(state("1"), { state: "failed", line: `instance (unnamed): error ${code} for the photo post of shop/1: ${line}` }, String(code));
 	}
+	// A removed permission on a write says write, not read, and names the one every write needs.
+	graph.scripted.set("photos", graphError(403, 200, "Permissions error"));
+	assert.equal(
+		await refusal(run("publish", "1", "--decision", "SH-D2")),
+		"instance (unnamed): may not write the photo post of shop/1 (error 200): Permissions error; the token lacks pages_manage_posts: grant it in Graph API Explorer, then renew it: steps 2 and 3 of packages/marketing-meta/docs/marketing-meta.md; facebook recorded failed on draft shop/1: it goes out again only on a new yes",
+	);
+	// A redirect, an unreachable server and an answer that is not JSON all leave Meta's verdict unknown.
+	graph.scripted.set("photos", { redirect: "https://third.example/" });
+	const bounced = await refusal(run("publish", "1", "--decision", "SH-D3"));
+	assert.match(bounced, /answered the photo post of shop\/1 with a redirect, which is not followed.*facebook recorded unknown on draft shop\/1/);
 	graph.scripted.set("photos", "not-json");
-	const said = await refusal(run("publish", "1", "--decision", "SH-D2"));
+	const said = await refusal(run("publish", "1", "--decision", "SH-D4"));
 	assert.equal(said, "instance (unnamed): the answer for the photo post of shop/1 is not JSON; facebook recorded unknown on draft shop/1: nothing retries on its own; check arthur meta posts before asking again");
 	assert.deepEqual(state("1"), { state: "unknown", line: "instance (unnamed): the answer for the photo post of shop/1 is not JSON" });
 	// An unknown draft is not edited or dropped, but a new yes may send it again once the agent checked the Page.
 	graph.scripted.delete("photos");
-	assert.equal((await run("publish", "1", "--decision", "SH-D3")).code, 0);
+	assert.equal((await run("publish", "1", "--decision", "SH-D5")).code, 0);
 	assert.equal(state("1")?.state, "published");
+});
+
+test("a write the server cannot be reached for is recorded unknown too, the write may have gone through", async (t) => {
+	// Nothing listens on port 9: fetch refuses at once, and the verdict stays unknown.
+	const { run, file, state } = await load(t, "http://127.0.0.1:9/v27.0");
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Unreachable"));
+	const said = await refusal(run("publish", "1", "--decision", "SH-D1"));
+	assert.match(said, /cannot reach http:\/\/127\.0\.0\.1:9\/v27\.0 for the post of shop\/1.*facebook recorded unknown on draft shop\/1/);
+	assert.equal(state("1")?.state, "unknown");
 });
 
 test("schedule takes a wall time in the config's timeZone or an ISO offset, 10 minutes to 30 days ahead, keys the UTC minute, and unschedule deletes the scheduled post", async (t) => {
@@ -169,6 +188,11 @@ test("schedule takes a wall time in the config's timeZone or an ISO offset, 10 m
 	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["DELETE", `/v27.0/${PAGE.id}_1075688055816001`]]);
 	assert.deepEqual(state("1"), { state: "draft" });
 	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D8")), "draft shop/1 is draft on facebook, not scheduled: nothing to unschedule");
+	// A published post is never DELETEd by unschedule: only a scheduled one.
+	await run("publish", "1", "--decision", "SH-D9");
+	graph.seen.length = 0;
+	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D10")), "draft shop/1 is published on facebook, not scheduled: nothing to unschedule");
+	assert.deepEqual(graph.seen, [], "nothing is deleted");
 });
 
 test("a schedule time in the past, under 10 minutes or over 30 days away, or in no readable form, is refused before any request and before the decision", async (t) => {

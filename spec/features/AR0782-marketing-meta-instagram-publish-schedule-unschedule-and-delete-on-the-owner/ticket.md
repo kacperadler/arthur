@@ -36,3 +36,5 @@ Out:
 - Ads (roadmap 125 and after: AR0783, AR0784).
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0782, marketing-meta roadmap 124 (Instagram publish, schedule, unschedule, delete on his word); the owner: "AR-D796 1, AR-D797 1, AR-D798 1, AR-D799 1, AR-D800 1, AR-D801 1" (AR-D800)
+- 2026-12-14: Run AR0782 on the Fable model with no budget limit (--budget 0); the owner: "AR-D796 1, AR-D797 1, AR-D798 1, AR-D799 1, AR-D800 1, AR-D801 1" (AR-D801)

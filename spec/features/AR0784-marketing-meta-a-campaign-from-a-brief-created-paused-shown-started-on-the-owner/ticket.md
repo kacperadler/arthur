@@ -36,3 +36,5 @@ Out:
 - Each ad's stats, changes and the money watch, judging the ads (roadmap 127 to 129, later tickets).
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0784, marketing-meta roadmap 126 (a campaign from a brief, created paused, started on his word); the owner: "AR-D796 1, AR-D797 1, AR-D798 1, AR-D799 1, AR-D800 1, AR-D801 1" (AR-D798)
+- 2026-12-14: Run AR0784 on the Fable model with no budget limit (--budget 0); the owner: "AR-D796 1, AR-D797 1, AR-D798 1, AR-D799 1, AR-D800 1, AR-D801 1" (AR-D799)

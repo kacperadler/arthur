@@ -39,3 +39,5 @@ Out:
 - Creating or starting a campaign (roadmap 126, AR0784).
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0783, marketing-meta roadmap 125 (ads account, token, reads, post stats); the owner: "AR-D796 1, AR-D797 1, AR-D798 1, AR-D799 1, AR-D800 1, AR-D801 1" (AR-D796)
+- 2026-12-14: Run AR0783 on the Fable model with no budget limit (--budget 0); the owner: "AR-D796 1, AR-D797 1, AR-D798 1, AR-D799 1, AR-D800 1, AR-D801 1" (AR-D797)

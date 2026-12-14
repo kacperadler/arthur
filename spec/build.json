@@ -6281,9 +6281,9 @@
   {
     "id": "AR0782",
     "title": "marketing-meta: Instagram publish, schedule, unschedule and delete on the owner word (roadmap 124)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0782-marketing-meta-instagram-publish-schedule-unschedule-and-delete-on-the-owner/ticket.md",
-    "updated": "2026-12-14T13:26:02.732Z",
+    "updated": "2026-12-14T13:28:47.453Z",
     "after": [
       "AR0784"
     ]
@@ -6291,9 +6291,9 @@
   {
     "id": "AR0783",
     "title": "marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0783-marketing-meta-ads-the-account-its-token-and-the-reads-and-post-stats-roadmap/ticket.md",
-    "updated": "2026-12-14T13:26:03.640Z",
+    "updated": "2026-12-14T13:28:46.044Z",
     "after": [
       "AR0780"
     ]
@@ -6301,9 +6301,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-14T13:26:04.546Z",
+    "updated": "2026-12-14T13:28:46.727Z",
     "after": [
       "AR0783"
     ]

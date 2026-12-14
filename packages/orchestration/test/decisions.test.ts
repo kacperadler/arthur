@@ -890,6 +890,8 @@ test("a proposal is refused, naming why and writing nothing: no backing decision
 	assert.deepEqual(await propose("--backed-by", "AC-D7"), refused('AC-D7 does not name every word of --match "line budget": Raise the budget of uptime?'));
 	assert.deepEqual(await decision("class", "propose", "--kind", "class", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused("--kind class: a class never approves a class; one of job, question, plan, review, budget, merge"));
 	assert.deepEqual(await decision("class", "propose", "--kind", "vote", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused('kind "vote": one of job, question, plan, review, budget, merge'));
+	// AR0779: a plan or merge question is only ever the owner's word; no class of either kind can be proposed.
+	for (const kind of ["plan", "merge"]) assert.deepEqual(await decision("class", "propose", "--kind", kind, "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused(`--kind ${kind}: a ${kind} question is only ever the owner's word (AR-D603, AR0779)`), kind);
 	assert.deepEqual(await decision("class", "propose", "--kind", "budget", "--match", " - ", "--decided", "Raise", "--backed-by", "AC-D1"), refused("--match names no word: the words every question of the class names"));
 	assert.deepEqual(await decision("class", "propose", "--kind", "budget", "--match", "line", "--backed-by", "AC-D1"), refused("no --decided: the class's decision in one English line"));
 	assert.deepEqual(await run("decision", ["class", "propose", "--kind", "budget", "--match", "line", "--decided", "Raise", "--backed-by", "AC-D1"], "nowhere"), refused("unknown project nowhere; projects: acme, shop"));
@@ -992,16 +994,37 @@ test("a question two approved classes match goes to the owner naming both; a cla
 	assert.deepEqual(await decision("ask", "--kind", "budget", "--question", "Orchestration needs more?", "--ticket", "AC0001"), [0, "AC-D9\nAC-D9 answered by policy (AC-D5): Raise the line budget; act on it as on the owner's answer, and say so in your reply"]);
 });
 
-// AR-D603: plan questions always go to the owner; an approved class of their kind answers none.
-test("an approved class never answers a plan question: it stays open for the owner, naming no class", async (t) => {
-	const { decision, log } = await setup(t);
-	const plan = (ticket: string) => decision("ask", "--kind", "plan", "--question", `Approve the plan of ${ticket}?`, "--option", "Approve", "--option", "Plan again", "--ticket", ticket);
-	assert.deepEqual(await plan("AC0001"), [0, "AC-D1"]);
-	assert.equal((await decision("answer", "AC-D1", "--decided", "Approve", "--picked", "1", "AC-D1 yes"))[0], 0);
-	assert.equal((await decision("class", "propose", "--kind", "plan", "--match", "approve plan", "--decided", "Approve", "--backed-by", "AC-D1"))[0], 0);
-	assert.equal((await decision("answer", "AC-D2", "--picked", "1", "--decided", "Pre-approve plans", "AC-D2 yes"))[0], 0);
-	assert.deepEqual(await plan("AC0002"), [0, "AC-D3"]);
-	assert.equal(log()?.at(-1)?.record, "ask", "no answer by policy");
+// AR-D603 and AR0779: plan and merge questions always go to the owner; an approved class of either kind answers none,
+// also one approved before AR0779, which arthur decisions --classes still lists as it was recorded.
+test("an approved class never answers a plan or merge question: it stays open for the owner, naming no class", async (t) => {
+	const { decision, decisions, log, file } = await setup(t);
+	// A log from before AR0779, when class propose still took these kinds: a plan and a merge class the owner approved,
+	// each backed by his own answer, the merge one with a take-main question it answered by policy then.
+	const time = "2026-03-01T06:00:00+01:00";
+	const classAsk = (id: string, backed: string, kind: string, match: string, decided: string) => [
+		{ record: "ask", id, time, project: "acme", kind: "class", question: `Pre-approve a class: ${kind} questions naming "${match}" -> ${decided}, by policy, without asking you?`, options: ["Approve the class", "Refuse it"], recommend: 1, class: { kind, match, decided, backedBy: [backed], agreed: 1, scored: 1 } },
+		{ record: "answer", id, time, decided: `Pre-approve ${kind} questions`, picked: 1, words: `${id} yes`, message: 2 },
+	];
+	writeFileSync(file(), `${[
+		{ record: "ask", id: "AC-D1", time, project: "acme", kind: "plan", question: "Approve the plan of AC0001?", options: ["Approve", "Plan again"], recommend: 1, ticket: "AC0001" },
+		{ record: "answer", id: "AC-D1", time, decided: "Approve the plan", picked: 1, words: "AC-D1 yes", message: 1 },
+		...classAsk("AC-D2", "AC-D1", "plan", "approve plan", "Approve the plan"),
+		{ record: "ask", id: "AC-D3", time, project: "acme", kind: "merge", question: "Take main of acme? take main", options: ["Take it"], recommend: 1 },
+		{ record: "answer", id: "AC-D3", time, decided: "take main as it is", picked: 1, words: "AC-D3 yes", message: 1 },
+		...classAsk("AC-D4", "AC-D3", "merge", "take main", "take main as it is"),
+		{ record: "ask", id: "AC-D5", time, project: "acme", kind: "merge", question: "Take main of acme again? take main", options: ["Take it"] },
+		{ record: "answer", id: "AC-D5", time, decided: "take main as it is", words: "by policy: AC-D4" },
+	].map((each) => JSON.stringify(each)).join("\n")}\n`);
+	assert.deepEqual(await decision("ask", "--kind", "plan", "--question", "Approve the plan of AC0002?", "--option", "Approve", "--option", "Plan again", "--ticket", "AC0002"), [0, "AC-D6"]);
+	assert.equal(log()?.at(-1)?.record, "ask", "no answer by policy to a plan question");
+	assert.deepEqual(await decision("ask", "--kind", "merge", "--question", "Take main of acme once more? take main", "--option", "Take it"), [0, "AC-D7"], "a take-main question names no class");
+	assert.equal(log()?.at(-1)?.record, "ask", "the log's last record is the ask");
+	assert.deepEqual(await decision("ask", "--kind", "merge", "--question", "Merge AC0002? take main first", "--option", "Merge it", "--ticket", "AC0002"), [0, "AC-D8"], "a merge question of a ticket too");
+	assert.equal(log()?.at(-1)?.record, "ask", "the log's last record is the ask");
+	assert.deepEqual(await decisions("--classes"), [0, [
+		'AC-D2 approved 2026-03-01: plan questions naming "approve plan" → Approve the plan; backed by AC-D1; the recommendation agreed with the owner\'s pick on 1 of 1; answered by policy: none',
+		'AC-D4 approved 2026-03-01: merge questions naming "take main" → take main as it is; backed by AC-D3; the recommendation agreed with the owner\'s pick on 1 of 1; answered by policy: AC-D5',
+	].join("\n")], "an old class and its old answers by policy stay listed as recorded");
 });
 
 // AC-D1, a job's question the owner answered "Drop the table", backs AC-D2, the class of job questions naming "drop table"

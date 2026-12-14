@@ -94,14 +94,19 @@ test("--unreviewed goes on only with the owner's merge decision of its ticket, e
 });
 
 test("--unreviewed refuses a decision a class answered by policy; the owner's later answer to it counts", async (t) => {
-	const { decision, owners, call } = await setup(t);
-	const backing = await owners("merge", "--ticket", "AC0002");
-	const proposal = await decision("class", "propose", "--kind", "merge", "--match", "go on", "--decided", "It may", "--backed-by", backing);
-	await decision("answer", proposal, "--picked", "1", "--decided", "Pre-approve unreviewed merges", `${proposal} zawsze`);
-	const policy = await decision("ask", "--kind", "merge", "--question", "May it go on unreviewed?", "--option", "Go on", "--ticket", "AC0001", "--what", "--unreviewed");
-	assert.equal(call({ id: policy, ticket: "AC0001", job: JOB }), `${policy} was answered by policy (${proposal}), not by the owner`);
-	await decision("answer", policy, "--decided", "It may", "--picked", "1", "tak, sam");
-	assert.equal(call({ id: policy, ticket: "AC0001", job: JOB }), "");
+	const { decision, call, root } = await setup(t);
+	// A merge class and its answer by policy, as a log from before AR0779 holds them: no class answers a merge question now,
+	// and class propose refuses the kind, but the old records still let nothing through.
+	const time = "2026-03-04T08:00:00+00:00";
+	writeFileSync(join(root, "spec/decisions.jsonl"), `${[
+		{ record: "ask", id: "AC-D1", time, project: "acme", kind: "class", question: 'Pre-approve a class: merge questions naming "go on" -> It may, by policy, without asking you?', options: ["Approve the class", "Refuse it"], recommend: 1, class: { kind: "merge", match: "go on", decided: "It may", backedBy: ["AC-D9"], agreed: 1, scored: 1 } },
+		{ record: "answer", id: "AC-D1", time, decided: "Pre-approve unreviewed merges", picked: 1, words: "AC-D1 zawsze", message: 1 },
+		{ record: "ask", id: "AC-D2", time, project: "acme", kind: "merge", question: "May it go on unreviewed?", options: ["Go on"], ticket: "AC0001", what: ["--unreviewed"] },
+		{ record: "answer", id: "AC-D2", time, decided: "It may", words: "by policy: AC-D1" },
+	].map((each) => JSON.stringify(each)).join("\n")}\n`);
+	assert.equal(call({ id: "AC-D2", ticket: "AC0001", job: JOB }), "AC-D2 was answered by policy (AC-D1), not by the owner");
+	await decision("answer", "AC-D2", "--decided", "It may", "--picked", "1", "tak, sam");
+	assert.equal(call({ id: "AC-D2", ticket: "AC0001", job: JOB }), "");
 });
 
 // The grant never answers a merge or a budget question (silent.ts); a record of one, as a hand left it, still lets nothing through.

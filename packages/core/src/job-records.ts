@@ -135,11 +135,11 @@ function jobsText(home: string, time: Clock, only?: string, project?: string): s
 	return [...groups].flatMap(([group, each]) => (each.length > 0 ? [`${group}\n${each.join("\n")}`] : [])).join("\n\n");
 }
 
-// Git decides what is safe: a worktree with changes, or a branch with commits HEAD does not have, stays with the record. On
-// another machine `arthur remote-job prune` removes the worktree there, Git deciding there, the branch there when it is the
-// one here (`tip`), and the record there; a machine that does not answer keeps everything. A record whose job changed where
-// its spawn put it (`unpruned`, AR0610), against `checkout`, its project's checkout now, keeps everything, saying why. The
-// `cleanup` hooks run after every check that keeps everything, right before the worktree goes, their texts first in the line.
+// Git decides what is safe: a worker's worktree with changes, or a branch with commits HEAD does not have, stays with the record; a read-only kind's
+// worktree (an empty `branch`) is removed with `--force`, its changes being nobody's work (AR0787). On another machine `arthur remote-job prune` removes
+// the worktree there, Git deciding there, the branch there when it is the one here (`tip`), and the record there; a machine that does not answer keeps
+// everything. A record whose job changed where its spawn put it (`unpruned`, AR0610), against `checkout`, its project's checkout now, keeps everything,
+// saying why. The `cleanup` hooks run after every check that keeps everything, right before the worktree goes, their texts first in the line.
 async function prune(home: string, id: string, keep: (job: FinishedJob) => readonly unknown[], there: (id: string) => Machine | undefined, checkout: (project: string) => string, cleanup: (job: CleanupJob) => Promise<string[]>): Promise<string> {
 	const read = field(home, id);
 	const [root, worktree, branch] = ["root", "worktree", "branch"].map(read) as [string, string, string];
@@ -165,7 +165,7 @@ async function prune(home: string, id: string, keep: (job: FinishedJob) => reado
 			const planted = present ? checkConfig(worktree).refusal : "";
 			if (planted !== "") return `kept its worktree, branch and record: git worktree: ${planted}`;
 			said = await cleanup({ ...job, machine: read("machine") || "local" });
-			const refused = present ? git("worktree", "remove", worktree) : git("worktree", "prune");
+			const refused = present ? git("worktree", "remove", ...(branch === "" ? ["--force"] : []), worktree) : git("worktree", "prune");
 			if (refused !== undefined) return [...said, `kept its worktree, branch and record: ${refused}`].join("; ");
 			done = [...said, ...(present ? [`worktree ${worktree} removed`] : [])];
 		} else {

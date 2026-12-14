@@ -6253,5 +6253,12 @@
     "status": "in-progress",
     "path": "spec/features/AR0778-marketing-meta-drafts-and-facebook-publish-schedule-unschedule-and-delete-on-the/ticket.md",
     "updated": "2026-12-14T10:07:15.790Z"
+  },
+  {
+    "id": "AR0779",
+    "title": "An approved class answers merge questions that merge and take-main then refuse as not the owner's word",
+    "status": "planning",
+    "path": "spec/features/AR0779-an-approved-class-answers-merge-questions-that-merge-and-take-main-then-refuse/ticket.md",
+    "updated": "2026-12-14T12:03:49.876Z"
   }
 ]

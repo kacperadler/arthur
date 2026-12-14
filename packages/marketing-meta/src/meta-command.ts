@@ -5,12 +5,11 @@ import { instagramUser, type MetaPiece, type Project, publishingLimit, readPage 
 import { expiry, missing, tokenHealth } from "./meta-token.ts";
 import { writeCommand } from "./meta-writes.ts";
 
-// `arthur meta` (spec/roadmap.md, entries 122 and 123): the reads (status, posts, scheduled), the drafts, and
-// Facebook's writes, each write only on the owner's recorded decision: docs/commands/meta.md. The coordinator runs it
-// for any project, a project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) only for its own; inside
-// a job the command is refused by the CLI before it acts, and a job's process never reads the token. Every refusal of
-// the call's words comes before the first request. Meta's `paging` is never read, so no `paging.next` URL, which may
-// hold the token, is printed or followed; every printed line writes each token the client holds `[token]` besides.
+// `arthur meta` (spec/roadmap.md, entries 122 and 123): the reads (status, posts, scheduled), the drafts, and Facebook's writes, each only on the owner's
+// recorded decision: docs/commands/meta.md. A project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) runs it only for its own project; the
+// coordinator only for a project without its own agent (AR0780); the owner's shell for any; inside a job the CLI refuses it before it acts, and a job's
+// process never reads the token. Every refusal of the call's words comes before the first request. Meta's `paging` is never read, so no `paging.next` URL,
+// which may hold the token, is printed or followed; every printed line writes each token the client holds `[token]` besides.
 
 export const USAGE = [
 	"usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled",
@@ -58,9 +57,11 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 	const limit = Number(flags.get("--limit") ?? SHOWN);
 	if ((network !== undefined && network !== "facebook" && network !== "instagram") || !Number.isInteger(limit) || limit < 1 || limit > MOST) return usage();
 	const target = name ?? projects[0]?.name ?? "";
-	// Who runs it: the coordinator (or the owner's own shell) for any project, an agent only for its own.
-	const agent = /^agent:([^/]+)/.exec(String(field(actors().find((each) => field(each, "actor") !== undefined), "actor") ?? ""));
+	// Who runs it (AR0780): an agent only for its own; the coordinator only for a project with no agent in `orchestration.sessions`; the owner's shell for any.
+	const actor = String(field(actors().find((each) => field(each, "actor") !== undefined), "actor") ?? ""), agent = /^agent:([^/]+)/.exec(actor);
 	if (agent !== null && agent[1] !== target) throw new Error(`the agent of project ${agent[1]} may not act on ${target}: a project's agent acts on its own project alone`);
+	if (agent === null && actor !== "" && host.collect("orchestration.sessions").flat().some((session) => field(session, "project") === target))
+		throw new Error(`project ${target} has its own agent; only agent:${target} runs arthur meta for it`);
 	const piece = projects.find((project) => project.name === target)?.piece;
 	if (piece === undefined) throw new Error(`project ${target} has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/${target}/project.config.ts`);
 	const instance = servers.find((each) => each.name === piece.instance);

@@ -253,7 +253,7 @@ The names plugins provide and ask for today; who provides, who asks, and what th
 | `coordinator.wake` | delivery, manage, orchestration, projects | orchestration | Lines of the wake for an ended job, asked with the job-ended data and its final message. |
 | `coordinator.extension` | session, stats | orchestration | `{ file, env }`: an OMP extension the agent of a session loads, asked once per session with `{ session }`, `coordinator` or `agent:<project>`; undefined adds none. |
 | `orchestration.chats` | orchestration | telegram (its `arthur doctor` line on topics) | Each project agent's chat, `{ project, plugin, instance?, place }`, from its `orchestration.project({ chat })`. |
-| `orchestration.sessions` | orchestration | session | Each session `arthur run` keeps, the coordinator's first, then each project agent's, `{ name, project?, chat?, folder }`. |
+| `orchestration.sessions` | orchestration | session; marketing-meta (`arthur meta`, which projects have their own agent) | Each session `arthur run` keeps, the coordinator's first, then each project agent's, `{ name, project?, chat?, folder }`. |
 | `coordinator.restart` | orchestration | session | Restarts the coordinator, `{ fresh }`, or a project's agent, `{ fresh, project }`. |
 | `actor` | orchestration | the core, `collect` at each event it logs; marketing-meta (`arthur meta`, who may run it) | Who acts in this process, `{ actor, on? }`, or undefined (above, "Who acted"). |
 | `actor.chat` | orchestration | the core (`arthur send`) | The chat of the project agent whose session this process runs in, `{ plugin, instance?, place }`, or undefined in any other process: where `arthur send` goes there. |

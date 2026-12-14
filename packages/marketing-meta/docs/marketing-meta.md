@@ -58,4 +58,6 @@ Each names the option, never the value it holds:
 
 A variable that is not set refuses the start, naming the option and the variable, as for every plugin (`arthur config check`); inside a job, whose CLI reads no env file, the plugin is not loaded at all.
 
+Who may run `arthur meta`: a project with its own agent (a `chat` in its `orchestration.project(...)`) has its Meta accounts used by that agent alone, the coordinator refused; a project without one is the coordinator's; the owner's own shell runs it for any project. The exact rule and each refusal line are on the command's page.
+
 Its page, what `arthur meta --help` prints, is [`commands/meta.md`](commands/meta.md), with each read, each write and the owner's decision behind it, its output and its refusals.

@@ -42,3 +42,5 @@ Out:
 - Other plugins' commands (dokploy, youtrack, github) for a project with its own agent: not asked for.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0780, for a project with its own agent only that agent runs arthur meta, the coordinator refused; the owner: "AR-D792 1, AR-D793 1" (AR-D792)
+- 2026-12-14: Run AR0780 on the Fable model with no budget limit (--budget 0); the owner: "AR-D792 1, AR-D793 1" (AR-D793)

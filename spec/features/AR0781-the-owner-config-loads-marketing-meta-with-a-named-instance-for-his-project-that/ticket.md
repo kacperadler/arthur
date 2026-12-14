@@ -36,3 +36,4 @@ Out:
 - No code change. The ads token's option comes with roadmap 125.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0781, load marketing-meta in his config with the named instance for his project with its own agent, Page 1561753227012769, Instagram 17841472409132539; the owner: "AR-D794 1" (AR-D794)

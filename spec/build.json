@@ -6274,8 +6274,8 @@
   {
     "id": "AR0781",
     "title": "The owner config loads marketing-meta, with a named instance, for his project that has its own agent",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0781-the-owner-config-loads-marketing-meta-with-a-named-instance-for-his-project-that/ticket.md",
-    "updated": "2026-12-14T12:33:52.609Z"
+    "updated": "2026-12-14T13:08:45.576Z"
   }
 ]

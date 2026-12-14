@@ -1,6 +1,6 @@
 # The marketing-meta plugin
 
-A project's posts on its Facebook Page and on the Instagram account linked to that Page, through Meta's Graph API v27.0 (spec/roadmap.md, entries 122 to 124). Entry 122, this piece, only reads: `arthur meta status|posts|scheduled` show the Page token's health, the published posts and the scheduled ones. Drafts, publishing, scheduling and deleting come with entries 123 and 124, each write only on the owner's recorded decision. One instance per Meta app, named or unnamed; each holds a long-lived Page token in the variable its `tokenEnv` names, so no token passes through a chat.
+A project's posts on its Facebook Page and on the Instagram account linked to that Page, through Meta's Graph API v27.0 (spec/roadmap.md, entries 122 to 124). Entry 122 reads: `arthur meta status|posts|scheduled` show the Page token's health, the published posts and the scheduled ones. Entry 123 adds drafts and Facebook's publish, schedule, unschedule and delete, each write only on the owner's recorded decision of kind `outside` (`arthur meta --help`); Instagram's writes come with entry 124. One instance per Meta app, named or unnamed; each holds a long-lived Page token in the variable its `tokenEnv` names, so no token passes through a chat.
 
 ```ts
 // arthur.config.ts
@@ -35,6 +35,14 @@ Nothing here needs App Review or Business Verification for the owner's own Page 
 5. Restart Arthur, then run `arthur meta status` (or `arthur doctor`): the token, its permissions, the Page's name and the Instagram username must all show.
 6. Smoke run, before anything is built on top (entry 122's Done means): post one test post on the Page in Graph API Explorer with this app, look at it from a logged-out browser, then delete it; that proves a public post needs no App Review. The same run proves Meta takes the token in the `Authorization` header and `debug_token` called with the Page token.
 
+## The owner's steps for entry 123, once
+
+No new permission: `pages_manage_posts`, which every write uses, is already among the six of step 2; `arthur meta status` must say `permissions all 6`. Then one test post, run by the owner himself (Arthur's tests never write to the real Meta):
+
+1. Write a line into a file and make a draft: `arthur meta draft new --networks facebook --text-file /tmp/test-post.txt --project <p>`.
+2. Run `arthur meta publish 1 --project <p>` without `--decision`: nothing is sent, and it prints the exact `arthur decision ask --kind outside ...` line. Run that line, answer it yourself (`arthur decision answer <id> --picked 1 --decided 'Test post' '<id> yes'` after saying `<id> yes` in your channel), then run the publish again with `--decision <id>`.
+3. Look at the post from a logged-out browser, then delete it: `arthur meta delete facebook <post id> --project <p>`, with its own decision the same way.
+
 ## Renewal, only when the token dies
 
 A long-lived Page token has no expiration date, but it still dies on a password change, a logout, the app's removal or a security event (error 190 with subcode 460, 458 or 463; [token errors](https://developers.facebook.com/docs/facebook-login/access-tokens/debugging-and-error-handling/)). Arthur tells the owner when that happens: while `arthur run` runs, the plugin reads `debug_token` once a day and sends a notice when a token is invalid, lacks one of the six permissions, or ends within 14 days. Renewal is steps 2 and 3 above, nothing else; Arthur never holds the app secret.
@@ -50,4 +58,4 @@ Each names the option, never the value it holds:
 
 A variable that is not set refuses the start, naming the option and the variable, as for every plugin (`arthur config check`); inside a job, whose CLI reads no env file, the plugin is not loaded at all.
 
-Its page, what `arthur meta --help` prints, is [`commands/meta.md`](commands/meta.md), with each read, its output and its refusals.
+Its page, what `arthur meta --help` prints, is [`commands/meta.md`](commands/meta.md), with each read, each write and the owner's decision behind it, its output and its refusals.

@@ -134,7 +134,7 @@ test("scheduled prints Facebook's scheduled posts with the UTC moment each goes 
 test("wrong usage prints the usage line and exits 2, before anything is asked of Meta", async (t) => {
 	const graph = await fakeGraph(t);
 	const run = await load(t, graph.url);
-	for (const args of [[], ["drafts"], ["posts", "--network", "x"], ["posts", "--limit", "0"], ["posts", "--limit", "101"], ["posts", "--limit", "ten"], ["posts", "--limit"], ["posts", "--limit", "-1"], ["posts", "--limit", "5", "--limit", "5"], ["status", "--network", "facebook"], ["scheduled", "--limit", "5"]])
+	for (const args of [[], ["draft"], ["draft", "x"], ["drafts", "3"], ["posts", "--network", "x"], ["posts", "--limit", "0"], ["posts", "--limit", "101"], ["posts", "--limit", "ten"], ["posts", "--limit"], ["posts", "--limit", "-1"], ["posts", "--limit", "5", "--limit", "5"], ["status", "--network", "facebook"], ["scheduled", "--limit", "5"], ["draft", "new", "--text-file", "f"], ["publish"], ["publish", "3", "5"], ["schedule", "3"], ["unschedule", "--decision", "AC-D1"], ["delete", "facebook"]])
 		assert.deepEqual(await run(undefined, ...args), { code: 2, out: "", err: USAGE }, args.join(" "));
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
 });
@@ -147,8 +147,8 @@ test("the coordinator and a project's own agent read it, a role agent too; anoth
 	}
 	graph.seen.length = 0;
 	const other = await load(t, graph.url, { actor: { actor: "agent:blog", on: [] } });
-	assert.equal(await refusal(other("shop", "scheduled")), "the agent of project blog may not read shop: a project's agent reads its own project alone");
-	assert.equal(await refusal(other(undefined, "scheduled")), "the agent of project blog may not read shop: a project's agent reads its own project alone");
+	assert.equal(await refusal(other("shop", "scheduled")), "the agent of project blog may not act on shop: a project's agent acts on its own project alone");
+	assert.equal(await refusal(other(undefined, "scheduled")), "the agent of project blog may not act on shop: a project's agent acts on its own project alone");
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
 });
 
@@ -251,4 +251,15 @@ test("a named instance's project talks with that instance's own token", async (t
 	assert.equal(await command?.run({ args: ["scheduled"], project: undefined }), 0);
 	log.mock.restore();
 	assert.deepEqual(client.seen.map(({ auth }) => auth), [`Bearer ${TOKEN}client`]);
+});
+
+// F3 of AR0774: fail() once masked only the instance token, so a Meta error text echoing the Page's own access_token
+// (which readPage's answer carried) would have reached the thrown line.
+test("a Meta error echoing the Page's own access_token prints it [token] once a read of the Page carried it", async (t) => {
+	const graph = await fakeGraph(t);
+	const run = await load(t, graph.url);
+	assert.equal((await run("shop", "status")).code, 0, "the Page was read: the client holds its access_token");
+	graph.scripted.set("instagram", graphError(400, 368, `blocked; the token ${PAGE_TOKEN} came back in the text`));
+	const line = await refusal(run("shop", "status"));
+	assert.ok(line.includes("[token] came back"), line);
 });

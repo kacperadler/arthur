@@ -20,8 +20,9 @@ export type FakeMedia = { readonly id: string; readonly caption?: string; readon
 export type FakeToken = { readonly is_valid?: boolean; readonly expires_at?: number; readonly scopes?: readonly string[] };
 // What a route answers in place of its own: a status, body and headers, a redirect to `location`, or text that is not JSON.
 export type Scripted = { readonly status: number; readonly body: unknown; readonly headers?: Readonly<Record<string, string>> } | { readonly redirect: string } | "not-json";
-// A request: its path without the query, the query itself, and the Authorization header it came with.
-export type Seen = { readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; readonly auth: string | undefined };
+// A request: its path without the query, the query itself, the Authorization header it came with and, for a POST,
+// its form's text fields and file parts (the picture's bytes).
+export type Seen = { readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; readonly auth: string | undefined; readonly fields?: Readonly<Record<string, string>>; readonly files?: Readonly<Record<string, Buffer>> };
 
 export const PAGE: FakePage = { id: "134895793791914", name: "Acme Shop", instagram: { id: "17841405822304914", username: "acmeshop" } };
 
@@ -41,15 +42,15 @@ const CURSORS = { before: "NDMyNzQyODI3OTQw", after: "MTAxNTExOTQ1MjAwNzI5NDE=" 
 
 // The fake, with the `page` it serves, its published `posts`, `scheduled` posts, Instagram `media`, the posts already
 // published today (`quotaUsed`) and the `token`'s health; `scripted` what a route answers instead of its own, by route
-// name (debug_token, page, published_posts, scheduled_posts, instagram, media, content_publishing_limit); `seen`:
-// every request, in order.
+// name (debug_token, page, published_posts, scheduled_posts, instagram, media, content_publishing_limit, photos, feed,
+// delete); `seen`: every request, in order.
 export async function fakeGraph(
 	t: TestContext,
 	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, key = TOKEN } = {},
 ) {
 	const scripted = new Map<string, Scripted>();
 	const seen: Seen[] = [];
-	const routes = (path: string): [string, unknown] | undefined => {
+	const routes = (path: string, method: string): [string, unknown] | undefined => {
 		const paging = (list: readonly unknown[], edge: string) => ({ cursors: CURSORS, ...(list.length === 0 ? {} : { next: `${url}/${edge}?limit=25&after=${CURSORS.after}&access_token=${key}` }) });
 		if (path === "debug_token") {
 			const bad = token.is_valid === false;
@@ -76,32 +77,40 @@ export async function fakeGraph(
 		if (path === page.instagram?.id) return ["instagram", { username: page.instagram.username, id: page.instagram.id }];
 		if (path === `${page.instagram?.id}/media`) return ["media", { data: media, paging: paging(media, `${page.instagram?.id}/media`) }];
 		if (path === `${page.instagram?.id}/content_publishing_limit`) return ["content_publishing_limit", { data: [{ quota_usage: quotaUsed, config: { quota_total: 100, quota_duration: 86400 } }] }];
+		if (method === "POST" && path === `${page.id}/photos`) return ["photos", { id: "1063068124", post_id: `${page.id}_1063068124` }];
+		if (method === "POST" && path === `${page.id}/feed`) return ["feed", { id: `${page.id}_1075688055816001` }];
+		if (method === "DELETE" && /^\d+(_\d+)?$/.test(path)) return ["delete", { success: true }];
 		return undefined;
 	};
 	const server = createServer((request, response) => {
-		const asked = new URL(request.url ?? "/", "http://127.0.0.1");
-		const query = Object.fromEntries(asked.searchParams);
-		const auth = request.headers.authorization;
-		seen.push({ method: request.method ?? "", path: asked.pathname, query, auth });
-		const answer = (status: number, body: unknown, headers: Readonly<Record<string, string>> = {}) => {
-			response.writeHead(status, { "Content-Type": "application/json; charset=UTF-8", ...headers });
-			response.end(typeof body === "string" ? body : JSON.stringify(body));
-		};
-		// The guard this fake exists for: a token in a URL is a leak, never answered as Meta would.
-		if (asked.searchParams.has("access_token")) return answer(500, { fake: "the token came in the URL; it goes in the Authorization header alone" });
-		const route = routes(asked.pathname.replace(/^\/v27\.0\//, ""));
-		if (route === undefined) return answer(404, graphError(404, 803, `(#803) Some of the aliases you requested do not exist: ${asked.pathname}`).body);
-		const [name, body] = route;
-		const script = scripted.get(name);
-		if (script === "not-json") return answer(200, "<html>not json</html>");
-		if (script !== undefined && "redirect" in script) {
-			response.writeHead(302, { Location: script.redirect });
-			return response.end();
-		}
-		if (script !== undefined) return answer(script.status, script.body, script.headers);
-		if (auth !== `Bearer ${key}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
-		if (name === "debug_token" && query.input_token !== key) return answer(400, graphError(400, 100, "Invalid parameter").body);
-		return answer(200, body);
+		const chunks: Buffer[] = [];
+		request.on("data", (chunk: Buffer) => void chunks.push(chunk));
+		request.on("end", () => {
+			const asked = new URL(request.url ?? "/", "http://127.0.0.1");
+			const query = Object.fromEntries(asked.searchParams);
+			const [auth, method] = [request.headers.authorization, request.method ?? ""];
+			const form = method === "POST" ? parseForm(Buffer.concat(chunks), request.headers["content-type"] ?? "") : undefined;
+			seen.push({ method, path: asked.pathname, query, auth, ...form });
+			const answer = (status: number, body: unknown, headers: Readonly<Record<string, string>> = {}) => {
+				response.writeHead(status, { "Content-Type": "application/json; charset=UTF-8", ...headers });
+				response.end(typeof body === "string" ? body : JSON.stringify(body));
+			};
+			// The guard this fake exists for: a token in a URL is a leak, never answered as Meta would.
+			if (asked.searchParams.has("access_token")) return answer(500, { fake: "the token came in the URL; it goes in the Authorization header alone" });
+			const route = routes(asked.pathname.replace(/^\/v27\.0\//, ""), method);
+			if (route === undefined) return answer(404, graphError(404, 803, `(#803) Some of the aliases you requested do not exist: ${asked.pathname}`).body);
+			const [name, body] = route;
+			const script = scripted.get(name);
+			if (script === "not-json") return answer(200, "<html>not json</html>");
+			if (script !== undefined && "redirect" in script) {
+				response.writeHead(302, { Location: script.redirect });
+				return response.end();
+			}
+			if (script !== undefined) return answer(script.status, script.body, script.headers);
+			if (auth !== `Bearer ${key}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
+			if (name === "debug_token" && query.input_token !== key) return answer(400, graphError(400, 100, "Invalid parameter").body);
+			return answer(200, body);
+		});
 	});
 	server.listen(0, "127.0.0.1");
 	await once(server, "listening");
@@ -112,4 +121,20 @@ export async function fakeGraph(
 	});
 	const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v27.0`;
 	return { url, seen, scripted };
+}
+
+// The parts of a multipart/form-data body, as Meta reads them: a text field by its name, a file part (one with a
+// filename, the picture) its bytes; `binary` keeps each byte as it came.
+function parseForm(body: Buffer, contentType: string): { readonly fields: Readonly<Record<string, string>>; readonly files: Readonly<Record<string, Buffer>> } {
+	const [fields, files] = [{} as Record<string, string>, {} as Record<string, Buffer>];
+	const boundary = /boundary=(.+)$/.exec(contentType)?.[1];
+	for (const part of boundary === undefined ? [] : body.toString("binary").split(`--${boundary}`).slice(1, -1)) {
+		const split = part.indexOf("\r\n\r\n");
+		const [head, value] = [part.slice(0, split), part.slice(split + 4, part.length - 2)];
+		const name = /name="([^"]+)"/.exec(head)?.[1];
+		if (name === undefined) continue;
+		if (head.includes('filename="')) files[name] = Buffer.from(value, "binary");
+		else fields[name] = value;
+	}
+	return { fields, files };
 }

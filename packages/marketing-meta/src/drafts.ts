@@ -1,0 +1,95 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+// A project's drafts (spec/roadmap.md, entry 123): `.arthur/marketing-meta/drafts/<project>/<n>/` holds `draft.json`
+// and `picture.jpg`, each written under a temporary name and renamed, so a reader never sees half of one. Each
+// network has its own state with Meta's ids and links; the picture and caption checks and the key hash live here too.
+
+export const NETWORKS = ["facebook", "instagram"] as const;
+export type Network = (typeof NETWORKS)[number];
+const STATES = ["draft", "scheduled", "published", "failed", "unknown", "missed"] as const;
+// `at`: the UTC minute a scheduled post goes live; `line`: the one-line failure Meta answered a `failed` post with.
+export type NetworkState = { readonly state: (typeof STATES)[number]; readonly id?: string; readonly link?: string; readonly at?: string; readonly line?: string };
+export type Draft = { readonly text: string; readonly networks: readonly Network[]; readonly states: Readonly<Record<string, NetworkState>> };
+
+const MB = 1024 * 1024;
+
+export const where = (folder: string, project: string, n: string) => join(folder, "drafts", project, n);
+
+// `name` written whole under a temporary name and renamed; the picture goes first, `draft.json` last.
+function keep(folder: string, name: string, bytes: string | Buffer): void {
+	mkdirSync(folder, { recursive: true });
+	const temporary = join(folder, `.${name}.${process.pid}`);
+	writeFileSync(temporary, bytes);
+	renameSync(temporary, join(folder, name));
+}
+
+export function writeDraft(folder: string, project: string, n: string, draft: Draft): void {
+	keep(where(folder, project, n), "draft.json", `${JSON.stringify(draft, null, "\t")}\n`);
+}
+
+export function writePicture(folder: string, project: string, n: string, bytes: Buffer): void {
+	keep(where(folder, project, n), "picture.jpg", bytes);
+}
+
+export function pictureOf(folder: string, project: string, n: string): Buffer | undefined {
+	const path = join(where(folder, project, n), "picture.jpg");
+	return existsSync(path) ? readFileSync(path) : undefined;
+}
+
+// The draft as written, undefined when there is none; a `draft.json` that is not what arthur meta wrote (a hand edit,
+// a broken write) is one line naming the file, never half-read.
+export function readDraft(folder: string, project: string, n: string): Draft | undefined {
+	const path = join(where(folder, project, n), "draft.json");
+	if (!existsSync(path)) return undefined;
+	let draft: Draft | undefined;
+	try {
+		const parsed = JSON.parse(readFileSync(path, "utf8")) as Draft;
+		const sound = typeof parsed.text === "string" && Array.isArray(parsed.networks) && parsed.networks.every((each) => NETWORKS.includes(each)) && typeof parsed.states === "object" && parsed.states !== null;
+		draft = sound && parsed.networks.every((each) => STATES.includes(parsed.states[each]?.state as never)) ? parsed : undefined;
+	} catch {
+		draft = undefined;
+	}
+	if (draft === undefined) throw new Error(`draft ${project}/${n} is broken: ${path} is not what arthur meta wrote; fix or remove it`);
+	return draft;
+}
+
+// The project's draft numbers, in order; `drafts/<project>/` may not exist yet.
+export function numbers(folder: string, project: string): string[] {
+	const path = join(folder, "drafts", project);
+	const entries = existsSync(path) ? readdirSync(path, { withFileTypes: true }) : [];
+	return entries.flatMap((entry) => (entry.isDirectory() && /^\d{1,6}$/.test(entry.name) ? [entry.name] : [])).toSorted((a, b) => Number(a) - Number(b));
+}
+
+// `--networks` as given: facebook and instagram, each at most once, at least one; undefined for anything else.
+export function parseNetworks(value: string): readonly Network[] | undefined {
+	const list = value.split(",") as Network[];
+	return list.length > 0 && list.every((one, index) => NETWORKS.includes(one) && list.indexOf(one) === index) ? list : undefined;
+}
+
+// Why the picture may not go up, checked before the caption: not a JPEG, or over the smallest limit of the draft's
+// networks (10 MB for Facebook, 8 MB for Instagram).
+export function badPicture(bytes: Buffer, networks: readonly Network[]): string | undefined {
+	if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return "the picture is not a JPEG (its first bytes are not a JPEG's)";
+	const most = networks.includes("instagram") ? 8 : 10;
+	return bytes.length > most * MB ? `the picture is ${(bytes.length / MB).toFixed(1)} MB; at most ${most} MB for ${most === 8 ? "Instagram" : "Facebook"}` : undefined;
+}
+
+// Why the caption may not go up: over 2200 characters, 30 hashtags or 20 @tags, counted in code points.
+export function badText(text: string): string | undefined {
+	const length = [...text].length;
+	if (length > 2200) return `the text is ${length} characters; at most 2200`;
+	const hashtags = text.match(/#[\p{L}\p{N}_]/gu)?.length ?? 0;
+	if (hashtags > 30) return `the text has ${hashtags} hashtags; at most 30`;
+	const tags = text.match(/@[\p{L}\p{N}_.]/gu)?.length ?? 0;
+	return tags > 20 ? `the text has ${tags} @tags; at most 20` : undefined;
+}
+
+// The 12 characters of sha256 over the networks, text, picture bytes and, for a schedule, the UTC time: the owner's
+// yes fits exactly this content, and an edit changes it.
+export function hashOf(draft: Draft, picture: Buffer | undefined, time?: string): string {
+	const hash = createHash("sha256").update(`${draft.networks.join(",")}\n${draft.text}\n${time ?? ""}\n`);
+	if (picture !== undefined) hash.update(picture);
+	return hash.digest("hex").slice(0, 12);
+}

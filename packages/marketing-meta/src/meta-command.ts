@@ -1,47 +1,82 @@
+import type { Host } from "@arthur/core/plugin";
+import { draftCommand } from "./draft-command.ts";
 import { call, field, type Instance, PERMISSIONS, text } from "./graph-api.ts";
 import { instagramUser, type MetaPiece, type Project, publishingLimit, readPage } from "./meta-page.ts";
 import { expiry, missing, tokenHealth } from "./meta-token.ts";
+import { writeCommand } from "./meta-writes.ts";
 
-// `arthur meta status|posts|scheduled` (spec/roadmap.md, entry 122): a project's Facebook Page and the Instagram
-// account linked to it, read only: docs/commands/meta.md. The coordinator runs it for any project, a project's own
-// agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) only for its own; inside a job the command is refused by
-// the CLI before it acts, and a job's process never reads the token. Every refusal of the call's words comes before
-// the first request, so a refused call asks Meta nothing. Meta's `paging` is never read, so no `paging.next` URL,
-// which may hold the token, is printed or followed; every printed line writes the token `[token]` besides.
+// `arthur meta` (spec/roadmap.md, entries 122 and 123): the reads (status, posts, scheduled), the drafts, and
+// Facebook's writes, each write only on the owner's recorded decision: docs/commands/meta.md. The coordinator runs it
+// for any project, a project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) only for its own; inside
+// a job the command is refused by the CLI before it acts, and a job's process never reads the token. Every refusal of
+// the call's words comes before the first request. Meta's `paging` is never read, so no `paging.next` URL, which may
+// hold the token, is printed or followed; every printed line writes each token the client holds `[token]` besides.
 
-export const USAGE = "usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled, each [--project <name>]";
+export const USAGE = [
+	"usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled",
+	"       arthur meta drafts|draft new --networks <nets> --text-file <f> [--picture <jpeg>]|draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>]|draft show <n>|draft drop <n>",
+	"       arthur meta publish <n>|schedule <n> --at <time>|unschedule <n>|delete facebook <post id>, each [--decision <id>]",
+	"       each [--project <name>]",
+].join("\n");
 
 // How many posts `posts` shows without `--limit`, the newest first, and the most it takes: the Page feed's own cap.
 const [SHOWN, MOST] = [10, 100];
 
+// Each verb's flags, those it cannot go without, and how many bare words it takes.
+const SPEC: Readonly<Record<string, { readonly flags: readonly string[]; readonly need?: readonly string[]; readonly words: number }>> = {
+	...Object.fromEntries(["status", "scheduled", "drafts"].map((verb) => [verb, { flags: [], words: 0 }])),
+	...Object.fromEntries(["draft show", "draft drop"].map((verb) => [verb, { flags: [], words: 1 }])),
+	...Object.fromEntries(["publish", "unschedule"].map((verb) => [verb, { flags: ["--decision"], words: 1 }])),
+	posts: { flags: ["--network", "--limit"], words: 0 },
+	"draft new": { flags: ["--networks", "--text-file", "--picture"], need: ["--networks", "--text-file"], words: 0 },
+	"draft edit": { flags: ["--networks", "--text-file", "--picture"], words: 1 },
+	schedule: { flags: ["--at", "--decision"], need: ["--at"], words: 1 },
+	delete: { flags: ["--decision"], words: 2 },
+};
+
 // Writes its output; a refusal throws one line, wrong usage is exit code 2.
-export async function metaCommand(servers: readonly Instance[], projects: readonly Project[], actors: () => readonly unknown[], args: readonly string[], name: string | undefined): Promise<number> {
-	const [verb, ...rest] = args;
+export async function metaCommand(host: Host, servers: readonly Instance[], projects: readonly Project[], actors: () => readonly unknown[], args: readonly string[], name: string | undefined): Promise<number> {
+	const [first = "", ...given] = args;
+	const verb = first === "draft" ? `draft ${given[0] ?? ""}` : first;
+	const rest = first === "draft" ? given.slice(1) : given;
+	const spec = SPEC[verb];
+	if (spec === undefined) return usage();
 	const flags = new Map<string, string>();
-	for (let index = 0; index < rest.length; index += 2) {
-		const [flag, value] = [rest[index] ?? "", rest[index + 1]];
-		if (verb !== "posts" || !["--network", "--limit"].includes(flag) || flags.has(flag) || value === undefined || value.startsWith("-")) return usage();
+	const words: string[] = [];
+	for (let index = 0; index < rest.length; index++) {
+		const flag = rest[index] ?? "";
+		if (!flag.startsWith("--")) {
+			words.push(flag);
+			continue;
+		}
+		const value = rest[++index];
+		if (!spec.flags.includes(flag) || flags.has(flag) || value === undefined || value.startsWith("-")) return usage();
 		flags.set(flag, value);
 	}
+	if (words.length !== spec.words || (spec.need ?? []).some((flag) => !flags.has(flag))) return usage();
 	const network = flags.get("--network");
 	const limit = Number(flags.get("--limit") ?? SHOWN);
-	if (verb === undefined || !["status", "posts", "scheduled"].includes(verb)) return usage();
 	if ((network !== undefined && network !== "facebook" && network !== "instagram") || !Number.isInteger(limit) || limit < 1 || limit > MOST) return usage();
 	const target = name ?? projects[0]?.name ?? "";
 	// Who runs it: the coordinator (or the owner's own shell) for any project, an agent only for its own.
 	const agent = /^agent:([^/]+)/.exec(String(field(actors().find((each) => field(each, "actor") !== undefined), "actor") ?? ""));
-	if (agent !== null && agent[1] !== target) throw new Error(`the agent of project ${agent[1]} may not read ${target}: a project's agent reads its own project alone`);
+	if (agent !== null && agent[1] !== target) throw new Error(`the agent of project ${agent[1]} may not act on ${target}: a project's agent acts on its own project alone`);
 	const piece = projects.find((project) => project.name === target)?.piece;
 	if (piece === undefined) throw new Error(`project ${target} has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/${target}/project.config.ts`);
 	const instance = servers.find((each) => each.name === piece.instance);
 	if (instance === undefined) throw new Error(`project ${target} names the instance ${piece.instance ?? "(unnamed)"}, which marketing-meta does not have`);
 	// A printed line never holds a token, whatever Meta's text held: the instance's, and the Page's own `access_token`
-	// once a read of the Page carried it.
-	const hide = [instance.token];
-	const print = (line: string) => console.log(hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
-	if (verb === "status") for (const line of await status(instance, piece, target, hide)) print(line);
-	if (verb === "posts") for (const line of await posts(instance, piece, target, network, limit, hide)) print(line);
+	// once a read of the Page carried it (`instance.hide`).
+	const print = (line: string) => console.log(instance.hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
+	if (verb === "status") for (const line of await status(instance, piece, target)) print(line);
+	if (verb === "posts") for (const line of await posts(instance, piece, target, network, limit)) print(line);
 	if (verb === "scheduled") for (const line of await scheduled(instance, piece, target)) print(line);
+	if (verb === "drafts" || verb.startsWith("draft ")) for (const line of draftCommand(host.folder, piece, target, verb, words, flags)) print(line);
+	if (["publish", "schedule", "unschedule", "delete"].includes(verb)) {
+		const { code, lines } = await writeCommand(host, instance, piece, target, verb, words, flags);
+		for (const line of lines) print(line);
+		return code;
+	}
 	return 0;
 }
 
@@ -51,14 +86,13 @@ function usage(): number {
 }
 
 // The token's health, the Page's name, the Instagram username and the posts it may still publish today.
-async function status(instance: Instance, piece: MetaPiece, project: string, hide: string[]): Promise<string[]> {
+async function status(instance: Instance, piece: MetaPiece, project: string): Promise<string[]> {
 	const health = await tokenHealth(instance);
 	const lacks = missing(health.scopes);
 	const lines = [
 		`instance ${instance.label}: token ${health.valid ? "valid" : "invalid (is_valid false)"}, expires ${expiry(health.expiresAt)}, permissions ${lacks.length === 0 ? `all ${PERMISSIONS.length}` : `missing ${lacks.join(", ")}`}`,
 	];
 	const page = await readPage(instance, piece, project);
-	hide.push(page.token);
 	lines.push(`page: ${page.name} (${piece.page})`);
 	if (piece.instagram === undefined) return [...lines, "instagram: none in the project's piece; the Facebook Page alone"];
 	const user = await instagramUser(instance, piece.instagram, project);
@@ -86,7 +120,7 @@ function items(answer: unknown): readonly unknown[] {
 // The latest published posts of the networks `--network` keeps, together, the newest first
 // (https://developers.facebook.com/docs/graph-api/reference/page/published_posts/,
 // https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media).
-async function posts(instance: Instance, piece: MetaPiece, project: string, network: string | undefined, limit: number, hide: string[]): Promise<string[]> {
+async function posts(instance: Instance, piece: MetaPiece, project: string, network: string | undefined, limit: number): Promise<string[]> {
 	if (network === "instagram" && piece.instagram === undefined) throw new Error(`project ${project} names no instagram in its marketingMeta.project(...); its Facebook Page alone`);
 	const all: Line[] = [];
 	if (network !== "instagram") {
@@ -95,7 +129,7 @@ async function posts(instance: Instance, piece: MetaPiece, project: string, netw
 	}
 	if (network !== "facebook" && piece.instagram !== undefined) {
 		// The read of the Page that checks the linked account, before anything of Instagram is asked.
-		hide.push((await readPage(instance, piece, project)).token);
+		await readPage(instance, piece, project);
 		const answer = await call(instance, `${piece.instagram}/media`, { fields: "id,caption,timestamp,permalink", limit: String(limit) }, `the Instagram posts of ${project}`, "instagram_basic");
 		all.push(...items(answer).map((item) => line("instagram", item, "timestamp", "permalink", "caption")));
 	}

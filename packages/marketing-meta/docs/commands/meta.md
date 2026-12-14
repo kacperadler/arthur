@@ -1,12 +1,19 @@
 # arthur meta
 
-Usage: `arthur meta status [--project <name>]`; `arthur meta posts [--network facebook|instagram] [--limit <n>] [--project <name>]`; `arthur meta scheduled [--project <name>]`. Comes with the `marketing-meta` plugin (spec/roadmap.md, entry 122). Answered without the model.
+Usage:
 
-The `marketing-meta` plugin reads a project's Facebook Page and the Instagram account linked to it, through Meta's Graph API v27.0: the Page the project's piece, `marketingMeta.project({ instance?, page, instagram? })`, names, on the instance it names, else the unnamed one. Entry 122 only reads; drafts and every write to Meta (publish, schedule, unschedule, delete) come with entries 123 and 124, each only on the owner's recorded decision.
+- `arthur meta status`; `arthur meta posts [--network facebook|instagram] [--limit <n>]`; `arthur meta scheduled`
+- `arthur meta drafts`; `arthur meta draft new --networks <nets> --text-file <f> [--picture <jpeg>]`; `arthur meta draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>]`; `arthur meta draft show <n>`; `arthur meta draft drop <n>`
+- `arthur meta publish <n>`; `arthur meta schedule <n> --at <time>`; `arthur meta unschedule <n>`; `arthur meta delete facebook <post id>`, each `[--decision <id>]`
+- each `[--project <name>]`
 
-Who may run it: the coordinator for any project, a project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) only for its own project; another project's is refused (`arthur meta: the agent of project <p> may not read <q>: a project's agent reads its own project alone`). Inside a job the command is refused before it acts (`arthur meta: refused inside a job <id>: ...`), and a job's CLI reads no env file, so the token is not there either.
+Comes with the `marketing-meta` plugin (spec/roadmap.md, entries 122 and 123). Answered without the model.
 
-The token travels only in the `Authorization: Bearer` header, never as a query parameter; the one exception is `debug_token`'s own documented `input_token` parameter, the token being inspected, which goes over https to the configured `apiUrl` alone. A redirect is never followed, Meta's `paging.next` URL, which may hold the token, is never printed or followed, and every printed or failing line writes the token `[token]`.
+The `marketing-meta` plugin reads and writes a project's Facebook Page and the Instagram account linked to it, through Meta's Graph API v27.0: the Page the project's piece, `marketingMeta.project({ instance?, page, instagram? })`, names, on the instance it names, else the unnamed one. Entry 122 reads; entry 123 adds drafts and Facebook's publish, schedule, unschedule and delete, each only on the owner's recorded decision; Instagram's writes come with entry 124, ads with 125 to 129.
+
+Who may run it: the coordinator for any project, a project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) only for its own project; another project's is refused (`arthur meta: the agent of project <p> may not act on <q>: a project's agent acts on its own project alone`). Inside a job the command is refused before it acts (`arthur meta: refused inside a job <id>: ...`), and a job's CLI reads no env file, so the token is not there either.
+
+The token travels only in the `Authorization: Bearer` header, never as a query parameter; the one exception is `debug_token`'s own documented `input_token` parameter, the token being inspected, which goes over https to the configured `apiUrl` alone. A redirect is never followed, Meta's `paging.next` URL, which may hold the token, is never printed or followed, and every printed or failing line writes each token the client holds `[token]`: the instance's, and the Page node's own `access_token` once a read of the Page carried it.
 
 ## Reading
 
@@ -14,19 +21,48 @@ The token travels only in the `Authorization: Bearer` header, never as a query p
 - `posts`: the latest published posts, one line each, `<network> <id> <time> <link> <first line of its text>`, the newest first, both networks together: Facebook from `/{page}/published_posts?fields=id,created_time,message,permalink_url`, Instagram from `/{ig}/media?fields=id,caption,timestamp,permalink`. `--network facebook|instagram` keeps one network; `--limit <n>` (1 to 100, default 10) how many lines. `no posts` when there is none. `--network instagram` on a project whose piece names no `instagram` is refused.
 - `scheduled`: Facebook's scheduled posts, from the Page's `scheduled_posts` edge (`fields=id,message,scheduled_publish_time`), one line each, `facebook <id> <time> <first line>`, the time the UTC moment the post goes live; `no scheduled posts` when there is none. The Instagram slots Arthur keeps join this list once entry 124 saves them; until then Instagram has nothing scheduled through Arthur.
 
-Before anything of Instagram is asked, the Page is read with `fields=access_token,instagram_business_account`: a Page with no linked Instagram account while the piece names one, or linked to a different account, is refused in one line naming both ids. The answer's own `access_token` is what later entries' writes use; it is never printed.
+Before anything of Instagram is asked, the Page is read with `fields=access_token,instagram_business_account`: a Page with no linked Instagram account while the piece names one, or linked to a different account, is refused in one line naming both ids.
+
+## Drafts
+
+A draft is a post an agent writes before the owner decides on it: text and at most one picture, for one or both networks. Drafts live in the plugin's own folder, `.arthur/marketing-meta/drafts/<project>/<n>/`, as `draft.json` and a kept copy of the picture, `picture.jpg`, each written under a temporary name and renamed; each network has its own state in the draft (`draft`, `scheduled`, `published`, `failed`, `unknown` or `missed`) with Meta's ids and links.
+
+- `draft new --networks facebook,instagram --text-file <f> [--picture <jpeg>]` checks the picture first (a JPEG, at most 10 MB for Facebook and 8 MB when the networks include Instagram), then the caption (2200 characters, 30 hashtags, 20 @tags), keeps a copy of the picture and answers `draft <project>/<n>`. An empty text with no picture is refused.
+- `draft edit <n> [--text-file] [--picture] [--networks]` rechecks everything, resets each network to `draft` and changes the draft's key, so an old decision no longer fits. `draft drop <n>` removes the draft. A draft that is `scheduled`, `published` or `unknown` on any network is neither edited nor dropped.
+- `draft show <n>` prints the networks, each network's state with its ids and links, the kept picture's path, the key hash and the text; `drafts` lists the project's drafts, one line each.
+
+## Writing, on the owner's word alone
+
+Every write is tied to a key: `meta <verb> <project>/<n>` and a 12-character sha256 of the networks, the text, the picture's bytes and, for `schedule`, the UTC time (which the key also names: `meta schedule shop/3 2026-12-20T17:00Z 3f9a0c1d2b4e`); `delete` keys `meta delete <project>/<network>/<post id>`. Each post needs a new yes: an edit changes the key, and a post Meta refused goes out again only on a new yes.
+
+Without `--decision` nothing is sent, and the command prints the exact line to ask the owner, then exits 1:
+
+```
+arthur decision ask --kind outside --what '<key>' --question '<what he decides>' --option '<the approval>' --project <p>
+```
+
+With `--decision <id>`, the plugin asks `decision.owner` whether the decision is the owner's own answer of kind `outside`, picks the approval, is unused, and its key matches this exact text, picture, networks and time; only then does it call Meta, and the decision is used up whatever Meta answers (`arthur decision --help`). On Facebook:
+
+- `publish <n>`: `POST /{page}/photos` with the picture as `source` and the text as `message`, a text only `POST /{page}/feed`; the network is recorded `published` with the post's id and link, and a draft that also names `instagram` keeps that network as a draft until entry 124.
+- `schedule <n> --at <time>`: the same POST with `published=false` and `scheduled_publish_time`; Facebook publishes on its own at the time. `--at` is `YYYY-MM-DDTHH:MM` in the config's `timeZone`, or an ISO time with an offset, 10 minutes to 30 days ahead; a time in the past, under 10 minutes or over 30 days away is refused before any request and before the decision is touched.
+- `unschedule <n>`: `DELETE /{id}` of the scheduled post; the draft is a draft again.
+- `delete facebook <post id>`: `DELETE /{id}` of a published post; a draft that published that post becomes a draft again.
+
+A post Meta refuses (errors 100, 324 and 368 among them) is recorded `failed` with Meta's line. A write Meta never answered (no answer in 30 s, an unreachable server, a redirect, an answer that is not JSON) is recorded `unknown` and never retried on its own: check `arthur meta posts` (or `scheduled`) before asking the owner again.
 
 ## Refused, and what each line says
 
 Each refusal is one line, the token never in it:
 
 - an expired or invalidated token (error 190, subcodes 463, 460, 458 among them): `instance <name>: the Page token in <variable> was refused (error 190/<subcode>) for <what>: <Meta's line>; renew it: steps 2 and 3 of packages/marketing-meta/docs/marketing-meta.md`;
-- a removed permission (error 200 to 299 or 10): `instance <name>: may not read <what> (error <code>): <Meta's line>; the token lacks <permission>: grant it in Graph API Explorer, then renew it: ...`, naming the permission the call needs;
+- a removed permission (error 200 to 299 or 10): `instance <name>: may not read|write <what> (error <code>): <Meta's line>; the token lacks <permission>: grant it in Graph API Explorer, then renew it: ...`, naming the permission the call needs (a write's is `pages_manage_posts`);
 - rate limiting (errors 4, 17, 32 and 613): `instance <name>: rate limited (error <code>) for <what>: wait about <n> minutes (estimated_time_to_regain_access), then try again: <Meta's line>`, the wait from the `X-Business-Use-Case-Usage` header, `wait a few minutes` when Meta sends none;
 - a redirect: `instance <name>: <apiUrl> answered <what> with a redirect, which is not followed: the token goes only to the configured url`;
 - no answer in 30 s, an unreachable server, or an answer that is not JSON, each named;
-- a project without the piece: `project <name> has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/<name>/project.config.ts`.
+- a project without the piece: `project <name> has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/<name>/project.config.ts`;
+- a write whose decision `decision.owner` refuses prints that refusal as its own: another kind, another project's or an unused key, answered by policy or by a recommendation, picking option 2, or used already;
+- a draft, picture, caption, network, number, time or post id the sections above refuse, each named in the line.
 
-Wrong usage prints the usage line and exits 2. Exit code: 0 when the lines printed, 1 on a refusal, 2 on wrong usage.
+Wrong usage prints the usage lines and exits 2. Exit code: 0 when the lines printed, 1 on a refusal or a write without `--decision`, 2 on wrong usage.
 
-The plugin's options, the owner's one-time setup and the renewal steps are in [`../marketing-meta.md`](../marketing-meta.md).
+The plugin's options, the owner's one-time setup, the test post of entry 123 and the renewal steps are in [`../marketing-meta.md`](../marketing-meta.md).

@@ -6,10 +6,11 @@ import { API_URL, checkOptions } from "./meta-options.ts";
 import { type MetaPiece, type Project, type Served } from "./meta-page.ts";
 import { dailyCheck } from "./meta-token.ts";
 
-// The marketing-meta plugin (spec/roadmap.md, entry 122): a project's Facebook Page and the Instagram account linked
-// to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv` names. `arthur meta`
-// reads the token's health, the published posts and the scheduled ones; the drafts and every write to Meta come with
-// entries 123 and 124. docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
+// The marketing-meta plugin (spec/roadmap.md, entries 122 and 123): a project's Facebook Page and the Instagram
+// account linked to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv`
+// names. `arthur meta` reads the token's health, the published and the scheduled posts, keeps drafts, and writes to
+// Facebook only on the owner's recorded decision of kind `outside`; Instagram's writes come with entry 124.
+// docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string };
 
@@ -51,7 +52,7 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 				return piece === undefined || instance === undefined ? [] : [{ name, instance, piece }];
 			});
 			const doc = new URL("../docs/commands/meta.md", import.meta.url);
-			host.commands.register({ name: "meta", doc, run: ({ args, project }) => metaCommand(servers, projects, () => host.collect("actor"), args, project) });
+			host.commands.register({ name: "meta", doc, run: ({ args, project }) => metaCommand(host, servers, projects, () => host.collect("actor"), args, project) });
 			host.provide("doctor", () => requirements(servers, served));
 			look = () => void dailyCheck(servers, () => host.clock.now(), (text) => void host.events.emit("notice", { text }));
 		},
@@ -68,11 +69,11 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 }
 
 // The instance at `instances[index]`, its token from the variable it names; a token a header cannot carry refuses the
-// load, naming the option and the variable, never the value.
+// load, naming the option and the variable, never the value. `hide`: every token the client meets, masked everywhere.
 function server(env: Readonly<Record<string, string>>, { name, tokenEnv }: InstanceOptions, index: number, base: string): Instance {
 	const token = env[tokenEnv] ?? "";
 	if (!/^[\x21-\x7e]+$/.test(token)) throw new Error(`instances[${index}].tokenEnv: ${tokenEnv} is empty or holds a space or a character outside ASCII, which a header cannot carry`);
-	return { name, label: name ?? "(unnamed)", tokenEnv, base, token };
+	return { name, label: name ?? "(unnamed)", tokenEnv, base, token, hide: [token] };
 }
 
 // A project file's piece: `marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914" })`.

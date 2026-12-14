@@ -1,8 +1,8 @@
-// Meta's Graph API (spec/roadmap.md, entry 122): a GET of `<apiUrl>/<path>`, the Page token as `Authorization: Bearer`,
-// never as a query parameter, redirects never followed, so the token goes only to the configured server; the one
-// exception is `debug_token`, whose documented `input_token` parameter is the inspected token itself
-// (https://developers.facebook.com/docs/graph-api/reference/debug_token/). Meta's `paging.next` URL, which may hold the
-// token, is never read or followed. Every failure is one line naming the instance, the token written `[token]` in it.
+// Meta's Graph API (spec/roadmap.md, entries 122 and 123): GET, POST and DELETE of `<apiUrl>/<path>`, the Page token
+// as `Authorization: Bearer`, never as a query parameter, redirects never followed, so the token goes only to the
+// configured server; the one exception is `debug_token`, whose documented `input_token` parameter is the inspected
+// token itself (https://developers.facebook.com/docs/graph-api/reference/debug_token/). Meta's `paging.next` URL,
+// which may hold the token, is never read or followed; every failing line masks each token the client holds.
 
 export type Instance = {
 	readonly name: string | undefined;
@@ -12,6 +12,9 @@ export type Instance = {
 	// The configured apiUrl without a trailing slash: `https://graph.facebook.com/v27.0`.
 	readonly base: string;
 	readonly token: string;
+	// Every token the client holds, masked in each failing and printed line: the instance's own, and what a read's
+	// answer carried (`readPage` adds the Page node's `access_token`), so Meta's text echoing one never reaches a line.
+	readonly hide: string[];
 };
 
 // How long one call may wait for its answer.
@@ -29,28 +32,43 @@ const THROTTLED = [4, 17, 32, 613];
 // `path` under the instance's base (`<page id>/published_posts`), answered with `query`; `what` names what was asked;
 // `permission` the one the call needs, which a refusal (error 200 to 299 or 10) names.
 export async function call(instance: Instance, path: string, query: Readonly<Record<string, string>>, what: string, permission?: string): Promise<unknown> {
-	const { label, tokenEnv, token, base } = instance;
+	return request(instance, "GET", path, query, undefined, what, permission);
+}
+
+// A write (entry 123): POST sends `form` as multipart form data, the picture's bytes a field like any other; DELETE
+// sends nothing. The failure lines are a read's, `write` in place of `read`; one whose error carries
+// `cause: "unanswered"` left Meta's verdict unknown, so the write may have gone through.
+export async function send(instance: Instance, method: "POST" | "DELETE", path: string, form: Readonly<Record<string, string | Buffer>>, what: string, permission?: string): Promise<unknown> {
+	const body = new FormData();
+	for (const [key, value] of Object.entries(form)) typeof value === "string" ? body.set(key, value) : body.set(key, new Blob([new Uint8Array(value)], { type: "image/jpeg" }), "picture.jpg");
+	return request(instance, method, path, {}, method === "POST" ? body : undefined, what, permission);
+}
+
+async function request(instance: Instance, method: string, path: string, query: Readonly<Record<string, string>>, form: FormData | undefined, what: string, permission?: string): Promise<unknown> {
+	const { label, tokenEnv, token, base, hide } = instance;
 	const url = new URL(`${base}/${path}`);
+	// `unanswered` marks a failure that leaves Meta's verdict unknown: the write may have gone through.
+	const fail = (said: string, unanswered = false) =>
+		new Error(`instance ${label}: ${text(hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), said).replace(/\s+/g, " ")).slice(0, 300)}`, unanswered ? { cause: "unanswered" } : undefined);
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-	const fail = (said: string) => new Error(`instance ${label}: ${text(said.replaceAll(token, "[token]").replace(/\s+/g, " ")).slice(0, 300)}`);
 	let response: Response;
 	let body: string;
 	try {
-		response = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_SECONDS * 1000) });
+		response = await fetch(url, { method, body: form, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_SECONDS * 1000) });
 		body = await response.text();
 	} catch (error) {
-		if (error instanceof DOMException && error.name === "TimeoutError") throw fail(`no answer in ${TIMEOUT_SECONDS} s from ${base} for ${what}`);
+		if (error instanceof DOMException && error.name === "TimeoutError") throw fail(`no answer in ${TIMEOUT_SECONDS} s from ${base} for ${what}`, true);
 		const cause = error instanceof Error && error.cause instanceof Error ? error.cause : undefined;
 		// fetch carries a custom header to wherever a redirect points, so none is followed.
-		if (cause?.message === "unexpected redirect") throw fail(`${base} answered ${what} with a redirect, which is not followed: the token goes only to the configured url`);
+		if (cause?.message === "unexpected redirect") throw fail(`${base} answered ${what} with a redirect, which is not followed: the token goes only to the configured url`, true);
 		const code = cause !== undefined && "code" in cause && typeof cause.code === "string" ? ` (${cause.code})` : "";
-		throw fail(`cannot reach ${base} for ${what}${code}`);
+		throw fail(`cannot reach ${base} for ${what}${code}`, true);
 	}
 	let answer: unknown;
 	try {
 		answer = JSON.parse(body);
 	} catch {
-		throw fail(`the answer for ${what} is not JSON`);
+		throw fail(`the answer for ${what} is not JSON`, true);
 	}
 	if (response.ok) return answer;
 	// Meta's error body: { error: { message, type, code, error_subcode, fbtrace_id } }
@@ -58,9 +76,10 @@ export async function call(instance: Instance, path: string, query: Readonly<Rec
 	const error = field(answer, "error");
 	const [message, code, subcode] = [field(error, "message"), field(error, "code"), field(error, "error_subcode")];
 	const said = typeof message === "string" && message.trim() !== "" ? message : response.statusText || "no reason given";
+	const verb = method === "GET" ? "read" : "write";
 	if (code === 190) throw fail(`the Page token in ${tokenEnv} was refused (error 190${typeof subcode === "number" ? `/${subcode}` : ""}) for ${what}: ${said}; ${RENEWAL}`);
 	if (typeof code === "number" && THROTTLED.includes(code)) throw fail(`rate limited (error ${code}) for ${what}: wait ${wait(response.headers)}, then try again: ${said}`);
-	if (code === 10 || (typeof code === "number" && code >= 200 && code <= 299)) throw fail(`may not read ${what} (error ${code}): ${said}; the token lacks ${permission ?? "a permission"}: grant it in Graph API Explorer, then ${RENEWAL}`);
+	if (code === 10 || (typeof code === "number" && code >= 200 && code <= 299)) throw fail(`may not ${verb} ${what} (error ${code}): ${said}; the token lacks ${permission ?? "a permission"}: grant it in Graph API Explorer, then ${RENEWAL}`);
 	throw fail(`error ${typeof code === "number" ? code : response.status} for ${what}: ${said}`);
 }
 

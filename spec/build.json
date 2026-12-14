@@ -6264,9 +6264,9 @@
   {
     "id": "AR0780",
     "title": "marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0780-marketing-meta-a-project-with-its-own-agent-is-run-by-that-agent-alone-the/ticket.md",
-    "updated": "2026-12-14T12:31:37.406Z",
+    "updated": "2026-12-14T18:31:06.903Z",
     "after": [
       "AR0778"
     ]
@@ -6321,23 +6321,23 @@
   {
     "id": "AR0786",
     "title": "A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0786-a-spawn-another-plugin-refuses-after-the-budget-check-still-spends-the-owner/ticket.md",
-    "updated": "2026-12-14T18:30:55.644Z"
+    "updated": "2026-12-14T18:31:08.211Z"
   },
   {
     "id": "AR0787",
     "title": "A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0787-a-stopped-review-leaves-its-hand-mutations-in-its-checkout-so-prune-keeps-the/ticket.md",
-    "updated": "2026-12-14T18:30:56.240Z"
+    "updated": "2026-12-14T18:31:09.546Z"
   },
   {
     "id": "AR0788",
     "title": "A review of a large branch runs out of its fixed budget before its verdict",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
-    "updated": "2026-12-14T18:30:56.813Z"
+    "updated": "2026-12-14T18:31:10.947Z"
   },
   {
     "id": "AR0789",

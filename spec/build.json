@@ -6311,9 +6311,9 @@
   {
     "id": "AR0785",
     "title": "marketing-meta writes: the unscheduled post id in the key, delete only on the project Page, the decision of the write project, and no grant answers an outside ask",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0785-marketing-meta-writes-the-unscheduled-post-id-in-the-key-delete-only-on-the/ticket.md",
-    "updated": "2026-12-14T22:02:29.231Z",
+    "updated": "2026-12-14T23:00:35.349Z",
     "after": [
       "AR0780"
     ]
@@ -6328,9 +6328,9 @@
   {
     "id": "AR0787",
     "title": "A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0787-a-stopped-review-leaves-its-hand-mutations-in-its-checkout-so-prune-keeps-the/ticket.md",
-    "updated": "2026-12-14T19:59:09.691Z"
+    "updated": "2026-12-14T23:04:37.425Z"
   },
   {
     "id": "AR0788",

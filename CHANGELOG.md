@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-15
+
+#### Fixed
+
+- AR0787 A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree (fe63b36b)
+
 ### 2026-12-14
 
 #### Added

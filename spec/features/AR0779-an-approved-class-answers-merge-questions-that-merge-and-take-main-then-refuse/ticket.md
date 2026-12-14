@@ -46,3 +46,4 @@ Out:
 ## Decisions
 - 2026-12-14: Ticket approved by the owner: AR0779, merge questions are never answered by a class and a merge or plan class cannot be proposed, budget $9.69; the owner: "AR-D791 1" (AR-D791)
 - 2026-12-14: AR0779 total budget raised to $14: it runs check, test and mutate on its tip, fixes what fails and goes to review; the owner: "AR-D795 1" (AR-D795)
+- 2026-12-14: Merge AR0779; the owner: "AR-D804 1" (AR-D804)

@@ -18,8 +18,9 @@ export type FakeScheduled = { readonly id: string; readonly message?: string; re
 export type FakeMedia = { readonly id: string; readonly caption?: string; readonly timestamp: string; readonly permalink: string };
 // debug_token's answer, where a test turns the token bad: is_valid, when it ends (0: never) and what it may do.
 export type FakeToken = { readonly is_valid?: boolean; readonly expires_at?: number; readonly scopes?: readonly string[] };
-// What a route answers in place of its own: a status, body and headers, a redirect to `location`, or text that is not JSON.
-export type Scripted = { readonly status: number; readonly body: unknown; readonly headers?: Readonly<Record<string, string>> } | { readonly redirect: string } | "not-json";
+// What a route answers in place of its own: a status, body and headers, a redirect to `location`, text that is not
+// JSON, or `hang`: never an answer, so the client's own timeout is the only end.
+export type Scripted = { readonly status: number; readonly body: unknown; readonly headers?: Readonly<Record<string, string>> } | { readonly redirect: string } | "not-json" | "hang";
 // A request: its path without the query, the query itself, the Authorization header it came with and, for a POST,
 // its form's text fields and file parts (the picture's bytes).
 export type Seen = { readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; readonly auth: string | undefined; readonly fields?: Readonly<Record<string, string>>; readonly files?: Readonly<Record<string, Buffer>> };
@@ -102,6 +103,7 @@ export async function fakeGraph(
 			const [name, body] = route;
 			const script = scripted.get(name);
 			if (script === "not-json") return answer(200, "<html>not json</html>");
+			if (script === "hang") return;
 			if (script !== undefined && "redirect" in script) {
 				response.writeHead(302, { Location: script.redirect });
 				return response.end();

@@ -10,6 +10,16 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Found by: 2026-12-14-worker-0d414b04 (worker), 2026-12-14
 - Where: `packages/core/src/remote-job.ts:92`
 - What: this ticket's fix covers a job here only (`job-records.ts`). A job on another machine goes through `arthur remote-job prune`, whose `git worktree remove` runs without `--force` for every kind, so a stopped review's checkout there with a leftover mutation is kept the same way the local one was. Seen in the code; not reproduced on a machine. The ticket's Scope In names only `job-records.ts`, its prune test and `prune.md`, so the remote path stayed out.
-- Suggestion: pass `--force` in `remote-job.ts`'s prune when the record's `branch` there is empty, with a test on the fake machine as in `machine-control.test.ts`; update `remote-job.md:13` ("Git refusing one with changes").
+- Suggestion: force in `remote-job.ts`'s prune only as `job-records.ts` now does: the record's `branch` there empty and `git worktree list --porcelain` showing the checkout detached, Git's own answer, never the record's (review 2026-12-14-review-67c60542, finding 1); a test on the fake machine as in `machine-control.test.ts`; update `remote-job.md:13` ("Git refusing one with changes").
 - Budget: 2
+- Status: open
+
+## F2. job-records.ts is yellow (203 lines) with an obvious split
+
+- Kind: refactor
+- Found by: 2026-12-14-worker-0d414b04 (worker), 2026-12-14
+- Where: `packages/core/src/job-records.ts`
+- What: this branch's Git-side detached check (five counted lines) moved the file from 198 to 203 counted lines, into yellow; `test/structure.test.ts` prints it each run.
+- Suggestion: move `prune` and its header comment (about 50 lines, called only by `jobUpkeep`) into a file of its own, such as `job-prune.ts`; `findJob`, the records and the jobs text stay.
+- Budget: 1
 - Status: open

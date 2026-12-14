@@ -14,6 +14,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Fixed
 
 - AR0779 An approved class answers merge questions that merge and take-main then refuse as not the owner's word (4e6f8eb1)
+- AR0780 marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused (efdabb29)
 
 ### 2026-12-13
 

@@ -6264,9 +6264,9 @@
   {
     "id": "AR0780",
     "title": "marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0780-marketing-meta-a-project-with-its-own-agent-is-run-by-that-agent-alone-the/ticket.md",
-    "updated": "2026-12-14T19:54:31.512Z",
+    "updated": "2026-12-14T20:02:46.869Z",
     "after": [
       "AR0778"
     ]
@@ -6328,9 +6328,9 @@
   {
     "id": "AR0787",
     "title": "A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0787-a-stopped-review-leaves-its-hand-mutations-in-its-checkout-so-prune-keeps-the/ticket.md",
-    "updated": "2026-12-14T19:33:22.753Z"
+    "updated": "2026-12-14T19:59:09.691Z"
   },
   {
     "id": "AR0788",

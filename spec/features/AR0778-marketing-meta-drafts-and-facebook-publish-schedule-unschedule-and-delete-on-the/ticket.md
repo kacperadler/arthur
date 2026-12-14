@@ -42,3 +42,5 @@ Out:
 - The owner's real token and his `arthur.config.ts`: the worker never reads or sets them.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0778, roadmap 123 of marketing-meta, on the Fable model; the owner: "AR-D787: approve" (AR-D787)
+- 2026-12-14: Run AR0778 on the Fable model with no budget limit (--budget 0); the owner: "AR-D788: no limit" (AR-D788)

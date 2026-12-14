@@ -10,6 +10,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0774 marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122) (27735155)
 
+#### Fixed
+
+- AR0779 An approved class answers merge questions that merge and take-main then refuse as not the owner's word (4e6f8eb1)
+
 ### 2026-12-13
 
 #### Added

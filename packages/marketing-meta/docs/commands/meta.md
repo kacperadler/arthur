@@ -33,7 +33,7 @@ A draft is a post an agent writes before the owner decides on it: text and at mo
 
 ## Writing, on the owner's word alone
 
-Every write is tied to a key: `meta <verb> <project>/<n>` and a 12-character sha256 of the networks, the text, the picture's bytes and, for `schedule`, the UTC time (which the key also names: `meta schedule shop/3 2026-12-20T17:00Z 3f9a0c1d2b4e`); `delete` keys `meta delete <project>/<network>/<post id>`. Each post needs a new yes: an edit changes the key, and a post Meta refused goes out again only on a new yes.
+Every write is tied to a key: `meta <verb> <project>/<n>` and a 12-character sha256 of the networks, the text, the picture's bytes and, for `schedule`, the UTC time (which the key also names: `meta schedule shop/3 2026-12-20T17:00Z 3f9a0c1d2b4e`); `unschedule` names the Facebook post id it deletes before the hash (`meta unschedule shop/3 <page id>_<post id> 3f9a0c1d2b4e`), so the yes deletes that post alone (AR0785); `delete` keys `meta delete <project>/<network>/<post id>`. Each post needs a new yes: an edit changes the key, and a post Meta refused goes out again only on a new yes.
 
 Without `--decision` nothing is sent, and the command prints the exact line to ask the owner, then exits 1:
 
@@ -41,12 +41,12 @@ Without `--decision` nothing is sent, and the command prints the exact line to a
 arthur decision ask --kind outside --what '<key>' --question '<what he decides>' --option '<the approval>' --project <p>
 ```
 
-With `--decision <id>`, the plugin asks `decision.owner` whether the decision is the owner's own answer of kind `outside`, picks the approval, is unused, and its key matches this exact text, picture, networks and time; only then does it call Meta, and the decision is used up whatever Meta answers (`arthur decision --help`). On Facebook:
+With `--decision <id>`, the plugin asks `decision.owner` whether the decision is the owner's own answer of kind `outside`, recorded in this project's own decision log (the ask's `--project <p>`, AR0785), picks the approval, is unused, and its key matches this exact text, picture, networks and time; only then does it call Meta, and the decision is used up whatever Meta answers (`arthur decision --help`). On Facebook:
 
 - `publish <n>`: `POST /{page}/photos` with the picture as `source` and the text as `message`, a text only `POST /{page}/feed`; the network is recorded `published` with the post's id and link, and a draft that also names `instagram` keeps that network as a draft until entry 124.
 - `schedule <n> --at <time>`: the same POST with `published=false` and `scheduled_publish_time`; Facebook publishes on its own at the time. `--at` is `YYYY-MM-DDTHH:MM` in the config's `timeZone`, or an ISO time with an offset, 10 minutes to 30 days ahead; a time in the past, under 10 minutes or over 30 days away is refused before any request and before the decision is touched.
-- `unschedule <n>`: `DELETE /{id}` of the scheduled post; the draft is a draft again.
-- `delete facebook <post id>`: `DELETE /{id}` of a published post; a draft that published that post becomes a draft again.
+- `unschedule <n>`: `DELETE /{id}` of the scheduled post, the id the key names: an id rewritten in `draft.json` after the yes changes the key and is refused before any request (AR0785); the draft is a draft again.
+- `delete facebook <post id>`: `DELETE /{id}` of a published post, only one of the project's own Page (`<page id>_<post id>`): any other id is refused before the decision and before any request (AR0785); a draft that published that post becomes a draft again.
 
 A post Meta refuses (errors 100, 324 and 368 among them) is recorded `failed` with Meta's line. A write Meta never answered (no answer in 30 s, an unreachable server, a redirect, an answer that is not JSON) is recorded `unknown` and never retried on its own: check `arthur meta posts` (or `scheduled`) before asking the owner again.
 
@@ -60,7 +60,7 @@ Each refusal is one line, the token never in it:
 - a redirect: `instance <name>: <apiUrl> answered <what> with a redirect, which is not followed: the token goes only to the configured url`;
 - no answer in 30 s, an unreachable server, or an answer that is not JSON, each named;
 - a project without the piece: `project <name> has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/<name>/project.config.ts`;
-- a write whose decision `decision.owner` refuses prints that refusal as its own: another kind, another project's or an unused key, answered by policy or by a recommendation, picking option 2, or used already;
+- a write whose decision `decision.owner` refuses prints that refusal as its own: another kind, another project's or an unused key, a decision in another project's log, answered by policy or by a recommendation, picking option 2, or used already;
 - a draft, picture, caption, network, number, time or post id the sections above refuse, each named in the line.
 
 Wrong usage prints the usage lines and exits 2. Exit code: 0 when the lines printed, 1 on a refusal or a write without `--decision`, 2 on wrong usage.

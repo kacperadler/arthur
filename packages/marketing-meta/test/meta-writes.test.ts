@@ -22,10 +22,12 @@ async function load(t: TestContext, url: string, timeZone = "UTC") {
 	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: url });
 	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env: ENV, timeZone, now: new Date("2026-12-14T12:00:00Z") });
 	fake.provide("projects", () => PROJECTS);
-	const gate = { why: "" };
+	// `approved` set plays decision-use.ts's key match: only the exact key the owner saw passes (AR0785).
+	const gate = { why: "", approved: undefined as string | undefined };
 	const uses: unknown[] = [];
-	fake.provide("decision.owner", (use: unknown) => {
+	fake.provide("decision.owner", (use: { readonly id: string; readonly what: string }) => {
 		uses.push(use);
+		if (gate.approved !== undefined && use.what !== gate.approved) return `${use.id} lets through ${gate.approved}, not ${use.what}: the draft, time or post changed since his yes; ask the owner again with --what '${use.what}'`;
 		return gate.why;
 	});
 	await fake.setup(plugin);
@@ -86,7 +88,7 @@ test("without --decision nothing is sent and the exact ask line prints; with one
 	);
 	assert.deepEqual([graph.seen, uses], [[], []], "nothing sent, no decision asked");
 	const sent = await run("publish", "1", "--decision", "SH-D12");
-	assert.deepEqual(uses, [{ id: "SH-D12", what: `meta publish shop/1 ${hash}`, kind: "outside", use: "meta publish shop/1" }]);
+	assert.deepEqual(uses, [{ id: "SH-D12", what: `meta publish shop/1 ${hash}`, kind: "outside", use: "meta publish shop/1", project: "shop" }]);
 	assert.deepEqual(sent, { code: 0, out: `facebook: published ${PAGE.id}_1063068124 https://www.facebook.com/${PAGE.id}_1063068124\ninstagram: stays a draft; its writes come with roadmap entry 124`, err: "" });
 	const [posted] = graph.seen;
 	// multipart/form-data normalizes a value's newlines to CRLF on the wire; Facebook renders them as line breaks.
@@ -173,7 +175,7 @@ test("schedule takes a wall time in the config's timeZone or an ISO offset, 10 m
 	assert.notEqual(hash, plain, "the schedule hash includes the time");
 	assert.deepEqual([graph.seen, uses], [[], []], "nothing sent without a decision");
 	const sent = await run("schedule", "1", "--at", "2026-12-20T18:00", "--decision", "SH-D5");
-	assert.deepEqual(uses, [{ id: "SH-D5", what: `meta schedule shop/1 2026-12-20T17:00Z ${hash}`, kind: "outside", use: "meta schedule shop/1" }]);
+	assert.deepEqual(uses, [{ id: "SH-D5", what: `meta schedule shop/1 2026-12-20T17:00Z ${hash}`, kind: "outside", use: "meta schedule shop/1", project: "shop" }]);
 	assert.deepEqual(sent, { code: 0, out: `facebook: scheduled ${PAGE.id}_1075688055816001 for 2026-12-20T17:00Z`, err: "" });
 	const [posted] = graph.seen;
 	assert.deepEqual([posted?.path, posted?.fields], [`/v27.0/${PAGE.id}/feed`, { message: "New year post", published: "false", scheduled_publish_time: String(Date.parse("2026-12-20T17:00:00Z") / 1000) }]);
@@ -183,7 +185,7 @@ test("schedule takes a wall time in the config's timeZone or an ISO offset, 10 m
 	graph.seen.length = 0;
 	uses.length = 0;
 	const back = await run("unschedule", "1", "--decision", "SH-D7");
-	assert.deepEqual(uses, [{ id: "SH-D7", what: `meta unschedule shop/1 ${plain}`, kind: "outside", use: "meta unschedule shop/1" }]);
+	assert.deepEqual(uses, [{ id: "SH-D7", what: `meta unschedule shop/1 ${PAGE.id}_1075688055816001 ${plain}`, kind: "outside", use: "meta unschedule shop/1", project: "shop" }]);
 	assert.deepEqual(back, { code: 0, out: `facebook: unscheduled ${PAGE.id}_1075688055816001; draft shop/1 is a draft again`, err: "" });
 	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["DELETE", `/v27.0/${PAGE.id}_1075688055816001`]]);
 	assert.deepEqual(state("1"), { state: "draft" });
@@ -224,14 +226,68 @@ test("delete needs the owner's key of that network and post, deletes on Facebook
 	assert.deepEqual([bare.code, bare.out.split("\n")[1]], [1, `arthur decision ask --kind outside --what 'meta delete shop/facebook/${post}' --question '<what he decides>' --option '<the approval>' --project shop`]);
 	assert.deepEqual([graph.seen, uses], [[], []], "nothing sent without a decision");
 	const gone = await run("delete", "facebook", post, "--decision", "SH-D9");
-	assert.deepEqual(uses, [{ id: "SH-D9", what: `meta delete shop/facebook/${post}`, kind: "outside", use: `meta delete shop/facebook/${post}` }]);
+	assert.deepEqual(uses, [{ id: "SH-D9", what: `meta delete shop/facebook/${post}`, kind: "outside", use: `meta delete shop/facebook/${post}`, project: "shop" }]);
 	assert.deepEqual(gone, { code: 0, out: `facebook ${post} deleted`, err: "" });
 	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["DELETE", `/v27.0/${post}`]]);
 	assert.deepEqual(state("1"), { state: "draft" }, "the draft that published it starts over");
 	assert.equal(await refusal(run("delete", "instagram", post, "--decision", "SH-D9")), "instagram is not a network arthur meta deletes from: facebook (Instagram's writes come with roadmap entry 124)");
-	assert.equal(await refusal(run("delete", "facebook", "../9", "--decision", "SH-D9")), "../9 is not a post id; arthur meta posts lists them");
+	assert.equal(await refusal(run("delete", "facebook", "../9", "--decision", "SH-D9")), "../9 is not a post id (<page id>_<post id>); arthur meta posts lists them");
+	assert.equal(await refusal(run("delete", "facebook", "1063068124", "--decision", "SH-D9")), "1063068124 is not a post id (<page id>_<post id>); arthur meta posts lists them");
 	gate.why = "SH-D9 was used already (meta delete shop/facebook/1); ask the owner again";
 	graph.seen.length = 0;
 	assert.equal(await refusal(run("delete", "facebook", post, "--decision", "SH-D9")), gate.why);
 	assert.deepEqual(graph.seen, [], "a refused decision sends nothing");
+});
+
+// AR0785: delete touches only the project's own Page: a post id of another Page (a token that reaches several Pages
+// could delete there) is refused before the decision and before any request.
+test("delete refuses a post id that is not the project's Page's, before the decision and before any request", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, uses } = await load(t, graph.url);
+	graph.seen.length = 0;
+	const wrong = (post: string) => refusal(run("delete", "facebook", post, "--decision", "SH-D1"));
+	assert.equal(await wrong("999943217654321_77"), `999943217654321_77 is not on project shop's Page (${PAGE.id}_...); arthur meta posts lists them`);
+	assert.equal(await wrong(`${PAGE.id}4_77`), `${PAGE.id}4_77 is not on project shop's Page (${PAGE.id}_...); arthur meta posts lists them`, "a longer id the Page's digits begin is another Page");
+	// The shape's limits, each side 1 to 30 digits: at each bound the exact line says which check refused.
+	const shape = (post: string) => `${post} is not a post id (<page id>_<post id>); arthur meta posts lists them`;
+	const page = (post: string) => `${post} is not on project shop's Page (${PAGE.id}_...); arthur meta posts lists them`;
+	assert.equal(await wrong("9_1"), page("9_1"), "one digit is a well-formed id, just another Page's");
+	assert.equal(await wrong(`${"9".repeat(30)}_1`), page(`${"9".repeat(30)}_1`), "30 digits still well-formed");
+	assert.equal(await wrong(`${"9".repeat(31)}_1`), shape(`${"9".repeat(31)}_1`), "31 digits is no post id");
+	assert.equal(await wrong(`${PAGE.id}_${"9".repeat(31)}`), shape(`${PAGE.id}_${"9".repeat(31)}`));
+	assert.equal(await wrong("_9"), shape("_9"));
+	assert.equal(await wrong(`${PAGE.id}_`), shape(`${PAGE.id}_`));
+	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
+	// A post of the project's own Page passes the check and reaches the gate.
+	assert.equal((await run("delete", "facebook", `${PAGE.id}_8`, "--decision", "SH-D1")).code, 0);
+	assert.equal((await run("delete", "facebook", `${PAGE.id}_${"9".repeat(30)}`, "--decision", "SH-D2")).code, 0, "a 30-digit post part is the limit, in");
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["DELETE", `/v27.0/${PAGE.id}_8`], ["DELETE", `/v27.0/${PAGE.id}_${"9".repeat(30)}`]]);
+});
+
+// AR0785: unschedule's key names the post it deletes, so the yes the owner gave fits that post alone: an id rewritten
+// in draft.json after his yes makes another key, which decision-use.ts refuses before any request.
+test("unschedule keys the scheduled post's id; an id rewritten in draft.json after the yes is refused before any request", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, gate, folder, file, state } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Night post"));
+	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
+	const post = `${PAGE.id}_1075688055816001`;
+	// The ask line names the post the yes would delete.
+	const asked = await run("unschedule", "1");
+	const key = /--what '([^']+)'/.exec(asked.out.split("\n")[1] ?? "")?.[1] ?? "";
+	assert.match(key, new RegExp(`^meta unschedule shop/1 ${post} [0-9a-f]{12}$`));
+	// The owner said yes to that key; the id is rewritten after it, and the key the write asks with no longer matches.
+	gate.approved = key;
+	const path = join(folder, "drafts", "shop", "1", "draft.json");
+	const draft = JSON.parse(readFileSync(path, "utf8")) as Draft;
+	writeFileSync(path, JSON.stringify({ ...draft, states: { ...draft.states, facebook: { ...draft.states.facebook, id: `${PAGE.id}_666` } } }));
+	graph.seen.length = 0;
+	const edited = key.replace(post, `${PAGE.id}_666`);
+	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D2")), `SH-D2 lets through ${key}, not ${edited}: the draft, time or post changed since his yes; ask the owner again with --what '${edited}'`);
+	assert.equal(graph.seen.length, 0, "the fake Graph API gets no request");
+	assert.equal(state("1")?.id, `${PAGE.id}_666`, "the draft stays as the hand left it");
+	// With the id the owner saw back in place, the same yes deletes that post alone.
+	writeFileSync(path, JSON.stringify({ ...draft, states: { ...draft.states, facebook: { ...draft.states.facebook, id: post } } }));
+	const back = await run("unschedule", "1", "--decision", "SH-D2");
+	assert.deepEqual([back.code, graph.seen.map((each) => [each.method, each.path])], [0, [["DELETE", `/v27.0/${post}`]]]);
 });

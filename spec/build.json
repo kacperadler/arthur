@@ -6317,5 +6317,12 @@
     "after": [
       "AR0780"
     ]
+  },
+  {
+    "id": "AR0786",
+    "title": "A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes",
+    "status": "planning",
+    "path": "spec/features/AR0786-a-spawn-another-plugin-refuses-after-the-budget-check-still-spends-the-owner/ticket.md",
+    "updated": "2026-12-14T16:35:34.569Z"
   }
 ]

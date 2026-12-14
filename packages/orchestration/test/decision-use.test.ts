@@ -303,6 +303,22 @@ test("a --budget 0 spawn or continue another plugin's check refuses leaves the d
 	assert.equal(used(two), `continue ${worker.id}`);
 });
 
+// The deferred mark still spends once: a mark that appeared between the checks and the start (another process took the
+// decision) refuses the spawn instead of counting it spent twice.
+test("a decision taken while the checks ran refuses the spawn at its start; nothing spends it twice", async (t) => {
+	const { fake, owners, used } = await setup(t);
+	const one = await owners("budget", "--ticket", "AC0001");
+	fake.beforeSpawn(() => {
+		mkdirSync(join(fake.host.folder, "used"), { recursive: true });
+		writeFileSync(join(fake.host.folder, "used", one), `merge ${JOB}`);
+		return undefined;
+	});
+	await assert.rejects(fake.host.jobs.spawn({ task: `Ticket: ${ONE}`, budgetUsd: 0, decision: one }), {
+		message: `plugin orchestration: beforeSpawn failed: ${one} was used already (merge ${JOB}); ask the owner again`,
+	});
+	assert.equal(used(one), `merge ${JOB}`, "the earlier use keeps the mark");
+});
+
 // Entry 123: a write to Meta goes out only on the owner's recorded `outside` answer whose key is among the ask's
 // `--what`, picking the approval, used once; a policy or recommendation answer, another kind, another key (an edited
 // draft, another project in the key) or a second use lets nothing through.

@@ -66,7 +66,7 @@ function refusal(host: Host, sessions: readonly Session[], { id, what, kind, tic
 	}
 	const mark = join(host.folder, "used", upper);
 	const held = existsSync(mark) ? readFileSync(mark, "utf8") : undefined;
-	if (held !== undefined && (!/^(merge|planned) /.test(use) || held !== use)) return `${upper} was used already (${held}); ask the owner again`;
+	if (held !== undefined && !/^(merge|planned) /.test(use)) return `${upper} was used already (${held}); ask the owner again`;
 	return "";
 }
 

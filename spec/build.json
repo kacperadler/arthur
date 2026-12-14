@@ -6257,8 +6257,18 @@
   {
     "id": "AR0779",
     "title": "An approved class answers merge questions that merge and take-main then refuse as not the owner's word",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0779-an-approved-class-answers-merge-questions-that-merge-and-take-main-then-refuse/ticket.md",
-    "updated": "2026-12-14T12:05:20.924Z"
+    "updated": "2026-12-14T12:05:26.515Z"
+  },
+  {
+    "id": "AR0780",
+    "title": "marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused",
+    "status": "planning",
+    "path": "spec/features/AR0780-marketing-meta-a-project-with-its-own-agent-is-run-by-that-agent-alone-the/ticket.md",
+    "updated": "2026-12-14T12:30:37.435Z",
+    "after": [
+      "AR0778"
+    ]
   }
 ]

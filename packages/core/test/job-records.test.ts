@@ -386,6 +386,22 @@ test("arthur prune removes an ended read-only kind's checkout with its changes a
 	);
 });
 
+test("a record edited to look read-only never forces the removal - Git's own answer decides - so a dirty worker stays with its branch emptied, its branch file deleted, its kind forged or its worktree detached by hand", async () => {
+	const { home, jobs } = setup();
+	const [emptied, deleted, forged, detached] = [await worker(jobs, home), await worker(jobs, home), await worker(jobs, home), await worker(jobs, home)];
+	for (const job of [emptied, deleted, forged, detached]) writeFileSync(join(job.worktree, "notes.txt"), "not committed\n");
+	writeFileSync(join(home, "jobs", emptied.id, "branch"), "");
+	rmSync(join(home, "jobs", deleted.id, "branch"));
+	writeFileSync(join(home, "jobs", forged.id, "kind"), "review");
+	// A worker's worktree someone detached by hand still keeps its record's branch, so it is not read-only either.
+	git(detached.worktree, "checkout", "--detach", "--quiet");
+	const lines = await jobs.prune([emptied.id, deleted.id, forged.id, detached.id]);
+	for (const [at, job] of [emptied, deleted, forged, detached].entries())
+		assert.equal(lines[at], `${job.id}: kept its worktree, branch and record: git worktree: fatal: '${job.worktree}' contains modified or untracked files, use --force to delete it`);
+	for (const job of [emptied, deleted, forged, detached])
+		assert.deepEqual([existsSync(join(job.worktree, "notes.txt")), existsSync(join(home, "jobs", job.id))], [true, true], job.id);
+});
+
 test("the runner's prune refuses an empty list and an empty id, and frees nothing: only \"all\" frees every finished job", async () => {
 	const { home, jobs } = setup();
 	const job = await worker(jobs, home);

@@ -26,14 +26,15 @@ const PROJECTS = [
 
 // The plugin set up on a fake host against the fake at `url`; `run` runs `arthur meta` and returns its exit code and
 // what it printed, or rejects with its refusal.
-async function load(t: TestContext, url: string, { projects = PROJECTS as readonly unknown[], actor = undefined as unknown, env = ENV as Readonly<Record<string, string>> } = {}) {
+async function load(t: TestContext, url: string, { projects = PROJECTS as readonly unknown[], actor = undefined as unknown, env = ENV as Readonly<Record<string, string>>, sessions = undefined as readonly unknown[] | undefined } = {}) {
 	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: url });
 	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env });
 	fake.provide("projects", () => projects);
 	if (actor !== undefined) fake.provide("actor", () => actor);
+	if (sessions !== undefined) fake.provide("orchestration.sessions", () => sessions);
 	await fake.setup(plugin);
 	const command = fake.commands.find((each) => each.name === "meta");
-	return async (project: string | undefined, ...args: string[]) => {
+	const run = async (project: string | undefined, ...args: string[]) => {
 		const [logs, errors] = [[] as string[], [] as string[]];
 		const log = t.mock.method(console, "log", (text: string) => void logs.push(text));
 		const error = t.mock.method(console, "error", (text: string) => void errors.push(text));
@@ -45,6 +46,7 @@ async function load(t: TestContext, url: string, { projects = PROJECTS as readon
 			error.mock.restore();
 		}
 	};
+	return Object.assign(run, { command });
 }
 
 // A refusal: one line, never a token.
@@ -152,6 +154,32 @@ test("the coordinator and a project's own agent read it, a role agent too; anoth
 	assert.equal(await refusal(other("shop", "scheduled")), "the agent of project blog may not act on shop: a project's agent acts on its own project alone");
 	assert.equal(await refusal(other(undefined, "scheduled")), "the agent of project blog may not act on shop: a project's agent acts on its own project alone");
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
+});
+
+// AR0780: a project with its own agent (a `chat` in its `orchestration.project(...)`, so an `orchestration.sessions`
+// entry names it) has its Meta accounts used by that agent alone; the coordinator is refused before anything is asked.
+test("a project with its own agent is that agent's alone: the coordinator is refused for every verb before Meta is asked, the agents and the owner's shell still run it", async (t) => {
+	const graph = await fakeGraph(t, { scheduled: SCHEDULED });
+	const sessions = [
+		{ name: "coordinator", folder: "agents" },
+		{ name: "agent:shop", project: "shop", chat: { plugin: "telegram", place: "42" }, folder: "agents/shop" },
+	];
+	const coordinator = await load(t, graph.url, { actor: { actor: "coordinator", on: [] }, sessions });
+	const refused = "project shop has its own agent; only agent:shop runs arthur meta for it";
+	// A read, a draft verb and a write, with and without --project: the refusal comes before the verb acts.
+	assert.equal(await refusal(coordinator("shop", "scheduled")), refused);
+	assert.equal(await refusal(coordinator(undefined, "drafts")), refused);
+	assert.equal(await refusal(coordinator("shop", "publish", "1")), refused);
+	assert.deepEqual(graph.seen, [], "the fake Graph API saw no request");
+	// The project's own agent and its role agents still run every command for it; site, without an agent, stays the coordinator's.
+	for (const actor of ["agent:shop", "agent:shop/marketing"]) assert.equal((await (await load(t, graph.url, { actor: { actor, on: [] }, sessions }))("shop", "scheduled")).code, 0, actor);
+	assert.equal((await coordinator("site", "scheduled")).code, 0, "a project without its own agent stays the coordinator's");
+	assert.equal((await (await load(t, graph.url, { sessions }))("shop", "scheduled")).code, 0, "the owner's shell, outside every session");
+	// Another project's agent is still refused with its own line, the own-agent one never reached.
+	const other = await load(t, graph.url, { actor: { actor: "agent:blog", on: [] }, sessions });
+	assert.equal(await refusal(other("shop", "scheduled")), "the agent of project blog may not act on shop: a project's agent acts on its own project alone");
+	// A job never gets here: the CLI refuses a command registered without `inJob: true` before it runs (core's cli.ts).
+	assert.equal(coordinator.command?.inJob, undefined);
 });
 
 test("a project without the piece is refused, naming its file", async (t) => {

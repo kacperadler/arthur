@@ -10,12 +10,15 @@ import { recommendedBy } from "./silent.ts";
 // revoked on his word. docs/commands/decision.md, "Classes".
 
 const same = (a: string, b: string) => oneLine(a).toLowerCase() === oneLine(b).toLowerCase();
+// The kinds a class may be of: a plan or merge question is only ever the owner's word (AR-D603, AR0779).
+const CLASS_KINDS = KINDS.filter((each) => each !== "plan" && each !== "merge");
 
 // Records a proposal as a question of kind `class`; its id and the class as recorded.
 export function propose(host: Host, project: Project, given: { readonly kind: string; readonly match: string; readonly decided: string; readonly backedBy: readonly string[] }): { readonly id: string; readonly class: Class; readonly unwritten?: string } {
 	const { kind, backedBy } = given;
-	if (kind === CLASS) throw new Error(`--kind ${CLASS}: a class never approves a class; one of ${KINDS.join(", ")}`);
-	if (!KINDS.includes(kind)) throw new Error(`kind ${JSON.stringify(kind)}: one of ${KINDS.join(", ")}`);
+	if (kind === CLASS) throw new Error(`--kind ${CLASS}: a class never approves a class; one of ${CLASS_KINDS.join(", ")}`);
+	if (kind === "plan" || kind === "merge") throw new Error(`--kind ${kind}: a ${kind} question is only ever the owner's word (AR-D603, AR0779); no class answers it`);
+	if (!CLASS_KINDS.includes(kind)) throw new Error(`kind ${JSON.stringify(kind)}: one of ${CLASS_KINDS.join(", ")}`);
 	const [match, decided] = [oneLine(given.match), oneLine(given.decided)];
 	if (words(match).length === 0) throw new Error("--match names no word: the words every question of the class names");
 	if (decided === "") throw new Error("no --decided: the class's decision in one English line");

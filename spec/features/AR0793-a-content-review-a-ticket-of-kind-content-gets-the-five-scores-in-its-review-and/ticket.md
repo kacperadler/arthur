@@ -34,3 +34,4 @@ Out:
 - A separate content review budget option (the plan kept the review budget).
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0793, the content review of roadmap 132, on Fable, budget $13.62; the owner: "AR-D819 1" (AR-D819)

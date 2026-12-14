@@ -1,0 +1,72 @@
+{
+	"how": "the keys of each answer at every depth; a list holds its first item's keys, any other value null. Each shape comes from the fields the plugin requests of the route, as the route's reference page documents them; the edges' envelope (data, paging.cursors.before/after, paging.next) is the cursor pagination of graph-api-results. debug-token-invalid adds the documented error object a bad token carries; page-no-instagram is the Page answer when no Instagram account is linked, which simply lacks instagram_business_account. The fake changes shape only through a reviewed change of this file.",
+	"recorded": "2026-12-13: every source page below read that day, Graph API v27.0",
+	"sources": {
+		"content-publishing-limit": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/content_publishing_limit",
+		"debug-token": "https://developers.facebook.com/docs/graph-api/reference/debug_token/",
+		"error": "https://developers.facebook.com/docs/graph-api/guides/error-handling/",
+		"graph-api-results": "https://developers.facebook.com/docs/graph-api/results",
+		"instagram-media": "https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media",
+		"instagram-media-edge": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+		"instagram-user": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user",
+		"page": "https://developers.facebook.com/docs/graph-api/reference/page/",
+		"page-post": "https://developers.facebook.com/docs/graph-api/reference/page-post/",
+		"page-published-posts": "https://developers.facebook.com/docs/graph-api/reference/page/published_posts/",
+		"page-scheduled-posts": "https://developers.facebook.com/docs/graph-api/reference/page/scheduled_posts/",
+		"rate-limiting": "https://developers.facebook.com/docs/graph-api/overview/rate-limiting/"
+	},
+	"shapes": {
+		"content-publishing-limit": {
+			"data": [{ "quota_usage": null, "config": { "quota_total": null, "quota_duration": null } }]
+		},
+		"debug-token": {
+			"data": {
+				"app_id": null,
+				"application": null,
+				"data_access_expires_at": null,
+				"expires_at": null,
+				"is_valid": null,
+				"issued_at": null,
+				"metadata": { "auth_type": null },
+				"profile_id": null,
+				"scopes": [null],
+				"granular_scopes": [{ "scope": null, "target_ids": [null] }],
+				"user_id": null
+			}
+		},
+		"debug-token-invalid": {
+			"data": {
+				"app_id": null,
+				"application": null,
+				"error": { "code": null, "message": null, "subcode": null },
+				"data_access_expires_at": null,
+				"expires_at": null,
+				"is_valid": null,
+				"issued_at": null,
+				"metadata": { "auth_type": null },
+				"profile_id": null,
+				"scopes": [null],
+				"granular_scopes": [{ "scope": null, "target_ids": [null] }],
+				"user_id": null
+			}
+		},
+		"error": {
+			"error": { "message": null, "type": null, "code": null, "error_subcode": null, "error_user_title": null, "error_user_msg": null, "fbtrace_id": null }
+		},
+		"instagram-media": {
+			"data": [{ "id": null, "caption": null, "timestamp": null, "permalink": null }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		},
+		"instagram-user": { "username": null, "id": null },
+		"page": { "name": null, "access_token": null, "instagram_business_account": { "id": null }, "id": null },
+		"page-no-instagram": { "name": null, "access_token": null, "id": null },
+		"page-published-posts": {
+			"data": [{ "id": null, "created_time": null, "message": null, "permalink_url": null }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		},
+		"page-scheduled-posts": {
+			"data": [{ "id": null, "message": null, "scheduled_publish_time": null }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		}
+	}
+}

@@ -34,6 +34,8 @@ import { machines } from "@arthur/machines";
 import * as machinesFile from "@arthur/machines/options";
 import { manage } from "@arthur/manage";
 import * as manageFile from "@arthur/manage/options";
+import { marketingMeta } from "@arthur/marketing-meta";
+import * as marketingMetaFile from "@arthur/marketing-meta/options";
 import { models } from "@arthur/models";
 import * as modelsFile from "@arthur/models/options";
 import { nvm } from "@arthur/nvm";
@@ -82,6 +84,7 @@ const PLUGINS: Readonly<Record<string, readonly [OptionsFile, Plugin]>> = {
 	listen: [listenFile, listen()],
 	machines: [machinesFile, machines()],
 	manage: [manageFile, manage()],
+	"marketing-meta": [marketingMetaFile, marketingMeta({ instances: [] })],
 	models: [modelsFile, models()],
 	nvm: [nvmFile, nvm()],
 	orchestration: [orchestrationFile, orchestration()],

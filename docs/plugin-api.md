@@ -237,7 +237,7 @@ The names plugins provide and ask for today; who provides, who asks, and what th
 | --- | --- | --- | --- |
 | `projects` | projects | the core (`host.board`, a spawn's checkout, a plugin's `piece`, `arthur doctor`), plugins | The projects, inside a job only the job's own (`host.job`), each with its `folder`, the real path of its project folder, and its `pieces`, every other plugin's piece of its file by plugin name (above, "Project pieces"). |
 | `prompt` | commit-rules, develop, findings, manage, projects, youtrack | the core, `collect` at a spawn | A section of the prompt for `(role, job)`. |
-| `doctor` | delivery, discord, docker, machines, models, nvm, orchestration, projects, telegram | the core (`arthur doctor`) | `Requirement`s that need the plugin's setup. |
+| `doctor` | delivery, discord, docker, machines, marketing-meta, models, nvm, orchestration, projects, telegram | the core (`arthur doctor`) | `Requirement`s that need the plugin's setup. |
 | `jobs.place` | machines | the core, each spawn | The machine a job runs on. |
 | `jobs.limits` | resources | the core, each spawn | The job's own caps. |
 | `jobs.keep` | github, delivery | the core (`arthur prune`) | Whether an ended job's record is kept; asked once its worktree and branch are freed, so a provider also frees what it holds of the job: github deletes its branch on origin, delivery its folder of the job (AR0555). |
@@ -255,7 +255,7 @@ The names plugins provide and ask for today; who provides, who asks, and what th
 | `orchestration.chats` | orchestration | telegram (its `arthur doctor` line on topics) | Each project agent's chat, `{ project, plugin, instance?, place }`, from its `orchestration.project({ chat })`. |
 | `orchestration.sessions` | orchestration | session | Each session `arthur run` keeps, the coordinator's first, then each project agent's, `{ name, project?, chat?, folder }`. |
 | `coordinator.restart` | orchestration | session | Restarts the coordinator, `{ fresh }`, or a project's agent, `{ fresh, project }`. |
-| `actor` | orchestration | the core, `collect` at each event it logs | Who acts in this process, `{ actor, on? }`, or undefined (above, "Who acted"). |
+| `actor` | orchestration | the core, `collect` at each event it logs; marketing-meta (`arthur meta`, who may run it) | Who acts in this process, `{ actor, on? }`, or undefined (above, "Who acted"). |
 | `actor.chat` | orchestration | the core (`arthur send`) | The chat of the project agent whose session this process runs in, `{ plugin, instance?, place }`, or undefined in any other process: where `arthur send` goes there. |
 | `chat.project` | orchestration | the core (`commands.route`, each phone command) | `{ channel?, place?, instance? }`, where a phone command came from: the project whose agent gets that chat's messages, as the inbox routes them (a chat that names no bot being its channel's main one), or undefined for the coordinator's. |
 | `coordinator.silent` | orchestration | discord, telegram | Whether the silent mode holds a notice. |

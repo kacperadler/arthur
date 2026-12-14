@@ -78,7 +78,7 @@ export async function load(t: TestContext, { start = false } = {}) {
 		writeFileSync(join(job.worktree, path), "export const shop = 1;\n");
 		git(job.worktree, "add", path);
 		git(job.worktree, "commit", "--quiet", "-m", "shop");
-		return { id: job.id, branch: job.branch ?? "", commit: git(root, "rev-parse", job.branch ?? "") };
+		return { id: job.id, branch: job.branch ?? "", commit: git(root, "rev-parse", job.branch ?? ""), worktree: job.worktree };
 	};
 	const [command] = fake.commands;
 	// `arthur review` as the CLI runs it: a throw is `arthur review: <message>` and exit code 1.

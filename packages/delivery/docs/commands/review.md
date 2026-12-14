@@ -1,6 +1,6 @@
 # arthur review
 
-Usage: `arthur review <worker job> [--round <n>]`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; a review takes no option (delivery's `review.alwaysReview` is `arthur review-needed`'s, which says whether a branch needs a review at all).
+Usage: `arthur review <worker job> [--round <n>]`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; a review takes no flag but `--round` (delivery's `review.alwaysReview` is `arthur review-needed`'s, which says whether a branch needs a review at all; `review.budgetUsdPer1000Lines` and `review.budgetUsdCap` grow its budget with the branch's diff, below, "The budget").
 
 Starts a review of an ended worker's branch at its tip and prints the review job's id, as `arthur spawn` does (warnings and the model's line on stderr). The worker job is its full id or the 8 hex digits that end it. The review is a job of the kind `review`:
 
@@ -23,6 +23,10 @@ Review the branch ... The range to judge is <base>..<commit> ... git show <HEAD>
 `<base>` is where the branch leaves the main checkout's HEAD (`git merge-base`). The range's diff is `git diff --text --no-ext-diff --no-textconv <base>..<commit>`, so a `.gitattributes` on the branch (`*.ts -diff`, `binary`, a `diff=<driver>`) cannot show a text file as `Binary files ... differ`, through an external diff or a textconv; the reviewer reads a file it still shows as binary on disk, or fails the review. The `Ticket:` line names the worker's one ticket, so placement (`jobs.place`, the machines plugin) reads that ticket's `requires` labels and a review of a ticket with `os=macos` runs on a macOS machine, as its worker did. `Ticket:` in the worker's message is written `Ticket\:`, so it names no second ticket.
 
 `arthur spawn --kind review '<task>'`, from the coordinator or a job, starts a review only when its task is byte for byte the one `arthur review` would write now: the worker its `Branch:` names exists, is a worker, has ended, and the branch's tip in the project's main checkout is its `Commit:` (the full sha), with that worker's one ticket and final message; and only in that worker's project, so a PASS's push names the project the branch is in (`--project` naming another is refused). Any other task is refused (below). Every refusal below holds for it too. The hand-back's next review is built the same way, so it starts.
+
+## The budget
+
+A review's budget is the core default (`core.jobs.budgetUsd`, default $2; `arthur spawn --help`) for a small diff and grows with the branch's diff against the main checkout's HEAD, so a large branch gets a verdict on the first try (AR0788): with `lines`, the changed lines of the range to judge (insertions plus deletions of `git diff --numstat <base>..<commit>`; a binary file counts none), the budget is `lines` times `review.budgetUsdPer1000Lines` per 1000 (default `2.5`), rounded to cents, once that passes the default, and at most `review.budgetUsdCap` (default `10`); a cap at or under the default, a scale of `0`, and a default of `0` (no limit, which covers any diff) keep the default for every diff. `arthur review` prints the budget it gave and why on stderr, after the model's line: `budget $5.35 for 2140 changed lines` (`budget $0 (no limit) for ...` on a free model or a default of 0, whose record's budget is 0). The hand-back's next review (below) is spawned with the same budget, grown from the branch's diff at that moment; the worker's continue keeps its own budget rule. The options are numbers of USD, 0 or more; anything else is refused at config load (`review.budgetUsdCap: expected a number of USD, 0 or more, got ...`).
 
 ## The verdict
 

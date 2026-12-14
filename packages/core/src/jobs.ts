@@ -71,7 +71,7 @@ export type Prepare = (job: Job, env: Readonly<Record<string, string>>, continue
 
 // The runner of one load; `owner` is the plugin that registers, named in refusals. `prune` keeps a record a plugin's `jobs.keep` asks for,
 // after its `jobs.cleanup` hooks ran, each within `limitMs` (job-cleanup.ts); `sweep`: dead jobs here, then the copy from every other machine.
-export type JobRunner = Omit<ReturnType<typeof jobUpkeep>, "sweep"> & { sweep(): Promise<void> } & Pick<Jobs, "spawn" | "run" | "machines" | "home" | "slice" | "prompt" | "vision" | "criteria" | "registerExtension"> & {
+export type JobRunner = Omit<ReturnType<typeof jobUpkeep>, "sweep"> & { sweep(): Promise<void> } & Pick<Jobs, "spawn" | "run" | "machines" | "home" | "slice" | "defaultBudgetUsd" | "prompt" | "vision" | "criteria" | "registerExtension"> & {
 	cleanup(owner: string, fn: Cleanup, limitMs?: number): void;
 	registerKind(owner: string, kind: Kind): void;
 	registerRole(owner: string, role: Role): void;
@@ -110,6 +110,7 @@ export function jobRunner(home: string, folder: string, envFile: string, limits:
 		machines: () => [LOCAL, ...machines.others().map((machine) => machine.name)],
 		home: (name) => machines.home(name),
 		slice: limits.slice,
+		defaultBudgetUsd: limits.budgetUsd,
 		roles: (project) => describeRoles(roles, kinds.all(), where(project), collect),
 		continue: (id, instruction, budgetUsd, ignoreRestart = false, decision) =>
 			continueJob(home, id, instruction, budgetUsd, agent, limits, bus, (why) => sayUncapped(home, LOCAL, why, bus), { check: async (job) => ({ mcp: kinds.get(job.kind) && (await roleModel(collect, kinds.get(job.kind)!.role)).mcp, caps: await jobCaps(collect("jobs.limits", [{ ...job, ignoreRestart }])), release: await checks.pass({ ...job, ignoreRestart, ...(job.free || decision === undefined ? {} : { decision }) }) }), prepare: (job) => prepared({ ...job, ignoreRestart }, true), root: (project) => where(project).root, config: { folder, envFile } }, machines.of(id)),

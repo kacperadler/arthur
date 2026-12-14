@@ -5,7 +5,7 @@ import { autoMergePiece, type DeliveryPiece } from "./auto-merge.ts";
 import { changelogCommand } from "./changelog.ts";
 import { type CiEnd, type CiWaits, ciEnded, ciWaits } from "./ci-wait.ts";
 import { type Commit, commitBoardCommand, commitPaths } from "./commit-board.ts";
-import { ALWAYS_REVIEW, checkOptions, STEP_SECONDS } from "./delivery-options.ts";
+import { ALWAYS_REVIEW, BUDGET_CAP, BUDGET_SCALE, checkOptions, STEP_SECONDS } from "./delivery-options.ts";
 import { type HandBack, handBack } from "./hand-back.ts";
 import { identityRequirement, mergeCommand } from "./merge-command.ts";
 import { merging } from "./merge-recovery.ts";
@@ -37,7 +37,7 @@ const REVIEWED = ["in-progress", "review", "done"];
 // A job's id, `<date>-<kind>-<8 hex digits>`, the one name of a job's folder here.
 const JOB = /^\d{4}-\d\d-\d\d-[a-z0-9-]+-[0-9a-f]{8}$/;
 
-export function delivery(options: { readonly enabled?: boolean; readonly review?: { readonly alwaysReview?: readonly string[] }; readonly merge?: { readonly stepSeconds?: number } } = {}): Plugin {
+export function delivery(options: { readonly enabled?: boolean; readonly review?: { readonly alwaysReview?: readonly string[]; readonly budgetUsdPer1000Lines?: number; readonly budgetUsdCap?: number }; readonly merge?: { readonly stepSeconds?: number } } = {}): Plugin {
 	let [loop, waits, passes]: [HandBack?, CiWaits?, PassForward?] = [];
 	return {
 		name: "delivery",
@@ -49,7 +49,8 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 		start: () => [loop, waits, passes].forEach((each) => each?.start()),
 		stop: () => [waits, passes].forEach((each) => each?.stop()),
 		setup(host) {
-			const back = handBack(host);
+			const scale = { scale: options.review?.budgetUsdPer1000Lines ?? BUDGET_SCALE, cap: options.review?.budgetUsdCap ?? BUDGET_CAP };
+			const back = handBack(host, scale);
 			loop = back;
 			waits = ciWaits(host);
 			const { forward } = (passes = passForward(host));
@@ -111,7 +112,7 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 					return `Review ${seen.review.id} ended on ${seen.review.ticket}, which is dropped: it is not filed, nothing is handed back, and delivery prunes it with the ticket's other jobs. Nothing to do.`;
 				return seen ? wake(seen, procedure) : back.wake(job.id);
 			});
-			host.commands.register(reviewCommand(host, procedure));
+			host.commands.register(reviewCommand(host, procedure, scale));
 			host.commands.register(reviewNeededCommand(host, held));
 			host.commands.register(mergeCommand(host, new URL("../roles/coordinator/after-merge.md", import.meta.url), held, options.merge?.stepSeconds ?? STEP_SECONDS));
 			host.commands.register(takeMainCommand(host));

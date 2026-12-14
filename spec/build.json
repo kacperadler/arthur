@@ -6250,16 +6250,16 @@
   {
     "id": "AR0778",
     "title": "marketing-meta: drafts, and Facebook publish, schedule, unschedule and delete on the owner word (roadmap 123)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0778-marketing-meta-drafts-and-facebook-publish-schedule-unschedule-and-delete-on-the/ticket.md",
-    "updated": "2026-12-14T13:32:28.824Z"
+    "updated": "2026-12-14T14:19:34.667Z"
   },
   {
     "id": "AR0779",
     "title": "An approved class answers merge questions that merge and take-main then refuse as not the owner's word",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0779-an-approved-class-answers-merge-questions-that-merge-and-take-main-then-refuse/ticket.md",
-    "updated": "2026-12-14T12:05:26.515Z"
+    "updated": "2026-12-14T13:49:15.604Z"
   },
   {
     "id": "AR0780",

@@ -9,6 +9,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0774 marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122) (27735155)
+- AR0778 marketing-meta: drafts, and Facebook publish, schedule, unschedule and delete on the owner word (roadmap 123) (8bb68a7e)
 
 #### Fixed
 

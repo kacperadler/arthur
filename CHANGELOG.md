@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0785 marketing-meta writes: the unscheduled post id in the key, delete only on the project Page, the decision of the write project, and no grant answers an outside ask (d3e5bb2d)
 - AR0787 A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree (fe63b36b)
 
 ### 2026-12-14

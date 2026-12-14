@@ -25,7 +25,7 @@ One addition from the owner's setup of 2026-12-14: his instance is named, so `ad
 - Roadmap 125's Delivers, built, and each edge case of its Done means tested against the fake host and the fake Graph and Marketing APIs, the shapes file gaining each route, each Return Type read from Meta's reference pages with the date.
 - `adsTokenEnv` per instance: a named instance's `ARTHUR_MARKETING_META_<INSTANCE>_ADS_TOKEN` loads, and the core's env check holds the name; tests for a named and an unnamed instance.
 - The ads token travels only in the `Authorization` header, never printed or logged; a test.
-- `arthur doctor` has a line for the ads token and the account (no spending limit, no payment method each named).
+- `arthur doctor` has a line for the ads token and the account (no spending limit, no payment method each named); a prepaid account (`is_prepay_account`) with no spending limit is ok, and `arthur meta ads status` shows it as prepaid with its balance (AR-D803).
 - The docs and `arthur.config.example.ts` show the option; `spec/vision.md`'s marketing-meta row names ads.
 - `npm run check`, `npm test` and `npm run mutate` pass on the clean tip.
 

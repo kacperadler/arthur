@@ -6324,5 +6324,19 @@
     "status": "planning",
     "path": "spec/features/AR0786-a-spawn-another-plugin-refuses-after-the-budget-check-still-spends-the-owner/ticket.md",
     "updated": "2026-12-14T16:35:34.569Z"
+  },
+  {
+    "id": "AR0787",
+    "title": "A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree",
+    "status": "planning",
+    "path": "spec/features/AR0787-a-stopped-review-leaves-its-hand-mutations-in-its-checkout-so-prune-keeps-the/ticket.md",
+    "updated": "2026-12-14T18:14:45.586Z"
+  },
+  {
+    "id": "AR0788",
+    "title": "A review of a large branch runs out of its fixed budget before its verdict",
+    "status": "planning",
+    "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
+    "updated": "2026-12-14T18:14:46.030Z"
   }
 ]

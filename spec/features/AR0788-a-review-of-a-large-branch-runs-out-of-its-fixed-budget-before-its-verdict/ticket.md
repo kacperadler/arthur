@@ -1,0 +1,37 @@
+# AR0788 - A review of a large branch runs out of its fixed budget before its verdict
+
+```json
+{
+  "id": "AR0788",
+  "title": "A review of a large branch runs out of its fixed budget before its verdict",
+  "date": "2026-12-14"
+}
+```
+
+## Description
+
+`arthur review` and delivery's hand-back after a FAIL start a review with no budget of their own, so it gets the core's `jobs.budgetUsd` ($2 in the owner's config) whatever the size of the branch. On a large branch (about 30 files) the review reached $2 twice in one day with no verdict, and the project's agent had to start a third by hand with `arthur spawn --kind review --budget 6`. After this ticket a review's budget grows with the branch's diff, so a large branch gets a verdict on the first try.
+
+## Goal
+
+Evidence (2026-12-14): two reviews of one 30-file branch ended `limit: budget` at $2.03 with no verdict; the third was spawned by hand at $6. `packages/delivery/src/review-command.ts:31` and `packages/delivery/src/hand-back.ts:87` spawn `kind: "review"` with no `budgetUsd`.
+
+- Kind: feat
+
+## Done means
+
+- A review's budget is the core default for a small diff and grows with the branch's diff against main (lines changed), up to a cap; the scale and the cap are delivery options with defaults, documented in `arthur review --help`. The worker proposes the defaults from the merged reviews' costs (`arthur stats`), and the owner confirms them at review.
+- `arthur review` prints the budget it gave and why (`budget $5.00 for 2140 changed lines`).
+- The hand-back after a FAIL uses the same budget.
+- Tests: a small diff keeps the default; a large one gets more; the cap holds; a bad option is refused at config load.
+- `npm run check`, `npm test` and `npm run mutate` pass on the clean tip.
+
+## Scope
+
+In:
+- `packages/delivery/src/review-command.ts`, `packages/delivery/src/hand-back.ts`, delivery's options, their tests and docs.
+
+Out:
+- Other kinds' budgets.
+
+## Decisions

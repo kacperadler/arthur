@@ -10,6 +10,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0774 marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122) (27735155)
 - AR0778 marketing-meta: drafts, and Facebook publish, schedule, unschedule and delete on the owner word (roadmap 123) (8bb68a7e)
+- AR0790 A content review: social and marketing tickets are rated on copy, writing, picture, clarity and sounding human, and pass at 8 of 10 (c66da7df)
 
 #### Fixed
 

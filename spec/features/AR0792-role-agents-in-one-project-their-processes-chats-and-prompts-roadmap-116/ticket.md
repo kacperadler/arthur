@@ -34,3 +34,4 @@ Out:
 - The owner's own project file: the coordinator adds the `agents` key after the merge, on the owner's word.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0792, role agents in one project (roadmap 116), on Fable, budget $13.62; the owner: "AR-D816 1" (AR-D816)

@@ -44,3 +44,4 @@ Out:
 - Budget classes: a budget answer by policy still sets a budget; only `--budget 0` refuses it, unchanged.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0779, merge questions are never answered by a class and a merge or plan class cannot be proposed, budget $9.69; the owner: "AR-D791 1" (AR-D791)

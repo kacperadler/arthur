@@ -94,14 +94,19 @@ test("--unreviewed goes on only with the owner's merge decision of its ticket, e
 });
 
 test("--unreviewed refuses a decision a class answered by policy; the owner's later answer to it counts", async (t) => {
-	const { decision, owners, call } = await setup(t);
-	const backing = await owners("merge", "--ticket", "AC0002");
-	const proposal = await decision("class", "propose", "--kind", "merge", "--match", "go on", "--decided", "It may", "--backed-by", backing);
-	await decision("answer", proposal, "--picked", "1", "--decided", "Pre-approve unreviewed merges", `${proposal} zawsze`);
-	const policy = await decision("ask", "--kind", "merge", "--question", "May it go on unreviewed?", "--option", "Go on", "--ticket", "AC0001", "--what", "--unreviewed");
-	assert.equal(call({ id: policy, ticket: "AC0001", job: JOB }), `${policy} was answered by policy (${proposal}), not by the owner`);
-	await decision("answer", policy, "--decided", "It may", "--picked", "1", "tak, sam");
-	assert.equal(call({ id: policy, ticket: "AC0001", job: JOB }), "");
+	const { decision, call, root } = await setup(t);
+	// A merge class and its answer by policy, as a log from before AR0779 holds them: no class answers a merge question now,
+	// and class propose refuses the kind, but the old records still let nothing through.
+	const time = "2026-03-04T08:00:00+00:00";
+	writeFileSync(join(root, "spec/decisions.jsonl"), `${[
+		{ record: "ask", id: "AC-D1", time, project: "acme", kind: "class", question: 'Pre-approve a class: merge questions naming "go on" -> It may, by policy, without asking you?', options: ["Approve the class", "Refuse it"], recommend: 1, class: { kind: "merge", match: "go on", decided: "It may", backedBy: ["AC-D9"], agreed: 1, scored: 1 } },
+		{ record: "answer", id: "AC-D1", time, decided: "Pre-approve unreviewed merges", picked: 1, words: "AC-D1 zawsze", message: 1 },
+		{ record: "ask", id: "AC-D2", time, project: "acme", kind: "merge", question: "May it go on unreviewed?", options: ["Go on"], ticket: "AC0001", what: ["--unreviewed"] },
+		{ record: "answer", id: "AC-D2", time, decided: "It may", words: "by policy: AC-D1" },
+	].map((each) => JSON.stringify(each)).join("\n")}\n`);
+	assert.equal(call({ id: "AC-D2", ticket: "AC0001", job: JOB }), "AC-D2 was answered by policy (AC-D1), not by the owner");
+	await decision("answer", "AC-D2", "--decided", "It may", "--picked", "1", "tak, sam");
+	assert.equal(call({ id: "AC-D2", ticket: "AC0001", job: JOB }), "");
 });
 
 // The grant never answers a merge or a budget question (silent.ts); a record of one, as a hand left it, still lets nothing through.
@@ -301,17 +306,30 @@ test("an outside key lets a Meta write through only on the owner's own yes to th
 	assert.equal(call(outside), `${outside} was used already (meta publish acme/3); ask the owner again`, "a retry needs a new yes");
 });
 
-test("an outside decision answered by policy or by recommendation lets no write through; his later own answer counts", async (t) => {
-	const { fake, decision, owners } = await setup(t);
+// AR0779, extended to entry 123's outside kind: an outside question is only ever the owner's word. No class of the
+// kind can be proposed, no class answers one by policy (a by-policy record in a log from before lets no write
+// through), and his grant's answer by recommendation lets none through either.
+test("no class answers an outside question or is proposed for one; policy and recommendation answers let no write through", async (t) => {
+	const { fake, decision, printed, root } = await setup(t);
 	const key = "meta delete acme/facebook/134895793791914_9";
 	const call = (id: string) => fake.host.call<string>("decision.owner", { id, what: key, kind: "outside", use: key });
-	const backing = await owners("outside", "--what", key);
-	const proposal = await decision("class", "propose", "--kind", "outside", "--match", "go on", "--decided", "It may", "--backed-by", backing);
-	await decision("answer", proposal, "--picked", "1", "--decided", "Pre-approve Meta writes", `${proposal} zawsze`);
-	const policy = await decision("ask", "--kind", "outside", "--question", "May it go on?", "--option", "Go on", "--what", key);
-	assert.equal(call(policy), `${policy} was answered by policy (${proposal}), not by the owner`);
-	await decision("answer", policy, "--decided", "It may", "--picked", "1", `${policy} tak, sam`);
-	assert.equal(call(policy), "", "the owner's later own answer counts");
+	// An outside class and its answer by policy, as a log from before could hold them.
+	const time = "2026-03-04T08:00:00+00:00";
+	writeFileSync(join(root, "spec/decisions.jsonl"), `${[
+		{ record: "ask", id: "AC-D1", time, project: "acme", kind: "class", question: 'Pre-approve a class: outside questions naming "go on" -> It may, by policy, without asking you?', options: ["Approve the class", "Refuse it"], recommend: 1, class: { kind: "outside", match: "go on", decided: "It may", backedBy: ["AC-D9"], agreed: 1, scored: 1 } },
+		{ record: "answer", id: "AC-D1", time, decided: "Pre-approve Meta writes", picked: 1, words: "AC-D1 zawsze", message: 1 },
+		{ record: "ask", id: "AC-D2", time, project: "acme", kind: "outside", question: "May it go on?", options: ["Go on"], what: [key] },
+		{ record: "answer", id: "AC-D2", time, decided: "It may", words: "by policy: AC-D1" },
+	].map((each) => JSON.stringify(each)).join("\n")}\n`);
+	assert.equal(call("AC-D2"), "AC-D2 was answered by policy (AC-D1), not by the owner");
+	await decision("answer", "AC-D2", "--decided", "It may", "--picked", "1", "tak, sam");
+	assert.equal(call("AC-D2"), "", "the owner's later own answer counts");
+	printed.length = 0;
+	const code = await fake.commands.find((each) => each.name === "decision")?.run({ args: ["class", "propose", "--kind", "outside", "--match", "go on", "--decided", "It may", "--backed-by", "AC-D2"], project: undefined });
+	assert.deepEqual([code, printed.join("\n")], [1, "arthur decision class propose: refused: --kind outside: an outside question is only ever the owner's word (AR-D603, AR0779)"]);
+	// An ask of the kind is never answered by a class either: the stale approved class above answers nothing new.
+	const open = await decision("ask", "--kind", "outside", "--question", "May it go on again?", "--option", "Go on", "--what", key);
+	assert.equal(call(open), `${open} is open, not answered by the owner`);
 	const granted = await decision("ask", "--kind", "outside", "--question", "Go?", "--option", "Go", "--what", key);
 	await decision("answer", granted, "--decided", "Go", "by recommendation: G7");
 	assert.equal(call(granted), `${granted} was answered by recommendation (G7), the owner's grant, not by the owner`);

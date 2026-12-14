@@ -6250,8 +6250,62 @@
   {
     "id": "AR0778",
     "title": "marketing-meta: drafts, and Facebook publish, schedule, unschedule and delete on the owner word (roadmap 123)",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0778-marketing-meta-drafts-and-facebook-publish-schedule-unschedule-and-delete-on-the/ticket.md",
-    "updated": "2026-12-14T10:07:09.788Z"
+    "updated": "2026-12-14T15:04:03.475Z"
+  },
+  {
+    "id": "AR0779",
+    "title": "An approved class answers merge questions that merge and take-main then refuse as not the owner's word",
+    "status": "merged",
+    "path": "spec/features/AR0779-an-approved-class-answers-merge-questions-that-merge-and-take-main-then-refuse/ticket.md",
+    "updated": "2026-12-14T14:38:28.999Z"
+  },
+  {
+    "id": "AR0780",
+    "title": "marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused",
+    "status": "planned",
+    "path": "spec/features/AR0780-marketing-meta-a-project-with-its-own-agent-is-run-by-that-agent-alone-the/ticket.md",
+    "updated": "2026-12-14T12:31:37.406Z",
+    "after": [
+      "AR0778"
+    ]
+  },
+  {
+    "id": "AR0781",
+    "title": "The owner config loads marketing-meta, with a named instance, for his project that has its own agent",
+    "status": "done",
+    "path": "spec/features/AR0781-the-owner-config-loads-marketing-meta-with-a-named-instance-for-his-project-that/ticket.md",
+    "updated": "2026-12-14T15:05:43.690Z"
+  },
+  {
+    "id": "AR0782",
+    "title": "marketing-meta: Instagram publish, schedule, unschedule and delete on the owner word (roadmap 124)",
+    "status": "planned",
+    "path": "spec/features/AR0782-marketing-meta-instagram-publish-schedule-unschedule-and-delete-on-the-owner/ticket.md",
+    "updated": "2026-12-14T13:28:47.453Z",
+    "after": [
+      "AR0784"
+    ]
+  },
+  {
+    "id": "AR0783",
+    "title": "marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125)",
+    "status": "planned",
+    "path": "spec/features/AR0783-marketing-meta-ads-the-account-its-token-and-the-reads-and-post-stats-roadmap/ticket.md",
+    "updated": "2026-12-14T13:28:46.044Z",
+    "after": [
+      "AR0780"
+    ]
+  },
+  {
+    "id": "AR0784",
+    "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
+    "status": "planned",
+    "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
+    "updated": "2026-12-14T13:28:46.727Z",
+    "after": [
+      "AR0783"
+    ]
   }
 ]

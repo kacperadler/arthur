@@ -45,3 +45,4 @@ Out:
 
 ## Decisions
 - 2026-12-13: Ticket approved by the owner: AR0776, project-scoped phone commands answer for the chat project, budget $13.62; the owner: "AR-D782 yes" (AR-D782)
+- 2026-12-14: /stopall stops every job of every project, from any chat, as today; no ticket; the owner: "stop all should stop all" (AR-D790)

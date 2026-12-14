@@ -39,3 +39,4 @@ Out:
 
 ## Decisions
 - 2026-12-14: Ticket approved by the owner: AR0786, a refused spawn spends no budget decision, budget $9.69; the owner: "AR-D807 1, AR-D808 1, AR-D805 1, AR-D806 1, AR-D809 1, AR-D810 1, AR-D811 1, AR-D812 1" (AR-D808)
+- 2026-12-14: AR0786 total budget raised to $14: it commits the line budget raise, runs check, test and mutate on its tip and goes to review; the owner: "AR-D813 1, AR-D814 1" (AR-D814)

@@ -74,7 +74,7 @@ export function decisionCommands(host: Host, sessions: readonly Session[]): Comm
 			const [verb = "", ...rest] = args;
 			const sub = verb === "class" ? (rest[0] ?? "") : "";
 			const read = verb === "ask" ? parse(rest, ["--kind", "--question", "--ticket", "--job", "--what", "--option", "--recommend"], ["--what", "--option"]) : sub === "propose" ? parse(rest.slice(1), ["--kind", "--match", "--decided", "--backed-by"], ["--backed-by"]) : parse(sub === "" ? rest : rest.slice(1), verb === "answer" ? ["--decided", "--picked"] : []);
-			// `ask` takes no words; `--what` only with --kind merge (a flag, AR0533) or outside (its key, entry 123); `propose` only ids after --backed-by, the others an id first.
+			// `ask` takes no words; `--what` only with --kind merge (a flag, AR0533) or outside (its key); `propose` only ids after --backed-by, the rest an id first.
 			const words = read === undefined ? false : sub === "propose" ? read.words.length === 0 || read.flags["--backed-by"] !== undefined : (verb === "ask") === (read.words.length === 0) && (read.flags["--what"] ?? []).every((flag) => (read.flags["--kind"]?.[0] === "merge" && ["--unreviewed", "--no-ci"].includes(flag)) || read.flags["--kind"]?.[0] === "outside");
 			if (read === undefined || !words || !["ask", "answer", "close", "class"].includes(verb) || (verb === "class" && !["propose", "revoke"].includes(sub))) {
 				console.error(USAGE);

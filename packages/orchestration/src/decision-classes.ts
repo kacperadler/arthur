@@ -6,7 +6,7 @@ import { section } from "./plans.ts";
 
 // Decision classes (spec/roadmap.md, entry 97): a proposal is an `ask` of kind `class` in the decision log, approved by the owner's answer picking option 1,
 // refused by one picking 2, the later answer or `revoke` counting. An approved class answers each later question of its kind that names all its words, of its
-// ticket's kind when it has one, by policy (`by policy: <class id>`), never a plan, merge or outside question (AR-D603, AR0779). docs/commands/decision.md, "Classes".
+// ticket's kind when it has one, by policy (`by policy: <class id>`), never plan, merge or outside (AR-D603, AR0779). docs/commands/decision.md, "Classes".
 
 export const CLASS = "class";
 export const OPTIONS = ["Approve the class", "Refuse it"];
@@ -40,7 +40,7 @@ export function classProblem(each: Readonly<Record<string, unknown>>, asked: Rea
 	return Number.isInteger(agreed) && Number.isInteger(scored) ? undefined : "a class without its agreement rate";
 }
 
-// The answer by policy to a question just asked when one approved class matches it, none to a plan, merge or outside question; `classes` every class that matches.
+// The answer by policy to a question just asked when one approved class matches it, none to plan, merge or outside; `classes` every class that matches.
 export function byPolicy(entries: readonly Entry[], ask: Ask, ticketKind: string | undefined): { readonly answers: readonly Answer[]; readonly classes: readonly string[] } {
 	const named = new Set(words(ask.question));
 	const matched = ["plan", "merge", "outside"].includes(ask.kind) ? [] : classStates(entries).filter((each) => each.state === "approved" && each.class.kind === ask.kind && words(each.class.match).every((word) => named.has(word)) && (each.class.ticketKind === undefined || each.class.ticketKind === ticketKind));

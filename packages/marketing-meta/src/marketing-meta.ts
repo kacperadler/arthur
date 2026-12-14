@@ -3,16 +3,17 @@ import type { Instance } from "./graph-api.ts";
 import { metaCommand } from "./meta-command.ts";
 import { requirements } from "./meta-doctor.ts";
 import { API_URL, checkOptions } from "./meta-options.ts";
-import { type MetaPiece, type Project, type Served } from "./meta-page.ts";
+import { checkAds, type MetaPiece, type Project, type Served } from "./meta-page.ts";
 import { dailyCheck } from "./meta-token.ts";
 
-// The marketing-meta plugin (spec/roadmap.md, entries 122 and 123): a project's Facebook Page and the Instagram
+// The marketing-meta plugin (spec/roadmap.md, entries 122, 123 and 125): a project's Facebook Page and the Instagram
 // account linked to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv`
-// names. `arthur meta` reads the token's health, the published and the scheduled posts, keeps drafts, and writes to
-// Facebook only on the owner's recorded decision of kind `outside`; Instagram's writes come with entry 124.
-// docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
+// names, the system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the published and
+// the scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts, and writes to
+// Facebook only on the owner's recorded decision of kind `outside`; Instagram's writes come with entry 124, the
+// campaigns with 126. docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
 
-export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string };
+export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string; readonly adsTokenEnv?: string };
 
 export type MarketingMetaOptions = { readonly enabled?: boolean; readonly instances: readonly InstanceOptions[]; readonly apiUrl?: string };
 
@@ -31,10 +32,12 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 		check: checkOptions,
 		// A refusal names the project and the key, never a value.
 		piece(value, options) {
-			const { instance, page, instagram, ...rest } = (typeof value === "object" && value !== null && !Array.isArray(value) ? value : {}) as Readonly<Record<string, unknown>>;
-			if (Object.keys(rest).length > 0 || typeof page !== "string" || (instance !== undefined && typeof instance !== "string") || (instagram !== undefined && typeof instagram !== "string")) return "expected { instance?, page, instagram? }, each a string";
+			const { instance, page, instagram, ads, ...rest } = (typeof value === "object" && value !== null && !Array.isArray(value) ? value : {}) as Readonly<Record<string, unknown>>;
+			if (Object.keys(rest).length > 0 || typeof page !== "string" || (instance !== undefined && typeof instance !== "string") || (instagram !== undefined && typeof instagram !== "string")) return "expected { instance?, page, instagram?, ads? }, each a string, ads an object";
 			if (!/^\d{1,20}$/.test(page)) return "page is not a Facebook Page id: 1 to 20 digits";
 			if (instagram !== undefined && !/^\d{1,20}$/.test(instagram)) return "instagram is not an Instagram account id: 1 to 20 digits";
+			const bad = ads === undefined ? undefined : checkAds(ads);
+			if (bad !== undefined) return bad;
 			const names = (options as MarketingMetaOptions).instances.map((each) => each.name);
 			const known = `marketing-meta's instances: ${names.map((name) => name ?? "(unnamed)").join(", ")}`;
 			if (!names.includes(instance)) return instance === undefined ? `it names no instance and marketing-meta has no unnamed one; ${known}` : `its instance is not an instance of marketing-meta; ${known}`;
@@ -68,13 +71,16 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 	};
 }
 
-// The instance at `instances[index]`, its token from the variable it names; a token a header cannot carry refuses the
-// load, naming the option and the variable, never the value. `hide`: every token the client meets, masked everywhere.
-function server(env: Readonly<Record<string, string>>, { name, tokenEnv }: InstanceOptions, index: number, base: string): Instance {
+// The instance at `instances[index]`, its tokens from the variables it names; a token a header cannot carry refuses
+// the load, naming the option and the variable, never the value. `hide`: every token the client meets, masked everywhere.
+function server(env: Readonly<Record<string, string>>, { name, tokenEnv, adsTokenEnv }: InstanceOptions, index: number, base: string): Instance {
 	const token = env[tokenEnv] ?? "";
 	if (!/^[\x21-\x7e]+$/.test(token)) throw new Error(`instances[${index}].tokenEnv: ${tokenEnv} is empty or holds a space or a character outside ASCII, which a header cannot carry`);
-	return { name, label: name ?? "(unnamed)", tokenEnv, base, token, hide: [token] };
+	const ads = adsTokenEnv === undefined ? undefined : { tokenEnv: adsTokenEnv, token: env[adsTokenEnv] ?? "" };
+	if (ads !== undefined && !/^[\x21-\x7e]+$/.test(ads.token)) throw new Error(`instances[${index}].adsTokenEnv: ${ads.tokenEnv} is empty or holds a space or a character outside ASCII, which a header cannot carry`);
+	return { name, label: name ?? "(unnamed)", tokenEnv, base, token, ads, hide: ads === undefined ? [token] : [token, ads.token] };
 }
 
-// A project file's piece: `marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914" })`.
+// A project file's piece: `marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914", ads? })`;
+// `ads` comes with entry 125: { account: "act_<id>", capPerCampaign, payor, beneficiary, outcomes? }.
 marketingMeta.project = (piece: MetaPiece) => ({ "marketing-meta": piece });

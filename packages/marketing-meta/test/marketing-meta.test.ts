@@ -15,15 +15,15 @@ test("checkOptions refuses an unknown option, a wrong instance list and a double
 	assert.deepEqual(checkOptions({ instances: INSTANCES, nope: 1 }), [{ path: "nope", problem: "unknown option; options: instances, apiUrl" }]);
 	assert.deepEqual(checkOptions({}), [{ path: "instances", problem: "expected a list of at least one instance, got nothing" }]);
 	assert.deepEqual(checkOptions({ instances: [] }), [{ path: "instances", problem: "expected a list of at least one instance, got an empty list" }]);
-	assert.deepEqual(checkOptions({ instances: ["x"] }), [{ path: "instances[0]", problem: 'expected an instance { name?, tokenEnv }, got "x"' }]);
-	assert.deepEqual(checkOptions({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", extra: 1 }] }), [{ path: "instances[0].extra", problem: "unknown key; keys: name, tokenEnv" }]);
+	assert.deepEqual(checkOptions({ instances: ["x"] }), [{ path: "instances[0]", problem: 'expected an instance { name?, tokenEnv, adsTokenEnv? }, got "x"' }]);
+	assert.deepEqual(checkOptions({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", extra: 1 }] }), [{ path: "instances[0].extra", problem: "unknown key; keys: name, tokenEnv, adsTokenEnv" }]);
 	assert.deepEqual(checkOptions({ instances: [{ name: "Shop", tokenEnv: "X" }] }), [{ path: "instances[0].name", problem: 'expected lowercase letters, digits and single dashes, from a letter, got "Shop"' }]);
 	assert.deepEqual(checkOptions({ instances: [{}] }), [{ path: "instances[0].tokenEnv", problem: "expected the name of an env variable, got nothing" }]);
 	assert.deepEqual(checkOptions({ instances: [{ tokenEnv: "A" }, { tokenEnv: "B" }] }), [{ path: "instances[1]", problem: "instances[0] has no name either; at most one instance is unnamed" }]);
 	assert.deepEqual(checkOptions({ instances: [{ name: "client", tokenEnv: "A" }, { name: "client", tokenEnv: "B" }] }), [{ path: "instances[1].name", problem: "client is the name of instances[0] too" }]);
 	// A null entry is a problem line, never a crash, and a wrong list keeps the problems found before it.
 	assert.deepEqual(checkOptions({ instances: [null] }).map(({ path }) => path), ["instances[0]"]);
-	assert.match(checkOptions({ instances: [null] })[0]?.problem ?? "", /^expected an instance \{ name\?, tokenEnv \}, got /);
+	assert.match(checkOptions({ instances: [null] })[0]?.problem ?? "", /^expected an instance \{ name\?, tokenEnv, adsTokenEnv\? \}, got /);
 	assert.deepEqual(checkOptions({ instances: {}, nope: 1 }).map(({ path }) => path), ["nope", "instances"]);
 	assert.deepEqual(checkOptions({ instances: [{ name: "b2b", tokenEnv: "ARTHUR_MARKETING_META_B2B_TOKEN" }] }), [], "digits in a name");
 	assert.deepEqual(checkOptions({ instances: [{ name: "client-2", tokenEnv: "ARTHUR_MARKETING_META_CLIENT_2_TOKEN" }] }), [], "a digit after a dash");
@@ -48,7 +48,7 @@ test("the piece checks its shape, the ids and the instance, and a load with a ba
 	const piece = (value: unknown) => plugin.piece?.(value, { instances: [...INSTANCES, { name: "client", tokenEnv: "X" }] });
 	assert.equal(piece({ page: "134895793791914" }), undefined);
 	assert.equal(piece({ instance: "client", page: "134895793791914", instagram: "17841405822304914" }), undefined);
-	for (const bad of [undefined, null, [], "x", { page: 7 }, { page: "1", instagram: 7 }, { page: "1", extra: 1 }]) assert.equal(piece(bad), "expected { instance?, page, instagram? }, each a string", JSON.stringify(bad) ?? "undefined");
+	for (const bad of [undefined, null, [], "x", { page: 7 }, { page: "1", instagram: 7 }, { page: "1", extra: 1 }]) assert.equal(piece(bad), "expected { instance?, page, instagram?, ads? }, each a string, ads an object", JSON.stringify(bad) ?? "undefined");
 	assert.equal(piece({ page: "no" }), "page is not a Facebook Page id: 1 to 20 digits");
 	assert.equal(piece({ page: "134895793791914", instagram: "@acmeshop" }), "instagram is not an Instagram account id: 1 to 20 digits");
 	assert.equal(piece({ instance: "other", page: "1" }), "its instance is not an instance of marketing-meta; marketing-meta's instances: (unnamed), client");

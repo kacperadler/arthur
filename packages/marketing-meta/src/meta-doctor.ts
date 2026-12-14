@@ -1,12 +1,13 @@
 import type { Requirement } from "@arthur/core/plugin";
 import { type Instance, PERMISSIONS, RENEWAL } from "./graph-api.ts";
+import { adsRequirements } from "./meta-ads.ts";
 import { instagramUser, readPage, type Served } from "./meta-page.ts";
 import { expiry, missing, tokenHealth } from "./meta-token.ts";
 
-// The plugin's `arthur doctor` requirements (spec/roadmap.md, entries 80 and 122): per instance the Page token, its
-// permissions and its expiry; per project with a piece its Page and the linked Instagram account. Each check calls
-// Meta, so the owner's step 5 of the doc page sees his setup whole; none is critical, so a dead token never stops
-// `arthur run`.
+// The plugin's `arthur doctor` requirements (spec/roadmap.md, entries 80, 122 and 125): per instance the Page token,
+// its permissions and its expiry; per project with a piece its Page and the linked Instagram account; the ads token
+// and the ad account (meta-ads.ts). Each check calls Meta, so the owner's setup check sees his setup whole; none is
+// critical, so a dead token never stops `arthur run`.
 
 const FIX = "follow the setup steps of packages/marketing-meta/docs/marketing-meta.md, then run arthur doctor";
 
@@ -38,5 +39,5 @@ export function requirements(servers: readonly Instance[], served: readonly Serv
 			}
 		},
 	}));
-	return [...tokens, ...pages];
+	return [...tokens, ...pages, ...adsRequirements(servers, served)];
 }

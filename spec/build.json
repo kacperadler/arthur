@@ -6338,5 +6338,15 @@
     "status": "planning",
     "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
     "updated": "2026-12-14T18:14:46.030Z"
+  },
+  {
+    "id": "AR0789",
+    "title": "marketing-meta: a draft picture carries alt text, sent to Meta with the photo",
+    "status": "planning",
+    "path": "spec/features/AR0789-marketing-meta-a-draft-picture-carries-alt-text-sent-to-meta-with-the-photo/ticket.md",
+    "updated": "2026-12-14T18:28:49.739Z",
+    "after": [
+      "AR0785"
+    ]
   }
 ]

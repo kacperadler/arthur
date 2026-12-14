@@ -6264,9 +6264,9 @@
   {
     "id": "AR0780",
     "title": "marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0780-marketing-meta-a-project-with-its-own-agent-is-run-by-that-agent-alone-the/ticket.md",
-    "updated": "2026-12-14T18:31:06.903Z",
+    "updated": "2026-12-14T19:27:30.183Z",
     "after": [
       "AR0778"
     ]
@@ -6328,9 +6328,9 @@
   {
     "id": "AR0787",
     "title": "A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0787-a-stopped-review-leaves-its-hand-mutations-in-its-checkout-so-prune-keeps-the/ticket.md",
-    "updated": "2026-12-14T18:31:09.546Z"
+    "updated": "2026-12-14T19:33:22.753Z"
   },
   {
     "id": "AR0788",
@@ -6355,5 +6355,12 @@
     "status": "planning",
     "path": "spec/features/AR0790-a-content-review-social-and-marketing-tickets-are-rated-on-copy-writing-picture/ticket.md",
     "updated": "2026-12-14T19:20:57.583Z"
+  },
+  {
+    "id": "AR0791",
+    "title": "Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word",
+    "status": "planning",
+    "path": "spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/ticket.md",
+    "updated": "2026-12-14T19:36:11.308Z"
   }
 ]

@@ -38,7 +38,8 @@ async function setup(t: TestContext) {
 		else process.env.ARTHUR_JOB = saved;
 	});
 	const fake = fakeHost({ name: "orchestration", root, timeZone: "UTC", now: new Date("2026-03-04T08:00:00Z") });
-	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
+	const projects = [{ name: "acme", path: root, prefix: "AC" }];
+	fake.provide("projects", () => projects);
 	await fake.setup(orchestration());
 	const printed: string[] = [];
 	t.mock.method(console, "log", (text: string) => void printed.push(text));
@@ -60,7 +61,7 @@ async function setup(t: TestContext) {
 		return id;
 	};
 	const used = (id: string) => (existsSync(join(fake.host.folder, "used", id)) ? readFileSync(join(fake.host.folder, "used", id), "utf8") : undefined);
-	return { fake, root, printed, decision, owners, used, call: (asked: object) => fake.host.call<string>("decision.owner", { what: "--unreviewed", kind: "merge", use: `merge ${JOB}`, ...asked }) };
+	return { fake, root, projects, printed, decision, owners, used, call: (asked: object) => fake.host.call<string>("decision.owner", { what: "--unreviewed", kind: "merge", use: `merge ${JOB}`, ...asked }) };
 }
 
 test("--unreviewed goes on only with the owner's merge decision of its ticket, else of its job; each refusal names why", async (t) => {
@@ -333,4 +334,26 @@ test("no class answers an outside question or is proposed for one; policy and re
 	const granted = await decision("ask", "--kind", "outside", "--question", "Go?", "--option", "Go", "--what", key);
 	await decision("answer", granted, "--decided", "Go", "by recommendation: G7");
 	assert.equal(call(granted), `${granted} was answered by recommendation (G7), the owner's grant, not by the owner`);
+});
+
+// AR0785: the decision must be in the decision log of the project the write is for: run as the coordinator, who may
+// act on every project's decisions, a yes recorded in another project's log whose --what names this project's key
+// lets nothing through.
+test("an outside write is refused when its decision is not in the log of the project the write is for", async (t) => {
+	const { fake, projects, owners, used } = await setup(t);
+	const shop = join(temporaryFolder(), "web-shop");
+	mkdirSync(join(shop, "spec"), { recursive: true });
+	projects.push({ name: "web-shop", path: shop, prefix: "SH" });
+	const key = "meta publish acme/3 3f9a0c1d2b4e";
+	const time = "2026-03-04T08:00:00+00:00";
+	writeFileSync(join(shop, "spec/decisions.jsonl"), `${[
+		{ record: "ask", id: "SH-D1", time, project: "web-shop", kind: "outside", question: "Publish acme/3?", options: ["Publish it", "Not yet"], what: [key] },
+		{ record: "answer", id: "SH-D1", time, decided: "Publish it", picked: 1, words: "SH-D1 tak", message: 1 },
+	].map((each) => JSON.stringify(each)).join("\n")}\n`);
+	const call = (id: string, project: string) => fake.host.call<string>("decision.owner", { id, what: key, kind: "outside", use: "meta publish acme/3", project });
+	assert.equal(call("SH-D1", "acme"), "SH-D1 is in web-shop's log, not project acme's: ask with --project acme");
+	assert.equal(used("SH-D1"), undefined, "a refusal uses no decision");
+	const own = await owners("outside", "--what", key);
+	assert.equal(call(own, "acme"), "", "a yes recorded in the write's own project's log passes");
+	assert.equal(used(own), "meta publish acme/3");
 });

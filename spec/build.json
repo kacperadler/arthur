@@ -6352,9 +6352,9 @@
   {
     "id": "AR0790",
     "title": "A content review: social and marketing tickets are rated on copy, writing, picture, clarity and sounding human, and pass at 8 of 10",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0790-a-content-review-social-and-marketing-tickets-are-rated-on-copy-writing-picture/ticket.md",
-    "updated": "2026-12-14T19:45:57.664Z"
+    "updated": "2026-12-14T19:48:12.141Z"
   },
   {
     "id": "AR0791",
@@ -6362,5 +6362,12 @@
     "status": "planning",
     "path": "spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/ticket.md",
     "updated": "2026-12-14T19:36:11.308Z"
+  },
+  {
+    "id": "AR0792",
+    "title": "Role agents in one project: their processes, chats and prompts (roadmap 116)",
+    "status": "planning",
+    "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
+    "updated": "2026-12-14T19:48:34.393Z"
   }
 ]

@@ -6250,9 +6250,9 @@
   {
     "id": "AR0778",
     "title": "marketing-meta: drafts, and Facebook publish, schedule, unschedule and delete on the owner word (roadmap 123)",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0778-marketing-meta-drafts-and-facebook-publish-schedule-unschedule-and-delete-on-the/ticket.md",
-    "updated": "2026-12-14T14:19:34.667Z"
+    "updated": "2026-12-14T15:04:03.475Z"
   },
   {
     "id": "AR0779",
@@ -6274,9 +6274,9 @@
   {
     "id": "AR0781",
     "title": "The owner config loads marketing-meta, with a named instance, for his project that has its own agent",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0781-the-owner-config-loads-marketing-meta-with-a-named-instance-for-his-project-that/ticket.md",
-    "updated": "2026-12-14T13:08:45.576Z"
+    "updated": "2026-12-14T15:05:43.690Z"
   },
   {
     "id": "AR0782",

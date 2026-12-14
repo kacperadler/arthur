@@ -277,6 +277,32 @@ test("--budget 0 on a continue of a job of no ticket goes on only with the owner
 	await assert.rejects(go(mine), refused(`${mine} was used already (continue ${job.id}); ask the owner again`));
 });
 
+// AR0786: the mark waits until every plugin's check passed, so a spawn or continue another check refuses (the restart
+// guard, a cap) spends no budget decision: the same command with the same --decision starts the job once the refusal is gone.
+test("a --budget 0 spawn or continue another plugin's check refuses leaves the decision unused; the same decision then starts the job, once", async (t) => {
+	const { fake, owners, used } = await setup(t);
+	let held: string | undefined = "maxAgents 1 reached";
+	fake.beforeSpawn(() => held);
+	const one = await owners("budget", "--ticket", "AC0001");
+	const spawn = () => fake.host.jobs.spawn({ task: `Ticket: ${ONE}`, budgetUsd: 0, decision: one });
+	await assert.rejects(spawn(), { message: "refused by test: maxAgents 1 reached" });
+	assert.equal(used(one), undefined, "the refused spawn spent nothing");
+	held = undefined;
+	const worker = await spawn();
+	assert.deepEqual([worker.budgetUsd, used(one)], [0, "spawn"], "the spawn that starts spends it once");
+	await assert.rejects(spawn(), { message: `refused by orchestration: ${one} was used already (spawn); ask the owner again` });
+	const state = join(dirname(fake.host.folder), "jobs", worker.id, "state");
+	await until(`${worker.id} to end`, () => existsSync(state) && readFileSync(state, "utf8") === "ended");
+	const two = await owners("budget", "--ticket", "AC0001");
+	held = "restart due: AC0001";
+	const go = () => fake.host.jobs.continue(worker.id, "Go on.", 0, two);
+	await assert.rejects(go(), { message: "refused by test: restart due: AC0001" });
+	assert.equal(used(two), undefined, "the refused continue spent nothing");
+	held = undefined;
+	assert.equal(await go(), undefined);
+	assert.equal(used(two), `continue ${worker.id}`);
+});
+
 // Entry 123: a write to Meta goes out only on the owner's recorded `outside` answer whose key is among the ask's
 // `--what`, picking the approval, used once; a policy or recommendation answer, another kind, another key (an edited
 // draft, another project in the key) or a second use lets nothing through.

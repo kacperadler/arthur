@@ -23,6 +23,7 @@ Roadmap entry 123 (`spec/roadmap.md`, `## Marketing (Meta)`), from the approved 
 - Everything entry 123 lists under Package, Delivers and Done means, with each of its edge cases, as `spec/roadmap.md` words them; the plan's Approach is the detail.
 - The decision kind `outside` in orchestration: a write to Meta goes out only on the owner's recorded answer of that kind for that draft and project, never by policy or by a recommendation, used once; each refusal tested in `packages/orchestration/test/decision-use.test.ts`.
 - Tested against the fake host and AR0774's fake Graph API, its shapes file gaining each route this entry calls (source page and date read), its drift test passing.
+- F3 of AR0774 (`packages/marketing-meta/src/graph-api.ts:33`): `fail()` masks the instance token but not the Page `access_token` that `readPage` returns, so a Meta error text echoing it would reach the thrown line; it masks every token the client holds, with a test that fails before the change.
 - `npm run check`, `npm test` and `npm run mutate` pass on the clean tip, each run as its own command; the survivors are named.
 - The owner's steps for this entry (any new permission on the Page token, a test post he runs himself) are on `packages/marketing-meta/docs/marketing-meta.md`; the worker never writes to the real Meta.
 

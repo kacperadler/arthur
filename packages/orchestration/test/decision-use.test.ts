@@ -162,7 +162,7 @@ test("a merge decision lets through only the flags its --what names: one for --u
 		const code = await fake.commands.find((command) => command.name === "decision")?.run({ args: ["ask", "--question", "Go?", "--ticket", "AC0001", ...args], project: undefined });
 		return [code, printed.join("\n").split("\n")[0]];
 	};
-	const usage = "usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--job <id>] [--what --unreviewed|--no-ci]... [--option <text>]... [--recommend <n or text>]";
+	const usage = "usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--job <id>] [--what --unreviewed|--no-ci|<key>]... [--option <text>]... [--recommend <n or text>]";
 	assert.deepEqual(await ask("--kind", "merge", "--what", "--no-ci", "--what", "--auto"), [2, usage], "--what names a merge flag");
 	assert.deepEqual(await ask("--kind", "budget", "--what", "--no-ci"), [2, usage], "--what only with --kind merge");
 	const take = await owners("merge");
@@ -270,4 +270,49 @@ test("--budget 0 on a continue of a job of no ticket goes on only with the owner
 	assert.equal(used(mine), `continue ${job.id}`);
 	await ended();
 	await assert.rejects(go(mine), refused(`${mine} was used already (continue ${job.id}); ask the owner again`));
+});
+
+// Entry 123: a write to Meta goes out only on the owner's recorded `outside` answer whose key is among the ask's
+// `--what`, picking the approval, used once; a policy or recommendation answer, another kind, another key (an edited
+// draft, another project in the key) or a second use lets nothing through.
+test("an outside key lets a Meta write through only on the owner's own yes to that exact key, used once", async (t) => {
+	const { fake, decision, owners, used } = await setup(t);
+	const key = "meta publish acme/3 3f9a0c1d2b4e";
+	const call = (id: string, what = key, use = "meta publish acme/3") => fake.host.call<string>("decision.owner", { id, what, kind: "outside", use });
+	assert.equal(
+		call(""),
+		`${key} needs the owner's decision: arthur decision ask --kind outside --what '${key}' --question '<what he decides>' --option '<the approval>', his answer recorded with arthur decision answer <its id> --picked 1, then ${key} --decision <its id>`,
+	);
+	const merge = await owners("merge", "--ticket", "AC0001");
+	assert.equal(call(merge), `${merge} is a merge question, not outside: ${key} takes an outside decision`);
+	const outside = await owners("outside", "--what", key);
+	assert.equal(fake.host.call<string>("decision.owner", { id: outside, what: "--unreviewed", kind: "merge", use: `merge ${JOB}` }), `${outside} is an outside question, not merge: --unreviewed takes a merge decision`);
+	const open = await decision("ask", "--kind", "outside", "--question", "Publish acme/3?", "--option", "Publish it", "--option", "Not yet", "--what", key);
+	assert.equal(call(open), `${open} is open, not answered by the owner`);
+	await decision("answer", open, "--decided", "Not yet", "--picked", "2", `${open} nie`);
+	assert.equal(call(open), `${open} picked option 2, not option 1, its approval "Publish it"`);
+	const edited = "meta publish acme/3 aaaaaaaaaaaa";
+	assert.equal(call(outside, edited), `${outside} lets through ${key}, not ${edited}: the draft, time or post changed since his yes; ask the owner again with --what '${edited}'`);
+	const elsewhere = "meta publish shop/3 3f9a0c1d2b4e";
+	assert.equal(call(outside, elsewhere), `${outside} lets through ${key}, not ${elsewhere}: the draft, time or post changed since his yes; ask the owner again with --what '${elsewhere}'`, "a key of another project never matches");
+	assert.deepEqual([used(outside), used(open)], [undefined, undefined], "a refusal uses no decision");
+	assert.equal(call(outside), "", "the owner's own yes to this exact key");
+	assert.equal(used(outside), "meta publish acme/3");
+	assert.equal(call(outside), `${outside} was used already (meta publish acme/3); ask the owner again`, "a retry needs a new yes");
+});
+
+test("an outside decision answered by policy or by recommendation lets no write through; his later own answer counts", async (t) => {
+	const { fake, decision, owners } = await setup(t);
+	const key = "meta delete acme/facebook/134895793791914_9";
+	const call = (id: string) => fake.host.call<string>("decision.owner", { id, what: key, kind: "outside", use: key });
+	const backing = await owners("outside", "--what", key);
+	const proposal = await decision("class", "propose", "--kind", "outside", "--match", "go on", "--decided", "It may", "--backed-by", backing);
+	await decision("answer", proposal, "--picked", "1", "--decided", "Pre-approve Meta writes", `${proposal} zawsze`);
+	const policy = await decision("ask", "--kind", "outside", "--question", "May it go on?", "--option", "Go on", "--what", key);
+	assert.equal(call(policy), `${policy} was answered by policy (${proposal}), not by the owner`);
+	await decision("answer", policy, "--decided", "It may", "--picked", "1", `${policy} tak, sam`);
+	assert.equal(call(policy), "", "the owner's later own answer counts");
+	const granted = await decision("ask", "--kind", "outside", "--question", "Go?", "--option", "Go", "--what", key);
+	await decision("answer", granted, "--decided", "Go", "by recommendation: G7");
+	assert.equal(call(granted), `${granted} was answered by recommendation (G7), the owner's grant, not by the owner`);
 });

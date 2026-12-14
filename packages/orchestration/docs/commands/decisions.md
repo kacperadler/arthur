@@ -29,4 +29,4 @@ None matching prints `no decision matches`.
 
 None says `no classes yet`.
 
-Refused, exit 1: a log with a line that is not a record (`arthur decision --help`), naming the line; an id the log does not hold, or whose prefix no project has; a `--kind` other than the six; an unknown `--project`. Wrong usage (an unknown flag, a flag without its value or given twice, `--classes` with words or another flag) prints the usage and exits 2.
+Refused, exit 1: a log with a line that is not a record (`arthur decision --help`), naming the line; an id the log does not hold, or whose prefix no project has; a `--kind` other than the seven; an unknown `--project`. Wrong usage (an unknown flag, a flag without its value or given twice, `--classes` with words or another flag) prints the usage and exits 2.

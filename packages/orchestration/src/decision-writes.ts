@@ -18,7 +18,8 @@ export function ask(host: Host, project: Project, asked: Omit<Ask, "record" | "i
 	const ticket = asked.ticket === undefined ? undefined : host.board.get(asked.ticket);
 	if (asked.ticket !== undefined && ticket?.project !== project.name) throw new Error(`--ticket ${asked.ticket} is not on the board of project ${project.name}`);
 	const { recommend, options } = asked;
-	if ((asked.kind === "plan" || asked.kind === "merge") && options.length === 0) throw new Error(`a ${asked.kind} question needs --option '<the approval>'`);
+	if ((asked.kind === "plan" || asked.kind === "merge" || asked.kind === "outside") && options.length === 0) throw new Error(`a${asked.kind === "outside" ? "n" : ""} ${asked.kind} question needs --option '<the approval>'`);
+	if (asked.kind === "outside" && (asked.what ?? []).length !== 1) throw new Error("an outside question needs exactly one --what '<key>', the exact key the refused write printed");
 	if (typeof recommend === "number" && !(recommend >= 1 && recommend <= options.length)) throw new Error(`--recommend ${recommend}: no such option; ${options.length} offered (--option)`);
 	const kind = ticketKind(host, project, asked.ticket);
 	let classes: readonly string[] = [];
@@ -38,6 +39,7 @@ export function ask(host: Host, project: Project, asked: Omit<Ask, "record" | "i
 function impact(ask: Ask, picked: number | undefined): string | undefined {
 	if (ask.class !== undefined) return picked === 1 ? `approves the class ${described(ask.class)}` : undefined;
 	if (ask.kind === "budget") return "lets through --budget 0";
+	if (ask.kind === "outside") return `lets through ${(ask.what ?? []).join(" ")}`;
 	if (ask.kind !== "merge") return ask.kind === "plan" ? `lets through arthur ticket status ${ask.ticket ?? "<id>"} planned` : undefined;
 	if ((ask.what ?? []).length > 0) return `lets through ${ask.what?.join(" and ")}`;
 	return ask.ticket === undefined && ask.job === undefined ? "lets through arthur take-main" : "lets through arthur merge";

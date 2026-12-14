@@ -24,12 +24,13 @@ export function decisionUse(host: Host, sessions: readonly Session[]): void {
 }
 
 // Why `asked` may not go on, "" when it may: its id names a question of its kind, of its ticket or job, that the owner answered himself, the later
-// answer counting, naming his message (AR0664) and, for a plan or merge, picking option 1, its approval (AR0677); for a merge flag, with `what` among
-// its `--what` (AR0533); no other use took it. A pass marks it used in `<folder>/used/<id>`; only the same merge, or move to planned, passes it again.
+// answer counting, naming his message (AR0664) and, for a plan, merge or outside one, picking option 1, its approval (AR0677); for a merge flag or an
+// outside key, with `what` among its `--what` (AR0533, entry 123); no other use took it. A pass marks it used in `<folder>/used/<id>`; only the same merge, or move to planned, passes it again.
 function refusal(host: Host, sessions: readonly Session[], { id, what, kind, ticket, job, use }: Use): string {
-	const [flag, approves] = [use.startsWith("merge ") && what.startsWith("--"), kind === "plan" || kind === "merge"];
+	const outside = kind === "outside";
+	const [flag, approves] = [use.startsWith("merge ") && what.startsWith("--"), kind === "plan" || kind === "merge" || outside];
 	const of = `${approves ? " --option '<the approval>'" : ""}${ticket !== undefined ? ` --ticket ${ticket}` : job !== undefined ? ` --job ${job}` : ""}`;
-	if (id === "") return `${what} needs the owner's decision: arthur decision ask --kind ${kind}${flag ? ` --what ${what}` : ""} --question '<what he decides>'${of}, his answer recorded with arthur decision answer${approves ? " <its id> --picked 1" : ""}, then ${what} --decision <its id>`;
+	if (id === "") return `${what} needs the owner's decision: arthur decision ask --kind ${kind}${flag ? ` --what ${what}` : outside ? ` --what '${what}'` : ""} --question '<what he decides>'${of}, his answer recorded with arthur decision answer${approves ? " <its id> --picked 1" : ""}, then ${what} --decision <its id>`;
 	const upper = id.toUpperCase();
 	let found: Decision | undefined;
 	try {
@@ -40,7 +41,7 @@ function refusal(host: Host, sessions: readonly Session[], { id, what, kind, tic
 		return (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
 	}
 	const { ask, state, answers } = found;
-	if (ask.kind !== kind) return `${upper} is a ${ask.kind} question, not ${kind}: ${what} takes a ${kind} decision`;
+	if (ask.kind !== kind) return `${upper} is a${ask.kind === "outside" ? "n" : ""} ${ask.kind} question, not ${kind}: ${what} takes a${outside ? "n" : ""} ${kind} decision`;
 	if (state !== "answered") return `${upper} is ${state}, not answered by the owner`;
 	const policy = policyOf(answers.at(-1));
 	if (policy !== undefined) return `${upper} was answered by policy (${policy}), not by the owner`;
@@ -52,7 +53,10 @@ function refusal(host: Host, sessions: readonly Session[], { id, what, kind, tic
 	}
 	const picked = answers.at(-1)?.picked;
 	if (approves && picked !== 1) return `${upper} picked option ${picked ?? "none"}, not option 1, its approval "${ask.options[0] ?? ""}"`;
-	if (flag && !(ask.what ?? []).includes(what)) return `${upper} lets through ${ask.what?.join(" and ") || "no merge flag"}, not ${what}: ask the owner for ${what} with arthur decision ask --kind merge --what ${what}`;
+	if ((flag || outside) && !(ask.what ?? []).includes(what)) {
+		const held = `${upper} lets through ${ask.what?.join(" and ") || (outside ? "no key" : "no merge flag")}, not ${what}: `;
+		return held + (outside ? `the draft, time or post changed since his yes; ask the owner again with --what '${what}'` : `ask the owner for ${what} with arthur decision ask --kind merge --what ${what}`);
+	}
 	const mark = join(host.folder, "used", upper);
 	mkdirSync(join(host.folder, "used"), { recursive: true });
 	try {

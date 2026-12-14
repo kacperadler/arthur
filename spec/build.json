@@ -6348,5 +6348,12 @@
     "after": [
       "AR0785"
     ]
+  },
+  {
+    "id": "AR0790",
+    "title": "A content review: social and marketing tickets are rated on copy, writing, picture, clarity and sounding human, and pass at 8 of 10",
+    "status": "planning",
+    "path": "spec/features/AR0790-a-content-review-social-and-marketing-tickets-are-rated-on-copy-writing-picture/ticket.md",
+    "updated": "2026-12-14T19:20:57.583Z"
   }
 ]

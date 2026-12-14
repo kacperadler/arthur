@@ -140,7 +140,7 @@ test("wrong usage prints the usage line and exits 2, before anything is asked of
 		assert.deepEqual(await run(undefined, ...args), { code: 2, out: "", err: USAGE }, args.join(" "));
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
 	// The usage names each verb and flag of entries 122 and 123, so a stale usage line fails here, not in a chat.
-	for (const named of ["status", "posts", "scheduled", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook <post id>", "--decision", "--networks", "--text-file", "--picture", "--project"]) assert.ok(USAGE.includes(named), named);
+	for (const named of ["status", "posts", "scheduled", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook <post id>", "--decision", "--networks", "--text-file", "--picture", "--alt", "--project"]) assert.ok(USAGE.includes(named), named);
 });
 
 test("the coordinator and a project's own agent read it, a role agent too; another project's agent is refused before Meta is asked", async (t) => {

@@ -122,6 +122,23 @@ test("a text-only draft goes to the feed; a draft without facebook, a missing dr
 	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
 });
 
+// AR0789: the owner's yes covers the alt text (it is in the key's hash), and Meta gets it in the field its docs name.
+test("a draft's alt text travels as alt_text_custom with the photo, on publish and on schedule; a draft without one sends none", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Scarves"), "--picture", file(JPEG), "--alt", "A red scarf on snow");
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Hats"), "--picture", file(JPEG), "--alt", "A straw hat");
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Socks"), "--picture", file(JPEG));
+	graph.seen.length = 0;
+	assert.equal((await run("publish", "1", "--decision", "SH-D1")).code, 0);
+	assert.equal((await run("schedule", "2", "--at", "2026-12-20T18:00", "--decision", "SH-D2")).code, 0);
+	assert.equal((await run("publish", "3", "--decision", "SH-D3")).code, 0);
+	const [one, two, three] = graph.seen;
+	assert.deepEqual([one?.path, one?.fields, one?.files], [`/v27.0/${PAGE.id}/photos`, { message: "Scarves", alt_text_custom: "A red scarf on snow" }, { source: JPEG }], "publish sends the alt text beside the photo");
+	assert.deepEqual(two?.fields, { message: "Hats", alt_text_custom: "A straw hat", published: "false", scheduled_publish_time: String(Date.parse("2026-12-20T18:00:00Z") / 1000) }, "schedule sends it too");
+	assert.deepEqual([three?.path, three?.fields], [`/v27.0/${PAGE.id}/photos`, { message: "Socks" }], "a draft without --alt sends none");
+});
+
 test("a post Meta refuses (100, 324, 368) is recorded failed with Meta's line; one Meta never answered is recorded unknown and never retried on its own", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, file, state } = await load(t, graph.url);

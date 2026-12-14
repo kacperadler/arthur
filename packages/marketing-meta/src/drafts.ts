@@ -11,7 +11,7 @@ export type Network = (typeof NETWORKS)[number];
 const STATES = ["draft", "scheduled", "published", "failed", "unknown", "missed"] as const;
 // `at`: the UTC minute a scheduled post goes live; `line`: the one-line failure Meta answered a `failed` post with.
 export type NetworkState = { readonly state: (typeof STATES)[number]; readonly id?: string; readonly link?: string; readonly at?: string; readonly line?: string };
-export type Draft = { readonly text: string; readonly networks: readonly Network[]; readonly states: Readonly<Record<string, NetworkState>> };
+export type Draft = { readonly text: string; readonly alt?: string; readonly networks: readonly Network[]; readonly states: Readonly<Record<string, NetworkState>> };
 
 const MB = 1024 * 1024;
 
@@ -46,7 +46,7 @@ export function readDraft(folder: string, project: string, n: string): Draft | u
 	let draft: Draft | undefined;
 	try {
 		const parsed = JSON.parse(readFileSync(path, "utf8")) as Draft;
-		const sound = typeof parsed.text === "string" && Array.isArray(parsed.networks) && parsed.networks.every((each) => NETWORKS.includes(each)) && typeof parsed.states === "object" && parsed.states !== null;
+		const sound = typeof parsed.text === "string" && (parsed.alt === undefined || typeof parsed.alt === "string") && Array.isArray(parsed.networks) && parsed.networks.every((each) => NETWORKS.includes(each)) && typeof parsed.states === "object" && parsed.states !== null;
 		draft = sound && parsed.networks.every((each) => STATES.includes(parsed.states[each]?.state as never)) ? parsed : undefined;
 	} catch {
 		draft = undefined;
@@ -86,10 +86,20 @@ export function badText(text: string): string | undefined {
 	return tags > 20 ? `the text has ${tags} @tags; at most 20` : undefined;
 }
 
-// The 12 characters of sha256 over the networks, text, picture bytes and, for a schedule, the UTC time: the owner's
-// yes fits exactly this content, and an edit changes it.
+// Why the alt text may not go up: `--alt` empty, or over 1000 characters, counted in code points: the one alt text
+// limit Meta's Graph API docs name (the Instagram container's `alt_text`; the Page photo upload's `alt_text_custom`
+// names none).
+export function badAlt(alt: string): string | undefined {
+	if (alt.trim() === "") return "--alt is empty: write what the picture shows";
+	const length = [...alt].length;
+	return length > 1000 ? `the alt text is ${length} characters; at most 1000` : undefined;
+}
+
+// The 12 characters of sha256 over the networks, text, alt text (only when the draft has one, so a draft from before
+// alt existed keeps its hash), picture bytes and, for a schedule, the UTC time: the owner's yes fits exactly this
+// content, and an edit changes it.
 export function hashOf(draft: Draft, picture: Buffer | undefined, time?: string): string {
-	const hash = createHash("sha256").update(`${draft.networks.join(",")}\n${draft.text}\n${time ?? ""}\n`);
+	const hash = createHash("sha256").update(`${draft.networks.join(",")}\n${draft.text}\n${time ?? ""}\n${draft.alt === undefined ? "" : `alt:${draft.alt}\n`}`);
 	if (picture !== undefined) hash.update(picture);
 	return hash.digest("hex").slice(0, 12);
 }

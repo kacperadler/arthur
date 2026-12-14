@@ -6369,5 +6369,12 @@
     "status": "in-progress",
     "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
     "updated": "2026-12-14T19:54:46.829Z"
+  },
+  {
+    "id": "AR0793",
+    "title": "A content review: a ticket of Kind content gets the five scores in its review and its worker (roadmap 132)",
+    "status": "planning",
+    "path": "spec/features/AR0793-a-content-review-a-ticket-of-kind-content-gets-the-five-scores-in-its-review-and/ticket.md",
+    "updated": "2026-12-14T20:11:26.124Z"
   }
 ]

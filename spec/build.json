@@ -6342,9 +6342,9 @@
   {
     "id": "AR0789",
     "title": "marketing-meta: a draft picture carries alt text, sent to Meta with the photo",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0789-marketing-meta-a-draft-picture-carries-alt-text-sent-to-meta-with-the-photo/ticket.md",
-    "updated": "2026-12-14T18:30:57.378Z",
+    "updated": "2026-12-14T23:23:02.506Z",
     "after": [
       "AR0785"
     ]

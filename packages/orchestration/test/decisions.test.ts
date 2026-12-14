@@ -888,10 +888,10 @@ test("a proposal is refused, naming why and writing nothing: no backing decision
 	assert.deepEqual(await propose("--backed-by", "AC-D1", "AC-D8"), refused('AC-D8 decided "Cut code instead", not the class\'s "Raise the line budget"'));
 	assert.deepEqual(await propose("--backed-by", "AC-D6"), refused("AC-D6 is a question question, not budget"));
 	assert.deepEqual(await propose("--backed-by", "AC-D7"), refused('AC-D7 does not name every word of --match "line budget": Raise the budget of uptime?'));
-	assert.deepEqual(await decision("class", "propose", "--kind", "class", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused("--kind class: a class never approves a class; one of job, question, review, budget"));
-	assert.deepEqual(await decision("class", "propose", "--kind", "vote", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused('kind "vote": one of job, question, review, budget'));
+	assert.deepEqual(await decision("class", "propose", "--kind", "class", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused("--kind class: a class never approves a class; one of job, question, plan, review, budget, merge"));
+	assert.deepEqual(await decision("class", "propose", "--kind", "vote", "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused('kind "vote": one of job, question, plan, review, budget, merge'));
 	// AR0779: a plan or merge question is only ever the owner's word; no class of either kind can be proposed.
-	for (const kind of ["plan", "merge"]) assert.deepEqual(await decision("class", "propose", "--kind", kind, "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused(`--kind ${kind}: a ${kind} question is only ever the owner's word (AR-D603, AR0779); no class answers it`), kind);
+	for (const kind of ["plan", "merge"]) assert.deepEqual(await decision("class", "propose", "--kind", kind, "--match", "line budget", "--decided", "Raise", "--backed-by", "AC-D1"), refused(`--kind ${kind}: a ${kind} question is only ever the owner's word (AR-D603, AR0779)`), kind);
 	assert.deepEqual(await decision("class", "propose", "--kind", "budget", "--match", " - ", "--decided", "Raise", "--backed-by", "AC-D1"), refused("--match names no word: the words every question of the class names"));
 	assert.deepEqual(await decision("class", "propose", "--kind", "budget", "--match", "line", "--backed-by", "AC-D1"), refused("no --decided: the class's decision in one English line"));
 	assert.deepEqual(await run("decision", ["class", "propose", "--kind", "budget", "--match", "line", "--decided", "Raise", "--backed-by", "AC-D1"], "nowhere"), refused("unknown project nowhere; projects: acme, shop"));

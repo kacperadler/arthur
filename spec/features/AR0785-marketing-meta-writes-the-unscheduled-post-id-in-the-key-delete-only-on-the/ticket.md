@@ -42,3 +42,5 @@ Out:
 - The 900-line budget (AR0778 F2): the next entry records its raise.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0785, close four gaps in the Facebook write approvals; the owner: "AR-D807 1, AR-D808 1, AR-D805 1, AR-D806 1, AR-D809 1, AR-D810 1, AR-D811 1, AR-D812 1" (AR-D805)
+- 2026-12-14: Run AR0785 on the Fable model with no budget limit (--budget 0); the owner: "AR-D807 1, AR-D808 1, AR-D805 1, AR-D806 1, AR-D809 1, AR-D810 1, AR-D811 1, AR-D812 1" (AR-D806)

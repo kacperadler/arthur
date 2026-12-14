@@ -38,3 +38,5 @@ Out:
 - Generating alt text: the draft's author writes it.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0789, alt text on marketing-meta draft pictures; the owner: "AR-D807 1, AR-D808 1, AR-D805 1, AR-D806 1, AR-D809 1, AR-D810 1, AR-D811 1, AR-D812 1" (AR-D811)
+- 2026-12-14: Run AR0789 on the Fable model with no budget limit (--budget 0); the owner: "AR-D807 1, AR-D808 1, AR-D805 1, AR-D806 1, AR-D809 1, AR-D810 1, AR-D811 1, AR-D812 1" (AR-D812)

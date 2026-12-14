@@ -39,3 +39,4 @@ Out:
 - Making a reviewer restore its own mutations: the role already says so; a stopped run cannot.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0787, prune removes a stopped review checkout with leftover mutations, budget $9.69; the owner: "AR-D807 1, AR-D808 1, AR-D805 1, AR-D806 1, AR-D809 1, AR-D810 1, AR-D811 1, AR-D812 1" (AR-D810)

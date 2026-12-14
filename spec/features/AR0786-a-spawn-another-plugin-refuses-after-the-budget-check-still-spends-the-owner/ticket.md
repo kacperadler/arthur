@@ -38,3 +38,4 @@ Out:
 - Merge and planned decisions: their use already passes again for the same merge or move.
 
 ## Decisions
+- 2026-12-14: Ticket approved by the owner: AR0786, a refused spawn spends no budget decision, budget $9.69; the owner: "AR-D807 1, AR-D808 1, AR-D805 1, AR-D806 1, AR-D809 1, AR-D810 1, AR-D811 1, AR-D812 1" (AR-D808)

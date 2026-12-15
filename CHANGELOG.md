@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-15
 
+#### Added
+
+- AR0789 marketing-meta: a draft picture carries alt text, sent to Meta with the photo (6a4ee862)
+
 #### Fixed
 
 - AR0785 marketing-meta writes: the unscheduled post id in the key, delete only on the project Page, the decision of the write project, and no grant answers an outside ask (d3e5bb2d)

@@ -6291,9 +6291,9 @@
   {
     "id": "AR0783",
     "title": "marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0783-marketing-meta-ads-the-account-its-token-and-the-reads-and-post-stats-roadmap/ticket.md",
-    "updated": "2026-12-14T23:23:32.256Z",
+    "updated": "2026-12-15T02:13:19.867Z",
     "after": [
       "AR0785"
     ]
@@ -6342,9 +6342,9 @@
   {
     "id": "AR0789",
     "title": "marketing-meta: a draft picture carries alt text, sent to Meta with the photo",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0789-marketing-meta-a-draft-picture-carries-alt-text-sent-to-meta-with-the-photo/ticket.md",
-    "updated": "2026-12-15T01:12:46.356Z",
+    "updated": "2026-12-15T02:41:33.924Z",
     "after": [
       "AR0785"
     ]

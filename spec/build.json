@@ -6291,9 +6291,9 @@
   {
     "id": "AR0783",
     "title": "marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125)",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0783-marketing-meta-ads-the-account-its-token-and-the-reads-and-post-stats-roadmap/ticket.md",
-    "updated": "2026-12-15T02:13:19.867Z",
+    "updated": "2026-12-15T02:59:41.197Z",
     "after": [
       "AR0785"
     ]

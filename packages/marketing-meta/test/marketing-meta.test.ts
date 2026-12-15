@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fakeHost } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { checkOptions, table } from "../src/meta-options.ts";
+import { checkOptions, summary, table } from "../src/meta-options.ts";
 import { TOKEN } from "./fake-graph.ts";
 
 // The marketing-meta plugin's options, its piece and its load refusals, against the fake host (spec/roadmap.md,
@@ -16,6 +16,8 @@ test("checkOptions refuses an unknown option, a wrong instance list and a double
 	assert.deepEqual(checkOptions({}), [{ path: "instances", problem: "expected a list of at least one instance, got nothing" }]);
 	assert.deepEqual(checkOptions({ instances: [] }), [{ path: "instances", problem: "expected a list of at least one instance, got an empty list" }]);
 	assert.deepEqual(checkOptions({ instances: ["x"] }), [{ path: "instances[0]", problem: 'expected an instance { name?, tokenEnv, adsTokenEnv? }, got "x"' }]);
+	// An array entry is the instance-shape problem too, never read as a record of keys.
+	assert.match(checkOptions({ instances: [["x"]] })[0]?.problem ?? "", /^expected an instance \{ name\?, tokenEnv, adsTokenEnv\? \}, got /);
 	assert.deepEqual(checkOptions({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", extra: 1 }] }), [{ path: "instances[0].extra", problem: "unknown key; keys: name, tokenEnv, adsTokenEnv" }]);
 	assert.deepEqual(checkOptions({ instances: [{ name: "Shop", tokenEnv: "X" }] }), [{ path: "instances[0].name", problem: 'expected lowercase letters, digits and single dashes, from a letter, got "Shop"' }]);
 	assert.deepEqual(checkOptions({ instances: [{}] }), [{ path: "instances[0].tokenEnv", problem: "expected the name of an env variable, got nothing" }]);
@@ -31,6 +33,12 @@ test("checkOptions refuses an unknown option, a wrong instance list and a double
 	const instances = table.instances as { check(value: unknown): string | undefined };
 	assert.equal(instances.check(INSTANCES), undefined);
 	assert.equal(instances.check([]), "a list of at least one instance");
+});
+
+// Entry 125 shows in what arthur setup prints: the summary names the stats and the ad account, the option its adsTokenEnv.
+test("the options file names the ads reads: the summary says stats and the ad account, the instances option adsTokenEnv", () => {
+	assert.ok(summary.includes("stats") && summary.includes("the ad account"), summary);
+	assert.ok((table.instances?.about ?? "").includes("adsTokenEnv"), table.instances?.about);
 });
 
 test("apiUrl takes https anywhere and http on loopback alone; off loopback it is refused at load", () => {

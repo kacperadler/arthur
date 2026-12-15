@@ -135,6 +135,9 @@ test("an ads token without ads_read names the permission, error 270 names the de
 	// An invalidated ads token names its own variable and renewal, never the Page token's.
 	graph.scripted.set("ad-account", graphError(401, 190, "Error validating access token: The session is invalid.", 463));
 	assert.equal(await refusal(run("shop", "ads", "status")), `instance (unnamed): the ads token in ARTHUR_MARKETING_META_ADS_TOKEN was refused (error 190/463) for the ad account of shop: Error validating access token: The session is invalid.; ${RENEW}`);
+	// Error 199 is below the permission range: the generic line, never "may not read".
+	graph.scripted.set("ad-account", graphError(400, 199, "an odd code"));
+	assert.equal(await refusal(run("shop", "ads", "status")), "instance (unnamed): error 199 for the ad account of shop: an odd code");
 });
 
 test("a currency outside the table is refused naming it, and a Meta error echoing the ads token prints [token]", async (t) => {
@@ -192,6 +195,7 @@ test("the piece's ads is checked at load: each wrong shape names its key, a soun
 	assert.equal(piece("x"), "ads: expected { account, capPerCampaign, payor, beneficiary, outcomes? }");
 	assert.equal(piece({ ...ADS, extra: 1 }), "ads.extra: unknown key; keys: account, capPerCampaign, payor, beneficiary, outcomes");
 	for (const account of ["1029384756", "act_", "act_x", `act_${"9".repeat(21)}`]) assert.equal(piece({ ...ADS, account }), "ads.account is not an ad account id: act_ then 1 to 20 digits", account);
+	assert.equal(piece({ ...ADS, account: `act_${"9".repeat(20)}` }), undefined, "exactly 20 digits passes");
 	for (const capPerCampaign of [0, -5, Number.NaN, "600"]) assert.equal(piece({ ...ADS, capPerCampaign }), "ads.capPerCampaign is not a positive number in the account's currency", String(capPerCampaign));
 	for (const broken of [{ ...ADS, payor: "" }, { ...ADS, beneficiary: 7 }]) assert.equal(piece(broken), "ads.payor and ads.beneficiary are Meta's EU transparency names, each a non-empty string");
 	for (const outcomes of [[], ["node", ""], "node", [7]]) assert.equal(piece({ ...ADS, outcomes }), "ads.outcomes is not a command: a list of at least one non-empty word", JSON.stringify(outcomes));

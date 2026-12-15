@@ -6301,9 +6301,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-14T13:28:46.727Z",
+    "updated": "2026-12-15T04:41:17.876Z",
     "after": [
       "AR0783"
     ]

@@ -107,6 +107,7 @@ test("ads create checks the brief and the money, then creates the campaign, ad s
 		"campaign, ad sets, pictures, creatives, ads, in order",
 	);
 	for (const { path, auth } of graph.seen) assert.equal(auth, `Bearer ${ADS_TOKEN}`, path);
+	assert.match(graph.seen[0]?.query.fields ?? "", /min_campaign_group_spend_cap,min_daily_budget/, "the account read asks for the two minimums the money checks use");
 	const kept = record();
 	assert.deepEqual(posts[0]?.fields, { name: "spring", objective: "OUTCOME_TRAFFIC", special_ad_categories: "[]", status: "PAUSED", spend_cap: "60000" }, "the campaign is PAUSED and carries the cap in minor units");
 	const warsaw = posts[1]?.fields ?? {};
@@ -210,7 +211,12 @@ test("a picture over 8 MB is refused naming its size; one at exactly 8 MB passes
 	const edge = Buffer.alloc(8 * 1024 * 1024);
 	JPEG.copy(edge);
 	writeFileSync(join(checkout, "marketing", "ads", "big.jpg"), edge);
-	assert.equal((await run("ads", "create", PATH)).code, 0, "exactly 8 MB is within Meta's limit");
+	const edged = await run("ads", "create", PATH);
+	assert.equal(edged.code, 0, "exactly 8 MB is within Meta's limit");
+	assert.match(edged.out, /campaign shop\/spring: created paused on act_1029384756 \(\d+\), 2 ad sets and 1 ad, spend_cap 600 PLN/, "one ad counts as 1 ad");
+	// A two-letter call-to-action type like OK is still a type by shape; one letter is not (the brief table above).
+	write({ ...BRIEF, name: "buttons", ads: [{ ...BRIEF.ads[0], button: "OK" }] });
+	assert.equal((await run("ads", "create", PATH)).code, 0, "a two-letter button passes the shape check");
 });
 
 test("a path outside the checkout is refused in each form: absolute, a .. that climbs out and back, a symlink, a hard link, a folder, a missing file", async (t) => {
@@ -362,6 +368,20 @@ test("start refuses a hash that differs from the owner's yes, a decision the log
 	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), /lets through meta ads start shop\/spring .*the campaign changed since his yes/);
 	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "a changed campaign goes nowhere near ACTIVE");
 	graph.scripted.delete("campaign-read");
+	gate.approved = undefined;
+	// bid_strategy is in the hash: an ad set changed on Meta in that field alone makes another key.
+	const sets = (await (await fetch(`${graph.url}/${kept.ids.campaign}/adsets`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	graph.scripted.set("campaign-adsets", { status: 200, body: { data: sets.data.map((set, index) => (index === 0 ? { ...set, bid_strategy: "COST_CAP" } : set)) } });
+	gate.approved = `meta ads start shop/spring ${hash}`;
+	graph.seen.length = 0;
+	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D2")), /lets through/, "a changed bid strategy changes the key");
+	graph.scripted.delete("campaign-adsets");
+	// Each creative's url_tags are in the hash too: rewritten UTM tags make another key.
+	const creative = (await (await fetch(`${graph.url}/${kept.ids.creatives.a1}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as Record<string, unknown>;
+	graph.scripted.set("creative-read", { status: 200, body: { ...creative, url_tags: "utm_source=elsewhere" } });
+	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D3")), /lets through/, "changed UTM tags change the key");
+	graph.scripted.delete("creative-read");
+	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "neither changed campaign goes ACTIVE");
 	gate.approved = undefined;
 	// decision-use.ts's own refusals (used, another kind or project, policy, option 2) are the command's, nothing sent.
 	gate.why = "SH-D1 was used already (meta ads start shop/spring); ask the owner again";

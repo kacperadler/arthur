@@ -35,8 +35,8 @@ export function readKept(folder: string, project: string, name: string): Kept | 
 		const maps = [parsed.ids?.adSets, parsed.ids?.images, parsed.ids?.creatives, parsed.ids?.ads];
 		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) ? parsed : undefined;
 	} catch (error) {
+		// Anything else that throws (a hand edit, a broken write) left `kept` unassigned, the broken-record line below.
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-		kept = undefined;
 	}
 	if (kept === undefined) throw new Error(`campaign ${project}/${name} has a broken record: ${path} is not what arthur meta wrote; fix or remove it`);
 	return kept;

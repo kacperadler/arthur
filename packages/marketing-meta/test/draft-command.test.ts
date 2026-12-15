@@ -150,7 +150,16 @@ test("a draft.json that is not what arthur meta wrote is one line naming the fil
 	const { run, folder } = await load(t, (await fakeGraph(t)).url);
 	mkdirSync(join(folder, "drafts", "shop", "7"), { recursive: true });
 	const path = join(folder, "drafts", "shop", "7", "draft.json");
-	for (const broken of ["{not json", JSON.stringify({ text: 5, networks: ["facebook"], states: {} }), JSON.stringify({ text: "x", alt: 5, networks: ["facebook"], states: { facebook: { state: "draft" } } }), JSON.stringify({ text: "x", networks: ["x"], states: {} }), JSON.stringify({ text: "x", networks: ["facebook"], states: { facebook: { state: "odd" } } })]) {
+	for (const broken of [
+		"{not json",
+		JSON.stringify({ text: 5, networks: ["facebook"], states: { facebook: { state: "draft" } } }),
+		JSON.stringify({ text: "x", alt: 5, networks: ["facebook"], states: { facebook: { state: "draft" } } }),
+		JSON.stringify({ text: "x", networks: ["x"], states: {} }),
+		JSON.stringify({ text: "x", networks: ["facebook", "x"], states: { facebook: { state: "draft" }, x: { state: "draft" } } }),
+		JSON.stringify({ text: "x", networks: [], states: "ok" }),
+		JSON.stringify({ text: "x", networks: [], states: null }),
+		JSON.stringify({ text: "x", networks: ["facebook"], states: { facebook: { state: "odd" } } }),
+	]) {
 		writeFileSync(path, broken);
 		assert.equal(await refusal(run("shop", "draft", "show", "7")), `draft shop/7 is broken: ${path} is not what arthur meta wrote; fix or remove it`, broken);
 	}

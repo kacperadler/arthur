@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
@@ -125,7 +125,7 @@ test("a text-only draft goes to the feed; a draft without facebook, a missing dr
 // AR0789: the owner's yes covers the alt text (it is in the key's hash), and Meta gets it in the field its docs name.
 test("a draft's alt text travels as alt_text_custom with the photo, on publish and on schedule; a draft without one sends none", async (t) => {
 	const graph = await fakeGraph(t);
-	const { run, file } = await load(t, graph.url);
+	const { run, file, folder } = await load(t, graph.url);
 	await run("draft", "new", "--networks", "facebook", "--text-file", file("Scarves"), "--picture", file(JPEG), "--alt", "A red scarf on snow");
 	await run("draft", "new", "--networks", "facebook", "--text-file", file("Hats"), "--picture", file(JPEG), "--alt", "A straw hat");
 	await run("draft", "new", "--networks", "facebook", "--text-file", file("Socks"), "--picture", file(JPEG));
@@ -137,6 +137,14 @@ test("a draft's alt text travels as alt_text_custom with the photo, on publish a
 	assert.deepEqual([one?.path, one?.fields, one?.files], [`/v27.0/${PAGE.id}/photos`, { message: "Scarves", alt_text_custom: "A red scarf on snow" }, { source: JPEG }], "publish sends the alt text beside the photo");
 	assert.deepEqual(two?.fields, { message: "Hats", alt_text_custom: "A straw hat", published: "false", scheduled_publish_time: String(Date.parse("2026-12-20T18:00:00Z") / 1000) }, "schedule sends it too");
 	assert.deepEqual([three?.path, three?.fields], [`/v27.0/${PAGE.id}/photos`, { message: "Socks" }], "a draft without --alt sends none");
+	// A hand-edited draft.json with an alt text but no kept picture goes to the feed, and the alt travels nowhere:
+	// alt_text_custom belongs to the photo alone.
+	mkdirSync(join(folder, "drafts", "shop", "9"), { recursive: true });
+	writeFileSync(join(folder, "drafts", "shop", "9", "draft.json"), JSON.stringify({ text: "Gloves", alt: "stray", networks: ["facebook"], states: { facebook: { state: "draft" } } }));
+	graph.seen.length = 0;
+	assert.equal((await run("publish", "9", "--decision", "SH-D4")).code, 0);
+	const [four] = graph.seen;
+	assert.deepEqual([four?.path, four?.fields], [`/v27.0/${PAGE.id}/feed`, { message: "Gloves" }], "no photo, no alt_text_custom");
 });
 
 test("a post Meta refuses (100, 324, 368) is recorded failed with Meta's line; one Meta never answered is recorded unknown and never retried on its own", async (t) => {

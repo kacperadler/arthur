@@ -155,6 +155,7 @@ test("every broken brief is one line naming what is wrong, before any request", 
 		["{not json", /^brief marketing\/ads\/spring\.json is not JSON: /],
 		[{ ...BRIEF, extra: 1 }, "the brief.extra: unknown key; keys: name, objective, special, start, end, adSets, ads"],
 		[{ ...BRIEF, name: "Spring" }, "name is not a name: lowercase letters, digits and dashes, from a letter or digit, at most 40"],
+		[{ ...BRIEF, name: "a".repeat(41) }, "name is not a name: lowercase letters, digits and dashes, from a letter or digit, at most 40"],
 		[{ ...BRIEF, objective: "OUTCOME_SALES" }, "objective is not allowed: OUTCOME_TRAFFIC (link clicks or landing page views) or OUTCOME_AWARENESS (reach)"],
 		[{ ...BRIEF, special: undefined }, "special must be written out: a list of Meta's special ad categories, [] for none"],
 		[{ ...BRIEF, special: ["housing"] }, "special must be written out: a list of Meta's special ad categories, [] for none"],
@@ -217,6 +218,9 @@ test("a picture over 8 MB is refused naming its size; one at exactly 8 MB passes
 	// A two-letter call-to-action type like OK is still a type by shape; one letter is not (the brief table above).
 	write({ ...BRIEF, name: "buttons", ads: [{ ...BRIEF.ads[0], button: "OK" }] });
 	assert.equal((await run("ads", "create", PATH)).code, 0, "a two-letter button passes the shape check");
+	// A 40-character name is the boundary, in; 41 is refused in the table above.
+	write({ ...BRIEF, name: "a".repeat(40) });
+	assert.equal((await run("ads", "create", PATH)).code, 0, "a 40-character name passes");
 });
 
 test("a path outside the checkout is refused in each form: absolute, a .. that climbs out and back, a symlink, a hard link, a folder, a missing file", async (t) => {

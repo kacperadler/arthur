@@ -12,7 +12,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: the row says "drafts, and each publish, schedule, unschedule or delete, only on the owner's recorded decision, come with roadmap 123 and 124"; entry 123 (drafts and Facebook's writes) is built on this branch, so only Instagram's side (124) is still to come. The vision is the owner's file, so the worker did not touch it.
 - Suggestion: one owner's edit of that cell, e.g. "drafts and Facebook's writes are built (123); Instagram's side comes with 124".
 - Budget: 0.1
-- Status: deferred (client summary)
+- Status: ticket AR0797
 
 ## F2. marketing-meta sits at exactly its 900-line budget; entry 124 cannot fit without a raise
 

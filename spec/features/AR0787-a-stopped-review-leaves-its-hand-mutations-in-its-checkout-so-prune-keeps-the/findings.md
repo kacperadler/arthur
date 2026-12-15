@@ -12,7 +12,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: this ticket's fix covers a job here only (`job-records.ts`). A job on another machine goes through `arthur remote-job prune`, whose `git worktree remove` runs without `--force` for every kind, so a stopped review's checkout there with a leftover mutation is kept the same way the local one was. Seen in the code; not reproduced on a machine. The ticket's Scope In names only `job-records.ts`, its prune test and `prune.md`, so the remote path stayed out.
 - Suggestion: force in `remote-job.ts`'s prune only as `job-records.ts` now does: the record's `branch` there empty and `git worktree list --porcelain` showing the checkout detached, Git's own answer, never the record's (review 2026-12-14-review-67c60542, finding 1); a test on the fake machine as in `machine-control.test.ts`; update `remote-job.md:13` ("Git refusing one with changes").
 - Budget: 2
-- Status: deferred (client summary)
+- Status: ticket AR0796
 
 ## F2. job-records.ts is yellow (203 lines) with an obvious split
 

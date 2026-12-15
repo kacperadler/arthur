@@ -10,4 +10,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Found by: 2026-12-15-review-27427a00 (review), 2026-12-15
 - Where: `packages/marketing-meta/src/meta-writes.ts:88-93`
 - What: The owner sees the id in the key he approves, so his yes still covers exactly that post, but a mistyped approval of an off-Page id would go through.
-- Status: deferred (client summary)
+- Status: ticket AR0794

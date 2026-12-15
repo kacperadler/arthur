@@ -6,33 +6,34 @@ import type { MetaPiece, Served } from "./meta-page.ts";
 import { expiry, tokenHealth } from "./meta-token.ts";
 
 // The ads reads (spec/roadmap.md, entry 125): the ad account `arthur meta ads status` shows, the targeting search,
-// and the doctor requirements of the ads token and the account. Nothing here creates or spends; entry 126 writes the
-// campaign records this file lists, .arthur/marketing-meta/ads/<project>/<campaign>/campaign.json.
+// and the doctor requirements of the ads token and the account. Nothing here creates or spends; ads-campaign.ts
+// (entry 126) writes the campaign records this file lists, .arthur/marketing-meta/ads/<project>/<campaign>/campaign.json.
 
 // Meta takes amounts in the currency's minor units; an account in a currency outside this table is refused.
 export const MINOR: Readonly<Record<string, number>> = { EUR: 100, GBP: 100, PLN: 100, USD: 100 };
 
-// What the ad account is read with (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account, 2026-12-14).
-const FIELDS = "name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,balance,account_status";
+// What the ad account is read with (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account, 2026-12-14;
+// the two minimums, which entry 126's money checks read, 2026-12-15).
+const FIELDS = "name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,balance,account_status,min_campaign_group_spend_cap,min_daily_budget";
 
 // The permissions of the doc page's ads setup the ads token lacks.
 export const lacksAds = (scopes: readonly string[]): string[] => ADS_PERMISSIONS.filter((permission) => !scopes.includes(permission));
 
 // A minor-unit amount as the owner reads it: `350 PLN`, `12.34 EUR`; `unknown` for what is no number.
-function amount(value: unknown, currency: string): string {
+export function amount(value: unknown, currency: string): string {
 	const minor = typeof value === "string" || typeof value === "number" ? Number(value) : Number.NaN;
 	return Number.isFinite(minor) ? `${(minor / (MINOR[currency] ?? 100)).toFixed(2).replace(/\.?0+$/, "")} ${currency}` : `unknown ${currency}`;
 }
 
 // The piece's ads and the instance's ads token, or the one line saying which of the two is missing.
-function adsOf(instance: Instance, piece: MetaPiece, project: string) {
+export function adsOf(instance: Instance, piece: MetaPiece, project: string) {
 	if (piece.ads === undefined) throw new Error(`project ${project} has no ads in its marketingMeta.project(...): add ads: { account, capPerCampaign, payor, beneficiary } to projects/${project}/project.config.ts`);
 	if (instance.ads === undefined) throw new Error(`instance ${instance.label} has no adsTokenEnv: add it beside tokenEnv in arthur.config.ts, its token from the ads setup of packages/marketing-meta/docs/marketing-meta.md`);
 	return piece.ads;
 }
 
 // The ad account as Meta holds it; a currency outside the table is refused before any amount is shown.
-async function readAccount(instance: Instance, account: string, project: string): Promise<unknown> {
+export async function readAccount(instance: Instance, account: string, project: string): Promise<unknown> {
 	const answer = await call(adsView(instance), account, { fields: FIELDS }, `the ad account of ${project}`, "ads_read");
 	const currency = text(field(answer, "currency"));
 	if (MINOR[currency] === undefined) throw new Error(`instance ${instance.label}: ad account ${account} is in ${currency}, which is outside marketing-meta's currency table (${Object.keys(MINOR).join(", ")})`);
@@ -64,7 +65,7 @@ export async function adsStatus(folder: string, instance: Instance, piece: MetaP
 	return [...lines, ...campaigns(folder, project)];
 }
 
-// The campaigns Arthur keeps for the project and each one's state, from the records entry 126 writes.
+// The campaigns Arthur keeps for the project and each one's state, from the records ads-campaign.ts writes.
 function campaigns(folder: string, project: string): string[] {
 	const place = join(folder, "ads", project);
 	const kept = existsSync(place) ? readdirSync(place, { withFileTypes: true }).filter((entry) => entry.isDirectory()) : [];

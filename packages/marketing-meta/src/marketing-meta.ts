@@ -6,12 +6,13 @@ import { API_URL, checkOptions } from "./meta-options.ts";
 import { checkAds, type MetaPiece, type Project, type Served } from "./meta-page.ts";
 import { dailyCheck } from "./meta-token.ts";
 
-// The marketing-meta plugin (spec/roadmap.md, entries 122, 123 and 125): a project's Facebook Page and the Instagram
-// account linked to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv`
-// names, the system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the published and
-// the scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts, and writes to
-// Facebook only on the owner's recorded decision of kind `outside`; Instagram's writes come with entry 124, the
-// campaigns with 126. docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
+// The marketing-meta plugin (spec/roadmap.md, entries 122, 123, 125 and 126): a project's Facebook Page and the
+// Instagram account linked to it, each instance a Meta app whose long-lived Page token lives in the variable its
+// `tokenEnv` names, the system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the
+// published and the scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts,
+// writes to Facebook and creates, shows and starts a project's ad campaigns, each write and each start only on the
+// owner's recorded decision of kind `outside`; Instagram's writes come with entry 124, the ads' stats and changes
+// with 127 to 129. docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string; readonly adsTokenEnv?: string };
 
@@ -48,8 +49,8 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 			const parsed = new URL(apiUrl);
 			const base = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
 			servers = instances.map((each, index) => server(host.env, each, index, base));
-			const [list] = host.collect<readonly { readonly name: string; readonly pieces?: { readonly "marketing-meta"?: MetaPiece } }[]>("projects");
-			const projects: Project[] = (list ?? []).map(({ name, pieces }) => ({ name, piece: pieces?.["marketing-meta"] }));
+			const [list] = host.collect<readonly { readonly name: string; readonly path?: string; readonly pieces?: { readonly "marketing-meta"?: MetaPiece } }[]>("projects");
+			const projects: Project[] = (list ?? []).map(({ name, path, pieces }) => ({ name, path, piece: pieces?.["marketing-meta"] }));
 			const served = projects.flatMap(({ name, piece }): Served[] => {
 				const instance = servers.find((each) => each.name === piece?.instance);
 				return piece === undefined || instance === undefined ? [] : [{ name, instance, piece }];

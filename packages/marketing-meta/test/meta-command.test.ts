@@ -139,8 +139,8 @@ test("wrong usage prints the usage line and exits 2, before anything is asked of
 	for (const args of [[], ["draft"], ["draft", "x"], ["drafts", "3"], ["posts", "--network", "x"], ["posts", "--limit", "0"], ["posts", "--limit", "101"], ["posts", "--limit", "ten"], ["posts", "--limit"], ["posts", "--limit", "-1"], ["posts", "--limit", "5", "--limit", "5"], ["status", "--network", "facebook"], ["scheduled", "--limit", "5"], ["draft", "new", "--text-file", "f"], ["publish"], ["publish", "3", "5"], ["schedule", "3"], ["unschedule", "--decision", "AC-D1"], ["delete", "facebook"]])
 		assert.deepEqual(await run(undefined, ...args), { code: 2, out: "", err: USAGE }, args.join(" "));
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
-	// The usage names each verb and flag of entries 122, 123 and 125, so a stale usage line fails here, not in a chat.
-	for (const named of ["status", "posts", "scheduled", "stats", "ads status", "ads targeting interest|place <words>", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook <post id>", "--decision", "--networks", "--text-file", "--picture", "--alt", "--project"]) assert.ok(USAGE.includes(named), named);
+	// The usage names each verb and flag of entries 122, 123, 125 and 126, so a stale usage line fails here, not in a chat.
+	for (const named of ["status", "posts", "scheduled", "stats", "ads status", "ads targeting interest|place <words>", "ads create <brief path>", "ads show <campaign>", "ads discard <campaign>", "ads start <campaign>", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook <post id>", "--decision", "--networks", "--text-file", "--picture", "--alt", "--project"]) assert.ok(USAGE.includes(named), named);
 });
 
 test("the coordinator and a project's own agent read it, a role agent too; another project's agent is refused before Meta is asked", async (t) => {

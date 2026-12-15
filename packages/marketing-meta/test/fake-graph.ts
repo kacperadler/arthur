@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -21,7 +22,7 @@ export type FakeScheduled = { readonly id: string; readonly message?: string; re
 export type FakeMedia = { readonly id: string; readonly caption?: string; readonly timestamp: string; readonly permalink: string };
 // The ad account (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account):
 // `funding_source` left undefined is an account without a payment method, as Meta leaves the field out.
-export type FakeAccount = { readonly id: string; readonly name: string; readonly currency: string; readonly timezone_name: string; readonly spend_cap: string; readonly amount_spent: string; readonly funding_source?: string; readonly is_prepay_account: boolean; readonly balance: string; readonly account_status: number };
+export type FakeAccount = { readonly id: string; readonly name: string; readonly currency: string; readonly timezone_name: string; readonly spend_cap: string; readonly amount_spent: string; readonly funding_source?: string; readonly is_prepay_account: boolean; readonly balance: string; readonly account_status: number; readonly min_campaign_group_spend_cap: string; readonly min_daily_budget: number };
 // debug_token's answer, where a test turns the token bad: is_valid, when it ends (0: never) and what it may do.
 export type FakeToken = { readonly is_valid?: boolean; readonly expires_at?: number; readonly scopes?: readonly string[] };
 // What a route answers in place of its own: a status, body and headers, a redirect to `location`, text that is not
@@ -33,7 +34,7 @@ export type Seen = { readonly method: string; readonly path: string; readonly qu
 
 export const PAGE: FakePage = { id: "134895793791914", name: "Acme Shop", instagram: { id: "17841405822304914", username: "acmeshop" } };
 
-export const ACCOUNT: FakeAccount = { id: "act_1029384756", name: "Acme Ads", currency: "PLN", timezone_name: "Europe/Warsaw", spend_cap: "200000", amount_spent: "35000", funding_source: "2318987224863360", is_prepay_account: false, balance: "0", account_status: 1 };
+export const ACCOUNT: FakeAccount = { id: "act_1029384756", name: "Acme Ads", currency: "PLN", timezone_name: "Europe/Warsaw", spend_cap: "200000", amount_spent: "35000", funding_source: "2318987224863360", is_prepay_account: false, balance: "0", account_status: 1, min_campaign_group_spend_cap: "10000", min_daily_budget: 100 };
 
 // Targeting matches (https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/targeting-search;
 // the audience bounds and description: the detailed-targeting page's response fields).
@@ -61,14 +62,20 @@ const CURSORS = { before: "NDMyNzQyODI3OTQw", after: "MTAxNTExOTQ1MjAwNzI5NDE=" 
 // published today (`quotaUsed`), the `token`'s and the `adsToken`'s health, the ad `account`, and the targeting
 // `interests` and `places`; `scripted` what a route answers instead of its own, by route name (debug_token,
 // debug_token_ads, page, published_posts, scheduled_posts, instagram, media, content_publishing_limit, photos, feed,
-// delete, ad-account, targeting-interest, targeting-place, post-insights, instagram-media-insights); `seen`: every request, in order.
+// delete, ad-account, targeting-interest, targeting-place, post-insights, instagram-media-insights, and entry 126's
+// campaign-create, adset-create, adimage-create, creative-create, ad-create, campaign-read, campaign-adsets,
+// campaign-ads, creative-read, object-update, campaign-delete); `seen`: every request, in order.
 export async function fakeGraph(
 	t: TestContext,
 	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN } = {},
 ) {
 	const scripted = new Map<string, Scripted>();
 	const seen: Seen[] = [];
-	const routes = (path: string, method: string, query: Readonly<Record<string, string>>): [string, unknown] | undefined => {
+	// What the campaign routes created, kept so the reads answer it back; ids are Meta-shaped numeric strings.
+	const made = { campaigns: [] as Record<string, string>[], adsets: [] as Record<string, string>[], creatives: [] as Record<string, string>[], ads: [] as Record<string, string>[] };
+	let counter = 0;
+	const minted = () => `12021000000000${String(++counter).padStart(4, "0")}`;
+	const routes = (path: string, method: string, query: Readonly<Record<string, string>>, fields: Readonly<Record<string, string>>): [string, unknown] | undefined => {
 		const paging = (list: readonly unknown[], edge: string) => ({ cursors: CURSORS, ...(list.length === 0 ? {} : { next: `${url}/${edge}?limit=25&after=${CURSORS.after}&access_token=${key}` }) });
 		if (path === "debug_token" && query.input_token === adsKey) {
 			// The same documented shape as the Page token's, the system user's scopes in it.
@@ -114,7 +121,7 @@ export async function fakeGraph(
 		if (path === `${page.instagram?.id}/media`) return ["media", { data: media, paging: paging(media, `${page.instagram?.id}/media`) }];
 		if (path === `${page.instagram?.id}/content_publishing_limit`) return ["content_publishing_limit", { data: [{ quota_usage: quotaUsed, config: { quota_total: 100, quota_duration: 86400 } }] }];
 		if (path === account.id)
-			return ["ad-account", { name: account.name, account_status: account.account_status, amount_spent: account.amount_spent, balance: account.balance, currency: account.currency, ...(account.funding_source === undefined ? {} : { funding_source: account.funding_source }), is_prepay_account: account.is_prepay_account, spend_cap: account.spend_cap, timezone_name: account.timezone_name, id: account.id }];
+			return ["ad-account", { name: account.name, account_status: account.account_status, amount_spent: account.amount_spent, balance: account.balance, currency: account.currency, ...(account.funding_source === undefined ? {} : { funding_source: account.funding_source }), is_prepay_account: account.is_prepay_account, min_campaign_group_spend_cap: account.min_campaign_group_spend_cap, min_daily_budget: account.min_daily_budget, spend_cap: account.spend_cap, timezone_name: account.timezone_name, id: account.id }];
 		if (path === "search" && query.type === "adinterest") return ["targeting-interest", { data: interests, paging: paging(interests, "search") }];
 		if (path === "search" && query.type === "adgeolocation") return ["targeting-place", { data: places, paging: paging(places, "search") }];
 		const node = path.replace(/\/insights$/, "");
@@ -127,6 +134,68 @@ export async function fakeGraph(
 			return ["instagram-media-insights", { data: [entry(node, "reach", 321), entry(node, "views", 654), entry(node, "likes", 12), entry(node, "comments", 3), entry(node, "shares", 2), entry(node, "saved", 5), entry(node, "total_interactions", 22)] }];
 		if (method === "POST" && path === `${page.id}/photos`) return ["photos", { id: "1063068124", post_id: `${page.id}_1063068124` }];
 		if (method === "POST" && path === `${page.id}/feed`) return ["feed", { id: `${page.id}_1075688055816001` }];
+		// Entry 126's Marketing API: every Return Type as the reference pages show it (test/marketing-meta-shapes.json).
+		if (method === "POST" && path === `${account.id}/campaigns`) {
+			const row = { ...fields, id: minted() };
+			made.campaigns.push(row);
+			return ["campaign-create", { id: row.id, success: true }];
+		}
+		if (method === "POST" && path === `${account.id}/adsets`) {
+			const row = { daily_budget: "0", lifetime_budget: "0", ...fields, id: minted() };
+			made.adsets.push(row);
+			return ["adset-create", { id: row.id, success: true }];
+		}
+		if (method === "POST" && path === `${account.id}/adimages`) {
+			const hash = createHash("sha256").update(fields.bytes ?? "").digest("hex").slice(0, 32);
+			const image = { hash, url: `https://scontent.xx.fbcdn.net/v/${hash}.jpg`, url_128: `https://scontent.xx.fbcdn.net/v/${hash}_128.jpg`, url_256: `https://scontent.xx.fbcdn.net/v/${hash}_256.jpg`, url_256_height: "256", url_256_width: "256", height: 400, width: 400, name: "bytes" };
+			return ["adimage-create", { images: { bytes: image } }];
+		}
+		if (method === "POST" && path === `${account.id}/adcreatives`) {
+			const row = { ...fields, id: minted() };
+			made.creatives.push(row);
+			return ["creative-create", { id: row.id, success: true }];
+		}
+		if (method === "POST" && path === `${account.id}/ads`) {
+			const row = { ...fields, id: minted() };
+			made.ads.push(row);
+			return ["ad-create", { id: row.id, success: true }];
+		}
+		const object = [...made.campaigns, ...made.adsets, ...made.creatives, ...made.ads].find((each) => each.id === path);
+		if (method === "POST" && object !== undefined) {
+			object.status = fields.status ?? object.status ?? "";
+			return ["object-update", { success: true }];
+		}
+		if (method === "DELETE" && made.campaigns.some((each) => each.id === path)) {
+			const sets = made.adsets.filter((set) => set.campaign_id === path).map((set) => set.id);
+			made.ads = made.ads.filter((ad) => !sets.includes(ad.adset_id ?? ""));
+			made.adsets = made.adsets.filter((set) => set.campaign_id !== path);
+			made.campaigns = made.campaigns.filter((each) => each.id !== path);
+			return ["campaign-delete", { success: true }];
+		}
+		const campaign = made.campaigns.find((each) => each.id === path);
+		if (method === "GET" && campaign !== undefined)
+			return ["campaign-read", { name: campaign.name ?? "", objective: campaign.objective ?? "", status: campaign.status ?? "PAUSED", special_ad_categories: JSON.parse(campaign.special_ad_categories ?? "[]") as unknown, spend_cap: campaign.spend_cap ?? "0", id: campaign.id ?? "" }];
+		const edge = /^(\d+)\/(adsets|ads)$/.exec(path);
+		if (edge !== null && made.campaigns.some((each) => each.id === edge[1])) {
+			if (edge[2] === "adsets") {
+				const data = made.adsets.filter((set) => set.campaign_id === edge[1]).map((set) => ({
+					name: set.name ?? "", status: set.status ?? "PAUSED", daily_budget: set.daily_budget ?? "0", lifetime_budget: set.lifetime_budget ?? "0", start_time: set.start_time ?? "", end_time: set.end_time ?? "",
+					targeting: JSON.parse(set.targeting ?? "{}") as unknown, optimization_goal: set.optimization_goal ?? "", billing_event: set.billing_event ?? "", bid_strategy: set.bid_strategy ?? "",
+					dsa_payor: set.dsa_payor ?? "", dsa_beneficiary: set.dsa_beneficiary ?? "", id: set.id ?? "",
+				}));
+				return ["campaign-adsets", { data, paging: paging(data, path) }];
+			}
+			const sets = made.adsets.filter((set) => set.campaign_id === edge[1]).map((set) => set.id);
+			const data = made.ads.filter((ad) => sets.includes(ad.adset_id ?? "")).map((ad) => {
+				// The stored `creative` field is the JSON the plugin sent: { creative_id }.
+				const sent = JSON.parse(ad.creative ?? "{}") as { creative_id?: string };
+				return { name: ad.name ?? "", status: ad.status ?? "PAUSED", adset_id: ad.adset_id ?? "", creative: { id: sent.creative_id ?? "" }, preview_shareable_link: `https://www.facebook.com/ads/experience/confirmation?experience_id=${ad.id}`, id: ad.id ?? "" };
+			});
+			return ["campaign-ads", { data, paging: paging(data, path) }];
+		}
+		const creative = made.creatives.find((each) => each.id === path);
+		if (method === "GET" && creative !== undefined)
+			return ["creative-read", { name: creative.name ?? "", object_story_spec: JSON.parse(creative.object_story_spec ?? "{}") as unknown, url_tags: creative.url_tags ?? "", id: creative.id ?? "" }];
 		if (method === "DELETE" && /^\d+(_\d+)?$/.test(path)) return ["delete", { success: true }];
 		return undefined;
 	};
@@ -145,7 +214,7 @@ export async function fakeGraph(
 			};
 			// The guard this fake exists for: a token in a URL is a leak, never answered as Meta would.
 			if (asked.searchParams.has("access_token")) return answer(500, { fake: "the token came in the URL; it goes in the Authorization header alone" });
-			const route = routes(asked.pathname.replace(/^\/v27\.0\//, ""), method, query);
+			const route = routes(asked.pathname.replace(/^\/v27\.0\//, ""), method, query, form?.fields ?? {});
 			if (route === undefined) return answer(404, graphError(404, 803, `(#803) Some of the aliases you requested do not exist: ${asked.pathname}`).body);
 			const [name, body] = route;
 			const script = scripted.get(name);
@@ -156,7 +225,8 @@ export async function fakeGraph(
 				return response.end();
 			}
 			if (script !== undefined) return answer(script.status, script.body, script.headers);
-			const wants = ["ad-account", "targeting-interest", "targeting-place", "debug_token_ads"].includes(name) ? adsKey : key;
+			const ads = ["ad-account", "targeting-interest", "targeting-place", "debug_token_ads", "campaign-create", "adset-create", "adimage-create", "creative-create", "ad-create", "campaign-read", "campaign-adsets", "campaign-ads", "creative-read", "object-update", "campaign-delete"];
+			const wants = ads.includes(name) ? adsKey : key;
 			if (auth !== `Bearer ${wants}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
 			if (name === "debug_token" && query.input_token !== key) return answer(400, graphError(400, 100, "Invalid parameter").body);
 			return answer(200, body);

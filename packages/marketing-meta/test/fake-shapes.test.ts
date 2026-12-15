@@ -37,6 +37,18 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	photo.set("source", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "picture.jpg");
 	const feed = new FormData();
 	feed.set("message", "Winter sale");
+	const idOf = (answer: unknown): string => (typeof answer === "object" && answer !== null && "id" in answer ? String(answer.id) : "");
+	const post = async (path: string, fields: Readonly<Record<string, string>>) => {
+		const form = new FormData();
+		for (const [name, value] of Object.entries(fields)) form.set(name, value);
+		return (await fetch(`${full.url}/${path}`, { method: "POST", body: form, headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json();
+	};
+	// Entry 126's campaign, built as ads create does, so every write and read-back route answers and is recorded.
+	const campaign = await post(`${ACCOUNT.id}/campaigns`, { name: "spring", objective: "OUTCOME_TRAFFIC", special_ad_categories: "[]", status: "PAUSED", spend_cap: "60000" });
+	const adset = await post(`${ACCOUNT.id}/adsets`, { name: "warsaw", campaign_id: idOf(campaign), lifetime_budget: "50000", start_time: "2026-12-20T00:00:00Z", end_time: "2027-01-03T00:00:00Z", targeting: '{"age_min":25}', optimization_goal: "LANDING_PAGE_VIEWS", billing_event: "IMPRESSIONS", bid_strategy: "LOWEST_COST_WITHOUT_CAP", dsa_payor: "Acme sp. z o.o.", dsa_beneficiary: "Acme", status: "PAUSED" });
+	const image = await post(`${ACCOUNT.id}/adimages`, { bytes: Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString("base64") });
+	const creative = await post(`${ACCOUNT.id}/adcreatives`, { name: "a1", object_story_spec: JSON.stringify({ page_id: PAGE.id, link_data: { message: "x", link: "https://acme.example/", image_hash: "h" } }), url_tags: "utm_source=meta" });
+	const ad = await post(`${ACCOUNT.id}/ads`, { name: "a1", adset_id: idOf(adset), creative: JSON.stringify({ creative_id: idOf(creative) }), status: "PAUSED" });
 	const routes: [string, unknown][] = [
 		["content-publishing-limit", await get(full.url, `${PAGE.instagram?.id}/content_publishing_limit?fields=quota_usage,config`)],
 		["ad-account", await get(full.url, `${ACCOUNT.id}?fields=name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,balance,account_status`, ADS_TOKEN)],
@@ -58,6 +70,17 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 		["post-insights", await get(full.url, `${posts[0]?.id}/insights?metric=post_total_media_view_unique,post_media_view,post_reactions_by_type_total,post_clicks`)],
 		["targeting-interest", await get(full.url, "search?type=adinterest&q=yoga", ADS_TOKEN)],
 		["targeting-place", await get(full.url, "search?type=adgeolocation&q=warsaw", ADS_TOKEN)],
+		["ad-create", ad],
+		["adimage-create", image],
+		["adset-create", adset],
+		["campaign-adsets", await get(full.url, `${idOf(campaign)}/adsets?fields=name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary`, ADS_TOKEN)],
+		["campaign-ads", await get(full.url, `${idOf(campaign)}/ads?fields=name,status,adset_id,creative,preview_shareable_link`, ADS_TOKEN)],
+		["campaign-create", campaign],
+		["campaign-read", await get(full.url, `${idOf(campaign)}?fields=name,objective,status,special_ad_categories,spend_cap`, ADS_TOKEN)],
+		["creative-create", creative],
+		["creative-read", await get(full.url, `${idOf(creative)}?fields=name,object_story_spec,url_tags`, ADS_TOKEN)],
+		["object-update", await post(idOf(ad), { status: "ACTIVE" })],
+		["campaign-delete", await (await fetch(`${full.url}/${idOf(campaign)}`, { method: "DELETE", headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()],
 	];
 	assert.deepEqual(Object.keys(shapes).toSorted(), routes.map(([name]) => name).toSorted(), "every recorded route is answered, every answered route recorded");
 	assert.deepEqual(

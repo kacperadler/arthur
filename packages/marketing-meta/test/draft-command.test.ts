@@ -157,6 +157,7 @@ test("a draft.json that is not what arthur meta wrote is one line naming the fil
 		JSON.stringify({ text: "x", networks: ["x"], states: {} }),
 		JSON.stringify({ text: "x", networks: ["facebook", "x"], states: { facebook: { state: "draft" }, x: { state: "draft" } } }),
 		JSON.stringify({ text: "x", networks: [], states: "ok" }),
+		JSON.stringify({ text: "x", alt: "Z\n", networks: ["facebook"], states: { facebook: { state: "draft" } } }),
 		JSON.stringify({ text: "x", networks: [], states: null }),
 		JSON.stringify({ text: "x", networks: ["facebook"], states: { facebook: { state: "odd" } } }),
 	]) {
@@ -165,7 +166,7 @@ test("a draft.json that is not what arthur meta wrote is one line naming the fil
 	}
 });
 
-test("--alt is kept, shown and part of the key; refused without a picture, empty or over 1000 characters; a draft from before alt existed reads and keeps its hash", async (t) => {
+test("--alt is kept, shown and part of the key; refused without a picture, empty, holding a control character or over 1000 characters; a draft from before alt existed reads and keeps its hash", async (t) => {
 	const { run, file, folder, draft } = await load(t, (await fakeGraph(t)).url);
 	const text = file("Sale");
 	assert.deepEqual(await run("shop", "draft", "new", "--networks", "facebook", "--text-file", text, "--picture", file(JPEG), "--alt", "A red scarf on snow"), { code: 0, out: "draft shop/1", err: "" });
@@ -184,12 +185,14 @@ test("--alt is kept, shown and part of the key; refused without a picture, empty
 	assert.deepEqual([edited[4], edited[5] === shown[5]], ["alt: A blue scarf on snow", false], "a changed alt text needs a new yes");
 	await run("shop", "draft", "edit", "1", "--text-file", file("Other"));
 	assert.equal(draft("shop", "1").alt, "A blue scarf on snow", "an edit without --alt keeps it");
-	// Refused: --alt without a picture (new, and edit of a picture-less draft), empty, over 1000 code points.
+	// Refused: --alt without a picture (new, and edit of a picture-less draft), empty, a control character (a line
+	// break could imitate the text's lines in the key and print a fake line in show), over 1000 code points.
 	assert.equal(await refusal(run("shop", "draft", "new", "--networks", "facebook", "--text-file", text, "--alt", "x")), "--alt describes a picture and this draft has none: give --picture too");
 	await run("shop", "draft", "new", "--networks", "facebook", "--text-file", text);
 	assert.equal(await refusal(run("shop", "draft", "edit", "3", "--alt", "x")), "--alt describes a picture and this draft has none: give --picture too");
 	assert.equal(await refusal(run("shop", "draft", "new", "--networks", "facebook", "--text-file", text, "--picture", file(JPEG), "--alt", " ")), "--alt is empty: write what the picture shows");
 	assert.equal(await refusal(run("shop", "draft", "new", "--networks", "facebook", "--text-file", text, "--picture", file(JPEG), "--alt", "é".repeat(1001))), "the alt text is 1001 characters; at most 1000");
+	for (const sneaky of ["Z\n", "two\nlines", "a\rb", "bell\u0007"]) assert.equal(await refusal(run("shop", "draft", "new", "--networks", "facebook", "--text-file", text, "--picture", file(JPEG), "--alt", sneaky)), "--alt holds a line break or another control character: write one plain line", JSON.stringify(sneaky));
 	assert.equal((await run("shop", "draft", "new", "--networks", "facebook", "--text-file", text, "--picture", file(JPEG), "--alt", "é".repeat(1000))).code, 0, "1000 exactly passes");
 	// A draft.json from before this ticket (no alt key) reads, and the hash the owner's yes was recorded under stands.
 	mkdirSync(join(folder, "drafts", "shop", "9"), { recursive: true });
@@ -197,4 +200,13 @@ test("--alt is kept, shown and part of the key; refused without a picture, empty
 	writeFileSync(join(folder, "drafts", "shop", "9", "draft.json"), JSON.stringify({ text: "Old post", networks: ["facebook"], states: { facebook: { state: "draft" } } }));
 	const was = createHash("sha256").update("facebook\nOld post\n\n").update(JPEG).digest("hex").slice(0, 12);
 	assert.equal((await run("shop", "draft", "show", "9")).out.split("\n")[4], `key: ${was}`, "an old draft keeps its hash");
+	// The review's collision (2026-12-15): text "X\n\nalt:Z" with no alt against text "X" with alt "Z" must not share
+	// a key; with no line break in the alt, `alt:<alt>` is the hash's last newline-free segment, which no text imitates.
+	await run("shop", "draft", "new", "--networks", "facebook", "--text-file", file("X\n\nalt:Z"), "--picture", file(JPEG));
+	await run("shop", "draft", "new", "--networks", "facebook", "--text-file", file("X"), "--picture", file(JPEG), "--alt", "Z");
+	const [posing, honest] = await Promise.all([run("shop", "draft", "show", "10"), run("shop", "draft", "show", "11")]);
+	assert.notEqual(/key: (\w+)/.exec(posing.out)?.[1], /key: (\w+)/.exec(honest.out)?.[1], "a text posing as an alt line makes another key");
+	// Nor can a hand edit after the yes rebuild it: an alt with a line break is not what arthur meta wrote.
+	writeFileSync(join(folder, "drafts", "shop", "9", "draft.json"), JSON.stringify({ text: "X", alt: "Z\n", networks: ["facebook"], states: { facebook: { state: "draft" } } }));
+	assert.match(await refusal(run("shop", "draft", "show", "9")), /is broken: .* is not what arthur meta wrote/);
 });

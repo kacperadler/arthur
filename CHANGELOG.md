@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Added
 
+- AR0783 marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125) (1ee3608a)
 - AR0789 marketing-meta: a draft picture carries alt text, sent to Meta with the photo (6a4ee862)
 
 #### Fixed

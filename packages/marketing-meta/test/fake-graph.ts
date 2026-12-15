@@ -3,19 +3,25 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { TestContext } from "node:test";
 
-// The fake Graph API the marketing-meta tests share: a `node:http` server on a port the OS picks, answering as Meta's
-// v27.0 documentation shows, every field of each answer that test/marketing-meta-shapes.json records. It takes the
-// token only as `Authorization: Bearer` (`input_token` is debug_token's own documented parameter); a request carrying
-// `access_token` in its query fails loudly, so a client that lets the token into a URL is caught here.
+// The fake Graph and Marketing APIs the marketing-meta tests share: a `node:http` server on a port the OS picks,
+// answering as Meta's v27.0 documentation shows, every field of each answer that test/marketing-meta-shapes.json
+// records. It takes the Page token (the ads routes the ads token) only as `Authorization: Bearer` (`input_token` is
+// debug_token's own documented parameter); a request carrying `access_token` in its query fails loudly, so a client
+// that lets a token into a URL is caught here.
 
 export const TOKEN = "EAAGm0PX4ZCpsZBtokenKeptInTheHeader0nly1234567890abcdefghijkLMNO";
 // The Page's own access_token of the /{page} answer, which later entries' writes use: never in any output.
 export const PAGE_TOKEN = "EAAGm0PX4ZCpsZBpageTokenOfThePageNodeNeverPrinted0987654321uvwxyz";
+// The system user's ads token (entry 125): the ads routes take it alone, so a Page-token call to them is caught.
+export const ADS_TOKEN = "EAAGm0PX4ZCpsZBadsSystemUserTokenNeverInAnyOutput1122334455aabbcc";
 
 export type FakePage = { readonly id: string; readonly name: string; readonly instagram?: { readonly id: string; readonly username: string } };
 export type FakePost = { readonly id: string; readonly created_time: string; readonly message?: string; readonly permalink_url: string };
 export type FakeScheduled = { readonly id: string; readonly message?: string; readonly scheduled_publish_time: number };
 export type FakeMedia = { readonly id: string; readonly caption?: string; readonly timestamp: string; readonly permalink: string };
+// The ad account (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account):
+// `funding_source` left undefined is an account without a payment method, as Meta leaves the field out.
+export type FakeAccount = { readonly id: string; readonly name: string; readonly currency: string; readonly timezone_name: string; readonly spend_cap: string; readonly amount_spent: string; readonly funding_source?: string; readonly is_prepay_account: boolean; readonly balance: string; readonly account_status: number };
 // debug_token's answer, where a test turns the token bad: is_valid, when it ends (0: never) and what it may do.
 export type FakeToken = { readonly is_valid?: boolean; readonly expires_at?: number; readonly scopes?: readonly string[] };
 // What a route answers in place of its own: a status, body and headers, a redirect to `location`, text that is not
@@ -26,6 +32,16 @@ export type Scripted = { readonly status: number; readonly body: unknown; readon
 export type Seen = { readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; readonly auth: string | undefined; readonly fields?: Readonly<Record<string, string>>; readonly files?: Readonly<Record<string, Buffer>> };
 
 export const PAGE: FakePage = { id: "134895793791914", name: "Acme Shop", instagram: { id: "17841405822304914", username: "acmeshop" } };
+
+export const ACCOUNT: FakeAccount = { id: "act_1029384756", name: "Acme Ads", currency: "PLN", timezone_name: "Europe/Warsaw", spend_cap: "200000", amount_spent: "35000", funding_source: "2318987224863360", is_prepay_account: false, balance: "0", account_status: 1 };
+
+// Targeting matches (https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/targeting-search;
+// the audience bounds and description: the detailed-targeting page's response fields).
+export const INTERESTS = [{ id: "6003384248805", name: "Yoga", audience_size_lower_bound: 250000000, audience_size_upper_bound: 294147200, path: ["Interests", "Fitness and wellness", "Yoga"], description: "People who like yoga" }];
+export const PLACES = [{ key: "2430536", name: "Warsaw", type: "city", country_code: "PL", country_name: "Poland", region: "Masovian Voivodeship", region_id: 1100, supports_region: true, supports_city: true }];
+
+// One insights metric as Meta answers it (the Page platforminsights guide and the IG media insights reference).
+const entry = (node: string, name: string, value: unknown) => ({ name, period: "lifetime", values: [{ value }], title: `Lifetime ${name}`, description: `Lifetime: ${name} of the post.`, id: `${node}/insights/${name}/lifetime` });
 
 // Meta's error body, as https://developers.facebook.com/docs/graph-api/guides/error-handling/ shows it.
 export const graphError = (status: number, code: number, message: string, subcode?: number, headers?: Readonly<Record<string, string>>) => ({
@@ -42,17 +58,36 @@ export const usageHeader = (minutes: number) => ({
 const CURSORS = { before: "NDMyNzQyODI3OTQw", after: "MTAxNTExOTQ1MjAwNzI5NDE=" };
 
 // The fake, with the `page` it serves, its published `posts`, `scheduled` posts, Instagram `media`, the posts already
-// published today (`quotaUsed`) and the `token`'s health; `scripted` what a route answers instead of its own, by route
-// name (debug_token, page, published_posts, scheduled_posts, instagram, media, content_publishing_limit, photos, feed,
-// delete); `seen`: every request, in order.
+// published today (`quotaUsed`), the `token`'s and the `adsToken`'s health, the ad `account`, and the targeting
+// `interests` and `places`; `scripted` what a route answers instead of its own, by route name (debug_token,
+// debug_token_ads, page, published_posts, scheduled_posts, instagram, media, content_publishing_limit, photos, feed,
+// delete, ad-account, targeting-interest, targeting-place, post-insights, instagram-media-insights); `seen`: every request, in order.
 export async function fakeGraph(
 	t: TestContext,
-	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, key = TOKEN } = {},
+	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN } = {},
 ) {
 	const scripted = new Map<string, Scripted>();
 	const seen: Seen[] = [];
-	const routes = (path: string, method: string): [string, unknown] | undefined => {
+	const routes = (path: string, method: string, query: Readonly<Record<string, string>>): [string, unknown] | undefined => {
 		const paging = (list: readonly unknown[], edge: string) => ({ cursors: CURSORS, ...(list.length === 0 ? {} : { next: `${url}/${edge}?limit=25&after=${CURSORS.after}&access_token=${key}` }) });
+		if (path === "debug_token" && query.input_token === adsKey) {
+			// The same documented shape as the Page token's, the system user's scopes in it.
+			const data = {
+				app_id: "138483919580948",
+				application: "arthur-meta",
+				...(adsToken.is_valid === false ? { error: { code: 190, message: "Error validating access token: The session is invalid.", subcode: 463 } } : {}),
+				data_access_expires_at: 1797724800,
+				expires_at: adsToken.expires_at ?? 0,
+				is_valid: adsToken.is_valid ?? true,
+				issued_at: 1765584000,
+				metadata: { auth_type: "rerequest" },
+				profile_id: "113771788177303",
+				scopes: adsToken.scopes ?? ["ads_management", "ads_read", "pages_show_list", "pages_read_engagement", "instagram_basic"],
+				granular_scopes: [{ scope: "ads_read", target_ids: [account.id.replace("act_", "")] }],
+				user_id: "113771788177303",
+			};
+			return ["debug_token_ads", { data }];
+		}
 		if (path === "debug_token") {
 			const bad = token.is_valid === false;
 			// Every documented field of https://developers.facebook.com/docs/graph-api/reference/debug_token/; `error` only on a bad token.
@@ -66,7 +101,7 @@ export async function fakeGraph(
 				issued_at: 1765584000,
 				metadata: { auth_type: "rerequest" },
 				profile_id: page.id,
-				scopes: token.scopes ?? ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "instagram_manage_contents"],
+				scopes: token.scopes ?? ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "instagram_manage_contents", "read_insights", "instagram_manage_insights"],
 				granular_scopes: [{ scope: "pages_read_engagement", target_ids: [page.id] }],
 				user_id: "10237414947570816",
 			};
@@ -78,6 +113,18 @@ export async function fakeGraph(
 		if (path === page.instagram?.id) return ["instagram", { username: page.instagram.username, id: page.instagram.id }];
 		if (path === `${page.instagram?.id}/media`) return ["media", { data: media, paging: paging(media, `${page.instagram?.id}/media`) }];
 		if (path === `${page.instagram?.id}/content_publishing_limit`) return ["content_publishing_limit", { data: [{ quota_usage: quotaUsed, config: { quota_total: 100, quota_duration: 86400 } }] }];
+		if (path === account.id)
+			return ["ad-account", { name: account.name, account_status: account.account_status, amount_spent: account.amount_spent, balance: account.balance, currency: account.currency, ...(account.funding_source === undefined ? {} : { funding_source: account.funding_source }), is_prepay_account: account.is_prepay_account, spend_cap: account.spend_cap, timezone_name: account.timezone_name, id: account.id }];
+		if (path === "search" && query.type === "adinterest") return ["targeting-interest", { data: interests, paging: paging(interests, "search") }];
+		if (path === "search" && query.type === "adgeolocation") return ["targeting-place", { data: places, paging: paging(places, "search") }];
+		const node = path.replace(/\/insights$/, "");
+		if (node !== path && posts.some((post) => post.id === node))
+			return ["post-insights", {
+				data: [entry(node, "post_total_media_view_unique", 412), entry(node, "post_media_view", 598), entry(node, "post_reactions_by_type_total", { like: 9, love: 2 }), entry(node, "post_clicks", 31)],
+				paging: { previous: `${url}/${node}/insights?metric=post_clicks&access_token=${key}`, next: `${url}/${node}/insights?metric=post_clicks&access_token=${key}` },
+			}];
+		if (node !== path && media.some((each) => each.id === node))
+			return ["instagram-media-insights", { data: [entry(node, "reach", 321), entry(node, "views", 654), entry(node, "likes", 12), entry(node, "comments", 3), entry(node, "shares", 2), entry(node, "saved", 5), entry(node, "total_interactions", 22)] }];
 		if (method === "POST" && path === `${page.id}/photos`) return ["photos", { id: "1063068124", post_id: `${page.id}_1063068124` }];
 		if (method === "POST" && path === `${page.id}/feed`) return ["feed", { id: `${page.id}_1075688055816001` }];
 		if (method === "DELETE" && /^\d+(_\d+)?$/.test(path)) return ["delete", { success: true }];
@@ -98,7 +145,7 @@ export async function fakeGraph(
 			};
 			// The guard this fake exists for: a token in a URL is a leak, never answered as Meta would.
 			if (asked.searchParams.has("access_token")) return answer(500, { fake: "the token came in the URL; it goes in the Authorization header alone" });
-			const route = routes(asked.pathname.replace(/^\/v27\.0\//, ""), method);
+			const route = routes(asked.pathname.replace(/^\/v27\.0\//, ""), method, query);
 			if (route === undefined) return answer(404, graphError(404, 803, `(#803) Some of the aliases you requested do not exist: ${asked.pathname}`).body);
 			const [name, body] = route;
 			const script = scripted.get(name);
@@ -109,7 +156,8 @@ export async function fakeGraph(
 				return response.end();
 			}
 			if (script !== undefined) return answer(script.status, script.body, script.headers);
-			if (auth !== `Bearer ${key}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
+			const wants = ["ad-account", "targeting-interest", "targeting-place", "debug_token_ads"].includes(name) ? adsKey : key;
+			if (auth !== `Bearer ${wants}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
 			if (name === "debug_token" && query.input_token !== key) return answer(400, graphError(400, 100, "Invalid parameter").body);
 			return answer(200, body);
 		});

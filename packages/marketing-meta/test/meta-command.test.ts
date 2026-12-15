@@ -63,7 +63,7 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 test("status prints the token's health, the Page and the Instagram account with the posts left today; the token goes only in the header", async (t) => {
 	const graph = await fakeGraph(t, { quotaUsed: 2 });
 	const run = await load(t, graph.url);
-	const lines = [`instance (unnamed): token valid, expires never, permissions all 6`, `page: ${PAGE.name} (${PAGE.id})`, `instagram: @acmeshop (${IG}), posts left today: 98 of 100`];
+	const lines = [`instance (unnamed): token valid, expires never, permissions all 8`, `page: ${PAGE.name} (${PAGE.id})`, `instagram: @acmeshop (${IG}), posts left today: 98 of 100`];
 	assert.deepEqual(await run(undefined, "status"), { code: 0, out: lines.join("\n"), err: "" });
 	assert.deepEqual(graph.seen.map(({ path }) => path), ["/v27.0/debug_token", `/v27.0/${PAGE.id}`, `/v27.0/${IG}`, `/v27.0/${IG}/content_publishing_limit`]);
 	for (const { path, query, auth } of graph.seen) {
@@ -78,7 +78,7 @@ test("status says what the token lacks and when it ends, and that a project has 
 	const run = await load(t, graph.url);
 	const { out } = await run("site", "status");
 	assert.deepEqual(out.split("\n"), [
-		"instance (unnamed): token invalid (is_valid false), expires 2026-12-31, permissions missing instagram_content_publish, instagram_manage_contents",
+		"instance (unnamed): token invalid (is_valid false), expires 2026-12-31, permissions missing instagram_content_publish, instagram_manage_contents, read_insights, instagram_manage_insights",
 		`page: ${PAGE.name} (${PAGE.id})`,
 		"instagram: none in the project's piece; the Facebook Page alone",
 	]);
@@ -139,8 +139,8 @@ test("wrong usage prints the usage line and exits 2, before anything is asked of
 	for (const args of [[], ["draft"], ["draft", "x"], ["drafts", "3"], ["posts", "--network", "x"], ["posts", "--limit", "0"], ["posts", "--limit", "101"], ["posts", "--limit", "ten"], ["posts", "--limit"], ["posts", "--limit", "-1"], ["posts", "--limit", "5", "--limit", "5"], ["status", "--network", "facebook"], ["scheduled", "--limit", "5"], ["draft", "new", "--text-file", "f"], ["publish"], ["publish", "3", "5"], ["schedule", "3"], ["unschedule", "--decision", "AC-D1"], ["delete", "facebook"]])
 		assert.deepEqual(await run(undefined, ...args), { code: 2, out: "", err: USAGE }, args.join(" "));
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
-	// The usage names each verb and flag of entries 122 and 123, so a stale usage line fails here, not in a chat.
-	for (const named of ["status", "posts", "scheduled", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook <post id>", "--decision", "--networks", "--text-file", "--picture", "--alt", "--project"]) assert.ok(USAGE.includes(named), named);
+	// The usage names each verb and flag of entries 122, 123 and 125, so a stale usage line fails here, not in a chat.
+	for (const named of ["status", "posts", "scheduled", "stats", "ads status", "ads targeting interest|place <words>", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook <post id>", "--decision", "--networks", "--text-file", "--picture", "--alt", "--project"]) assert.ok(USAGE.includes(named), named);
 });
 
 test("the coordinator and a project's own agent read it, a role agent too; another project's agent is refused before Meta is asked", async (t) => {

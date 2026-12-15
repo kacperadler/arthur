@@ -316,14 +316,17 @@ export default defineConfig({
 
 		// A project's posts on its Facebook Page and the Instagram account linked to it: read through `arthur meta
 		// status|posts|scheduled` (roadmap 122); drafts, and each Facebook publish, schedule, unschedule or delete, only on
-		// the owner's recorded decision (roadmap 123); Instagram's writes come with roadmap 124. One instance per Meta app
+		// the owner's recorded decision (roadmap 123); Instagram's writes come with roadmap 124. `arthur meta stats` and the
+		// ads reads, `arthur meta ads status|targeting`, come with roadmap 125. One instance per Meta app
 		// of the owner; each holds a long-lived
 		// Page token in the variable its tokenEnv names, the unnamed one's in ARTHUR_MARKETING_META_TOKEN, a named one's in
-		// ARTHUR_MARKETING_META_<INSTANCE>_TOKEN. `apiUrl` defaults to https://graph.facebook.com/v27.0 (https, or http on
-		// loopback only); a project's Page is its `marketingMeta.project({ instance?, page, instagram? })`.
+		// ARTHUR_MARKETING_META_<INSTANCE>_TOKEN; adsTokenEnv, optional, names the system user's ads token the same way
+		// (ARTHUR_MARKETING_META_ADS_TOKEN, or ARTHUR_MARKETING_META_<INSTANCE>_ADS_TOKEN), without it arthur meta ads is
+		// refused. `apiUrl` defaults to https://graph.facebook.com/v27.0 (https, or http on
+		// loopback only); a project's Page is its `marketingMeta.project({ instance?, page, instagram?, ads? })`.
 		// packages/marketing-meta/docs/marketing-meta.md.
 		marketingMeta({
-			instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }],
+			instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN" }],
 		}),
 
 		// Review, merge and CI gate of a worker branch. A plugin, not core. Built so far (entries 52 and 53): `arthur review <worker
@@ -516,7 +519,7 @@ export default defineConfig({
 // without it, the unnamed one), its CI workflow, its commit rules, auto-merge, the machine labels its jobs need (a ticket's
 // own `"requires"` in its JSON block replaces them), its sites, its Dokploy app (`instance` names an instance of the dokploy
 // plugin; without it, the unnamed one), its Facebook Page and the Instagram account linked to it
-// (`marketingMeta.project({ instance?, page, instagram? })`), what a merge makes of its findings, `docker.project(false)` to leave its jobs'
+// (`marketingMeta.project({ instance?, page, instagram?, ads? })`), what a merge makes of its findings, `docker.project(false)` to leave its jobs'
 // Docker resources unlabelled and uncleaned (default: labelled, and removed with the worktree, while the docker plugin is), and
 // `orchestration.project({ chat })`, the place of a channel (a Telegram topic, a Discord or Slack channel) where the project's
 // own agent talks with you, an `omp` `arthur run` keeps beside the coordinator (`arthur attach <project>`); without it the
@@ -552,7 +555,7 @@ export default defineConfig({
 //			{ url: "https://admin.shop.acme.example/", expect: 401 }, // exactly this status
 //		], { runbook: "site-down.md" }), // optional: projects/acme-shop/site-down.md, the steps the coordinator works through when a site is down
 //		dokploy.project({ instance: "client", app: "kXx3shopWeb01" }), // the application `arthur dokploy app`, `status`, `upload` and `deploy` take without an id
-//		marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914" }), // the Facebook Page and Instagram account `arthur meta` reads; `instagram` left out: the Page alone
+//		marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914", ads: { account: "act_1029384756", capPerCampaign: 600, payor: "Acme sp. z o.o.", beneficiary: "Acme" } }), // the Facebook Page, Instagram account and ad account `arthur meta` reads; `instagram` and `ads` optional
 //		orchestration.project({ chat: { plugin: "telegram", place: "12" } }), // its own agent, in topic 12 of the bot's chat: your messages there, its replies and the project's job ends
 //	];
 //

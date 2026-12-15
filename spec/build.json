@@ -6291,9 +6291,9 @@
   {
     "id": "AR0783",
     "title": "marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0783-marketing-meta-ads-the-account-its-token-and-the-reads-and-post-stats-roadmap/ticket.md",
-    "updated": "2026-12-14T13:28:46.044Z",
+    "updated": "2026-12-14T23:23:32.256Z",
     "after": [
       "AR0785"
     ]
@@ -6344,7 +6344,7 @@
     "title": "marketing-meta: a draft picture carries alt text, sent to Meta with the photo",
     "status": "in-progress",
     "path": "spec/features/AR0789-marketing-meta-a-draft-picture-carries-alt-text-sent-to-meta-with-the-photo/ticket.md",
-    "updated": "2026-12-14T23:23:02.506Z",
+    "updated": "2026-12-15T01:12:46.356Z",
     "after": [
       "AR0785"
     ]
@@ -6376,5 +6376,42 @@
     "status": "in-progress",
     "path": "spec/features/AR0793-a-content-review-a-ticket-of-kind-content-gets-the-five-scores-in-its-review-and/ticket.md",
     "updated": "2026-12-14T22:02:32.946Z"
+  },
+  {
+    "id": "AR0794",
+    "title": "marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck",
+    "status": "planning",
+    "path": "spec/features/AR0794-marketing-meta-a-scheduled-facebook-post-that-went-live-is-unscheduled-by/ticket.md",
+    "updated": "2026-12-15T01:25:28.149Z",
+    "after": [
+      "AR0789"
+    ]
+  },
+  {
+    "id": "AR0795",
+    "title": "marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture",
+    "status": "planning",
+    "path": "spec/features/AR0795-marketing-meta-two-draft-new-at-once-take-the-same-number-so-a-draft-is-lost-or/ticket.md",
+    "updated": "2026-12-15T01:25:28.665Z",
+    "after": [
+      "AR0794"
+    ]
+  },
+  {
+    "id": "AR0796",
+    "title": "Prune keeps a read-only job checkout with changes on another machine",
+    "status": "planning",
+    "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
+    "updated": "2026-12-15T01:25:29.186Z"
+  },
+  {
+    "id": "AR0797",
+    "title": "The vision marketing-meta row says drafts and the Facebook writes are still to come",
+    "status": "planning",
+    "path": "spec/features/AR0797-the-vision-marketing-meta-row-says-drafts-and-the-facebook-writes-are-still-to/ticket.md",
+    "updated": "2026-12-15T01:25:29.709Z",
+    "after": [
+      "AR0783"
+    ]
   }
 ]

@@ -45,8 +45,9 @@ function record({ host, project, n, draft }: Write, state: NetworkState): void {
 	writeDraft(host.folder, project, n, { ...draft, states: { ...draft.states, facebook: state } });
 }
 
-// Publish, and schedule once `when` holds the slot: `POST /{page}/photos` with the picture as `source` and the text
-// as `message` (a schedule adds `published=false` and `scheduled_publish_time`), a text only `POST /{page}/feed`.
+// Publish, and schedule once `when` holds the slot: `POST /{page}/photos` with the picture as `source`, the text as
+// `message` and the draft's alt text, when it has one, as `alt_text_custom` (a schedule adds `published=false` and
+// `scheduled_publish_time`), a text only `POST /{page}/feed`.
 async function going(write: Write, when?: { readonly at: number; readonly utc: string }): Promise<Done> {
 	const { instance, piece, project, n, draft, picture } = write;
 	const verb = when === undefined ? "publish" : "schedule";
@@ -55,6 +56,7 @@ async function going(write: Write, when?: { readonly at: number; readonly utc: s
 	if (refused !== undefined) return refused;
 	const form: Record<string, string | Buffer> = { message: draft.text, ...(when === undefined ? {} : { published: "false", scheduled_publish_time: String(when.at) }) };
 	if (picture !== undefined) form.source = picture;
+	if (picture !== undefined && draft.alt !== undefined) form.alt_text_custom = draft.alt;
 	let id: string;
 	try {
 		const answer = await send(instance, "POST", `${piece.page}/${picture === undefined ? "feed" : "photos"}`, form, `the ${picture === undefined ? "post" : "photo post"} of ${project}/${n}`, "pages_manage_posts");

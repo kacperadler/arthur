@@ -3,7 +3,7 @@
 Usage:
 
 - `arthur meta status`; `arthur meta posts [--network facebook|instagram] [--limit <n>]`; `arthur meta scheduled`
-- `arthur meta drafts`; `arthur meta draft new --networks <nets> --text-file <f> [--picture <jpeg>]`; `arthur meta draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>]`; `arthur meta draft show <n>`; `arthur meta draft drop <n>`
+- `arthur meta drafts`; `arthur meta draft new --networks <nets> --text-file <f> [--picture <jpeg>] [--alt <text>]`; `arthur meta draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>] [--alt <text>]`; `arthur meta draft show <n>`; `arthur meta draft drop <n>`
 - `arthur meta publish <n>`; `arthur meta schedule <n> --at <time>`; `arthur meta unschedule <n>`; `arthur meta delete facebook <post id>`, each `[--decision <id>]`
 - each `[--project <name>]`
 
@@ -25,15 +25,15 @@ Before anything of Instagram is asked, the Page is read with `fields=access_toke
 
 ## Drafts
 
-A draft is a post an agent writes before the owner decides on it: text and at most one picture, for one or both networks. Drafts live in the plugin's own folder, `.arthur/marketing-meta/drafts/<project>/<n>/`, as `draft.json` and a kept copy of the picture, `picture.jpg`, each written under a temporary name and renamed; each network has its own state in the draft (`draft`, `scheduled`, `published`, `failed`, `unknown` or `missed`) with Meta's ids and links.
+A draft is a post an agent writes before the owner decides on it: text, at most one picture and, with a picture, its alt text, for one or both networks. Drafts live in the plugin's own folder, `.arthur/marketing-meta/drafts/<project>/<n>/`, as `draft.json` and a kept copy of the picture, `picture.jpg`, each written under a temporary name and renamed; each network has its own state in the draft (`draft`, `scheduled`, `published`, `failed`, `unknown` or `missed`) with Meta's ids and links.
 
-- `draft new --networks facebook,instagram --text-file <f> [--picture <jpeg>]` checks the picture first (a JPEG, at most 10 MB for Facebook and 8 MB when the networks include Instagram), then the caption (2200 characters, 30 hashtags, 20 @tags), keeps a copy of the picture and answers `draft <project>/<n>`. An empty text with no picture is refused.
-- `draft edit <n> [--text-file] [--picture] [--networks]` rechecks everything, resets each network to `draft` and changes the draft's key, so an old decision no longer fits. `draft drop <n>` removes the draft. A draft that is `scheduled`, `published` or `unknown` on any network is neither edited nor dropped.
-- `draft show <n>` prints the networks, each network's state with its ids and links, the kept picture's path, the key hash and the text; `drafts` lists the project's drafts, one line each.
+- `draft new --networks facebook,instagram --text-file <f> [--picture <jpeg>] [--alt <text>]` checks the picture first (a JPEG, at most 10 MB for Facebook and 8 MB when the networks include Instagram), then the alt text (only with a picture, one plain line: not empty, no line break or other control character, at most 1000 characters, the one alt text limit Meta's Graph API docs name, the Instagram container's `alt_text`; the Page photo upload's `alt_text_custom` names none), then the caption (2200 characters, 30 hashtags, 20 @tags), keeps a copy of the picture and answers `draft <project>/<n>`. An empty text with no picture is refused.
+- `draft edit <n> [--text-file] [--picture] [--networks] [--alt]` rechecks everything, resets each network to `draft` and changes the draft's key, so an old decision no longer fits. `draft drop <n>` removes the draft. A draft that is `scheduled`, `published` or `unknown` on any network is neither edited nor dropped.
+- `draft show <n>` prints the networks, each network's state with its ids and links, the kept picture's path, the alt text when the draft has one, the key hash and the text; `drafts` lists the project's drafts, one line each.
 
 ## Writing, on the owner's word alone
 
-Every write is tied to a key: `meta <verb> <project>/<n>` and a 12-character sha256 of the networks, the text, the picture's bytes and, for `schedule`, the UTC time (which the key also names: `meta schedule shop/3 2026-12-20T17:00Z 3f9a0c1d2b4e`); `unschedule` names the Facebook post id it deletes before the hash (`meta unschedule shop/3 <page id>_<post id> 3f9a0c1d2b4e`), so the yes deletes that post alone (AR0785); `delete` keys `meta delete <project>/<network>/<post id>`. Each post needs a new yes: an edit changes the key, and a post Meta refused goes out again only on a new yes.
+Every write is tied to a key: `meta <verb> <project>/<n>` and a 12-character sha256 of the networks, the text, the alt text (when the draft has one, so a draft from before alt existed keeps its hash), the picture's bytes and, for `schedule`, the UTC time (which the key also names: `meta schedule shop/3 2026-12-20T17:00Z 3f9a0c1d2b4e`); `unschedule` names the Facebook post id it deletes before the hash (`meta unschedule shop/3 <page id>_<post id> 3f9a0c1d2b4e`), so the yes deletes that post alone (AR0785); `delete` keys `meta delete <project>/<network>/<post id>`. Each post needs a new yes: an edit changes the key, and a post Meta refused goes out again only on a new yes.
 
 Without `--decision` nothing is sent, and the command prints the exact line to ask the owner, then exits 1:
 
@@ -41,9 +41,9 @@ Without `--decision` nothing is sent, and the command prints the exact line to a
 arthur decision ask --kind outside --what '<key>' --question '<what he decides>' --option '<the approval>' --project <p>
 ```
 
-With `--decision <id>`, the plugin asks `decision.owner` whether the decision is the owner's own answer of kind `outside`, recorded in this project's own decision log (the ask's `--project <p>`, AR0785), picks the approval, is unused, and its key matches this exact text, picture, networks and time; only then does it call Meta, and the decision is used up whatever Meta answers (`arthur decision --help`). On Facebook:
+With `--decision <id>`, the plugin asks `decision.owner` whether the decision is the owner's own answer of kind `outside`, recorded in this project's own decision log (the ask's `--project <p>`, AR0785), picks the approval, is unused, and its key matches this exact text, alt text, picture, networks and time; only then does it call Meta, and the decision is used up whatever Meta answers (`arthur decision --help`). On Facebook:
 
-- `publish <n>`: `POST /{page}/photos` with the picture as `source` and the text as `message`, a text only `POST /{page}/feed`; the network is recorded `published` with the post's id and link, and a draft that also names `instagram` keeps that network as a draft until entry 124.
+- `publish <n>`: `POST /{page}/photos` with the picture as `source`, the text as `message` and the draft's alt text, when it has one, as `alt_text_custom`, a text only `POST /{page}/feed`; the network is recorded `published` with the post's id and link, and a draft that also names `instagram` keeps that network as a draft until entry 124.
 - `schedule <n> --at <time>`: the same POST with `published=false` and `scheduled_publish_time`; Facebook publishes on its own at the time. `--at` is `YYYY-MM-DDTHH:MM` in the config's `timeZone`, or an ISO time with an offset, 10 minutes to 30 days ahead; a time in the past, under 10 minutes or over 30 days away is refused before any request and before the decision is touched.
 - `unschedule <n>`: `DELETE /{id}` of the scheduled post, the id the key names: an id rewritten in `draft.json` after the yes changes the key and is refused before any request (AR0785); the draft is a draft again.
 - `delete facebook <post id>`: `DELETE /{id}` of a published post, only one of the project's own Page (`<page id>_<post id>`): any other id is refused before the decision and before any request (AR0785); a draft that published that post becomes a draft again.
@@ -61,7 +61,7 @@ Each refusal is one line, the token never in it:
 - no answer in 30 s, an unreachable server, or an answer that is not JSON, each named;
 - a project without the piece: `project <name> has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/<name>/project.config.ts`;
 - a write whose decision `decision.owner` refuses prints that refusal as its own: another kind, another project's or an unused key, a decision in another project's log, answered by policy or by a recommendation, picking option 2, or used already;
-- a draft, picture, caption, network, number, time or post id the sections above refuse, each named in the line.
+- a draft, picture, alt text, caption, network, number, time or post id the sections above refuse, each named in the line.
 
 Wrong usage prints the usage lines and exits 2. Exit code: 0 when the lines printed, 1 on a refusal or a write without `--decision`, 2 on wrong usage.
 

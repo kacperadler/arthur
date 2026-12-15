@@ -13,7 +13,7 @@ import { writeCommand } from "./meta-writes.ts";
 
 export const USAGE = [
 	"usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled",
-	"       arthur meta drafts|draft new --networks <nets> --text-file <f> [--picture <jpeg>]|draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>]|draft show <n>|draft drop <n>",
+	"       arthur meta drafts|draft new --networks <nets> --text-file <f> [--picture <jpeg>] [--alt <text>]|draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>] [--alt <text>]|draft show <n>|draft drop <n>",
 	"       arthur meta publish <n>|schedule <n> --at <time>|unschedule <n>|delete facebook <post id>, each [--decision <id>]",
 	"       each [--project <name>]",
 ].join("\n");
@@ -27,8 +27,8 @@ const SPEC: Readonly<Record<string, { readonly flags: readonly string[]; readonl
 	...Object.fromEntries(["draft show", "draft drop"].map((verb) => [verb, { flags: [], words: 1 }])),
 	...Object.fromEntries(["publish", "unschedule"].map((verb) => [verb, { flags: ["--decision"], words: 1 }])),
 	posts: { flags: ["--network", "--limit"], words: 0 },
-	"draft new": { flags: ["--networks", "--text-file", "--picture"], need: ["--networks", "--text-file"], words: 0 },
-	"draft edit": { flags: ["--networks", "--text-file", "--picture"], words: 1 },
+	"draft new": { flags: ["--networks", "--text-file", "--picture", "--alt"], need: ["--networks", "--text-file"], words: 0 },
+	"draft edit": { flags: ["--networks", "--text-file", "--picture", "--alt"], words: 1 },
 	schedule: { flags: ["--at", "--decision"], need: ["--at"], words: 1 },
 	delete: { flags: ["--decision"], words: 2 },
 };

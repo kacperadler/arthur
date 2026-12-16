@@ -21,7 +21,7 @@ const BUDGETS = {
 
 	develop: 769,
 
-	discord: 1044,
+	discord: 1047,
 
 	docker: 745,
 

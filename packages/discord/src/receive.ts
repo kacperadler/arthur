@@ -60,7 +60,8 @@ export function receiver(host: Host, bot: Bot, send: Send, named: () => void, si
 	// Never back: a message the log took late must not unmark a later one, which a restart would then hear again. A write that
 	// fails is one line; the message still counts as heard in this process.
 	const keep = (channel: string, id: string) => {
-		if (!after(id, seen[channel] ?? "0")) return;
+		const last = seen[channel];
+		if (last !== undefined && !after(id, last)) return;
 		seen[channel] = id;
 		try {
 			writeFileSync(`${file}.tmp`, JSON.stringify({ ...load(), [bot.name ?? ""]: seen }));
@@ -84,7 +85,9 @@ export function receiver(host: Host, bot: Bot, send: Send, named: () => void, si
 		const author = record(message.author);
 		if ((live && message.guild_id !== bot.guild) || author.id !== bot.user || message.webhook_id !== undefined || ![0, 19].includes(Number(message.type))) return;
 		if (channels?.has(channel) !== true) return send(bot, ELSEWHERE, undefined);
-		if (!after(message.id, seen[channel] ?? "0") || unsaved.some((each) => each.id === message.id)) return;
+		if (!after(message.id, seen[channel] ?? "0")) return;
+		// One the log did not take yet waits already, so a new session's read of the backlog does not take it twice.
+		if (unsaved.some((each) => each.id === message.id)) return;
 		const forward = record(message.message_reference).type === 1;
 		const sources = [message, ...(forward ? list(message.message_snapshots).map((each) => record(record(each).message)) : [])];
 		const texts = sources.map((each) => String(each.content ?? "").trim()).filter((text) => text !== "");

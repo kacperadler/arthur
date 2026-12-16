@@ -35,20 +35,20 @@ let count = 0;
 // (a full disk) removes the slices written before it and throws, so the caller's fallback sends the text whole, once.
 export function enqueue(folder: string, bot: Bot, text: string, place: string | undefined): void {
 	const outbox = join(folder, "outbox");
+	mkdirSync(outbox, { recursive: true });
 	const written: string[] = [];
-	try {
-		mkdirSync(outbox, { recursive: true });
-		for (const part of slices(text, MESSAGE)) {
-			last = Math.max(Date.now(), last);
-			const name = `${String(last).padStart(15, "0")}-${String(process.pid).padStart(10, "0")}-${String(count++).padStart(12, "0")}.json`;
-			const slice: Slice = { bot: bot.name ?? null, text: part, ...(place === undefined ? {} : { place }) };
-			written.push(name);
+	for (const part of slices(text, MESSAGE)) {
+		last = Math.max(Date.now(), last);
+		const name = `${String(last).padStart(15, "0")}-${String(process.pid).padStart(10, "0")}-${String(count++).padStart(12, "0")}.json`;
+		const slice: Slice = { bot: bot.name ?? null, text: part, ...(place === undefined ? {} : { place }) };
+		written.push(name);
+		try {
 			writeFileSync(join(outbox, `${name}.tmp`), JSON.stringify(slice));
 			renameSync(join(outbox, `${name}.tmp`), join(outbox, name));
+		} catch (error) {
+			for (const each of written) for (const path of [each, `${each}.tmp`]) rmSync(join(outbox, path), { force: true });
+			throw error;
 		}
-	} catch (error) {
-		for (const name of written) for (const path of [name, `${name}.tmp`]) rmSync(join(outbox, path), { force: true });
-		throw error;
 	}
 }
 

@@ -278,5 +278,5 @@ function stopGroup(pid: number | undefined): void {
 function clear(folder: string | undefined): void {
 	if (folder === undefined) return;
 	spawnSync("chmod", ["-R", "u+rwx", folder], { stdio: "ignore" });
-	rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+	rmSync(folder, { recursive: true, force: true });
 }

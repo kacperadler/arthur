@@ -33,8 +33,8 @@ let scratch: string | undefined;
 
 process.on("exit", () => {
 	stopGroup(running);
-	if (kept !== undefined) writeFileSync(kept.path, kept.bytes);
 	clear(scratch);
+	if (kept !== undefined) writeFileSync(kept.path, kept.bytes);
 });
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(128 + constants.signals[signal]));
 

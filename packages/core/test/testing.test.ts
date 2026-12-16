@@ -263,9 +263,9 @@ test("a run SIGKILL ended leaves its root with closed folders in it; the next te
 	assert.equal(killed.signal, "SIGKILL", killed.stderr);
 	const left = readdirSync(temp);
 	assert.match(left.join(" "), new RegExp(`^arthur-test-${killed.pid}-[A-Za-z0-9]{6}$`), "the killed run's root is left");
-	// Pid 1 is another user's (root's), which this one may not signal: it runs.
+	// Pid 1 is another user's (root's), which this one may not signal: it runs. A gone run's root of each kind of letter goes too.
 	const kept = [`arthur-test-${process.pid}-abcdef`, "arthur-test-1-abcdef", "arthur-test-abcdef", `arthur-test-${killed.pid}-abc`];
-	for (const name of kept) mkdirSync(join(temp, name));
+	for (const name of [...kept, `arthur-test-${killed.pid}-aB3dEf/inside`]) mkdirSync(join(temp, name), { recursive: true });
 	// node --test's runner loads no kit; the failing file's process does, as each one of npm test does, and its exit opens the folder it closed.
 	const failing = join(temporaryFolder(), "failing.test.ts");
 	const closes = 'import { chmodSync, mkdirSync } from "node:fs";\nimport { tmpdir } from "node:os";\nmkdirSync(tmpdir() + "/closed/inside", { recursive: true });\nchmodSync(tmpdir() + "/closed", 0);\n';

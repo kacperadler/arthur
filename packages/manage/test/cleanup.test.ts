@@ -177,14 +177,17 @@ test("a test kit's root whose process is gone goes at any age; a live one's stay
 	const { fake, printed } = await load(t, {});
 	const temp = temporaryFolder();
 	const gone = spawnSync(process.execPath, ["-e", ""]).pid;
-	// Made now, by the host's clock: only the pid rule removes one. Pid 1 is another user's (root's), which this one may not signal.
-	const kits = { gone: folder(temp, `arthur-test-${gone}-abcdef`, NOW), live: folder(temp, `arthur-test-${process.pid}-abcdef`, NOW), init: folder(temp, "arthur-test-1-abcdef", NOW), short: folder(temp, `arthur-test-${gone}-abc`, NOW) };
-	// Old enough to go unless used; `arthur-ar` is only the start of the name a command line holds.
-	const used = { cwd: folder(temp, "arthur-cwd", ago(2 * DAY)), arg: folder(temp, "arthur-arg", ago(2 * DAY)), env: folder(temp, "arthur-env", ago(2 * DAY)), longer: folder(temp, "arthur-ar", ago(2 * DAY)) };
+	// Made now, by the host's clock: only the pid rule removes one, its name's end of each kind of letter. Pid 1 is another
+	// user's (root's), which this one may not signal.
+	const kits = { gone: folder(temp, `arthur-test-${gone}-aB3dEf`, NOW), live: folder(temp, `arthur-test-${process.pid}-abcdef`, NOW), init: folder(temp, "arthur-test-1-abcdef", NOW), short: folder(temp, `arthur-test-${gone}-abc`, NOW) };
+	// Old enough to go unless used. The command line also names `arthur-argx`, `arthur-dot.x` and `arthur-dash-x`, which no
+	// folder is: the start of each a folder's name, which goes.
+	const used = { cwd: folder(temp, "arthur-cwd", ago(2 * DAY)), arg: folder(temp, "arthur-arg", ago(2 * DAY)), env: folder(temp, "arthur-env", ago(2 * DAY)) };
+	const starts = ["arthur-ar", "arthur-dot", "arthur-dash"].map((name) => folder(temp, name, ago(2 * DAY)));
 	const idle = "setInterval(() => {}, 2 ** 30)";
 	const children = [
 		spawn(process.execPath, ["-e", idle], { cwd: join(used.cwd, "inside"), stdio: "ignore" }),
-		spawn(process.execPath, ["-e", idle, used.arg], { stdio: "ignore" }),
+		spawn(process.execPath, ["-e", idle, `${used.arg}x`, used.arg, join(temp, "arthur-dot.x"), join(temp, "arthur-dash-x")], { stdio: "ignore" }),
 		spawn(process.execPath, ["-e", idle], { env: { ...process.env, WORK: used.env }, stdio: "ignore" }),
 	];
 	t.after(() => {
@@ -193,9 +196,9 @@ test("a test kit's root whose process is gone goes at any age; a live one's stay
 	await until("each child runs its own code", () => children.every((child) => readFileSync(`/proc/${child.pid}/cmdline`, "utf8").includes(idle)));
 	await cleanup(fake.host, 7, temp, UID);
 	assert.deepEqual(readdirSync(temp).sort(), [`arthur-test-${gone}-abc`, `arthur-test-${process.pid}-abcdef`, "arthur-test-1-abcdef", "arthur-arg", "arthur-cwd", "arthur-env"].sort());
-	assert.deepEqual([kits.gone, used.longer].map(existsSync), [false, false]);
+	assert.deepEqual([kits.gone, ...starts].map((path) => existsSync(path)), [false, false, false, false]);
 	const [cwd, arg, env] = children.map((child) => child.pid);
-	assert.equal(printed[0], `manage: removed 2 temporary folders of Arthur's from ${temp}`);
+	assert.equal(printed[0], `manage: removed 4 temporary folders of Arthur's from ${temp}`);
 	assert.deepEqual(printed.slice(1).sort(), [`manage: kept ${used.arg}: process ${arg} uses it`, `manage: kept ${used.cwd}: process ${cwd} uses it`, `manage: kept ${used.env}: process ${env} uses it`]);
 });
 

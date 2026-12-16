@@ -87,10 +87,9 @@ function remove(path: string): void {
 	}
 }
 
-// `folder` and each folder in it made rwx for its owner, top down; a link, a file or one that cannot be changed is left as it is.
+// `folder`, a folder, and each folder in it made rwx for its owner, top down; a link, a file or one that cannot be changed is left as it is.
 function reopen(folder: string): void {
 	try {
-		if (!lstatSync(folder).isDirectory()) return;
 		chmodSync(folder, 0o700);
 		for (const entry of readdirSync(folder, { withFileTypes: true })) if (entry.isDirectory()) reopen(join(folder, entry.name));
 	} catch {}

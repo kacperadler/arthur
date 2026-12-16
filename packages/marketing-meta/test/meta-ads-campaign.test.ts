@@ -263,6 +263,9 @@ test("the money checks name the amounts: a total over the cap, a cap below Meta'
 	// warsaw's 400 PLN over 14 days is 28.57 PLN a day, below the account's 30 PLN minimum.
 	assert.equal(await refusal(slim.run("ads", "create", PATH)), "ad set warsaw's daily share, 28.57 PLN, is below the account's minimum of 30 PLN a day (min_daily_budget)");
 	for (const seen of [graph.seen, floor.seen, daily.seen]) assert.deepEqual(seen.filter((each) => each.method === "POST"), [], "a refused campaign creates nothing");
+	// Spending exactly the cap is within it: the refusal is only for more.
+	const exact = await load(t, graph.url, 540);
+	assert.equal((await exact.run("ads", "create", PATH)).code, 0, "the most it can spend may equal the cap");
 });
 
 test("a creation cut short is picked up by the next create where it stopped, nothing created twice; a brief changed after creation began is refused", async (t) => {
@@ -280,10 +283,15 @@ test("a creation cut short is picked up by the next create where it stopped, not
 	assert.equal(await refusal(run("ads", "create", PATH)), "the brief changed after creation began: arthur meta ads discard spring, then create again");
 	write(BRIEF);
 	graph.scripted.delete("adimage-create");
+	// The next cut, one step later: each picture's hash was kept the moment it came, so none is uploaded twice.
+	graph.scripted.set("creative-create", graphError(400, 613, "Calls to this api have exceeded the rate limit."));
+	await refusal(run("ads", "create", PATH));
+	assert.deepEqual([record().state, Object.keys(record().ids.images).length, record().ids.creatives], ["creating", 2, {}], "both image hashes are kept before the cut");
+	graph.scripted.delete("creative-create");
 	graph.seen.length = 0;
 	assert.equal((await run("ads", "create", PATH)).code, 0);
 	const edges = graph.seen.filter((each) => each.method === "POST").map(({ path }) => path.replace(`/v27.0/${ACCOUNT.id}/`, ""));
-	assert.deepEqual(edges, ["adimages", "adimages", "adcreatives", "adcreatives", "ads", "ads"], "the campaign and ad sets are never created twice");
+	assert.deepEqual(edges, ["adcreatives", "adcreatives", "ads", "ads"], "the campaign, ad sets and pictures are never created twice");
 	assert.equal(record().state, "paused");
 });
 
@@ -366,7 +374,9 @@ test("ads start sends nothing without --decision and prints the exact ask line; 
 
 test("start refuses a hash that differs from the owner's yes, a decision the log refuses, and an account with no spending limit; a prepaid one starts (AR-D803)", async (t) => {
 	const graph = await fakeGraph(t);
-	const { run, gate, record, key } = await load(t, graph.url);
+	const { run, gate, record, key, write } = await load(t, graph.url);
+	// One ad only: the scripted creative read below then touches exactly one creative, one field at a time.
+	write({ ...BRIEF, ads: [BRIEF.ads[0]] });
 	await run("ads", "create", PATH);
 	const hash = await key();
 	// The owner said yes to this exact campaign; Meta then changed (another spend_cap): the recomputed key differs.
@@ -447,7 +457,7 @@ test("ads discard deletes a campaign never started on Meta and removes the recor
 	// A hand-edited record is one line naming the file, never half-read.
 	mkdirSync(join(folder, "ads", "shop", "spring"), { recursive: true });
 	const sound = { brief: PATH, hash: "0123456789ab", state: "paused", ids: { adSets: {}, images: {}, creatives: {}, ads: {} } };
-	const rows = ["{broken", JSON.stringify({ ...sound, hash: undefined }), JSON.stringify({ ...sound, brief: 7 }), JSON.stringify({ ...sound, state: "live" }), ...["adSets", "images", "creatives", "ads"].map((map) => JSON.stringify({ ...sound, ids: { ...sound.ids, [map]: undefined } }))];
+	const rows = ["{broken", JSON.stringify({ ...sound, hash: undefined }), JSON.stringify({ ...sound, brief: 7 }), JSON.stringify({ ...sound, state: "live" }), JSON.stringify({ ...sound, ids: { ...sound.ids, images: null } }), ...["adSets", "images", "creatives", "ads"].map((map) => JSON.stringify({ ...sound, ids: { ...sound.ids, [map]: undefined } }))];
 	for (const broken of rows) {
 		writeFileSync(join(folder, "ads", "shop", "spring", "campaign.json"), broken);
 		assert.match(await refusal(run("ads", "show", "spring")), /campaign shop\/spring has a broken record: .*campaign\.json is not what arthur meta wrote; fix or remove it/, broken.slice(0, 60));

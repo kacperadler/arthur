@@ -42,3 +42,4 @@ Out:
 ## Decisions
 
 - 2026-12-16: Source: a finding of a project agent, confirmed by the coordinator.
+- 2026-12-16: AR0801 approved: arthur review takes --ignore-restart, budget $10.48; the owner: "AR-D852 1" (AR-D852)

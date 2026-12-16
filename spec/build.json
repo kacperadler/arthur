@@ -6433,6 +6433,9 @@
     "title": "marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad",
     "status": "planning",
     "path": "spec/features/AR0800-marketing-meta-ads-start-the-start-key-reads-only-the-first-25-ads-and-ad-sets/ticket.md",
-    "updated": "2026-12-16T16:52:43.479Z"
+    "updated": "2026-12-16T16:52:43.479Z",
+    "after": [
+      "AR0784"
+    ]
   }
 ]

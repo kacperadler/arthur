@@ -98,6 +98,9 @@ test("two agents in one place of one channel refuse the load, of one project or 
 	});
 	const { fake } = await load(t, { shop: { chat: chat("4"), agents: {} } });
 	assert.deepEqual(fake.collect<unknown[]>("orchestration.sessions")[0]?.length, 2, "the coordinator's and the lead's only");
+	// Every character the form allows, the digits at both bounds included: the name loads and names its session.
+	const digits = await load(t, { shop: { chat: chat("4"), agents: { "a0-z9": { chat: chat("5") } } } });
+	assert.deepEqual(digits.fake.collect<{ name: string }[]>("orchestration.sessions")[0]?.map((each) => each.name), ["coordinator", "agent:shop", "agent:shop/a0-z9"]);
 });
 
 test("each role agent: its session, folder, tmux session, role, chats line and variables; shop-app's lead and shop's agent app never collide", async (t) => {

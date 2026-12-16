@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Added
 
+- AR0784 marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126) (eeb55885)
 - AR0791 Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word (0156542d)
 
 #### Fixed

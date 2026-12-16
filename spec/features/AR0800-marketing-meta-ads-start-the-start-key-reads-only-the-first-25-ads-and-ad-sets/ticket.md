@@ -38,4 +38,5 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-16: AR0800 approved: ads start rereads the whole campaign, refuses on a changed id list, and its key covers the objective, statuses and ad sets; the owner: "AR-D849 1, AR-D850 1" (AR-D849)
+- 2026-12-16: Run the AR0800 worker with no budget limit (--budget 0); the owner: "AR-D849 1, AR-D850 1" (AR-D850)

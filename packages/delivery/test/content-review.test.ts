@@ -20,7 +20,7 @@ const ticketOf = (kind: string) => `# AC0007 - Launch posts\n\n## Goal\n\nThe la
 // The repository `acme` with `files` committed, and delivery set up on the fake host; `section(role, job)` is what delivery's
 // providers answer for a job of acme, by default a local one on TICKET with the main checkout as its worktree. No review.md
 // is ever written here, so the one provider that answers is the content section's.
-async function load(files: Readonly<Record<string, string>>) {
+async function load(files: Readonly<Record<string, string>>, others: readonly Readonly<Record<string, unknown>>[] = []) {
 	const root = join(temporaryFolder(), "acme");
 	const board = JSON.stringify([{ id: "AC0007", title: "Launch posts", status: "planned", path: TICKET, updated: "2026-01-01T00:00:00Z" }]);
 	for (const [path, text] of Object.entries({ "README.md": "acme\n", "spec/build.json": board, ...files })) {
@@ -29,12 +29,21 @@ async function load(files: Readonly<Record<string, string>>) {
 	}
 	for (const args of [["init", "--quiet", "--initial-branch=main"], ["add", "--all"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "first"]]) execFileSync("git", ["-C", root, ...args]);
 	const fake = fakeHost({ name: "delivery", root });
-	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
+	fake.provide("projects", () => [...others, { name: "acme", path: root, prefix: "AC" }]);
 	await fake.setup(delivery());
 	const section = (role: string, job: Readonly<Record<string, unknown>> = {}) =>
 		fake.collect<{ readonly text: string; readonly warnings?: string[] } | undefined>("prompt", role, { project: "acme", machine: "local", worktree: root, root, tickets: [TICKET], ...job }).find((each) => each !== undefined);
 	return { root, fake, section };
 }
+
+test("the content rules come from the job's own project's criteriaDir, never another project's", async () => {
+	const folder = temporaryFolder();
+	writeFileSync(join(folder, "content.md"), "# Other\n\nWRONG\n");
+	const other = { name: "other", path: folder, prefix: "OT", prompts: { criteriaDir: folder } };
+	const { section } = await load({ [TICKET]: ticketOf("content"), [PATH]: "# Mine\n" }, [other]);
+	const answer = section("worker");
+	assert.ok(answer !== undefined && answer.text.endsWith(`${OWN}\n\n# Mine`) && !answer.text.includes("WRONG"), answer?.text);
+});
 
 test("the section is in the reviewer's and the worker's prompts on a content ticket, absent on a feat ticket, another role, or a job without a ticket", async () => {
 	const { section } = await load({ [TICKET]: ticketOf("content") });

@@ -6321,9 +6321,9 @@
   {
     "id": "AR0786",
     "title": "A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0786-a-spawn-another-plugin-refuses-after-the-budget-check-still-spends-the-owner/ticket.md",
-    "updated": "2026-12-16T08:05:47.858Z"
+    "updated": "2026-12-16T09:30:16.412Z"
   },
   {
     "id": "AR0787",
@@ -6359,9 +6359,9 @@
   {
     "id": "AR0791",
     "title": "Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/ticket.md",
-    "updated": "2026-12-16T09:14:33.535Z"
+    "updated": "2026-12-16T09:30:59.956Z"
   },
   {
     "id": "AR0792",
@@ -6380,9 +6380,9 @@
   {
     "id": "AR0794",
     "title": "marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0794-marketing-meta-a-scheduled-facebook-post-that-went-live-is-unscheduled-by/ticket.md",
-    "updated": "2026-12-16T09:04:14.820Z",
+    "updated": "2026-12-16T09:32:07.121Z",
     "after": [
       "AR0789"
     ]
@@ -6400,9 +6400,9 @@
   {
     "id": "AR0796",
     "title": "Prune keeps a read-only job checkout with changes on another machine",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
-    "updated": "2026-12-16T08:05:33.855Z"
+    "updated": "2026-12-16T09:31:04.710Z"
   },
   {
     "id": "AR0797",

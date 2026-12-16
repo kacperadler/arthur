@@ -26,7 +26,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 
 - Kind: security
 - Found by: 2026-12-16-worker-83a078ac (worker), 2026-12-16
-- Where: `packages/marketing-meta/src/instagram-slots.ts:58`
+- Where: `packages/marketing-meta/src/instagram-slots.ts:59`
 - What: the timer publishes a due slot when the hash kept in the slot (`key`) is the draft's hash for the slot's `at`. Someone who can write `.arthur/marketing-meta/drafts/<project>/<n>/draft.json` can move `at` and recompute the 12-character sha256 (its inputs are in the draft and `picture.jpg`), and the slot goes at the new time on the old yes; the decision itself was used at `schedule` and is not asked again. A text, picture or time changed without the hash is caught (tests in `instagram-writes.test.ts`).
 - Suggestion: keep the decision id in the slot and have `decision.owner` confirm, without using it again, that its key names this exact time and hash before the timer publishes; or keep the slot outside a folder any agent's shell can write.
 - Status: open

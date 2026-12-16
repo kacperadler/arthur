@@ -34,11 +34,12 @@ export function slotSweeper(host: Host, served: readonly Served[]): () => Promis
 }
 
 async function slot(host: Host, { name: project, instance, piece }: Served, n: string): Promise<void> {
-	// An end other than published, to the project's agent and to the owner, every token and the photo's URL masked.
+	// An end other than published, to the project's agent and to the owner. Its line is the client's, every token and the
+	// temporary photo's URL already masked (graph-api.ts), or the plugin's own.
 	const tell = ({ state, at, line }: NetworkState) => {
 		const [what, next] =
 			state === "missed" ? ["was missed", "publishing it now needs a new yes"] : state === "failed" ? ["failed", "it goes out again only on a new yes"] : ["is unknown", "nothing retries on its own; check arthur meta posts --network instagram before asking again"];
-		const said = instance.hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), `marketing-meta: draft ${project}/${n}'s Instagram slot ${at} ${what}: ${line}; ${next}`);
+		const said = `marketing-meta: draft ${project}/${n}'s Instagram slot ${at} ${what}: ${line}; ${next}`;
 		host.events.emit("coordinator-message", { text: said, project });
 		host.events.emit("notice", { text: said });
 	};

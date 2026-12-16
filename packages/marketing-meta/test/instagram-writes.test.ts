@@ -288,6 +288,9 @@ test("delete instagram <media id> needs the owner's key, reads the post's owner,
 		assert.equal(await refusal(run("delete", "instagram", id, "--decision", "SH-D4")), `${id} is not an Instagram post id (1 to 30 digits); arthur meta posts --network instagram lists them`);
 	assert.equal(await refusal(runIn("plain", "delete", "instagram", MEDIA, "--decision", "PL-D1")), "project plain names no instagram in its marketingMeta.project(...); its Facebook Page alone");
 	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
+	// A Page alone still deletes on Facebook: only Instagram needs the account.
+	assert.deepEqual(await runIn("plain", "delete", "facebook", `${PAGE.id}_8`, "--decision", "PL-D2"), { code: 0, out: `facebook ${PAGE.id}_8 deleted`, err: "" });
+	graph.seen.length = 0;
 	// 30 digits is an id: asked of Meta, which knows no such post.
 	assert.match(await refusal(run("delete", "instagram", "9".repeat(30), "--decision", "SH-D5")), /error 803 for the Instagram post 9{30} of shop/);
 	graph.scripted.set("media-delete", graphError(403, 200, "Permissions error"));

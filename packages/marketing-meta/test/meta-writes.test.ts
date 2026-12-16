@@ -237,6 +237,8 @@ test("a schedule time in the past, under 10 minutes or over 30 days away, or in 
 	assert.equal(await wrong("2026-12-20T18:00:00"), "--at 2026-12-20T18:00:00: YYYY-MM-DDTHH:MM in UTC (the config's timeZone), or an ISO time with an offset");
 	assert.equal(await wrong("tomorrow"), "--at tomorrow: YYYY-MM-DDTHH:MM in UTC (the config's timeZone), or an ISO time with an offset");
 	assert.equal(await wrong("2026-02-30T10:00"), "--at 2026-02-30T10:00: YYYY-MM-DDTHH:MM in UTC (the config's timeZone), or an ISO time with an offset");
+	// Shaped as a wall time but no date at all: refused the same way, never a crash.
+	assert.equal(await wrong("2026-13-01T10:00"), "--at 2026-13-01T10:00: YYYY-MM-DDTHH:MM in UTC (the config's timeZone), or an ISO time with an offset");
 	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
 	// An ISO time with an offset lands on the same minute; 12:10 exactly is 10 minutes ahead and passes.
 	assert.equal((await run("schedule", "1", "--at", "2026-12-14T13:10:00+01:00", "--decision", "SH-D2")).code, 0);

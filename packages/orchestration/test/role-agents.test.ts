@@ -202,6 +202,30 @@ test("a role agent's context is its project's on the role agent-<name>: its own 
 	assert.doesNotMatch(lead, /Marketing's own brief\./);
 });
 
+test("doctor: each agent's chat is its own line, a role agent's named <project>/<agent>; its place aliased to its lead's main bot is the earlier agent's", async (t) => {
+	const place = (place: string, instance?: string) => ({ plugin: "test", place, ...(instance === undefined ? {} : { instance }) });
+	const box = await load(t, { shop: { chat: place("42"), agents: { marketing: { chat: place("43") }, seo: { chat: place("42", "first") } } } });
+	const shown = () => box.fake.collect<{ name: string; check(): string }[]>("doctor").flat().map((each) => [each.name, each.check()]);
+	box.fake.provide("channel.send", () => {
+		throw new Error("expected files, a list of at least one path");
+	});
+	assert.deepEqual(shown(), [["chat of shop", "ok"], ["chat of shop/marketing", "ok"], ["chat of shop/seo", "ok"]], "no channel answers which bot is main: the bots as written");
+	box.fake.provide("channel.main", () => "first");
+	assert.deepEqual(shown(), [
+		["chat of shop", "ok"],
+		["chat of shop/marketing", "ok"],
+		["chat of shop/seo", `missing: its chat {"plugin":"test","place":"42","instance":"first"} is shop's too, test's main bot being first; each agent needs a place of its own`],
+	]);
+});
+
+test("arthur agent tell: a role agent's session tells the coordinator and the leads, each listed once; a role agent is no target until roadmap 118", async (t) => {
+	const box = await load(t, { shop: { chat: chat("4"), agents: { marketing: { chat: chat("5") } } } });
+	t.after(() => delete process.env.ARTHUR_ORCHESTRATION_FOLDER);
+	process.env.ARTHUR_ORCHESTRATION_FOLDER = box.folder("shop+marketing");
+	assert.deepEqual(await box.command("agent", ["tell", "shop/marketing", "Hi."]), { code: 1, out: [], err: ["arthur agent tell: refused: no agent shop/marketing; agents: coordinator, shop"] });
+	assert.deepEqual(await box.command("agent", ["tell", "shop", "Drafts ready."]), { code: 0, out: ["arthur agent tell: queued for agent:shop, marked [from agent:shop/marketing]"], err: [] });
+});
+
 // Roadmap 116's Done means: on a real tmux server, on a socket in the test's folder, a session whose name holds `+` starts
 // through `supervise` and `arthur attach shop/app` attaches to it.
 test("a role agent's tmux session, its name holding +, starts on a real tmux and arthur attach shop/app joins it", { skip: NO_UNIX_SOCKET }, async (t) => {

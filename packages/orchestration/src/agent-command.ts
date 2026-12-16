@@ -20,7 +20,7 @@ export function agentCommand(host: Host, sessions: readonly Session[]): Command 
 				console.error(USAGE);
 				return 2;
 			}
-			const [from, to] = [sessionOf(sessions), targets.find((each) => (each.project ?? "coordinator") === name)];
+			const [from, to] = [sessionOf(sessions), sessions.find((each) => (each.project ?? "coordinator") === name)];
 			if (from === undefined || to === undefined || to === from) {
 				const agents = targets.map((each) => each.project ?? "coordinator").join(", ");
 				const alone = "only a session of Arthur's tells another: the coordinator or a project agent, in its own omp";

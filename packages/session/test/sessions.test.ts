@@ -27,6 +27,16 @@ test("each session's extensions get its own folder: the coordinator's the plugin
 	assert.deepEqual(alone.fake.collect("coordinator.extension", { session: "agent:shop" }), [undefined, undefined], "no project agent listed");
 });
 
+test("an orchestration.sessions entry without a folder is skipped, never a session of this plugin's", async (t) => {
+	const fake = fakeHost({ name: "session", options: {} });
+	fake.provide("orchestration.sessions", () => [{ name: "coordinator", folder: "/home/arthur/orchestration" }, { name: "agent:shop", project: "shop", chat: { plugin: "test", place: "shop" } }]);
+	const plugin = session({ probeLlm: false }, 100);
+	await fake.setup(plugin);
+	t.after(() => plugin.stop?.());
+	assert.deepEqual(fake.collect("coordinator.extension", { session: "agent:shop" }), [undefined, undefined], "the broken entry is no session");
+	assert.equal(existsSync(join(fake.host.folder, "agents")), false, "no folder is made for it");
+});
+
 test("at a slot the sessions compact one after another, never together; one session's failed handoff withdraws only its own compaction", async (t) => {
 	const box = await load(t, { compactAt: ["13:00"], compactWaitSeconds: 60 }, "2026-10-18T12:59:00+02:00", ["shop"]);
 	const folder = join(box.fake.host.folder, "agents", "shop");

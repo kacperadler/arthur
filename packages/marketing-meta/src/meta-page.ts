@@ -23,8 +23,9 @@ export function checkAds(value: unknown): string | undefined {
 	return undefined;
 }
 
-// A project of the list, and what its `marketingMeta.project(...)` names; `piece` undefined for a project without one.
-export type Project = { readonly name: string; readonly piece: MetaPiece | undefined };
+// A project of the list, what its `marketingMeta.project(...)` names, and its checkout (`path`), where a brief and
+// its pictures live (entry 126); `piece` undefined for a project without one.
+export type Project = { readonly name: string; readonly path?: string; readonly piece: MetaPiece | undefined };
 
 // A project with a piece, its instance resolved: what the doctor requirement checks.
 export type Served = { readonly name: string; readonly instance: Instance; readonly piece: MetaPiece };

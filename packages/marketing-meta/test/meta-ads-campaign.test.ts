@@ -1,0 +1,473 @@
+import assert from "node:assert/strict";
+import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { type TestContext, test } from "node:test";
+import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import type { Kept } from "../src/ads-campaign.ts";
+import { marketingMeta } from "../src/marketing-meta.ts";
+import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, TOKEN } from "./fake-graph.ts";
+
+// `arthur meta ads create|show|discard|start` on the fake host, against the fake Marketing API answering in the
+// shape Meta's v27.0 documentation shows (spec/roadmap.md, entry 126): every object created PAUSED with the
+// campaign's spend_cap, the brief and the money checked before any request, show read back from Meta, and start only
+// on the owner's recorded `outside` decision for the exact key, while the account has a spending limit or is prepaid
+// (AR-D803). No test ever reaches the real Meta API, and nothing in them starts spending. docs/commands/meta.md.
+
+const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN, ARTHUR_MARKETING_META_ADS_TOKEN: ADS_TOKEN };
+const IG = PAGE.instagram?.id ?? "";
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 8, 7]);
+
+// 14 days, the most it can spend 400 + 14 * 10 = 540 PLN, under the piece's 600 PLN cap.
+const BRIEF = {
+	name: "spring",
+	objective: "OUTCOME_TRAFFIC",
+	special: [],
+	start: "2026-12-20",
+	end: "2027-01-03",
+	adSets: [
+		{ name: "warsaw", budget: { total: 400 }, optimize: "LANDING_PAGE_VIEWS", places: { countries: ["PL"], cities: [{ key: "2430536", name: "Warsaw" }] }, age: [25, 45], interests: [{ id: "6003384248805", name: "Yoga" }], placements: ["facebook:feed", "instagram:stream"] },
+		{ name: "krakow", budget: { daily: 10 }, optimize: "LINK_CLICKS", places: { countries: ["PL"] }, age: [18, 65], placements: "auto" },
+	],
+	ads: [
+		{ name: "a1", adSet: "warsaw", text: "Spring sale", headline: "Mats", picture: "marketing/ads/a1.jpg", link: "https://acme.example/signup", button: "SIGN_UP" },
+		{ name: "a2", adSet: "krakow", text: "Click here", picture: "marketing/ads/a2.jpg", link: "https://acme.example/" },
+	],
+};
+const PATH = "marketing/ads/spring.json";
+
+// The plugin on the fake host, with a checkout holding the brief and its pictures; `gate` plays decision-use.ts's
+// answer, `approved` its key match: only the exact key the owner saw passes.
+async function load(t: TestContext, url: string, cap = 600) {
+	const checkout = temporaryFolder();
+	mkdirSync(join(checkout, "marketing", "ads"), { recursive: true });
+	writeFileSync(join(checkout, "marketing", "ads", "a1.jpg"), JPEG);
+	writeFileSync(join(checkout, "marketing", "ads", "a2.jpg"), Buffer.concat([JPEG, Buffer.from([1])]));
+	const write = (brief: unknown) => writeFileSync(join(checkout, PATH), typeof brief === "string" ? brief : JSON.stringify(brief));
+	write(BRIEF);
+	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN" }], apiUrl: url });
+	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env: ENV });
+	fake.provide("projects", () => [{ name: "shop", prefix: "SH", path: checkout, pieces: marketingMeta.project({ page: PAGE.id, instagram: IG, ads: { account: ACCOUNT.id, capPerCampaign: cap, payor: "Acme sp. z o.o.", beneficiary: "Acme" } }) }]);
+	const gate = { why: "", approved: undefined as string | undefined };
+	const uses: unknown[] = [];
+	fake.provide("decision.owner", (use: { readonly id: string; readonly what: string }) => {
+		uses.push(use);
+		if (gate.approved !== undefined && use.what !== gate.approved) return `${use.id} lets through ${gate.approved}, not ${use.what}: the campaign changed since his yes; ask the owner again with --what '${use.what}'`;
+		return gate.why;
+	});
+	await fake.setup(plugin);
+	const command = fake.commands.find((each) => each.name === "meta");
+	const run = async (...args: string[]) => {
+		const [logs, errors] = [[] as string[], [] as string[]];
+		const log = t.mock.method(console, "log", (text: string) => void logs.push(text));
+		const error = t.mock.method(console, "error", (text: string) => void errors.push(text));
+		try {
+			const code = await command?.run({ args, project: "shop" });
+			return { code, out: logs.join("\n"), err: errors.join("\n") };
+		} finally {
+			log.mock.restore();
+			error.mock.restore();
+		}
+	};
+	return {
+		run,
+		gate,
+		uses,
+		checkout,
+		write,
+		folder: fake.host.folder,
+		record: (): Kept => JSON.parse(readFileSync(join(fake.host.folder, "ads", "shop", "spring", "campaign.json"), "utf8")) as Kept,
+		async key(): Promise<string> {
+			return /key: meta ads start shop\/spring ([0-9a-f]{12})/.exec((await run("ads", "show", "spring")).out)?.[1] ?? "";
+		},
+	};
+}
+
+// A refusal: one line, never a token.
+async function refusal(run: Promise<unknown>): Promise<string> {
+	const error = await run.then(
+		() => assert.fail("expected a refusal"),
+		(error: Error) => error,
+	);
+	assert.doesNotMatch(error.message, /\n/);
+	for (const secret of [TOKEN, PAGE_TOKEN, ADS_TOKEN]) assert.ok(!error.message.includes(secret), `a token appears in: ${error.message}`);
+	return error.message;
+}
+
+test("ads create checks the brief and the money, then creates the campaign, ad sets, pictures, creatives and ads, every object PAUSED, each id in the record", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, record } = await load(t, graph.url);
+	const { code, out } = await run("ads", "create", PATH);
+	assert.equal(code, 0);
+	assert.match(out, /^campaign shop\/spring: created paused on act_1029384756 \(\d+\), 2 ad sets and 2 ads, spend_cap 600 PLN; nothing delivers until it is started\n/);
+	const posts = graph.seen.filter((each) => each.method === "POST");
+	assert.deepEqual(graph.seen[0]?.path, `/v27.0/${ACCOUNT.id}`, "the money is checked against the account first");
+	assert.deepEqual(
+		posts.map(({ path }) => path),
+		["campaigns", "adsets", "adsets", "adimages", "adimages", "adcreatives", "adcreatives", "ads", "ads"].map((edge) => `/v27.0/${ACCOUNT.id}/${edge}`),
+		"campaign, ad sets, pictures, creatives, ads, in order",
+	);
+	for (const { path, auth } of graph.seen) assert.equal(auth, `Bearer ${ADS_TOKEN}`, path);
+	assert.match(graph.seen[0]?.query.fields ?? "", /min_campaign_group_spend_cap,min_daily_budget/, "the account read asks for the two minimums the money checks use");
+	const kept = record();
+	assert.deepEqual(posts[0]?.fields, { name: "spring", objective: "OUTCOME_TRAFFIC", special_ad_categories: "[]", status: "PAUSED", spend_cap: "60000" }, "the campaign is PAUSED and carries the cap in minor units");
+	const warsaw = posts[1]?.fields ?? {};
+	assert.deepEqual(
+		[warsaw.name, warsaw.campaign_id, warsaw.lifetime_budget, warsaw.daily_budget, warsaw.start_time, warsaw.end_time, warsaw.optimization_goal, warsaw.billing_event, warsaw.bid_strategy, warsaw.dsa_payor, warsaw.dsa_beneficiary, warsaw.status],
+		["warsaw", kept.ids.campaign, "40000", undefined, "2026-12-20T00:00:00Z", "2027-01-03T00:00:00Z", "LANDING_PAGE_VIEWS", "IMPRESSIONS", "LOWEST_COST_WITHOUT_CAP", "Acme sp. z o.o.", "Acme", "PAUSED"],
+	);
+	assert.deepEqual(JSON.parse(warsaw.targeting ?? "{}"), {
+		age_min: 25,
+		age_max: 45,
+		geo_locations: { countries: ["PL"], cities: [{ key: "2430536" }] },
+		interests: [{ id: "6003384248805", name: "Yoga" }],
+		publisher_platforms: ["facebook", "instagram"],
+		facebook_positions: ["feed"],
+		instagram_positions: ["stream"],
+	});
+	const krakow = posts[2]?.fields ?? {};
+	assert.deepEqual([krakow.daily_budget, krakow.lifetime_budget, krakow.status], ["1000", undefined, "PAUSED"]);
+	assert.deepEqual(JSON.parse(krakow.targeting ?? "{}"), { age_min: 18, age_max: 65, geo_locations: { countries: ["PL"] } }, "auto placements send none, and no interests key without interests");
+	assert.deepEqual(posts[3]?.fields, { bytes: JPEG.toString("base64") }, "the picture travels as documented base64 bytes");
+	const creative = posts[5]?.fields ?? {};
+	assert.equal(creative.url_tags, "utm_source=meta&utm_medium=paid&utm_campaign=spring&utm_content=a1");
+	assert.deepEqual(JSON.parse(creative.object_story_spec ?? "{}"), {
+		page_id: PAGE.id,
+		instagram_user_id: IG,
+		link_data: { message: "Spring sale", link: "https://acme.example/signup", name: "Mats", image_hash: kept.ids.images["marketing/ads/a1.jpg"], call_to_action: { type: "SIGN_UP" } },
+	});
+	const plain = JSON.parse(posts[6]?.fields?.object_story_spec ?? "{}") as { link_data: Record<string, unknown> };
+	assert.deepEqual([plain.link_data.name, plain.link_data.call_to_action], [undefined, undefined], "an ad without headline or button sends neither");
+	assert.deepEqual(posts[7]?.fields, { name: "a1", adset_id: kept.ids.adSets.warsaw, creative: JSON.stringify({ creative_id: kept.ids.creatives.a1 }), status: "PAUSED" });
+	assert.deepEqual([kept.state, kept.brief, Object.keys(kept.ids.ads)], ["paused", PATH, ["a1", "a2"]]);
+	assert.match((await run("ads", "status")).out, /campaign spring: paused/);
+	// A second create of the same brief creates nothing twice.
+	graph.seen.length = 0;
+	assert.deepEqual(await run("ads", "create", PATH), { code: 0, out: "campaign shop/spring is created already, every object paused; arthur meta ads show spring prints it", err: "" });
+	assert.deepEqual(graph.seen, [], "nothing is asked of Meta again");
+});
+
+test("every broken brief is one line naming what is wrong, before any request", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, write } = await load(t, graph.url);
+	const set = { ...BRIEF.adSets[1] };
+	const ad = { ...BRIEF.ads[1] };
+	const rows: [unknown, string | RegExp][] = [
+		["{not json", /^brief marketing\/ads\/spring\.json is not JSON: /],
+		[{ ...BRIEF, extra: 1 }, "the brief.extra: unknown key; keys: name, objective, special, start, end, adSets, ads"],
+		[{ ...BRIEF, name: "Spring" }, "name is not a name: lowercase letters, digits and dashes, from a letter or digit, at most 40"],
+		[{ ...BRIEF, name: "a".repeat(41) }, "name is not a name: lowercase letters, digits and dashes, from a letter or digit, at most 40"],
+		[{ ...BRIEF, objective: "OUTCOME_SALES" }, "objective is not allowed: OUTCOME_TRAFFIC (link clicks or landing page views) or OUTCOME_AWARENESS (reach)"],
+		[{ ...BRIEF, special: undefined }, "special must be written out: a list of Meta's special ad categories, [] for none"],
+		[{ ...BRIEF, special: ["housing"] }, "special must be written out: a list of Meta's special ad categories, [] for none"],
+		[{ ...BRIEF, end: undefined }, "start and end are always required, YYYY-MM-DD each"],
+		[{ ...BRIEF, start: "soon" }, "start and end are always required, YYYY-MM-DD each"],
+		[{ ...BRIEF, end: "2026-12-20" }, "end is not a real day after start"],
+		[{ ...BRIEF, end: "2026-02-30" }, "end is not a real day after start"],
+		[{ ...BRIEF, adSets: [] }, "adSets is not a list of at least one ad set"],
+		[{ ...BRIEF, adSets: [{ ...set, spend: 1 }] }, "adSets[0].spend: unknown key; keys: name, budget, optimize, places, age, interests, placements"],
+		[{ ...BRIEF, adSets: [{ ...set, budget: {} }] }, "adSets[0].budget is { total } or { daily }, one positive amount in the account's currency"],
+		[{ ...BRIEF, adSets: [{ ...set, budget: { total: 400, daily: 10 } }] }, "adSets[0].budget is { total } or { daily }, one positive amount in the account's currency"],
+		[{ ...BRIEF, adSets: [{ ...set, budget: { total: -5 } }] }, "adSets[0].budget is { total } or { daily }, one positive amount in the account's currency"],
+		[{ ...BRIEF, adSets: [{ ...set, budget: { weekly: 10 } }] }, "adSets[0].budget.weekly: unknown key; keys: total, daily"],
+		[{ ...BRIEF, adSets: [{ ...set, optimize: "REACH" }] }, "adSets[0].optimize is not a goal of OUTCOME_TRAFFIC: LINK_CLICKS or LANDING_PAGE_VIEWS"],
+		[{ ...BRIEF, objective: "OUTCOME_AWARENESS" }, "adSets[0].optimize is not a goal of OUTCOME_AWARENESS: REACH"],
+		[{ ...BRIEF, adSets: [{ ...set, places: {} }] }, "adSets[0].places names no countries and no cities"],
+		[{ ...BRIEF, adSets: [{ ...set, places: { countries: ["Poland"] } }] }, "adSets[0].places.countries is a list of two-letter codes"],
+		[{ ...BRIEF, adSets: [{ ...set, places: { cities: [{ key: "x", name: "Warsaw" }] } }] }, "adSets[0].places.cities[0] is { key, name }, the key Meta's id from arthur meta ads targeting place"],
+		[{ ...BRIEF, adSets: [{ ...set, age: [12, 45] }] }, "adSets[0].age is [from, to], each 13 to 65"],
+		[{ ...BRIEF, adSets: [{ ...set, age: [25, 66] }] }, "adSets[0].age is [from, to], each 13 to 65"],
+		[{ ...BRIEF, adSets: [{ ...set, age: [45, 25] }] }, "adSets[0].age is [from, to], each 13 to 65"],
+		[{ ...BRIEF, adSets: [{ ...set, age: [13, 65] }, { ...set, age: [18.5, 30] }] }, "adSets[1].age is [from, to], each 13 to 65"],
+		[{ ...BRIEF, adSets: [{ ...set, interests: [{ id: "yoga", name: "Yoga" }] }] }, "adSets[0].interests[0] is { id, name }, the id Meta's from arthur meta ads targeting interest"],
+		[{ ...BRIEF, adSets: [{ ...set, placements: [] }] }, 'adSets[0].placements is "auto" or a list of <platform>:<position>'],
+		[{ ...BRIEF, adSets: [{ ...set, placements: ["facebookfeed"] }] }, 'adSets[0].placements is "auto" or a list of <platform>:<position>'],
+		[{ ...BRIEF, adSets: [set, set] }, "two ad sets share a name"],
+		[{ ...BRIEF, ads: [] }, "ads is not a list of at least one ad"],
+		[{ ...BRIEF, ads: [{ ...ad, alt: "x" }] }, "ads[0].alt: unknown key; keys: name, adSet, text, headline, picture, link, button"],
+		[{ ...BRIEF, ads: [{ ...ad, adSet: "nope" }] }, "ads[0].adSet names no ad set of the brief"],
+		[{ ...BRIEF, ads: [{ ...ad, text: " " }] }, "ads[0].text is not the ad's text"],
+		[{ ...BRIEF, ads: [{ ...ad, headline: "" }] }, "ads[0].headline is not a line of text"],
+		[{ ...BRIEF, ads: [{ ...ad, link: "http://acme.example/" }] }, "ads[0].link is not an https URL"],
+		[{ ...BRIEF, ads: [{ ...ad, button: "sign up" }] }, "ads[0].button is not one of Meta's call-to-action types, written as SIGN_UP is"],
+		[{ ...BRIEF, ads: [{ ...ad, picture: PATH }] }, `ads[0].picture ${PATH} is not a JPEG (its first bytes are not a JPEG's)`],
+		[{ ...BRIEF, ads: [ad, ad] }, "two ads share a name"],
+	];
+	for (const [brief, expected] of rows) {
+		write(brief);
+		const said = await refusal(run("ads", "create", PATH));
+		if (typeof expected === "string") assert.equal(said, `brief ${PATH}: ${expected}`.replace(`brief ${PATH}: brief`, "brief"), JSON.stringify(brief).slice(0, 80));
+		else assert.match(said, expected);
+	}
+	assert.deepEqual(graph.seen, [], "a broken brief asks Meta nothing");
+});
+
+test("a picture over 8 MB is refused naming its size; one at exactly 8 MB passes the size check", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, write, checkout } = await load(t, graph.url);
+	const big = Buffer.alloc(8 * 1024 * 1024 + 1);
+	JPEG.copy(big);
+	writeFileSync(join(checkout, "marketing", "ads", "big.jpg"), big);
+	write({ ...BRIEF, ads: [{ ...BRIEF.ads[0], picture: "marketing/ads/big.jpg" }] });
+	assert.equal(await refusal(run("ads", "create", PATH)), `brief ${PATH}: ads[0].picture marketing/ads/big.jpg is ${(big.length / (1024 * 1024)).toFixed(1)} MB; at most 8 MB`);
+	const edge = Buffer.alloc(8 * 1024 * 1024);
+	JPEG.copy(edge);
+	writeFileSync(join(checkout, "marketing", "ads", "big.jpg"), edge);
+	const edged = await run("ads", "create", PATH);
+	assert.equal(edged.code, 0, "exactly 8 MB is within Meta's limit");
+	assert.match(edged.out, /campaign shop\/spring: created paused on act_1029384756 \(\d+\), 2 ad sets and 1 ad, spend_cap 600 PLN/, "one ad counts as 1 ad");
+	// A two-letter call-to-action type like OK is still a type by shape; one letter is not (the brief table above).
+	write({ ...BRIEF, name: "buttons", ads: [{ ...BRIEF.ads[0], button: "OK" }] });
+	assert.equal((await run("ads", "create", PATH)).code, 0, "a two-letter button passes the shape check");
+	// A 40-character name is the boundary, in; 41 is refused in the table above.
+	write({ ...BRIEF, name: "a".repeat(40) });
+	assert.equal((await run("ads", "create", PATH)).code, 0, "a 40-character name passes");
+	// One day between start and end is the shortest campaign; the created line counts one ad set in the singular.
+	write({ ...BRIEF, name: "oneday", end: "2026-12-21", adSets: [BRIEF.adSets[0]], ads: [BRIEF.ads[0]] });
+	const oneday = await run("ads", "create", PATH);
+	assert.equal(oneday.code, 0, "end one day after start passes");
+	assert.match(oneday.out, /1 ad set and 1 ad, spend_cap 600 PLN/);
+});
+
+test("a path outside the checkout is refused in each form: absolute, a .. that climbs out and back, a symlink, a hard link, a folder, a missing file", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, write, checkout } = await load(t, graph.url);
+	const outside = temporaryFolder();
+	writeFileSync(join(outside, "secret.jpg"), JPEG);
+	assert.equal(await refusal(run("ads", "create", join(outside, "secret.jpg"))), `the brief ${join(outside, "secret.jpg")}: a path inside the project's checkout: relative, without ..`);
+	const climb = join("..", basename(checkout), PATH);
+	assert.equal(await refusal(run("ads", "create", climb)), `the brief ${climb}: a path inside the project's checkout: relative, without ..`, "a .. that climbs out and comes back down through the checkout's own name");
+	const picture = (path: string) => {
+		write({ ...BRIEF, ads: [{ ...BRIEF.ads[0], picture: path }] });
+		return refusal(run("ads", "create", PATH));
+	};
+	assert.equal(await picture(join(outside, "secret.jpg")), `ads[0].picture ${join(outside, "secret.jpg")}: a path inside the project's checkout: relative, without ..`);
+	symlinkSync(join(outside, "secret.jpg"), join(checkout, "marketing", "ads", "soft.jpg"));
+	assert.equal(await picture("marketing/ads/soft.jpg"), "ads[0].picture marketing/ads/soft.jpg: a symlink or a hard link, which could bring in a file from outside the checkout; copy the real file into the repository");
+	linkSync(join(outside, "secret.jpg"), join(checkout, "marketing", "ads", "hard.jpg"));
+	assert.equal(await picture("marketing/ads/hard.jpg"), "ads[0].picture marketing/ads/hard.jpg: a symlink or a hard link, which could bring in a file from outside the checkout; copy the real file into the repository");
+	mkdirSync(join(checkout, "marketing", "ads", "dir.jpg"));
+	assert.equal(await picture("marketing/ads/dir.jpg"), "ads[0].picture marketing/ads/dir.jpg: a folder, not a file");
+	assert.equal(await picture("marketing/ads/none.jpg"), "ads[0].picture marketing/ads/none.jpg: no such file in the project's checkout");
+	assert.deepEqual(graph.seen, [], "an escaping path asks Meta nothing");
+});
+
+test("the money checks name the amounts: a total over the cap, a cap below Meta's minimum, a daily share below min_daily_budget; nothing is created", async (t) => {
+	const graph = await fakeGraph(t);
+	const capped = await load(t, graph.url, 500);
+	assert.equal(await refusal(capped.run("ads", "create", PATH)), "the campaign can spend 540 PLN (its ad sets' budgets over 14 days), over shop's cap of 500 PLN per campaign (capPerCampaign)");
+	const floor = await fakeGraph(t, { account: { ...ACCOUNT, min_campaign_group_spend_cap: "70000" } });
+	const low = await load(t, floor.url);
+	assert.equal(await refusal(low.run("ads", "create", PATH)), "the cap 600 PLN (capPerCampaign) is below Meta's minimum campaign spend cap, 700 PLN (min_campaign_group_spend_cap)");
+	const daily = await fakeGraph(t, { account: { ...ACCOUNT, min_daily_budget: 3000 } });
+	const slim = await load(t, daily.url);
+	// warsaw's 400 PLN over 14 days is 28.57 PLN a day, below the account's 30 PLN minimum.
+	assert.equal(await refusal(slim.run("ads", "create", PATH)), "ad set warsaw's daily share, 28.57 PLN, is below the account's minimum of 30 PLN a day (min_daily_budget)");
+	for (const seen of [graph.seen, floor.seen, daily.seen]) assert.deepEqual(seen.filter((each) => each.method === "POST"), [], "a refused campaign creates nothing");
+	// Spending exactly the cap is within it: the refusal is only for more.
+	const exact = await load(t, graph.url, 540);
+	assert.equal((await exact.run("ads", "create", PATH)).code, 0, "the most it can spend may equal the cap");
+});
+
+test("a creation cut short is picked up by the next create where it stopped, nothing created twice; a brief changed after creation began is refused", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, write, record } = await load(t, graph.url);
+	graph.scripted.set("adimage-create", graphError(400, 613, "Calls to this api have exceeded the rate limit."));
+	assert.match(await refusal(run("ads", "create", PATH)), /rate limited \(error 613\) for the picture marketing\/ads\/a1\.jpg of shop\/spring/);
+	const half = record();
+	assert.deepEqual([half.state, half.ids.campaign !== undefined, Object.keys(half.ids.adSets), half.ids.images, half.ids.ads], ["creating", true, ["warsaw", "krakow"], {}, {}], "every id Meta returned is already kept");
+	assert.match((await run("ads", "status")).out, /campaign spring: creating/);
+	assert.equal(await refusal(run("ads", "show", "spring")), `campaign shop/spring is not finished creating: run arthur meta ads create ${PATH} again, or discard it`);
+	assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), `campaign shop/spring is not finished creating: run arthur meta ads create ${PATH} again, or discard it`);
+	// A brief edited while the campaign is half-made no longer matches the record: discard is the way out.
+	write({ ...BRIEF, ads: [{ ...BRIEF.ads[0], text: "Other words" }] });
+	assert.equal(await refusal(run("ads", "create", PATH)), "the brief changed after creation began: arthur meta ads discard spring, then create again");
+	write(BRIEF);
+	graph.scripted.delete("adimage-create");
+	// The next cut, one step later: each picture's hash was kept the moment it came, so none is uploaded twice.
+	graph.scripted.set("creative-create", graphError(400, 613, "Calls to this api have exceeded the rate limit."));
+	await refusal(run("ads", "create", PATH));
+	assert.deepEqual([record().state, Object.keys(record().ids.images).length, record().ids.creatives], ["creating", 2, {}], "both image hashes are kept before the cut");
+	graph.scripted.delete("creative-create");
+	graph.seen.length = 0;
+	assert.equal((await run("ads", "create", PATH)).code, 0);
+	const edges = graph.seen.filter((each) => each.method === "POST").map(({ path }) => path.replace(`/v27.0/${ACCOUNT.id}/`, ""));
+	assert.deepEqual(edges, ["adcreatives", "adcreatives", "ads", "ads"], "the campaign, ad sets and pictures are never created twice");
+	assert.equal(record().state, "paused");
+});
+
+test("ads show reads everything back from Meta, not from the brief, and prints the campaign, each ad's text, link with UTM tags, picture and preview link, and the key", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, checkout, record } = await load(t, graph.url);
+	await run("ads", "create", PATH);
+	// The brief is gone: show still answers, because everything comes back from Meta.
+	rmSync(join(checkout, PATH));
+	graph.seen.length = 0;
+	const { code, out } = await run("ads", "show", "spring");
+	assert.equal(code, 0);
+	const kept = record();
+	assert.deepEqual(
+		graph.seen.map(({ method, path }) => [method, path]),
+		[
+			["GET", `/v27.0/${kept.ids.campaign}`],
+			["GET", `/v27.0/${kept.ids.campaign}/adsets`],
+			["GET", `/v27.0/${kept.ids.campaign}/ads`],
+			["GET", `/v27.0/${kept.ids.creatives.a1}`],
+			["GET", `/v27.0/${kept.ids.creatives.a2}`],
+			["GET", `/v27.0/${ACCOUNT.id}`],
+		],
+		"only reads, every object back from Meta",
+	);
+	const lines = out.split("\n");
+	assert.equal(lines[0], `campaign shop/spring as Meta holds it (${kept.ids.campaign}): PAUSED, objective OUTCOME_TRAFFIC, special [], spend_cap 600 PLN`);
+	assert.equal(lines[1], "ad set warsaw: PAUSED, total 400 PLN, 2026-12-20T00:00:00Z to 2027-01-03T00:00:00Z, optimize LANDING_PAGE_VIEWS");
+	assert.match(lines[2] ?? "", /^ {2}targeting: \{"age_min":25,"age_max":45/);
+	assert.equal(lines[3], "ad set krakow: PAUSED, daily 10 PLN, 2026-12-20T00:00:00Z to 2027-01-03T00:00:00Z, optimize LINK_CLICKS");
+	assert.equal(lines[5], "ad a1: PAUSED, headline Mats, button SIGN_UP");
+	assert.equal(lines[6], "  text: Spring sale");
+	assert.equal(lines[7], "  link: https://acme.example/signup + utm_source=meta&utm_medium=paid&utm_campaign=spring&utm_content=a1");
+	assert.equal(lines[8], `  picture: marketing/ads/a1.jpg (image hash ${kept.ids.images["marketing/ads/a1.jpg"]})`);
+	assert.match(lines[9] ?? "", /^ {2}preview: https:\/\/www\.facebook\.com\/ads\/experience\/confirmation\?experience_id=\d+$/);
+	assert.equal(lines[10], "ad a2: PAUSED");
+	assert.match(lines.at(-1) ?? "", /^key: meta ads start shop\/spring [0-9a-f]{12}$/);
+});
+
+test("ads start sends nothing without --decision and prints the exact ask line; with the owner's decision the ads and ad sets go ACTIVE first, the campaign last", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, uses, record, key } = await load(t, graph.url);
+	await run("ads", "create", PATH);
+	const hash = await key();
+	graph.seen.length = 0;
+	const bare = await run("ads", "start", "spring");
+	assert.deepEqual(
+		[bare.code, bare.out.split("\n")[1]],
+		[1, `arthur decision ask --kind outside --what 'meta ads start shop/spring ${hash}' --question '<what he decides>' --option '<the approval>' --project shop`],
+		"the exact line to ask the owner",
+	);
+	assert.deepEqual([graph.seen.filter((each) => each.method === "POST"), uses], [[], []], "nothing sent, no decision asked");
+	graph.seen.length = 0;
+	const sent = await run("ads", "start", "spring", "--decision", "SH-D7");
+	assert.deepEqual(uses, [{ id: "SH-D7", what: `meta ads start shop/spring ${hash}`, kind: "outside", use: "meta ads start shop/spring", project: "shop" }]);
+	assert.deepEqual(sent, { code: 0, out: "campaign shop/spring started: its ads and ad sets went ACTIVE first, the campaign last; Meta now reviews each ad before it delivers", err: "" });
+	const kept = record();
+	const posts = graph.seen.filter((each) => each.method === "POST");
+	assert.deepEqual(
+		posts.map(({ path, fields }) => [path.replace("/v27.0/", ""), fields?.status]),
+		[
+			[kept.ids.ads.a1, "ACTIVE"],
+			[kept.ids.ads.a2, "ACTIVE"],
+			[kept.ids.adSets.warsaw, "ACTIVE"],
+			[kept.ids.adSets.krakow, "ACTIVE"],
+			[kept.ids.campaign, "ACTIVE"],
+		],
+		"ads first, then ad sets, the campaign last",
+	);
+	assert.equal(kept.state, "started");
+	assert.match((await run("ads", "status")).out, /campaign spring: started/);
+	// A started campaign is not started, created or discarded again.
+	uses.length = 0;
+	graph.seen.length = 0;
+	assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D8")), "campaign shop/spring is started already");
+	assert.equal(await refusal(run("ads", "create", PATH)), "campaign shop/spring was started already; a new campaign needs a new name");
+	assert.equal(await refusal(run("ads", "discard", "spring")), "campaign shop/spring was started: discard deletes only a campaign never started; pausing a started one comes with roadmap entry 128");
+	assert.deepEqual([graph.seen.filter((each) => each.method !== "GET"), uses], [[], []], "no decision is used and nothing changes on Meta");
+});
+
+test("start refuses a hash that differs from the owner's yes, a decision the log refuses, and an account with no spending limit; a prepaid one starts (AR-D803)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, gate, record, key, write } = await load(t, graph.url);
+	// One ad only: the scripted creative read below then touches exactly one creative, one field at a time.
+	write({ ...BRIEF, ads: [BRIEF.ads[0]] });
+	await run("ads", "create", PATH);
+	const hash = await key();
+	// The owner said yes to this exact campaign; Meta then changed (another spend_cap): the recomputed key differs.
+	gate.approved = `meta ads start shop/spring ${hash}`;
+	const kept = record();
+	graph.scripted.set("campaign-read", { status: 200, body: { name: "spring", objective: "OUTCOME_TRAFFIC", status: "PAUSED", special_ad_categories: [], spend_cap: "50000", id: kept.ids.campaign } });
+	graph.seen.length = 0;
+	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), /lets through meta ads start shop\/spring .*the campaign changed since his yes/);
+	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "a changed campaign goes nowhere near ACTIVE");
+	graph.scripted.delete("campaign-read");
+	// Every piece of the key's hash counts: an ad set, ad or creative changed on Meta in any one field makes another key.
+	gate.approved = `meta ads start shop/spring ${hash}`;
+	graph.seen.length = 0;
+	const sets = (await (await fetch(`${graph.url}/${kept.ids.campaign}/adsets`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	for (const what of ["name", "daily_budget", "lifetime_budget", "start_time", "end_time", "targeting", "optimization_goal", "billing_event", "bid_strategy"]) {
+		graph.scripted.set("campaign-adsets", { status: 200, body: { data: sets.data.map((set, index) => (index === 0 ? { ...set, [what]: what === "targeting" ? { age_min: 99 } : "changed" } : set)) } });
+		assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D2")), /lets through/, `an ad set's ${what} changes the key`);
+	}
+	graph.scripted.delete("campaign-adsets");
+	const shown = (await (await fetch(`${graph.url}/${kept.ids.campaign}/ads`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	graph.scripted.set("campaign-ads", { status: 200, body: { data: shown.data.map((ad, index) => (index === 0 ? { ...ad, name: "renamed" } : ad)) } });
+	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D3")), /lets through/, "an ad's name changes the key");
+	graph.scripted.delete("campaign-ads");
+	const creative = (await (await fetch(`${graph.url}/${kept.ids.creatives.a1}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { object_story_spec: { link_data: Record<string, unknown> }; url_tags: string };
+	for (const what of ["message", "name", "link", "image_hash", "call_to_action"]) {
+		graph.scripted.set("creative-read", { status: 200, body: { ...creative, object_story_spec: { ...creative.object_story_spec, link_data: { ...creative.object_story_spec.link_data, [what]: "changed" } } } });
+		assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D4")), /lets through/, `a creative's ${what} changes the key`);
+	}
+	graph.scripted.set("creative-read", { status: 200, body: { ...creative, url_tags: "utm_source=elsewhere" } });
+	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D5")), /lets through/, "changed UTM tags change the key");
+	graph.scripted.delete("creative-read");
+	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "no changed campaign goes ACTIVE");
+	gate.approved = undefined;
+	// decision-use.ts's own refusals (used, another kind or project, policy, option 2) are the command's, nothing sent.
+	gate.why = "SH-D1 was used already (meta ads start shop/spring); ask the owner again";
+	graph.seen.length = 0;
+	assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), gate.why);
+	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "a refused decision sends nothing");
+	gate.why = "";
+	// An account with neither a spending limit nor is_prepay_account refuses the start (AR-D803).
+	const bare = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0" } });
+	const unlimited = await load(t, bare.url);
+	await unlimited.run("ads", "create", PATH);
+	await unlimited.key();
+	bare.seen.length = 0;
+	assert.equal(
+		await refusal(unlimited.run("ads", "start", "spring", "--decision", "SH-D2")),
+		`ad account ${ACCOUNT.id} has no spending limit and is not prepaid (is_prepay_account): set one in Billing, where Meta stops all delivery, then start again`,
+	);
+	assert.deepEqual(bare.seen.filter((each) => each.method === "POST"), [], "nothing goes ACTIVE without a limit");
+	// A prepaid account with no spending limit counts as limited by its balance and starts.
+	const prepaid = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0", is_prepay_account: true, balance: "15000" } });
+	const funded = await load(t, prepaid.url);
+	await funded.run("ads", "create", PATH);
+	assert.equal((await funded.run("ads", "start", "spring", "--decision", "SH-D3")).code, 0, "a prepaid account with no spending limit starts");
+});
+
+test("ads discard deletes a campaign never started on Meta and removes the record; one cut short before the campaign existed is removed without a request", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, folder, record } = await load(t, graph.url);
+	await run("ads", "create", PATH);
+	const id = record().ids.campaign;
+	graph.seen.length = 0;
+	assert.deepEqual(await run("ads", "discard", "spring"), { code: 0, out: `campaign shop/spring discarded and deleted on Meta (${id})`, err: "" });
+	assert.deepEqual(graph.seen.map(({ method, path }) => [method, path]), [["DELETE", `/v27.0/${id}`]]);
+	assert.equal(existsSync(join(folder, "ads", "shop", "spring")), false, "the record is gone");
+	assert.match((await run("ads", "status")).out, /campaigns: none/);
+	assert.equal(await refusal(run("ads", "discard", "spring")), "project shop has no campaign spring; arthur meta ads create <brief> makes one, arthur meta ads status lists them");
+	assert.equal(await refusal(run("ads", "show", "Nope")), "Nope is not a campaign name; arthur meta ads status lists them");
+	assert.equal(await refusal(run("ads", "show", "x")), "project shop has no campaign x; arthur meta ads create <brief> makes one, arthur meta ads status lists them", "one letter is a campaign name by shape");
+	// A creation that died before Meta returned the campaign id leaves a record discard removes without a request.
+	graph.scripted.set("campaign-create", graphError(400, 613, "Calls to this api have exceeded the rate limit."));
+	await refusal(run("ads", "create", PATH));
+	graph.scripted.delete("campaign-create");
+	graph.seen.length = 0;
+	assert.deepEqual(await run("ads", "discard", "spring"), { code: 0, out: "campaign shop/spring discarded", err: "" });
+	assert.deepEqual(graph.seen, [], "nothing existed on Meta, nothing is asked");
+	// A hand-edited record is one line naming the file, never half-read.
+	mkdirSync(join(folder, "ads", "shop", "spring"), { recursive: true });
+	const sound = { brief: PATH, hash: "0123456789ab", state: "paused", ids: { adSets: {}, images: {}, creatives: {}, ads: {} } };
+	const rows = ["{broken", JSON.stringify({ ...sound, hash: undefined }), JSON.stringify({ ...sound, brief: 7 }), JSON.stringify({ ...sound, state: "live" }), JSON.stringify({ ...sound, ids: { ...sound.ids, images: null } }), ...["adSets", "images", "creatives", "ads"].map((map) => JSON.stringify({ ...sound, ids: { ...sound.ids, [map]: undefined } }))];
+	for (const broken of rows) {
+		writeFileSync(join(folder, "ads", "shop", "spring", "campaign.json"), broken);
+		assert.match(await refusal(run("ads", "show", "spring")), /campaign shop\/spring has a broken record: .*campaign\.json is not what arthur meta wrote; fix or remove it/, broken.slice(0, 60));
+	}
+});
+
+test("wrong words on the campaign verbs exit 2 with the usage, before Meta is asked", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run } = await load(t, graph.url);
+	for (const args of [["ads", "create"], ["ads", "show"], ["ads", "discard"], ["ads", "start"], ["ads", "start", "spring", "extra"], ["ads", "create", PATH, "--decision", "SH-D1"]])
+		assert.equal((await run(...args)).code, 2, args.join(" "));
+	assert.deepEqual(graph.seen, [], "wrong usage asks Meta nothing");
+});

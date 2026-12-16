@@ -1,4 +1,5 @@
 import type { Host } from "@arthur/core/plugin";
+import { campaignCommand } from "./ads-commands.ts";
 import { draftCommand } from "./draft-command.ts";
 import { call, field, type Instance, PERMISSIONS, text } from "./graph-api.ts";
 import { adsStatus, targeting } from "./meta-ads.ts";
@@ -7,7 +8,8 @@ import { statsCommand } from "./meta-stats.ts";
 import { expiry, missing, tokenHealth } from "./meta-token.ts";
 import { writeCommand } from "./meta-writes.ts";
 
-// `arthur meta` (spec/roadmap.md, entries 122, 123 and 125): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, and
+// `arthur meta` (spec/roadmap.md, entries 122, 123, 125 and 126): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
+// campaigns (ads create, show, discard, start) and
 // Facebook's writes, each only on the owner's
 // recorded decision: docs/commands/meta.md. A project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) runs it only for its own project; the
 // coordinator only for a project without its own agent (AR0780); the owner's shell for any; inside a job the CLI refuses it before it acts, and a job's
@@ -16,7 +18,7 @@ import { writeCommand } from "./meta-writes.ts";
 
 export const USAGE = [
 	"usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled|stats [--network facebook|instagram] [--limit <n>]",
-	"       arthur meta ads status|ads targeting interest|place <words>",
+	"       arthur meta ads status|ads targeting interest|place <words>|ads create <brief path>|ads show <campaign>|ads discard <campaign>|ads start <campaign> [--decision <id>]",
 	"       arthur meta drafts|draft new --networks <nets> --text-file <f> [--picture <jpeg>] [--alt <text>]|draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>] [--alt <text>]|draft show <n>|draft drop <n>",
 	"       arthur meta publish <n>|schedule <n> --at <time>|unschedule <n>|delete facebook <post id>, each [--decision <id>]",
 	"       each [--project <name>]",
@@ -31,6 +33,8 @@ const SPEC: Readonly<Record<string, { readonly flags: readonly string[]; readonl
 	...Object.fromEntries([["ads status", 0] as const, ["ads targeting", 2] as const].map(([verb, words]) => [verb, { flags: [], words, more: words > 0 }])),
 	...Object.fromEntries(["draft show", "draft drop"].map((verb) => [verb, { flags: [], words: 1 }])),
 	...Object.fromEntries(["publish", "unschedule"].map((verb) => [verb, { flags: ["--decision"], words: 1 }])),
+	...Object.fromEntries(["ads create", "ads show", "ads discard"].map((verb) => [verb, { flags: [], words: 1 }])),
+	"ads start": { flags: ["--decision"], words: 1 },
 	...Object.fromEntries(["posts", "stats"].map((verb) => [verb, { flags: ["--network", "--limit"], words: 0 }])),
 	"draft new": { flags: ["--networks", "--text-file", "--picture", "--alt"], need: ["--networks", "--text-file"], words: 0 },
 	"draft edit": { flags: ["--networks", "--text-file", "--picture", "--alt"], words: 1 },
@@ -84,6 +88,11 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 	if (verb === "drafts" || verb.startsWith("draft ")) for (const line of draftCommand(host.folder, piece, target, verb, words, flags)) print(line);
 	if (["publish", "schedule", "unschedule", "delete"].includes(verb)) {
 		const { code, lines } = await writeCommand(host, instance, piece, target, verb, words, flags);
+		for (const line of lines) print(line);
+		return code;
+	}
+	if (["ads create", "ads show", "ads discard", "ads start"].includes(verb)) {
+		const { code, lines } = await campaignCommand(host, instance, piece, target, projects.find((project) => project.name === target)?.path ?? "", verb, words, flags);
 		for (const line of lines) print(line);
 		return code;
 	}

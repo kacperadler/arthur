@@ -4,8 +4,24 @@ import { call, field, type Instance, text } from "./graph-api.ts";
 // read with `fields=access_token,instagram_business_account`, and one with no linked Instagram account while the
 // piece names one, or linked to another, is refused; the answer's own `access_token` joins `instance.hide`.
 
+// The project's ads (entry 125): its ad account, the cap one campaign may spend (in the account's currency), the EU
+// transparency names Meta requires (`dsa_payor`, `dsa_beneficiary`), and the optional command that counts sign-ups.
+export type AdsPiece = { readonly account: string; readonly capPerCampaign: number; readonly payor: string; readonly beneficiary: string; readonly outcomes?: readonly string[] };
+
 // A project's piece: its Facebook Page and the Instagram account linked to it, on the instance it names, else the unnamed one.
-export type MetaPiece = { readonly instance?: string; readonly page: string; readonly instagram?: string };
+export type MetaPiece = { readonly instance?: string; readonly page: string; readonly instagram?: string; readonly ads?: AdsPiece };
+
+// What is wrong with a piece's `ads`, checked at load as the rest of the piece is; `undefined` when it is sound.
+export function checkAds(value: unknown): string | undefined {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return "ads: expected { account, capPerCampaign, payor, beneficiary, outcomes? }";
+	const { account, capPerCampaign, payor, beneficiary, outcomes, ...rest } = value as Readonly<Record<string, unknown>>;
+	if (Object.keys(rest).length > 0) return `ads.${Object.keys(rest)[0]}: unknown key; keys: account, capPerCampaign, payor, beneficiary, outcomes`;
+	if (typeof account !== "string" || !/^act_\d{1,20}$/.test(account)) return "ads.account is not an ad account id: act_ then 1 to 20 digits";
+	if (typeof capPerCampaign !== "number" || !Number.isFinite(capPerCampaign) || capPerCampaign <= 0) return "ads.capPerCampaign is not a positive number in the account's currency";
+	if (typeof payor !== "string" || payor === "" || typeof beneficiary !== "string" || beneficiary === "") return "ads.payor and ads.beneficiary are Meta's EU transparency names, each a non-empty string";
+	if (outcomes !== undefined && (!Array.isArray(outcomes) || outcomes.length === 0 || outcomes.some((word) => typeof word !== "string" || word === ""))) return "ads.outcomes is not a command: a list of at least one non-empty word";
+	return undefined;
+}
 
 // A project of the list, and what its `marketingMeta.project(...)` names; `piece` undefined for a project without one.
 export type Project = { readonly name: string; readonly piece: MetaPiece | undefined };

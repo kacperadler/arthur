@@ -6,7 +6,7 @@ import type { OptionProblem, Options } from "@arthur/core/plugin";
 // packages/marketing-meta/docs/marketing-meta.md, "Options". The token's value, and each project's
 // `marketingMeta.project(...)`, are checked at load.
 
-export const summary = "a project's Facebook Page and the Instagram account linked to it: the Page token's health, the published and the scheduled posts, read through arthur meta";
+export const summary = "a project's Facebook Page and the Instagram account linked to it: the Page token's health, the posts, their stats and the ad account, read through arthur meta";
 
 export const tools: readonly Tool[] = [];
 
@@ -22,12 +22,13 @@ const address: Check = (value) => { const url = typeof value === "string" ? URL.
 const INSTANCE: Readonly<Record<string, ValueOption>> = {
 	name: { about: "The instance's name, which a project's marketingMeta.project({ instance }) gives", default: "none: the unnamed instance", check: (value) => (typeof value === "string" && /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(value) ? undefined : "lowercase letters, digits and single dashes, from a letter") },
 	tokenEnv: { about: "The variable holding the long-lived Page token, read from /me/accounts as the doc page's setup says", check: variable },
+	adsTokenEnv: { about: "The variable holding the system user's ads token, from the doc page's ads setup", default: "none: arthur meta ads is refused", check: (value) => (value === undefined ? undefined : variable(value)) },
 };
 
 const instanceList: Check = (value) => (Array.isArray(value) && value.length > 0 ? undefined : "a list of at least one instance");
 
 export const table: OptionTable = {
-	instances: { about: "The Meta apps, each { name?, tokenEnv }; at most one without a name", check: instanceList, each: INSTANCE },
+	instances: { about: "The Meta apps, each { name?, tokenEnv, adsTokenEnv? }; at most one without a name", check: instanceList, each: INSTANCE },
 	apiUrl: { about: "The Graph API's address; a test points it at its fake", default: API_URL, check: address },
 };
 
@@ -42,7 +43,7 @@ export function checkOptions(options: Options): OptionProblem[] {
 	const names = new Map<unknown, number>();
 	instances.forEach((instance: unknown, index) => {
 		const at = `instances[${index}]`;
-		if (typeof instance !== "object" || instance === null || Array.isArray(instance)) return problems.push({ path: at, problem: `expected an instance { name?, tokenEnv }, got ${describe(instance)}` });
+		if (typeof instance !== "object" || instance === null || Array.isArray(instance)) return problems.push({ path: at, problem: `expected an instance { name?, tokenEnv, adsTokenEnv? }, got ${describe(instance)}` });
 		const record = instance as Readonly<Record<string, unknown>>;
 		for (const key of Object.keys(record)) if (!Object.hasOwn(INSTANCE, key)) problems.push({ path: `${at}.${key}`, problem: `unknown key; keys: ${Object.keys(INSTANCE).join(", ")}` });
 		for (const [key, entry] of Object.entries(INSTANCE)) {

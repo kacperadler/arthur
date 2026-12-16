@@ -15,14 +15,13 @@ const USAGE = "usage: arthur silent [on '<the work; its stop condition>' [--unti
 const GRANT = "       /silent on <the work> [--until <HH:MM>] [--usage <percent>] [--tickets <id>,...] --recommend, the owner's grant, on his phone only";
 const BOUNDS = ["--until", "--usage", "--tickets"];
 
-// The answer an ask gets from the grant in force, none or one: an ask with `--recommend`, but a class's proposal or a plan,
-// budget (`--budget 0`) or merge question (`--unreviewed`, `--no-ci`, `arthur take-main`): the owner's own decision (AR-D603,
-// decision-use.ts); before the mode's end and `until`, the usage `models.usage` reads under `usage` percent, of one of `tickets`.
+// The answer an ask gets from the grant in force, none or one: an ask with `--recommend`, but never a class's proposal or a plan, budget, merge or outside
+// question, the owner's own (AR-D603, AR0785); before the mode's end and `until`, the usage `models.usage` reads under `usage` percent, of one of `tickets`.
 export function byRecommendation(host: Host, ask: Ask): Answer[] {
 	const state = silentState(host.folder);
 	const grant = typeof state === "object" && host.clock.now().getTime() < endOf(state) ? state.grant : undefined;
 	const decided = typeof ask.recommend === "number" ? ask.options[ask.recommend - 1] : ask.recommend;
-	if (grant === undefined || decided === undefined || [CLASS, "plan", "budget", "merge"].includes(ask.kind)) return [];
+	if (grant === undefined || decided === undefined || [CLASS, "plan", "budget", "merge", "outside"].includes(ask.kind)) return [];
 	if (grant.until !== undefined && !(host.clock.now().getTime() < Date.parse(grant.until))) return [];
 	if (grant.tickets !== undefined && !(ask.ticket !== undefined && grant.tickets.includes(ask.ticket))) return [];
 	const [used] = grant.usage === undefined ? [] : host.collect<unknown>("models.usage");
@@ -66,7 +65,7 @@ function grantOf(host: Host, bounds: Readonly<Record<string, string>>, end: Date
 // The grant in words, for `on`'s answer and the context.
 function granted(host: Host, grant: Grant): string {
 	const bounds = [...(grant.until === undefined ? [] : [`until ${when(host, grant.until)}`]), ...(grant.usage === undefined ? [] : [`while usage is under ${grant.usage}%`]), ...(grant.tickets === undefined ? [] : [`for ${grant.tickets.join(", ")}`])];
-	return `the owner's grant ${grant.id}: an arthur decision ask with --recommend is answered by its recommendation ${bounds.join(", ")}; never a plan question, a merge question, a budget question or a class's proposal`;
+	return `the owner's grant ${grant.id}: an arthur decision ask with --recommend is answered by its recommendation ${bounds.join(", ")}; never a plan question, a merge question, a budget question, an outside question or a class's proposal`;
 }
 
 // Whether the reply written to `<session>/outbox/<name>`, of a turn holding no owner message, is held: silent is on, and `arthur

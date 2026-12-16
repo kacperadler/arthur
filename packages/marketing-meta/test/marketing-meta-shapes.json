@@ -1,26 +1,69 @@
 {
-	"how": "the keys of each answer at every depth; a list holds its first item's keys, any other value null. Each shape comes from the fields the plugin requests of the route, as the route's reference page documents them; the edges' envelope (data, paging.cursors.before/after, paging.next) is the cursor pagination of graph-api-results. debug-token-invalid adds the documented error object a bad token carries; page-no-instagram is the Page answer when no Instagram account is linked, which simply lacks instagram_business_account; page-photos, page-feed and page-post-delete are the Return Type of each write (entry 123). The fake changes shape only through a reviewed change of this file.",
-	"recorded": "2026-12-13 (entry 122) and 2026-12-14 (entry 123: page-feed, page-photos, page-post): every source page below read on its day, Graph API v27.0",
+	"how": "the keys of each answer at every depth; a list holds its first item's keys, any other value null. Each shape comes from the fields the plugin requests of the route, as the route's reference page documents them; the edges' envelope (data, paging.cursors.before/after, paging.next) is the cursor pagination of graph-api-results, post-insights' previous/next pair the platforminsights page's own sample. debug-token-invalid adds the documented error object a bad token carries; debug-token-ads is the same documented shape inspecting the system user's ads token; page-no-instagram is the Page answer when no Instagram account is linked, which simply lacks instagram_business_account; ad-account-no-payment is the account answer when no payment method is on file, which simply lacks funding_source; page-photos, page-feed and page-post-delete are the Return Type of each write (entry 123); targeting-interest's audience_size_lower_bound, audience_size_upper_bound and description come from the detailed-targeting page's response fields, which every targeting search answers with. The fake changes shape only through a reviewed change of this file.",
+	"recorded": "2026-12-13 (entry 122), 2026-12-14 (entry 123: page-feed, page-photos, page-post) and 2026-12-14 (entry 125: ad-account, detailed-targeting, targeting-search, post-insights, instagram-media-insights): every source page below read on its day, Graph API v27.0",
 	"sources": {
+		"ad-account": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account",
 		"content-publishing-limit": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/content_publishing_limit",
 		"debug-token": "https://developers.facebook.com/docs/graph-api/reference/debug_token/",
+		"detailed-targeting": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/detailed-targeting",
 		"error": "https://developers.facebook.com/docs/graph-api/guides/error-handling/",
 		"graph-api-results": "https://developers.facebook.com/docs/graph-api/results",
 		"instagram-media": "https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media",
 		"instagram-media-edge": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+		"instagram-media-insights": "https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights",
 		"instagram-user": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user",
 		"page": "https://developers.facebook.com/docs/graph-api/reference/page/",
 		"page-feed": "https://developers.facebook.com/docs/graph-api/reference/page/feed/",
 		"page-post": "https://developers.facebook.com/docs/graph-api/reference/page-post/",
 		"page-published-posts": "https://developers.facebook.com/docs/graph-api/reference/page/published_posts/",
 		"page-scheduled-posts": "https://developers.facebook.com/docs/graph-api/reference/page/scheduled_posts/",
-		"rate-limiting": "https://developers.facebook.com/docs/graph-api/overview/rate-limiting/"
+		"post-insights": "https://developers.facebook.com/documentation/pages-api/platforminsights/page",
+		"rate-limiting": "https://developers.facebook.com/docs/graph-api/overview/rate-limiting/",
+		"targeting-search": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/targeting-search"
 	},
 	"shapes": {
+		"ad-account": {
+			"name": null,
+			"account_status": null,
+			"amount_spent": null,
+			"balance": null,
+			"currency": null,
+			"funding_source": null,
+			"is_prepay_account": null,
+			"spend_cap": null,
+			"timezone_name": null,
+			"id": null
+		},
+		"ad-account-no-payment": {
+			"name": null,
+			"account_status": null,
+			"amount_spent": null,
+			"balance": null,
+			"currency": null,
+			"is_prepay_account": null,
+			"spend_cap": null,
+			"timezone_name": null,
+			"id": null
+		},
 		"content-publishing-limit": {
 			"data": [{ "quota_usage": null, "config": { "quota_total": null, "quota_duration": null } }]
 		},
 		"debug-token": {
+			"data": {
+				"app_id": null,
+				"application": null,
+				"data_access_expires_at": null,
+				"expires_at": null,
+				"is_valid": null,
+				"issued_at": null,
+				"metadata": { "auth_type": null },
+				"profile_id": null,
+				"scopes": [null],
+				"granular_scopes": [{ "scope": null, "target_ids": [null] }],
+				"user_id": null
+			}
+		},
+		"debug-token-ads": {
 			"data": {
 				"app_id": null,
 				"application": null,
@@ -58,6 +101,9 @@
 			"data": [{ "id": null, "caption": null, "timestamp": null, "permalink": null }],
 			"paging": { "cursors": { "before": null, "after": null }, "next": null }
 		},
+		"instagram-media-insights": {
+			"data": [{ "name": null, "period": null, "values": [{ "value": null }], "title": null, "description": null, "id": null }]
+		},
 		"instagram-user": { "username": null, "id": null },
 		"page": { "name": null, "access_token": null, "instagram_business_account": { "id": null }, "id": null },
 		"page-feed": { "id": null },
@@ -70,6 +116,18 @@
 		},
 		"page-scheduled-posts": {
 			"data": [{ "id": null, "message": null, "scheduled_publish_time": null }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		},
+		"post-insights": {
+			"data": [{ "name": null, "period": null, "values": [{ "value": null }], "title": null, "description": null, "id": null }],
+			"paging": { "previous": null, "next": null }
+		},
+		"targeting-interest": {
+			"data": [{ "id": null, "name": null, "audience_size_lower_bound": null, "audience_size_upper_bound": null, "path": [null], "description": null }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		},
+		"targeting-place": {
+			"data": [{ "key": null, "name": null, "type": null, "country_code": null, "country_name": null, "region": null, "region_id": null, "supports_region": null, "supports_city": null }],
 			"paging": { "cursors": { "before": null, "after": null }, "next": null }
 		}
 	}

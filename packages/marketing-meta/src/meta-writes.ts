@@ -3,11 +3,10 @@ import { type Draft, hashOf, type NetworkState, numbers, pictureOf, readDraft, w
 import { field, type Instance, send, text } from "./graph-api.ts";
 import type { MetaPiece } from "./meta-page.ts";
 
-// `arthur meta publish|schedule|unschedule|delete` (spec/roadmap.md, entry 123): Facebook's writes, each only on the
-// owner's recorded decision of kind `outside` whose key names this exact draft, content and time (`decision.owner`,
-// used once); without `--decision` nothing is sent and the command prints the exact line to ask him. A post Meta
-// refuses is recorded `failed` with Meta's line; one Meta never answered `unknown`, and nothing retries on its own.
-// Instagram's side comes with entry 124. docs/commands/meta.md.
+// `arthur meta publish|schedule|unschedule|delete` (spec/roadmap.md, entry 123): Facebook's writes, each only on the owner's recorded decision of kind
+// `outside`, in this project's own decision log, whose key names this exact draft, content and time, an unschedule's its post id too (`decision.owner`,
+// used once; AR0785); without `--decision` nothing is sent and the command prints the exact line to ask him. A post Meta refuses is recorded `failed` with
+// Meta's line; one Meta never answered `unknown`, and nothing retries on its own. Instagram's side comes with entry 124. docs/commands/meta.md.
 
 // Everything one write needs; `n` the draft's number (delete keys a post id instead).
 type Write = { readonly host: Host; readonly instance: Instance; readonly piece: MetaPiece; readonly project: string; readonly n: string; readonly draft: Draft; readonly picture: Buffer | undefined; readonly flags: ReadonlyMap<string, string> };
@@ -18,7 +17,7 @@ const [SOONEST, LATEST] = [10 * 60 * 1000, 30 * 24 * 60 * 60 * 1000];
 
 // The lines to print and the exit code; a refusal throws one line. The caller checked the verb, words and flags.
 export async function writeCommand(host: Host, instance: Instance, piece: MetaPiece, project: string, verb: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
-	if (verb === "delete") return remove(host, instance, project, words, flags);
+	if (verb === "delete") return remove(host, instance, piece, project, words, flags);
 	const n = words[0] ?? "";
 	if (!/^\d{1,6}$/.test(n)) throw new Error(`${n} is not a draft number; arthur meta drafts lists them`);
 	const draft = readDraft(host.folder, project, n);
@@ -32,12 +31,12 @@ export async function writeCommand(host: Host, instance: Instance, piece: MetaPi
 	return verb === "publish" ? going(write) : schedule(write);
 }
 
-// Without `--decision` nothing is sent: the exact ask line, exit 1. With one, `decision.owner` says why it may not go on; "" lets it, marking the decision used.
+// Without `--decision` nothing is sent: the exact ask line, exit 1. With one, `decision.owner` says why it may not go on; "" lets it, marking it used.
 function gate(host: Host, flags: ReadonlyMap<string, string>, project: string, key: string, use: string): Done | undefined {
 	const id = flags.get("--decision");
 	if (id === undefined)
 		return { code: 1, lines: [`nothing sent: ${key} needs the owner's decision; ask him:`, `arthur decision ask --kind outside --what '${key}' --question '<what he decides>' --option '<the approval>' --project ${project}`, "then run it again with --decision <his answer's id>"] };
-	const why = host.call<string>("decision.owner", { id, what: key, kind: "outside", use });
+	const why = host.call<string>("decision.owner", { id, what: key, kind: "outside", use, project });
 	if (why !== "") throw new Error(why);
 	return undefined;
 }
@@ -46,8 +45,9 @@ function record({ host, project, n, draft }: Write, state: NetworkState): void {
 	writeDraft(host.folder, project, n, { ...draft, states: { ...draft.states, facebook: state } });
 }
 
-// Publish, and schedule once `when` holds the slot: `POST /{page}/photos` with the picture as `source` and the text
-// as `message` (a schedule adds `published=false` and `scheduled_publish_time`), a text only `POST /{page}/feed`.
+// Publish, and schedule once `when` holds the slot: `POST /{page}/photos` with the picture as `source`, the text as
+// `message` and the draft's alt text, when it has one, as `alt_text_custom` (a schedule adds `published=false` and
+// `scheduled_publish_time`), a text only `POST /{page}/feed`.
 async function going(write: Write, when?: { readonly at: number; readonly utc: string }): Promise<Done> {
 	const { instance, piece, project, n, draft, picture } = write;
 	const verb = when === undefined ? "publish" : "schedule";
@@ -56,6 +56,7 @@ async function going(write: Write, when?: { readonly at: number; readonly utc: s
 	if (refused !== undefined) return refused;
 	const form: Record<string, string | Buffer> = { message: draft.text, ...(when === undefined ? {} : { published: "false", scheduled_publish_time: String(when.at) }) };
 	if (picture !== undefined) form.source = picture;
+	if (picture !== undefined && draft.alt !== undefined) form.alt_text_custom = draft.alt;
 	let id: string;
 	try {
 		const answer = await send(instance, "POST", `${piece.page}/${picture === undefined ? "feed" : "photos"}`, form, `the ${picture === undefined ? "post" : "photo post"} of ${project}/${n}`, "pages_manage_posts");
@@ -85,10 +86,10 @@ async function schedule(write: Write): Promise<Done> {
 }
 
 async function unschedule(write: Write): Promise<Done> {
-	const { instance, project, n, draft, picture } = write;
+	const { host, flags, instance, project, n, draft, picture } = write;
 	const state = draft.states.facebook;
 	if (state?.state !== "scheduled" || state.id === undefined) throw new Error(`draft ${project}/${n} is ${state?.state ?? "draft"} on facebook, not scheduled: nothing to unschedule`);
-	const refused = gate(write.host, write.flags, project, `meta unschedule ${project}/${n} ${hashOf(draft, picture)}`, `meta unschedule ${project}/${n}`);
+	const refused = gate(host, flags, project, `meta unschedule ${project}/${n} ${state.id} ${hashOf(draft, picture)}`, `meta unschedule ${project}/${n}`);
 	if (refused !== undefined) return refused;
 	// A failed DELETE leaves the draft scheduled, which is what Meta most likely still holds: arthur meta scheduled shows the truth.
 	await send(instance, "DELETE", state.id, {}, `the scheduled post ${state.id} of ${project}/${n}`, "pages_manage_posts");
@@ -96,11 +97,12 @@ async function unschedule(write: Write): Promise<Done> {
 	return { code: 0, lines: [`facebook: unscheduled ${state.id}; draft ${project}/${n} is a draft again`] };
 }
 
-// `delete <network> <post id>`, keyed `meta delete <project>/<network>/<post id>`: a draft that published that post becomes a draft again.
-async function remove(host: Host, instance: Instance, project: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
+// `delete facebook <post id>`, keyed `meta delete <project>/facebook/<post id>`, only a post of the project's own Page (AR0785): a published draft starts over.
+async function remove(host: Host, instance: Instance, piece: MetaPiece, project: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const [network = "", post = ""] = words;
 	if (network !== "facebook") throw new Error(`${network} is not a network arthur meta deletes from: facebook (Instagram's writes come with roadmap entry 124)`);
-	if (!/^\d{1,30}(_\d{1,30})?$/.test(post)) throw new Error(`${post} is not a post id; arthur meta posts lists them`);
+	if (!/^\d{1,30}_\d{1,30}$/.test(post)) throw new Error(`${post} is not a post id (<page id>_<post id>); arthur meta posts lists them`);
+	if (!post.startsWith(`${piece.page}_`)) throw new Error(`${post} is not on project ${project}'s Page (${piece.page}_...); arthur meta posts lists them`);
 	const key = `meta delete ${project}/facebook/${post}`;
 	const refused = gate(host, flags, project, key, key);
 	if (refused !== undefined) return refused;

@@ -1,8 +1,8 @@
-// Meta's Graph API (spec/roadmap.md, entries 122 and 123): GET, POST and DELETE of `<apiUrl>/<path>`, the Page token
-// as `Authorization: Bearer`, never as a query parameter, redirects never followed, so the token goes only to the
-// configured server; the one exception is `debug_token`, whose documented `input_token` parameter is the inspected
-// token itself (https://developers.facebook.com/docs/graph-api/reference/debug_token/). Meta's `paging.next` URL,
-// which may hold the token, is never read or followed; every failing line masks each token the client holds.
+// Meta's Graph API (spec/roadmap.md, entries 122, 123 and 125): GET, POST and DELETE of `<apiUrl>/<path>`, the Page
+// or ads token as `Authorization: Bearer`, never as a query parameter, redirects never followed, so the token goes
+// only to the configured server; the one exception is `debug_token`, whose documented `input_token` parameter is the
+// inspected token itself (https://developers.facebook.com/docs/graph-api/reference/debug_token/). Meta's `paging.next`
+// URL, which may hold the token, is never read or followed; every failing line masks each token the client holds.
 
 export type Instance = {
 	readonly name: string | undefined;
@@ -12,6 +12,10 @@ export type Instance = {
 	// The configured apiUrl without a trailing slash: `https://graph.facebook.com/v27.0`.
 	readonly base: string;
 	readonly token: string;
+	// `page` for the instance's Page token, `ads` for the system user's ads token (`adsView`): what refusals call it.
+	readonly word?: "page" | "ads";
+	// The ads token and the variable it came from; absent when the instance has no `adsTokenEnv`.
+	readonly ads?: { readonly tokenEnv: string; readonly token: string };
 	// Every token the client holds, masked in each failing and printed line: the instance's own, and what a read's
 	// answer carried (`readPage` adds the Page node's `access_token`), so Meta's text echoing one never reaches a line.
 	readonly hide: string[];
@@ -20,14 +24,29 @@ export type Instance = {
 // How long one call may wait for its answer.
 export const TIMEOUT_SECONDS = 30;
 
-// The permissions the doc page's setup grants (the AR0770 plan); the daily check names each one the token lacks.
-export const PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "instagram_manage_contents"] as const;
+// The permissions the doc page's setup grants (the AR0770 plan; entry 125 adds the two insights ones); the daily
+// check names each one the token lacks.
+export const PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "instagram_manage_contents", "read_insights", "instagram_manage_insights"] as const;
+
+// The permissions the ads token needs (the AR0773 plan); `arthur meta ads status` and the doctor name each one it lacks.
+export const ADS_PERMISSIONS = ["ads_management", "ads_read", "pages_show_list", "pages_read_engagement", "instagram_basic"] as const;
 
 // How the owner gets a fresh Page token when his died; every token refusal names it.
 export const RENEWAL = "renew it: steps 2 and 3 of packages/marketing-meta/docs/marketing-meta.md";
 
-// Meta's throttle codes (https://developers.facebook.com/docs/graph-api/overview/rate-limiting/).
-const THROTTLED = [4, 17, 32, 613];
+// How the owner gets a fresh ads token: the system user's token, generated anew.
+export const ADS_RENEWAL = "generate the system user's token anew: the ads setup of packages/marketing-meta/docs/marketing-meta.md";
+
+// The instance speaking with its ads token: the same client, base and `hide`, the refusals naming the ads token and
+// its own renewal; only a caller that checked `instance.ads` uses it.
+export function adsView(instance: Instance): Instance {
+	const { tokenEnv, token } = instance.ads ?? { tokenEnv: "", token: "" };
+	return { ...instance, tokenEnv, token, word: "ads" };
+}
+
+// Meta's throttle codes (https://developers.facebook.com/docs/graph-api/overview/rate-limiting/); 80004 is the ad
+// account's own (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account, Error Codes).
+const THROTTLED = [4, 17, 32, 613, 80004];
 
 // `path` under the instance's base (`<page id>/published_posts`), answered with `query`; `what` names what was asked;
 // `permission` the one the call needs, which a refusal (error 200 to 299 or 10) names.
@@ -77,9 +96,14 @@ async function request(instance: Instance, method: string, path: string, query: 
 	const [message, code, subcode] = [field(error, "message"), field(error, "code"), field(error, "error_subcode")];
 	const said = typeof message === "string" && message.trim() !== "" ? message : response.statusText || "no reason given";
 	const verb = method === "GET" ? "read" : "write";
-	if (code === 190) throw fail(`the Page token in ${tokenEnv} was refused (error 190${typeof subcode === "number" ? `/${subcode}` : ""}) for ${what}: ${said}; ${RENEWAL}`);
+	const [name, renew] = instance.word === "ads" ? ["ads token", ADS_RENEWAL] : ["Page token", RENEWAL];
+	if (code === 190) throw fail(`the ${name} in ${tokenEnv} was refused (error 190${typeof subcode === "number" ? `/${subcode}` : ""}) for ${what}: ${said}; ${renew}`);
 	if (typeof code === "number" && THROTTLED.includes(code)) throw fail(`rate limited (error ${code}) for ${what}: wait ${wait(response.headers)}, then try again: ${said}`);
-	if (code === 10 || (typeof code === "number" && code >= 200 && code <= 299)) throw fail(`may not ${verb} ${what} (error ${code}): ${said}; the token lacks ${permission ?? "a permission"}: grant it in Graph API Explorer, then ${RENEWAL}`);
+	// Error 270: an app with development access to the Marketing API whose token's user is not admin of both the app
+	// and the ad account; the owner's way out is the doc page's switch to his own token (the AR0773 plan, Option 2).
+	if (code === 270) throw fail(`may not ${verb} ${what} (error 270): ${said}; the app has development access and the ads token's user is not admin of both the app and the ad account: assign the system user to both, or switch to your own token (the ads setup of packages/marketing-meta/docs/marketing-meta.md)`);
+	if (code === 10 || (typeof code === "number" && code >= 200 && code <= 299))
+		throw fail(`may not ${verb} ${what} (error ${code}): ${said}; the token lacks ${permission ?? "a permission"}${instance.word === "ads" ? `; ${ADS_RENEWAL} with it` : `: grant it in Graph API Explorer, then ${RENEWAL}`}`);
 	throw fail(`error ${typeof code === "number" ? code : response.status} for ${what}: ${said}`);
 }
 

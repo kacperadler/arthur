@@ -4,16 +4,30 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-15
+
+#### Added
+
+- AR0783 marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125) (1ee3608a)
+- AR0789 marketing-meta: a draft picture carries alt text, sent to Meta with the photo (6a4ee862)
+
+#### Fixed
+
+- AR0785 marketing-meta writes: the unscheduled post id in the key, delete only on the project Page, the decision of the write project, and no grant answers an outside ask (d3e5bb2d)
+- AR0787 A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree (fe63b36b)
+
 ### 2026-12-14
 
 #### Added
 
 - AR0774 marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122) (27735155)
 - AR0778 marketing-meta: drafts, and Facebook publish, schedule, unschedule and delete on the owner word (roadmap 123) (8bb68a7e)
+- AR0790 A content review: social and marketing tickets are rated on copy, writing, picture, clarity and sounding human, and pass at 8 of 10 (c66da7df)
 
 #### Fixed
 
 - AR0779 An approved class answers merge questions that merge and take-main then refuse as not the owner's word (4e6f8eb1)
+- AR0780 marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused (efdabb29)
 
 ### 2026-12-13
 

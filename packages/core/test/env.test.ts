@@ -61,6 +61,26 @@ test("a missing variable refuses the start, naming the option and the variable, 
 	]);
 });
 
+// AR0783: a second `...Env` option of an instance (marketing-meta's adsTokenEnv) keeps the instance's own prefix,
+// named or unnamed, and a name under another instance's prefix is still refused.
+test("an instance's adsTokenEnv holds the instance's prefix: ARTHUR_MARKETING_META_ADS_TOKEN unnamed, ARTHUR_MARKETING_META_CLIENT_ADS_TOKEN named", () => {
+	const plugin = { name: "marketing-meta", options: { instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN" }, { name: "client", tokenEnv: "ARTHUR_MARKETING_META_CLIENT_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_CLIENT_ADS_TOKEN" }] } };
+	const { problems, variables } = checkEnv(config([plugin]), { ARTHUR_MARKETING_META_TOKEN: "a", ARTHUR_MARKETING_META_ADS_TOKEN: "b", ARTHUR_MARKETING_META_CLIENT_TOKEN: "c", ARTHUR_MARKETING_META_CLIENT_ADS_TOKEN: "d" });
+	assert.deepEqual(problems, []);
+	assert.deepEqual(variables.map(({ option, name, set }) => [option, name, set]), [
+		["marketing-meta.instances[0].tokenEnv", "ARTHUR_MARKETING_META_TOKEN", true],
+		["marketing-meta.instances[0].adsTokenEnv", "ARTHUR_MARKETING_META_ADS_TOKEN", true],
+		["marketing-meta.instances[1].tokenEnv", "ARTHUR_MARKETING_META_CLIENT_TOKEN", true],
+		["marketing-meta.instances[1].adsTokenEnv", "ARTHUR_MARKETING_META_CLIENT_ADS_TOKEN", true],
+	]);
+	// The unnamed instance may not take the named one's ads name: CLIENT_ is the instance client's own prefix.
+	const wrong = { name: "marketing-meta", options: { instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_CLIENT_ADS_TOKEN" }, { name: "client", tokenEnv: "ARTHUR_MARKETING_META_CLIENT_TOKEN" }] } };
+	const refused = checkEnv(config([wrong]), {});
+	assert.deepEqual(refused.problems.map((line) => line.split(": ").slice(1).join(": ")), [
+		"marketing-meta.instances[0].adsTokenEnv: expected ARTHUR_MARKETING_META_<WHAT>, got ARTHUR_MARKETING_META_CLIENT_ADS_TOKEN, a name of instance client of plugin marketing-meta",
+	]);
+});
+
 test("a missing env file is fine when every variable is in the shell, and named when one is missing", () => {
 	const loaded = config([youtrack({ tokenEnv: "ARTHUR_YOUTRACK_TOKEN", urlEnv: "ARTHUR_YOUTRACK_URL" })]);
 	assert.deepEqual(resolveEnv(loaded, { ARTHUR_YOUTRACK_TOKEN: "t", ARTHUR_YOUTRACK_URL: "u" }).values.youtrack, {

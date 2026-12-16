@@ -6264,9 +6264,9 @@
   {
     "id": "AR0780",
     "title": "marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0780-marketing-meta-a-project-with-its-own-agent-is-run-by-that-agent-alone-the/ticket.md",
-    "updated": "2026-12-14T12:31:37.406Z",
+    "updated": "2026-12-14T20:02:46.869Z",
     "after": [
       "AR0778"
     ]
@@ -6291,9 +6291,9 @@
   {
     "id": "AR0783",
     "title": "marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125)",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0783-marketing-meta-ads-the-account-its-token-and-the-reads-and-post-stats-roadmap/ticket.md",
-    "updated": "2026-12-14T13:28:46.044Z",
+    "updated": "2026-12-15T04:40:24.620Z",
     "after": [
       "AR0785"
     ]
@@ -6301,9 +6301,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-14T13:28:46.727Z",
+    "updated": "2026-12-15T04:41:17.876Z",
     "after": [
       "AR0783"
     ]
@@ -6311,9 +6311,9 @@
   {
     "id": "AR0785",
     "title": "marketing-meta writes: the unscheduled post id in the key, delete only on the project Page, the decision of the write project, and no grant answers an outside ask",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0785-marketing-meta-writes-the-unscheduled-post-id-in-the-key-delete-only-on-the/ticket.md",
-    "updated": "2026-12-14T18:30:55.068Z",
+    "updated": "2026-12-14T23:21:52.782Z",
     "after": [
       "AR0780"
     ]
@@ -6321,32 +6321,97 @@
   {
     "id": "AR0786",
     "title": "A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0786-a-spawn-another-plugin-refuses-after-the-budget-check-still-spends-the-owner/ticket.md",
-    "updated": "2026-12-14T18:30:55.644Z"
+    "updated": "2026-12-14T23:19:28.862Z"
   },
   {
     "id": "AR0787",
     "title": "A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0787-a-stopped-review-leaves-its-hand-mutations-in-its-checkout-so-prune-keeps-the/ticket.md",
-    "updated": "2026-12-14T18:30:56.240Z"
+    "updated": "2026-12-14T23:04:37.425Z"
   },
   {
     "id": "AR0788",
     "title": "A review of a large branch runs out of its fixed budget before its verdict",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
-    "updated": "2026-12-14T18:30:56.813Z"
+    "updated": "2026-12-14T18:31:10.947Z"
   },
   {
     "id": "AR0789",
     "title": "marketing-meta: a draft picture carries alt text, sent to Meta with the photo",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0789-marketing-meta-a-draft-picture-carries-alt-text-sent-to-meta-with-the-photo/ticket.md",
-    "updated": "2026-12-14T18:30:57.378Z",
+    "updated": "2026-12-15T02:41:33.924Z",
     "after": [
       "AR0785"
+    ]
+  },
+  {
+    "id": "AR0790",
+    "title": "A content review: social and marketing tickets are rated on copy, writing, picture, clarity and sounding human, and pass at 8 of 10",
+    "status": "merged",
+    "path": "spec/features/AR0790-a-content-review-social-and-marketing-tickets-are-rated-on-copy-writing-picture/ticket.md",
+    "updated": "2026-12-14T20:11:00.975Z"
+  },
+  {
+    "id": "AR0791",
+    "title": "Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word",
+    "status": "planned",
+    "path": "spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/ticket.md",
+    "updated": "2026-12-16T08:05:31.854Z"
+  },
+  {
+    "id": "AR0792",
+    "title": "Role agents in one project: their processes, chats and prompts (roadmap 116)",
+    "status": "in-progress",
+    "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
+    "updated": "2026-12-14T19:54:46.829Z"
+  },
+  {
+    "id": "AR0793",
+    "title": "A content review: a ticket of Kind content gets the five scores in its review and its worker (roadmap 132)",
+    "status": "in-progress",
+    "path": "spec/features/AR0793-a-content-review-a-ticket-of-kind-content-gets-the-five-scores-in-its-review-and/ticket.md",
+    "updated": "2026-12-14T22:02:32.946Z"
+  },
+  {
+    "id": "AR0794",
+    "title": "marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck",
+    "status": "planned",
+    "path": "spec/features/AR0794-marketing-meta-a-scheduled-facebook-post-that-went-live-is-unscheduled-by/ticket.md",
+    "updated": "2026-12-16T08:05:32.496Z",
+    "after": [
+      "AR0789"
+    ]
+  },
+  {
+    "id": "AR0795",
+    "title": "marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture",
+    "status": "planned",
+    "path": "spec/features/AR0795-marketing-meta-two-draft-new-at-once-take-the-same-number-so-a-draft-is-lost-or/ticket.md",
+    "updated": "2026-12-16T08:05:33.171Z",
+    "after": [
+      "AR0794"
+    ]
+  },
+  {
+    "id": "AR0796",
+    "title": "Prune keeps a read-only job checkout with changes on another machine",
+    "status": "planned",
+    "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
+    "updated": "2026-12-16T08:05:33.855Z"
+  },
+  {
+    "id": "AR0797",
+    "title": "The vision marketing-meta row says drafts and the Facebook writes are still to come",
+    "status": "planned",
+    "path": "spec/features/AR0797-the-vision-marketing-meta-row-says-drafts-and-the-facebook-writes-are-still-to/ticket.md",
+    "updated": "2026-12-16T08:05:34.550Z",
+    "after": [
+      "AR0783"
     ]
   }
 ]

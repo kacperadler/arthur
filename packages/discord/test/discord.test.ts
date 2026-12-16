@@ -157,10 +157,17 @@ test("a reply or notice the outbox cannot take goes to Discord directly, whole a
 	const [a, b] = ["a".repeat(1500), "b".repeat(500)];
 	fake.emit("coordinator-replied", { text: `${a}\n${b}`, answers: [1] });
 	fake.emit("notice", { text: "To the shop.", place: PROJECT });
-	await until("three slices", () => api.took.length === 3);
-	assert.deepEqual(api.took, [sent(MAIN, a), sent(MAIN, b), sent(PROJECT, "To the shop.")]);
-	assert.equal(errors.length, 2);
+	fake.emit("notice", { text: "To no channel of the server.", place: "1300000000000000099" });
+	await until("four slices", () => api.took.length === 4);
+	assert.deepEqual(api.took, [sent(MAIN, a), sent(MAIN, b), sent(PROJECT, "To the shop."), sent(MAIN, "To no channel of the server.")]);
+	assert.equal(errors.length, 3);
 	for (const line of errors) assert.ok(line.startsWith("discord: E") && line.endsWith("; the text goes to Discord directly, without the outbox"), line);
+	api.fail(`POST /channels/${MAIN}/messages`, 403, { message: "Missing Permissions", code: 50013 });
+	const lost = `${"x".repeat(199)}yz`;
+	fake.emit("notice", { text: lost });
+	await until("the loss said", () => errors.length === 5);
+	assert.equal(errors[4], `discord bot (unnamed): POST /channels/${MAIN}/messages: 403: Missing Permissions; this text is lost: ${"x".repeat(199)}y`);
+	assert.equal(api.took.length, 4);
 	rmSync(join(folder, "outbox"));
 	// The second slice's file fails as on a full disk: the first, written already, is removed, so the text goes once, whole, directly.
 	const fixed = Date.now() + 86_400_000;
@@ -171,10 +178,10 @@ test("a reply or notice the outbox cannot take goes to Discord directly, whole a
 	symlinkSync("/dev/full", join(folder, "outbox", `${next(2)}.tmp`));
 	fake.emit("notice", { text: `${a}\n${b}` });
 	at.mock.restore();
-	await until("the probe and both slices", () => api.took.length === 6);
-	assert.deepEqual(api.took.slice(3).map((each) => each.body.content).sort(), ["Probe.", a, b]);
+	await until("the probe and both slices", () => api.took.length === 7);
+	assert.deepEqual(api.took.slice(4).map((each) => each.body.content).sort(), ["Probe.", a, b]);
 	assert.deepEqual(readdirSync(join(folder, "outbox")), [], `neither ${next(1)} nor the link of ${next(2)} is left`);
-	assert.equal(errors[2], "discord: ENOSPC: no space left on device, write; the text goes to Discord directly, without the outbox");
+	assert.equal(errors[5], "discord: ENOSPC: no space left on device, write; the text goes to Discord directly, without the outbox");
 });
 
 test("a stop waits until Discord took a text the outbox could not take, as a restart's own reply", async (t) => {

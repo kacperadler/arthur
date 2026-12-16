@@ -53,14 +53,12 @@ export function enqueue(folder: string, bot: Bot, text: string, place: string | 
 }
 
 // `text` to channel `to` at once, slice by slice, as the outbox sends one, with no file written: a text the outbox cannot take,
-// an alert. A failure rejects, naming the bot and the call; no slice after it goes.
-export async function direct(host: Host, bot: Bot, text: string, to: string, signal: AbortSignal): Promise<void> {
-	for (const part of slices(text, MESSAGE)) await post(host, bot, part, to, signal);
+// an alert. A send under way ends even at a stop, as the outbox's. A failure rejects, naming the bot and the call; no slice after it goes.
+export async function direct(host: Host, bot: Bot, text: string, to: string): Promise<void> {
+	for (const part of slices(text, MESSAGE)) {
+		await rest(bot, "POST", `/channels/${to}/messages`, { content: part, allowed_mentions: { parse: [] }, flags: host.clock.isQuiet() ? QUIET : 0 }, new AbortController().signal);
+	}
 }
-
-// One message to channel `to`, pinging no one, without a notification in quiet hours.
-const post = (host: Host, bot: Bot, text: string, to: string, signal: AbortSignal) =>
-	rest(bot, "POST", `/channels/${to}/messages`, { content: text, allowed_mentions: { parse: [] }, flags: host.clock.isQuiet() ? QUIET : 0 }, signal);
 
 // The sender of one plugin: `flush` sends what the outbox holds, after the send under way; `idle` is the last one's end. A
 // slice names its bot; one no longer configured goes from `main`. `known` is a bot's text channels, undefined until the
@@ -83,7 +81,7 @@ export function outbox(host: Host, bots: readonly Bot[], main: Bot, known: (bot:
 			if (!(await pause(notBefore - Date.now()))) break;
 			try {
 				// A send under way ends, a stop or not: one Discord took then retried at the next start would come twice.
-				await post(host, bot, text, to, new AbortController().signal);
+				await rest(bot, "POST", `/channels/${to}/messages`, { content: text, allowed_mentions: { parse: [] }, flags: host.clock.isQuiet() ? QUIET : 0 }, new AbortController().signal);
 				return undefined;
 			} catch (thrown) {
 				error = thrown as ApiError;

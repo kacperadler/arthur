@@ -177,6 +177,28 @@ test("a reply or notice the outbox cannot take goes to Discord directly, whole a
 	assert.equal(errors[2], "discord: ENOSPC: no space left on device, write; the text goes to Discord directly, without the outbox");
 });
 
+test("a stop waits until Discord took a text the outbox could not take, as a restart's own reply", async (t) => {
+	const api = await fakeDiscord(t);
+	const { fake, plugin, folder } = await load(t, { apiUrl: api.url });
+	await plugin.start?.();
+	await until("identified", () => api.sent(2).length === 1);
+	rmSync(join(folder, "outbox"), { recursive: true });
+	writeFileSync(join(folder, "outbox"), "");
+	// Every REST call waits for `open`, so the send is under way when the stop begins.
+	const { promise: gate, resolve: open } = Promise.withResolvers<void>();
+	const real = globalThis.fetch;
+	t.mock.method(globalThis, "fetch", async (...args: Parameters<typeof fetch>) => (await gate, real(...args)));
+	fake.emit("notice", { text: "Restarting." });
+	let stopped = false;
+	const stopping = Promise.resolve(plugin.stop?.()).then(() => void (stopped = true));
+	await until("the gateway closed", () => api.connections.at(-1)?.closed === 1000);
+	await new Promise(setImmediate);
+	assert.equal(stopped, false);
+	open();
+	await stopping;
+	assert.deepEqual(api.took, [sent(MAIN, "Restarting.")]);
+});
+
 test("channel.alert: at once by the main bot to its main channel, with no outbox file and no event, silent mode or not, any time; a blank text is refused", async (t) => {
 	const api = await fakeDiscord(t);
 	const { fake, asked, queued } = await load(t, { apiUrl: api.url }, { held: () => true });

@@ -80,6 +80,20 @@ test("a handler that throws or rejects does not stop the others and is logged wi
 	]);
 });
 
+test("whatever stops a delivery, the next emit delivers again", (t) => {
+	t.mock.method(console, "error", () => undefined);
+	const bus = eventBus(temporaryFolder());
+	const got: string[] = [];
+	// A thrown value with no prototype, which even the failure's line cannot turn into text.
+	bus.on("schedule", "notice", (event) => {
+		if (event.data === "first") throw Object.create(null);
+	});
+	bus.on("telegram", "notice", (event) => void got.push(String(event.data)));
+	assert.throws(() => bus.emit("core", "notice", "first"), TypeError);
+	bus.emit("core", "notice", "second");
+	assert.deepEqual(got, ["second"]);
+});
+
 test("two processes appending at once never interleave a line nor repeat a sequence number", async () => {
 	const home = temporaryFolder();
 	const events = JSON.stringify(import.meta.resolve("../src/events.ts"));

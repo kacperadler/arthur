@@ -107,7 +107,7 @@ export function receiver(host: Host, bot: Bot, send: Send, named: () => void, si
 		} catch (error) {
 			const why = (error as Error).message;
 			console.error(`discord bot ${bot.label}: message ${String(message.id)} is not saved: ${why}; it goes with the owner's next message`);
-			const told = direct(host, bot, `Arthur could not save your message: ${why}; it goes to the coordinator with your next message`, place ?? bot.channel, signal);
+			const told = direct(host, bot, `Arthur could not save your message: ${why}; it goes to the coordinator with your next message`, place ?? bot.channel);
 			track(told.catch((failed: Error) => console.error(`${failed.message}; the owner was not told that message ${String(message.id)} is not saved`)));
 		}
 	};

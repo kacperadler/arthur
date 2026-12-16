@@ -59,7 +59,7 @@ export function discord(options: DiscordOptions, closeMs?: number): Plugin {
 					// The outbox cannot be written (a full disk): the main channel for a place the gateway has not named.
 					console.error(`discord: ${(error as Error).message}; the text goes to Discord directly, without the outbox`);
 					const at = place !== undefined && ears.get(to)?.known()?.has(place) === true ? place : to.channel;
-					fallback = fallback.then(() => direct(host, to, text, at, stopping.signal)).catch((failed: Error) => console.error(`${failed.message}; this text is lost: ${text.slice(0, 200)}`));
+					fallback = fallback.then(() => direct(host, to, text, at)).catch((failed: Error) => console.error(`${failed.message}; this text is lost: ${text.slice(0, 200)}`));
 					return;
 				}
 				box.flush();
@@ -105,7 +105,7 @@ export function discord(options: DiscordOptions, closeMs?: number): Plugin {
 			// A text to the owner at once, by the main bot to its main channel: no outbox file, no event, never held by silent mode.
 			host.provide("channel.alert", (text: unknown) => {
 				if (typeof text !== "string" || text.trim() === "") throw new Error(`channel.alert: expected a text, got ${JSON.stringify(text)}`);
-				return direct(host, main, text, main.channel, stopping.signal);
+				return direct(host, main, text, main.channel);
 			});
 		},
 		start() {

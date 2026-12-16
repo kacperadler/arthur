@@ -3,8 +3,9 @@ import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
 import { addUsage, readLines, type Usage } from "./stats-lines.ts";
 
-// What `arthur stats` and `/stats` read (spec/roadmap.md, entry 111): each line of `runs.jsonl` and `sessions/*.jsonl` in the
-// span `--since` names, narrowed by the other filters; a line with no time it can read counts as unread. docs/commands/stats.md.
+// What `arthur stats` and `/stats` read (spec/roadmap.md, entry 111): each line of `runs.jsonl` and `sessions/**/*.jsonl` (read
+// recursively: a role agent's session name holds a `/`, `agent:shop/marketing`, so its file is one folder down, roadmap 116) in
+// the span `--since` names, narrowed by the other filters; a line with no time it can read counts as unread. docs/commands/stats.md.
 
 type Clock = Host["clock"];
 // One job run or coordinator turn. A run's role is its job's kind, a turn's its session's name; `sub` a subagent's turn.
@@ -38,7 +39,6 @@ export const inSpan = (since: Since, clock: Clock, time: number): boolean => (si
 export function readSpend(folder: string, clock: Clock, filter: Filter): { readonly spent: Spent[]; readonly unread: number } {
 	const unread = { lines: 0 };
 	const sessions = join(folder, "sessions");
-	// Recursive: a role agent's session name holds a `/` (`agent:shop/marketing`), so its file is one folder down (roadmap 116).
 	const names = existsSync(sessions) ? readdirSync(sessions, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".jsonl")) : [];
 	const text = (value: unknown) => (typeof value === "string" ? value : "");
 	const read = (file: string, turn: boolean) =>

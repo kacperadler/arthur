@@ -213,7 +213,7 @@ The events plugins share, which channels and the coordinator keep (`arthur send 
 | `message-received` | `channel`, `parts` (each `Part`), `place?`, `instance?` | A channel, once per owner's message. |
 | `coordinator-message` | `text`, `project?` | A plugin with a message for the coordinator (schedule, github); one that names a project with an agent goes to that agent instead (`arthur coordinator --help`, "Project agents"). |
 | `coordinator-replied` | `text`, `answers` (the event numbers it answers), `channels`, `place?`, `instance?` | Orchestration, after a turn, its `text` the agent's reply and, under it, Arthur's own line of the jobs not ended, `Jobs now: ...` (AR0739; `arthur coordinator --help`, "The coordinator's inbox"), and after it `voice note not sent: <why>` when the reply's voice note could not go (AR0553); a claimed part's `reply`. A project agent's names its chat's channel alone, its place and its bot. |
-| `agent-told` | `to`, `from` (sessions: `coordinator`, `agent:<project>`), `text` | Orchestration's `arthur agent tell`, from one session to another. |
+| `agent-told` | `to`, `from` (sessions: `coordinator`, `agent:<project>`, a role agent's `agent:<project>/<agent>` as `from`), `text` | Orchestration's `arthur agent tell`, from one session to another. |
 | `schedule-fired` | `id`, `slot` (ISO time), `late`, `does` (`action`, `job` or `run`) | Schedule, once an entry's slot is claimed, before it runs. |
 | `notice` | `text`, `place?`, `channel?`, `instance?` | Any plugin; every channel sends it unless `coordinator.silent` holds it, at its place by the bot `instance` names when `channel` is none or its own, else at its main place. |
 
@@ -223,7 +223,7 @@ Every event carries `by: { actor, on? }`, set by the core as it logs the event (
 
 1. Inside a job: `job:<id>`; the job's wrapper stamps its own events so too.
 2. A channel's `message-received` or `phone-command`: `user:<channel>[/<instance>]`, the owner on that channel.
-3. The first answer `{ actor, on? }` a plugin provides as `actor`: orchestration's `coordinator` in the coordinator's session and `agent:<project>` in a project agent's, `on` the messages of its turn in progress.
+3. The first answer `{ actor, on? }` a plugin provides as `actor`: orchestration's `coordinator` in the coordinator's session, `agent:<project>` in a project agent's and `agent:<project>/<agent>` in a role agent's, `on` the messages of its turn in progress.
 4. In the process that holds `<home>/run.pid` (`arthur run`): `arthur` for the core's own events, `plugin:<name>` for a plugin's.
 5. Else `user:terminal:<OS user>`, someone typing in a shell.
 
@@ -251,10 +251,10 @@ The names plugins provide and ask for today; who provides, who asks, and what th
 | `ticket.autopilot` | orchestration | the core (`arthur ticket status --autopilot`) | The pre-approval. |
 | `coordinator.context` | develop, findings, manage, models, projects, resources, session | orchestration | Lines of the coordinator's context, and of each project agent's, unchanged. |
 | `coordinator.wake` | delivery, manage, orchestration, projects | orchestration | Lines of the wake for an ended job, asked with the job-ended data and its final message. |
-| `coordinator.extension` | session, stats | orchestration | `{ file, env }`: an OMP extension the agent of a session loads, asked once per session with `{ session }`, `coordinator` or `agent:<project>`; undefined adds none. |
-| `orchestration.chats` | orchestration | telegram (its `arthur doctor` line on topics) | Each project agent's chat, `{ project, plugin, instance?, place }`, from its `orchestration.project({ chat })`. |
-| `orchestration.sessions` | orchestration | session | Each session `arthur run` keeps, the coordinator's first, then each project agent's, `{ name, project?, chat?, folder }`. |
-| `coordinator.restart` | orchestration | session | Restarts the coordinator, `{ fresh }`, or a project's agent, `{ fresh, project }`. |
+| `coordinator.extension` | session, stats | orchestration | `{ file, env }`: an OMP extension the agent of a session loads, asked once per session with `{ session }`, `coordinator`, `agent:<project>` or `agent:<project>/<agent>`; undefined adds none. |
+| `orchestration.chats` | orchestration | telegram (its `arthur doctor` line on topics) | Each agent's chat, `{ project, plugin, instance?, place }`, from its `orchestration.project({ chat, agents? })`; a role agent's `project` is `<project>/<agent>`. |
+| `orchestration.sessions` | orchestration | session | Each session `arthur run` keeps, the coordinator's first, then each agent's, `{ name, project?, agent?, chat?, folder }`. |
+| `coordinator.restart` | orchestration | session | Restarts a session by its name, `{ fresh, session? }`: `coordinator` (the default), `agent:<project>` or `agent:<project>/<agent>`. |
 | `actor` | orchestration | the core, `collect` at each event it logs; marketing-meta (`arthur meta`, who may run it) | Who acts in this process, `{ actor, on? }`, or undefined (above, "Who acted"). |
 | `actor.chat` | orchestration | the core (`arthur send`) | The chat of the project agent whose session this process runs in, `{ plugin, instance?, place }`, or undefined in any other process: where `arthur send` goes there. |
 | `chat.project` | orchestration | the core (`commands.route`, each phone command) | `{ channel?, place?, instance? }`, where a phone command came from: the project whose agent gets that chat's messages, as the inbox routes them (a chat that names no bot being its channel's main one), or undefined for the coordinator's. |

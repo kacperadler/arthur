@@ -101,6 +101,17 @@ test("bare: the last 7 days of every project, each section; a line not read and 
 	]);
 });
 
+// AR0792 (roadmap 116): a role agent's session name holds a `/`, so its file is one folder down under sessions/.
+test("a role agent's session file, one folder down since its name holds a /, is read as any session's", async (t) => {
+	const { cli, fake } = await load(t, [], []);
+	const nested = join(fake.host.folder, "sessions", "agent:shop");
+	mkdirSync(nested, { recursive: true });
+	writeFileSync(join(nested, "marketing.jsonl"), `${JSON.stringify({ time: "2026-11-12T20:00:00Z", session: "agent:shop/marketing", seconds: 60, until: 1, cost: 4, usage: { [OPUS]: used(4, 1, 10) } })}\n`);
+	const { out } = await cli();
+	assert.match(out, /^Spend since .*, every project: \$4\.00 at list price, 1 turn, 0h01m$/m);
+	assert.match(out, /^- agent:shop\/marketing: \$4\.00 \(100%\), 1 turn$/m);
+});
+
 test("each filter narrows every section: project, role, model, ticket; a run of several tickets gives each its share", async (t) => {
 	const { cli } = await load(t);
 	const first = async (...args: string[]) => (await cli(...args)).out.split("\n").slice(0, 2);

@@ -38,3 +38,4 @@ Out:
 - 2026-12-14: Ticket approved by the owner: AR0788, a review budget grows with the branch diff, budget $13.62; the owner: "AR-D807 1, AR-D808 1, AR-D805 1, AR-D806 1, AR-D809 1, AR-D810 1, AR-D811 1, AR-D812 1" (AR-D809)
 - 2026-12-14: AR0788 total budget raised to $22: it finishes the docs, commits, runs check, test and mutate on its tip and goes to review; the owner: "AR-D813 1, AR-D814 1" (AR-D813)
 - 2026-12-16: AR0788 total budget raised to $26: it commits its review-budget change, runs check, test and mutate on its tip and goes to review; the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D820)
+- 2026-12-16: AR0788 total budget raised to $34: it commits its review-budget change, runs check, test and mutate on its tip and goes to review; the owner: "AR-D836 1, AR-D835 1, AR-D834 1" (AR-D836)

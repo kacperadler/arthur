@@ -6301,9 +6301,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-14T13:28:46.727Z",
+    "updated": "2026-12-16T16:52:19.432Z",
     "after": [
       "AR0783"
     ]
@@ -6321,9 +6321,9 @@
   {
     "id": "AR0786",
     "title": "A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0786-a-spawn-another-plugin-refuses-after-the-budget-check-still-spends-the-owner/ticket.md",
-    "updated": "2026-12-14T23:19:28.862Z"
+    "updated": "2026-12-16T11:00:29.250Z"
   },
   {
     "id": "AR0787",
@@ -6337,7 +6337,7 @@
     "title": "A review of a large branch runs out of its fixed budget before its verdict",
     "status": "in-progress",
     "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
-    "updated": "2026-12-14T18:31:10.947Z"
+    "updated": "2026-12-16T17:28:43.759Z"
   },
   {
     "id": "AR0789",
@@ -6359,9 +6359,9 @@
   {
     "id": "AR0791",
     "title": "Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word",
-    "status": "planning",
+    "status": "merged",
     "path": "spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/ticket.md",
-    "updated": "2026-12-14T19:36:11.308Z"
+    "updated": "2026-12-16T09:41:08.371Z"
   },
   {
     "id": "AR0792",
@@ -6380,9 +6380,9 @@
   {
     "id": "AR0794",
     "title": "marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck",
-    "status": "planning",
+    "status": "merged",
     "path": "spec/features/AR0794-marketing-meta-a-scheduled-facebook-post-that-went-live-is-unscheduled-by/ticket.md",
-    "updated": "2026-12-15T01:25:28.149Z",
+    "updated": "2026-12-16T09:51:54.290Z",
     "after": [
       "AR0789"
     ]
@@ -6390,9 +6390,9 @@
   {
     "id": "AR0795",
     "title": "marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture",
-    "status": "planning",
+    "status": "merged",
     "path": "spec/features/AR0795-marketing-meta-two-draft-new-at-once-take-the-same-number-so-a-draft-is-lost-or/ticket.md",
-    "updated": "2026-12-15T01:25:28.665Z",
+    "updated": "2026-12-16T16:57:04.177Z",
     "after": [
       "AR0794"
     ]
@@ -6400,18 +6400,49 @@
   {
     "id": "AR0796",
     "title": "Prune keeps a read-only job checkout with changes on another machine",
-    "status": "planning",
+    "status": "in-progress",
     "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
-    "updated": "2026-12-15T01:25:29.186Z"
+    "updated": "2026-12-16T15:53:15.061Z"
   },
   {
     "id": "AR0797",
     "title": "The vision marketing-meta row says drafts and the Facebook writes are still to come",
-    "status": "planning",
+    "status": "merged",
     "path": "spec/features/AR0797-the-vision-marketing-meta-row-says-drafts-and-the-facebook-writes-are-still-to/ticket.md",
-    "updated": "2026-12-15T01:25:29.709Z",
+    "updated": "2026-12-16T12:47:45.422Z",
     "after": [
       "AR0783"
     ]
+  },
+  {
+    "id": "AR0798",
+    "title": "A mutated test run can fill the disk: a marketing-meta draft test made 1.7 million folders in its temporary folder, and nothing removes them",
+    "status": "in-progress",
+    "path": "spec/features/AR0798-a-mutated-test-run-can-fill-the-disk-a-marketing-meta-draft-test-made-1-7/ticket.md",
+    "updated": "2026-12-16T15:53:13.514Z"
+  },
+  {
+    "id": "AR0799",
+    "title": "Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner",
+    "status": "planned",
+    "path": "spec/features/AR0799-disk-and-inbox-watchdog-alerts-before-the-disk-or-its-inodes-fill-test-folders/ticket.md",
+    "updated": "2026-12-16T16:02:23.419Z"
+  },
+  {
+    "id": "AR0800",
+    "title": "marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad",
+    "status": "planned",
+    "path": "spec/features/AR0800-marketing-meta-ads-start-the-start-key-reads-only-the-first-25-ads-and-ad-sets/ticket.md",
+    "updated": "2026-12-16T17:40:12.456Z",
+    "after": [
+      "AR0784"
+    ]
+  },
+  {
+    "id": "AR0801",
+    "title": "A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag",
+    "status": "planned",
+    "path": "spec/features/AR0801-a-review-cannot-start-while-a-restart-is-due-the-guard-tells-it-to-pass-ignore/ticket.md",
+    "updated": "2026-12-16T18:08:18.156Z"
   }
 ]

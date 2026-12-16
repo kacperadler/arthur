@@ -25,9 +25,9 @@ export async function writeCommand(host: Host, instance: Instance, piece: MetaPi
 	if (!draft.networks.includes("facebook")) throw new Error(`draft ${project}/${n} has no facebook network: Instagram's writes come with roadmap entry 124`);
 	const write: Write = { host, instance, piece, project, n, draft, picture: pictureOf(host.folder, project, n), flags };
 	if (verb === "unschedule") return unschedule(write);
-	const state = draft.states.facebook?.state;
-	if (state === "scheduled") throw new Error(`draft ${project}/${n} is scheduled on facebook (${draft.states.facebook?.id}): unschedule it first`);
-	if (state === "published") throw new Error(`draft ${project}/${n} is published on facebook (${draft.states.facebook?.id}): delete it, or make a new draft`);
+	const facebook = draft.states.facebook;
+	if (facebook?.state === "scheduled") throw new Error((facebook.id === undefined ? undefined : live(host, project, n, facebook)) ?? `draft ${project}/${n} is scheduled on facebook (${facebook.id}): unschedule it first`);
+	if (facebook?.state === "published") throw new Error(`draft ${project}/${n} is published on facebook (${facebook.id}): delete it, or make a new draft`);
 	return verb === "publish" ? going(write) : schedule(write);
 }
 
@@ -85,10 +85,24 @@ async function schedule(write: Write): Promise<Done> {
 	return going(write, { at: Math.floor(when.getTime() / 1000), utc });
 }
 
+// Whether the scheduled post already went live: Facebook publishes on its own at the slot, so from `at` on the id is a public
+// post, which only the documented delete, on its own yes, removes (AR0794). An `at` a hand edit broke proves nothing: refused too.
+function live(host: Host, project: string, n: string, state: NetworkState): string | undefined {
+	const slot = Date.parse(state.at ?? "");
+	if (Number.isNaN(slot)) return `draft ${project}/${n}'s facebook at (${state.at}) is not a time, so the slot cannot be checked: arthur meta scheduled shows what Facebook holds`;
+	return slot <= host.clock.now().getTime() ? `draft ${project}/${n}'s scheduled facebook post went live at ${state.at}: arthur meta delete facebook ${state.id} removes it from the Page` : undefined;
+}
+
 async function unschedule(write: Write): Promise<Done> {
-	const { host, flags, instance, project, n, draft, picture } = write;
+	const { host, flags, instance, piece, project, n, draft, picture } = write;
 	const state = draft.states.facebook;
 	if (state?.state !== "scheduled" || state.id === undefined) throw new Error(`draft ${project}/${n} is ${state?.state ?? "draft"} on facebook, not scheduled: nothing to unschedule`);
+	// Before the decision and before any request: only `<project Page id>_<digits>`, what delete accepts (AR0785), and only
+	// while the slot is ahead: from the slot on, DELETE would remove a live public post (AR0794).
+	const tail = state.id.startsWith(`${piece.page}_`) ? state.id.slice(piece.page.length + 1) : "";
+	if (!/^\d{1,30}$/.test(tail)) throw new Error(`draft ${project}/${n}'s facebook id (${state.id}) is not on project ${project}'s Page (${piece.page}_...); arthur meta scheduled shows what Facebook holds`);
+	const gone = live(host, project, n, state);
+	if (gone !== undefined) throw new Error(gone);
 	const refused = gate(host, flags, project, `meta unschedule ${project}/${n} ${state.id} ${hashOf(draft, picture)}`, `meta unschedule ${project}/${n}`);
 	if (refused !== undefined) return refused;
 	// A failed DELETE leaves the draft scheduled, which is what Meta most likely still holds: arthur meta scheduled shows the truth.
@@ -97,7 +111,7 @@ async function unschedule(write: Write): Promise<Done> {
 	return { code: 0, lines: [`facebook: unscheduled ${state.id}; draft ${project}/${n} is a draft again`] };
 }
 
-// `delete facebook <post id>`, keyed `meta delete <project>/facebook/<post id>`, only a post of the project's own Page (AR0785): a published draft starts over.
+// `delete facebook <post id>`, keyed `meta delete <project>/facebook/<post id>`, only a post of the project's own Page (AR0785): a draft that published or scheduled it starts over (AR0794).
 async function remove(host: Host, instance: Instance, piece: MetaPiece, project: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const [network = "", post = ""] = words;
 	if (network !== "facebook") throw new Error(`${network} is not a network arthur meta deletes from: facebook (Instagram's writes come with roadmap entry 124)`);
@@ -109,7 +123,7 @@ async function remove(host: Host, instance: Instance, piece: MetaPiece, project:
 	await send(instance, "DELETE", post, {}, `the post ${post} of ${project}`, "pages_manage_posts");
 	for (const n of numbers(host.folder, project)) {
 		const draft = readDraft(host.folder, project, n);
-		if (draft?.states.facebook?.state === "published" && draft.states.facebook.id === post) writeDraft(host.folder, project, n, { ...draft, states: { ...draft.states, facebook: { state: "draft" } } });
+		if ((draft?.states.facebook?.state === "published" || draft?.states.facebook?.state === "scheduled") && draft.states.facebook.id === post) writeDraft(host.folder, project, n, { ...draft, states: { ...draft.states, facebook: { state: "draft" } } });
 	}
 	return { code: 0, lines: [`facebook ${post} deleted`] };
 }

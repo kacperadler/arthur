@@ -51,6 +51,7 @@ async function load(t: TestContext, url: string, timeZone = "UTC") {
 		gate,
 		uses,
 		folder: fake.host.folder,
+		setNow: fake.setNow,
 		file(bytes: string | Buffer): string {
 			const path = join(fixtures, `fixture-${++wrote}`);
 			writeFileSync(path, bytes);
@@ -315,4 +316,102 @@ test("unschedule keys the scheduled post's id; an id rewritten in draft.json aft
 	writeFileSync(path, JSON.stringify({ ...draft, states: { ...draft.states, facebook: { ...draft.states.facebook, id: post } } }));
 	const back = await run("unschedule", "1", "--decision", "SH-D2");
 	assert.deepEqual([back.code, graph.seen.map((each) => [each.method, each.path])], [0, [["DELETE", `/v27.0/${post}`]]]);
+});
+
+// AR0794: Facebook publishes a scheduled post on its own at the slot. From the slot on it is a live public post: unschedule,
+// publish and schedule refuse before the decision and before any request, naming the documented delete, which frees the draft.
+test("from the slot on, unschedule, publish and schedule refuse naming delete facebook, and that delete frees the draft", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, uses, file, state, setNow } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Launch post"));
+	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
+	const post = `${PAGE.id}_1075688055816001`;
+	// One second before the slot the post is still scheduled: unschedule deletes it.
+	setNow(new Date("2026-12-20T16:59:59Z"));
+	graph.seen.length = 0;
+	const back = await run("unschedule", "1", "--decision", "SH-D2");
+	assert.deepEqual([back.code, graph.seen.map((each) => [each.method, each.path]), state("1")], [0, [["DELETE", `/v27.0/${post}`]], { state: "draft" }]);
+	// At the slot the post is live: refused before the decision and before any request, in the same words for each verb.
+	setNow(new Date("2026-12-14T12:00:00Z"));
+	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D3");
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	graph.seen.length = 0;
+	uses.length = 0;
+	const gone = `draft shop/1's scheduled facebook post went live at 2026-12-20T17:00Z: arthur meta delete facebook ${post} removes it from the Page`;
+	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D4")), gone);
+	assert.equal(await refusal(run("publish", "1", "--decision", "SH-D4")), gone);
+	assert.equal(await refusal(run("schedule", "1", "--at", "2026-12-21T12:00", "--decision", "SH-D4")), gone);
+	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
+	assert.deepEqual(state("1"), { state: "scheduled", id: post, at: "2026-12-20T17:00Z" }, "the refusals touch nothing");
+	// The named delete removes the live post and frees the draft, which can be dropped (or edited) again.
+	const freed = await run("delete", "facebook", post, "--decision", "SH-D5");
+	assert.deepEqual([freed.code, freed.out, state("1")], [0, `facebook ${post} deleted`, { state: "draft" }]);
+	assert.equal((await run("draft", "drop", "1")).out, "draft shop/1 dropped");
+	// A scheduled post deleted before its slot (the documented way to cancel and remove it) frees its draft the same way.
+	setNow(new Date("2026-12-14T12:00:00Z"));
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Second launch"));
+	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D6");
+	const dropped = await run("delete", "facebook", post, "--decision", "SH-D7");
+	assert.deepEqual([dropped.code, state("1")], [0, { state: "draft" }]);
+});
+
+// AR0794: unschedule takes `state.id` and `at` from draft.json, which a hand can edit after the yes: an id that is not a post
+// of the project's own Page (the check delete uses, AR0785) and an `at` that proves nothing are each refused, nothing sent.
+test("unschedule refuses an id off the project's Page and an at that is not a time, before the decision and any request", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, uses, folder, file } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Hand edited"));
+	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
+	const post = `${PAGE.id}_1075688055816001`;
+	const path = join(folder, "drafts", "shop", "1", "draft.json");
+	const saved = JSON.parse(readFileSync(path, "utf8")) as Draft;
+	const put = (facebook: object) => writeFileSync(path, JSON.stringify({ ...saved, states: { facebook } }));
+	graph.seen.length = 0;
+	uses.length = 0;
+	const wrong = (facebook: object) => {
+		put(facebook);
+		return refusal(run("unschedule", "1", "--decision", "SH-D2"));
+	};
+	const page = (id: string) => `draft shop/1's facebook id (${id}) is not on project shop's Page (${PAGE.id}_...); arthur meta scheduled shows what Facebook holds`;
+	assert.equal(await wrong({ state: "scheduled", id: "999943217654321_77", at: "2026-12-20T17:00Z" }), page("999943217654321_77"), "another Page's post");
+	assert.equal(await wrong({ state: "scheduled", id: `${PAGE.id}4_77`, at: "2026-12-20T17:00Z" }), page(`${PAGE.id}4_77`), "a longer id the Page's digits begin is another Page");
+	assert.equal(await wrong({ state: "scheduled", id: `${PAGE.id}_${"9".repeat(31)}`, at: "2026-12-20T17:00Z" }), page(`${PAGE.id}_${"9".repeat(31)}`), "no post id shape");
+	assert.equal(await wrong({ state: "scheduled", id: `${PAGE.id}_`, at: "2026-12-20T17:00Z" }), page(`${PAGE.id}_`), "nothing after the underscore");
+	assert.equal(await wrong({ state: "scheduled", id: `${PAGE.id}_12a`, at: "2026-12-20T17:00Z" }), page(`${PAGE.id}_12a`), "not digits");
+	const broken = (at: string | undefined) => `draft shop/1's facebook at (${at}) is not a time, so the slot cannot be checked: arthur meta scheduled shows what Facebook holds`;
+	assert.equal(await wrong({ state: "scheduled", id: post, at: "soon" }), broken("soon"));
+	assert.equal(await wrong({ state: "scheduled", id: post }), broken(undefined));
+	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
+	// A scheduled draft a hand edit left without an id names no delete of "undefined": the plain scheduled refusal.
+	put({ state: "scheduled", at: "2026-12-01T00:00Z" });
+	assert.equal(await refusal(run("publish", "1", "--decision", "SH-D2")), "draft shop/1 is scheduled on facebook (undefined): unschedule it first");
+	// With a post id of the Page, 1 digit and 30 digits (the shape's bounds), the same unschedule goes through.
+	put({ state: "scheduled", id: `${PAGE.id}_7`, at: "2026-12-20T17:00Z" });
+	assert.equal((await run("unschedule", "1", "--decision", "SH-D2")).code, 0);
+	put({ state: "scheduled", id: `${PAGE.id}_${"9".repeat(30)}`, at: "2026-12-20T17:00Z" });
+	assert.equal((await run("unschedule", "1", "--decision", "SH-D3")).code, 0);
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["DELETE", `/v27.0/${PAGE.id}_7`], ["DELETE", `/v27.0/${PAGE.id}_${"9".repeat(30)}`]]);
+});
+
+// AR0794: delete frees exactly the draft whose published or scheduled facebook post it deleted: another post's draft
+// and a state the owner has not settled (an unknown write) stay as they are.
+test("delete resets only the draft of the post it deleted, never another id or an unknown state", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, folder, file, state } = await load(t, graph.url);
+	for (const text of ["One", "Two", "Three"]) await run("draft", "new", "--networks", "facebook", "--text-file", file(text));
+	const post = `${PAGE.id}_1075688055816001`;
+	const write = (n: string, facebook: object) => {
+		const path = join(folder, "drafts", "shop", n, "draft.json");
+		const draft = JSON.parse(readFileSync(path, "utf8")) as Draft;
+		writeFileSync(path, JSON.stringify({ ...draft, states: { facebook } }));
+	};
+	write("1", { state: "scheduled", id: post, at: "2026-12-20T17:00Z" });
+	write("2", { state: "scheduled", id: `${PAGE.id}_42`, at: "2026-12-20T17:00Z" });
+	write("3", { state: "unknown", id: post });
+	assert.equal((await run("delete", "facebook", post, "--decision", "SH-D1")).code, 0);
+	assert.deepEqual(
+		[state("1"), state("2"), state("3")],
+		[{ state: "draft" }, { state: "scheduled", id: `${PAGE.id}_42`, at: "2026-12-20T17:00Z" }, { state: "unknown", id: post }],
+		"only the deleted post's scheduled draft starts over",
+	);
 });

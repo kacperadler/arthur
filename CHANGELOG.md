@@ -4,6 +4,22 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-16
+
+#### Added
+
+- AR0791 Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word (0156542d)
+
+#### Fixed
+
+- AR0786 A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes (02fc4de6)
+- AR0794 marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck (734931af)
+- AR0795 marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture (f1c733a6)
+
+#### Changed
+
+- AR0797 The vision marketing-meta row says drafts and the Facebook writes are still to come (cd3bf8fa)
+
 ### 2026-12-15
 
 #### Added

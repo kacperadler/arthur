@@ -37,6 +37,25 @@ export function writePicture(folder: string, project: string, n: string, bytes: 
 	keep(where(folder, project, n), "picture.jpg", bytes);
 }
 
+// `draft new`'s number, claimed by creating its folder alone (AR0795): the one after the highest draft, or the first
+// free one of the CLAIM_TRIES above it, so two writers at once never share a folder, its picture or its `draft.json`.
+// The tries are a fixed list, not a loop condition, so no change to the loop can create folders without end.
+const CLAIM_TRIES = 100;
+export function claim(folder: string, project: string): string {
+	const parent = join(folder, "drafts", project);
+	mkdirSync(parent, { recursive: true });
+	const first = Number(numbers(folder, project).at(-1) ?? "0") + 1;
+	for (const n of Array.from({ length: CLAIM_TRIES }, (_, i) => String(first + i))) {
+		try {
+			mkdirSync(join(parent, n));
+			return n;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+		}
+	}
+	throw new Error(`no free draft number: ${project}/${first} to ${project}/${first + CLAIM_TRIES - 1} are taken in ${parent} without a draft.json; remove those that are not drafts`);
+}
+
 export function pictureOf(folder: string, project: string, n: string): Buffer | undefined {
 	const path = join(where(folder, project, n), "picture.jpg");
 	return existsSync(path) ? readFileSync(path) : undefined;
@@ -60,11 +79,12 @@ export function readDraft(folder: string, project: string, n: string): Draft | u
 	return draft;
 }
 
-// The project's draft numbers, in order; `drafts/<project>/` may not exist yet.
+// The project's draft numbers, in order; `drafts/<project>/` may not exist yet, and a folder without its `draft.json`
+// (one `draft new` claimed and is still writing) is not a draft yet.
 export function numbers(folder: string, project: string): string[] {
 	const path = join(folder, "drafts", project);
-	const entries = existsSync(path) ? readdirSync(path, { withFileTypes: true }) : [];
-	return entries.flatMap((entry) => (entry.isDirectory() && /^\d{1,6}$/.test(entry.name) ? [entry.name] : [])).toSorted((a, b) => Number(a) - Number(b));
+	const entries = existsSync(path) ? readdirSync(path) : [];
+	return entries.filter((name) => /^\d{1,6}$/.test(name) && existsSync(join(path, name, "draft.json"))).toSorted((a, b) => Number(a) - Number(b));
 }
 
 // `--networks` as given: facebook and instagram, each at most once, at least one; undefined for anything else.

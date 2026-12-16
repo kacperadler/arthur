@@ -31,18 +31,36 @@ const refused = ({ code }: ApiError) => code >= 400 && code < 500 && code !== 42
 let last = 0;
 let count = 0;
 
-// `text` in slices of one message, each a file for `bot`, to `place` (a channel) when given.
+// `text` in slices of one message, each a file for `bot`, to `place` (a channel) when given. All or none: a write that fails
+// (a full disk) removes the slices written before it and throws, so the caller's fallback sends the text whole, once.
 export function enqueue(folder: string, bot: Bot, text: string, place: string | undefined): void {
 	const outbox = join(folder, "outbox");
-	mkdirSync(outbox, { recursive: true });
-	for (const part of slices(text, MESSAGE)) {
-		last = Math.max(Date.now(), last);
-		const name = `${String(last).padStart(15, "0")}-${String(process.pid).padStart(10, "0")}-${String(count++).padStart(12, "0")}.json`;
-		const slice: Slice = { bot: bot.name ?? null, text: part, ...(place === undefined ? {} : { place }) };
-		writeFileSync(join(outbox, `${name}.tmp`), JSON.stringify(slice));
-		renameSync(join(outbox, `${name}.tmp`), join(outbox, name));
+	const written: string[] = [];
+	try {
+		mkdirSync(outbox, { recursive: true });
+		for (const part of slices(text, MESSAGE)) {
+			last = Math.max(Date.now(), last);
+			const name = `${String(last).padStart(15, "0")}-${String(process.pid).padStart(10, "0")}-${String(count++).padStart(12, "0")}.json`;
+			const slice: Slice = { bot: bot.name ?? null, text: part, ...(place === undefined ? {} : { place }) };
+			written.push(name);
+			writeFileSync(join(outbox, `${name}.tmp`), JSON.stringify(slice));
+			renameSync(join(outbox, `${name}.tmp`), join(outbox, name));
+		}
+	} catch (error) {
+		for (const name of written) for (const path of [name, `${name}.tmp`]) rmSync(join(outbox, path), { force: true });
+		throw error;
 	}
 }
+
+// `text` to channel `to` at once, slice by slice, as the outbox sends one, with no file written: a text the outbox cannot take,
+// an alert. A failure rejects, naming the bot and the call; no slice after it goes.
+export async function direct(host: Host, bot: Bot, text: string, to: string, signal: AbortSignal): Promise<void> {
+	for (const part of slices(text, MESSAGE)) await post(host, bot, part, to, signal);
+}
+
+// One message to channel `to`, pinging no one, without a notification in quiet hours.
+const post = (host: Host, bot: Bot, text: string, to: string, signal: AbortSignal) =>
+	rest(bot, "POST", `/channels/${to}/messages`, { content: text, allowed_mentions: { parse: [] }, flags: host.clock.isQuiet() ? QUIET : 0 }, signal);
 
 // The sender of one plugin: `flush` sends what the outbox holds, after the send under way; `idle` is the last one's end. A
 // slice names its bot; one no longer configured goes from `main`. `known` is a bot's text channels, undefined until the
@@ -65,7 +83,7 @@ export function outbox(host: Host, bots: readonly Bot[], main: Bot, known: (bot:
 			if (!(await pause(notBefore - Date.now()))) break;
 			try {
 				// A send under way ends, a stop or not: one Discord took then retried at the next start would come twice.
-				await rest(bot, "POST", `/channels/${to}/messages`, { content: text, allowed_mentions: { parse: [] }, flags: host.clock.isQuiet() ? QUIET : 0 }, new AbortController().signal);
+				await post(host, bot, text, to, new AbortController().signal);
 				return undefined;
 			} catch (thrown) {
 				error = thrown as ApiError;

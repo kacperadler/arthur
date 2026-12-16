@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -62,6 +62,26 @@ test("an unknown command gets the registry's line; a slash that starts no name i
 	assert.deepEqual(api.took, [sent(MAIN, "unknown command /Jobs; phone commands: /jobs")]);
 	assert.deepEqual(received(), [said("/tmp/x is full"), said("/ hi"), said(`/${"a".repeat(33)}`), said("/jobs")].map((parts) => ({ channel: "discord", parts })));
 	assert.deepEqual(commanded, []);
+});
+
+test("a command runs while a message waits for the event log, and that message going later never unmarks the command as heard", async (t) => {
+	const { api, commanded, received, folder } = await started(t);
+	const log = join(folder, "..", "events.jsonl");
+	appendFileSync(log, "");
+	renameSync(log, `${log}.aside`);
+	symlinkSync("/dev/full", log);
+	const waiting = api.message({ content: "Waits." });
+	await until("the owner told", () => api.took.length === 1);
+	rmSync(log);
+	renameSync(`${log}.aside`, log);
+	const command = api.message({ content: "/jobs now" });
+	await until("the reply", () => api.took.length === 2);
+	assert.deepEqual([commanded.length, received()], [1, []], "the command does not wait behind the message, which waits for the next one");
+	api.message({ content: "In the shop.", channel_id: PROJECT });
+	await until("both", () => received().length === 2);
+	assert.deepEqual(received(), [{ channel: "discord", parts: said("Waits.") }, { channel: "discord", parts: said("In the shop."), place: PROJECT }]);
+	assert.ok(BigInt(waiting.id) < BigInt(command.id));
+	assert.equal(JSON.parse(readFileSync(join(folder, "seen.json"), "utf8"))[""][MAIN], command.id, "a restart does not run the command again");
 });
 
 test("never a command: a forward of one, one with a file, an edit to one; a command written while Arthur was away runs once", async (t) => {

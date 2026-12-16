@@ -38,17 +38,22 @@ export function writePicture(folder: string, project: string, n: string, bytes: 
 }
 
 // `draft new`'s number, claimed by creating its folder alone (AR0795): the one after the highest draft, or the first
-// free one above it, so two writers at once never share a folder, its picture or its `draft.json`.
+// free one of the CLAIM_TRIES above it, so two writers at once never share a folder, its picture or its `draft.json`.
+// The tries are a fixed list, not a loop condition, so no change to the loop can create folders without end.
+const CLAIM_TRIES = 100;
 export function claim(folder: string, project: string): string {
-	mkdirSync(join(folder, "drafts", project), { recursive: true });
-	for (let n = Number(numbers(folder, project).at(-1) ?? "0") + 1; ; n++) {
+	const parent = join(folder, "drafts", project);
+	mkdirSync(parent, { recursive: true });
+	const first = Number(numbers(folder, project).at(-1) ?? "0") + 1;
+	for (const n of Array.from({ length: CLAIM_TRIES }, (_, i) => String(first + i))) {
 		try {
-			mkdirSync(where(folder, project, String(n)));
-			return String(n);
+			mkdirSync(join(parent, n));
+			return n;
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
 		}
 	}
+	throw new Error(`no free draft number: ${project}/${first} to ${project}/${first + CLAIM_TRIES - 1} are taken in ${parent} without a draft.json; remove those that are not drafts`);
 }
 
 export function pictureOf(folder: string, project: string, n: string): Buffer | undefined {

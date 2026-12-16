@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -193,6 +193,17 @@ test("draft new claims its number by creating its folder alone: a taken number g
 	chmodSync(join(folder, "drafts", "shop"), 0o555);
 	t.after(() => chmodSync(join(folder, "drafts", "shop"), 0o755));
 	assert.match(await refusal(run("shop", "draft", "new", "--networks", "facebook", "--text-file", text)), /^EACCES: permission denied, mkdir '.*\/drafts\/shop\/6'$/);
+});
+
+test("draft new tries 100 numbers at most: 100 taken in a row are refused in one line, creating nothing; 99 taken leave the 100th", async (t) => {
+	const { run, file, folder } = await load(t, (await fakeGraph(t)).url);
+	const drafts = join(folder, "drafts", "shop");
+	for (let n = 1; n <= 100; n++) mkdirSync(join(drafts, String(n)), { recursive: true });
+	const text = file("Spring sale");
+	assert.equal(await refusal(run("shop", "draft", "new", "--networks", "facebook", "--text-file", text)), `no free draft number: shop/1 to shop/100 are taken in ${drafts} without a draft.json; remove those that are not drafts`);
+	assert.equal(readdirSync(drafts).length, 100, "no folder past the 100 tries");
+	rmSync(join(drafts, "100"), { recursive: true });
+	assert.deepEqual(await run("shop", "draft", "new", "--networks", "facebook", "--text-file", text), { code: 0, out: "draft shop/100", err: "" });
 });
 
 test("two writers at once never share a number: each of their drafts is kept, with its own text", async () => {

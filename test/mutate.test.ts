@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -298,6 +298,19 @@ test("a signal mid-run writes the file's bytes back, stops the running tests and
 			return true;
 		}
 	});
+});
+
+test("a test run's TMPDIR that cannot be removed is named on stderr; the run goes on, the file is back and the summary is printed", { skip: process.getuid?.() === 0 && "root removes anything" }, (t) => {
+	// The mutant's test closes the folder mutate makes each run's TMPDIR in, so that TMPDIR cannot leave it, and fails.
+	const parent = temporaryFolder();
+	t.after(() => chmodSync(parent, 0o755));
+	const closes = `${HEAD}import { chmodSync } from "node:fs";\ntest("closes", () => {\n\tchmodSync(${JSON.stringify(parent)}, 0o555);\n\tassert.fail("caught");\n});\n`;
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": closes });
+	const run = spawnSync(process.execPath, [MUTATE, "--max", "1"], { cwd: root, env: { ...process.env, TMPDIR: parent }, encoding: "utf8" });
+	assert.deepEqual([run.stdout, run.status], ["mutate: 1 mutants, 1 caught, 0 survived; 11 not run (--max 1)\n", 0], run.stderr);
+	assert.match(run.stderr, new RegExp(`^mutate: ${parent}/arthur-mutate-\\w{6} is left: EACCES`));
+	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
+	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
 });
 
 test("a tree with an uncommitted change to a tracked file, staged or not, is refused and left as it is", () => {

@@ -31,7 +31,7 @@ The projects, each with its folder and prefix, are the list the `projects` plugi
 
 The board as text, for `/board` (the orchestration plugin's, see `arthur board --help`) and for plugins as `host.board.full()` and its digest `host.board.digest()`: one line per ticket (id, status, Kind, title, and `after <ids>` while any ticket it waits for is not merged), the open tickets first in the order of the statuses above, then the merged ones newest first, then the dropped ones. The Kind is the one word of the `- Kind:` line under the ticket's `## Goal`, `-` when it has none, the line holds more than one word, or its `ticket.md` cannot be read. The digest keeps every open ticket and the 10 newest merged, and counts the rest in its last line: `+ <n> older merged, <m> dropped: the full board is /board all`. `host.board.full(project, kind)` lists only the tickets of that Kind, of every status, in the same order, `no ticket of kind <kind>` when there is none; a kind not in `host.board.kinds` is refused: `unknown kind <kind>; kinds: <the template's>`.
 
-The template's Kind line lists the kinds a ticket may have: `feat`, `fix`, `security`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `ux`, Conventional Commits types and two of Arthur's own, `security` and `ux`.
+The template's Kind line lists the kinds a ticket may have: `feat`, `fix`, `security`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `ux`, `content`, Conventional Commits types and three of Arthur's own, `security`, `ux` and `content`.
 
 Refused, one line each, with exit code 1:
 

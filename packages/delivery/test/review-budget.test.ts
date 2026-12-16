@@ -36,6 +36,7 @@ test("the printed line names the budget and the changed lines, $0 as no limit an
 test("changed lines are the insertions plus deletions of git diff --numstat; a binary file counts none", () => {
 	assert.equal(changedLines(() => "3\t1\ta.ts\n-\t-\tb.png\n10\t0\tc.ts", "a..b"), 14);
 	assert.equal(changedLines(() => "", "a..b"), 0);
+	assert.equal(changedLines(() => "2\t3\t7", "a..b"), 5, "a path that is a number, as a file named 7, is no count");
 });
 
 test("arthur review spawns a small diff's review with the core default and a large one's with the grown budget, capped, and prints the budget it gave and why", async (t) => {

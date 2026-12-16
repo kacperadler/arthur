@@ -35,7 +35,7 @@ flowchart TD
 
   subgraph ORCH[Coordinator - always on, required]
     orchestration[orchestration<br/>coordinator, max agents]
-    agents[project agents, built<br/>one per project with a chat]
+    agents[project agents, built<br/>one per project with a chat, role agents beside the lead]
     orchestration ~~~ agents
   end
 

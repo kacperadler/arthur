@@ -3,9 +3,8 @@ import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
 import { addUsage, readLines, type Usage } from "./stats-lines.ts";
 
-// What `arthur stats` and `/stats` read (spec/roadmap.md, entry 111): each line of `runs.jsonl` and `sessions/**/*.jsonl` (read
-// recursively: a role agent's session name holds a `/`, `agent:shop/marketing`, so its file is one folder down, roadmap 116) in
-// the span `--since` names, narrowed by the other filters; a line with no time it can read counts as unread. docs/commands/stats.md.
+// What `arthur stats` and `/stats` read (spec/roadmap.md, entry 111): each line of `runs.jsonl` and `sessions/**/*.jsonl` (recursive: a role agent's
+// session name holds a `/`, roadmap 116) in the span `--since` names, narrowed by the filters; a line with no time counts as unread. docs/commands/stats.md.
 
 type Clock = Host["clock"];
 // One job run or coordinator turn. A run's role is its job's kind, a turn's its session's name; `sub` a subagent's turn.

@@ -20,6 +20,11 @@ export function grownBudget(lines: number, usd: number, { scale, cap }: BudgetSc
 	return usd > 0 && grown > usd ? grown : undefined;
 }
 
+// The line `arthur review` prints, the budget it gave and why: the started record's budget, so a free model's 0 is told as it is.
+export function budgetLine(usd: number, lines: number): string {
+	return `budget ${usd === 0 ? "$0 (no limit)" : `$${usd.toFixed(2)}`} for ${lines} changed line${lines === 1 ? "" : "s"}`;
+}
+
 // What the worker's review is spawned with: `budgetUsd` for the spawn (undefined keeps the core default `usd`) and the diff's
 // lines, from which `arthur review` prints the budget it gave and why. The hand-back's next review uses the same budget.
 export function reviewBudget({ git, base, commit }: Branch, usd: number, scale: BudgetScale): { readonly budgetUsd: number | undefined; readonly lines: number } {

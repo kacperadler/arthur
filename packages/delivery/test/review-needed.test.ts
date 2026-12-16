@@ -245,6 +245,7 @@ test("the options: review.alwaysReview, a list of glob patterns from a project's
 	assert.deepEqual(checkOptions({ review: { budgetUsdPer1000Lines: -1 } }), [usd("budgetUsdPer1000Lines", -1)]);
 	assert.deepEqual(checkOptions({ review: { budgetUsdPer1000Lines: "2.5" } }), [usd("budgetUsdPer1000Lines", "2.5")]);
 	assert.deepEqual(checkOptions({ review: { budgetUsdCap: Number.NaN } }), [usd("budgetUsdCap", Number.NaN)]);
+	assert.deepEqual(checkOptions({ review: { budgetUsdCap: Number.POSITIVE_INFINITY } }), [usd("budgetUsdCap", Number.POSITIVE_INFINITY)], "an infinite cap is no number of USD");
 	assert.deepEqual(checkOptions({ review: { budgetUsdCap: null } }), [usd("budgetUsdCap", null)]);
 	const seconds = (value: unknown) => ({ path: "merge.stepSeconds", problem: `expected a whole number of seconds, 1 or more, got ${typeof value === "string" ? JSON.stringify(value) : String(value)}` });
 	assert.deepEqual(checkOptions({ merge: { stepSeconds: 0 } }), [seconds(0)]);

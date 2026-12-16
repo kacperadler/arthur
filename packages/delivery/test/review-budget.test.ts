@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { until } from "@arthur/core/testing";
 import { BUDGET_CAP, BUDGET_SCALE } from "../src/delivery-options.ts";
-import { changedLines, grownBudget } from "../src/review-budget.ts";
+import { budgetLine, changedLines, grownBudget } from "../src/review-budget.ts";
 import { load, reviews } from "./review-setup.ts";
 
 // A review's budget grows with the branch's diff (AR0788): the core default for a small one, scale USD per 1000 changed
@@ -24,6 +24,13 @@ test("the budget grows from the default with the changed lines, rounded to cents
 	assert.equal(grownBudget(10000, 2, { scale: 0, cap: 10 }), undefined, "a scale of 0 never grows");
 	assert.equal(grownBudget(10000, 2, { scale: 2.5, cap: 1 }), undefined, "a cap under the default never grows");
 	assert.equal(grownBudget(0, 2, DEFAULTS), undefined, "an empty diff keeps the default");
+	assert.equal(grownBudget(2140, 1, DEFAULTS), 5.35, "a default of $1 grows too");
+});
+
+test("the printed line names the budget and the changed lines, $0 as no limit and one line in the singular", () => {
+	assert.equal(budgetLine(5.35, 2140), "budget $5.35 for 2140 changed lines");
+	assert.equal(budgetLine(1, 1), "budget $1.00 for 1 changed line");
+	assert.equal(budgetLine(0, 42), "budget $0 (no limit) for 42 changed lines");
 });
 
 test("changed lines are the insertions plus deletions of git diff --numstat; a binary file counts none", () => {

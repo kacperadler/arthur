@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Command, Host, JobRecord } from "@arthur/core/plugin";
-import { type BudgetScale, reviewBudget } from "./review-budget.ts";
+import { budgetLine, type BudgetScale, reviewBudget } from "./review-budget.ts";
 import { failsSincePass, LIMIT, noReview } from "./review-records.ts";
 
 // `arthur review <worker job> [--round <n>]` (spec/roadmap.md, entry 52): a review of a worker's branch at its tip, its task built
@@ -40,7 +40,7 @@ export function reviewCommand(host: Host, procedure: URL, scale: BudgetScale): C
 			for (const warning of started.warnings) console.error(`warning: ${warning}`);
 			if (started.modelWhy !== undefined) console.error(`model: ${started.modelWhy}`);
 			// The budget it gave and why (AR0788): the record's, so a free model's 0 is told as it is.
-			console.error(`budget ${started.budgetUsd === 0 ? "$0 (no limit)" : `$${started.budgetUsd.toFixed(2)}`} for ${lines} changed line${lines === 1 ? "" : "s"}`);
+			console.error(budgetLine(started.budgetUsd, lines));
 			console.log(started.id);
 			if (started.failed === undefined) return;
 			console.error(`failed: ${started.failed}`);

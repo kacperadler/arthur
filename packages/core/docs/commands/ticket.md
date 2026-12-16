@@ -37,7 +37,7 @@ Refused, one line each, with exit code 1:
 
 - A move the table does not allow: `<id>: <from> cannot move to <to>; from <from>: <allowed>`, so a merged or dropped ticket never moves again.
 - `planned` while the ticket's `ticket.md` still holds a guidance comment (`<!-- ... -->`) of the template; the message lists each one left.
-- `planned` while the `- Kind:` line under the ticket's `## Goal` names none of the template's kinds: `<id>: not planned: <path> names Kind "<kind>", none of the template's: feat, fix, security, perf, refactor, test, docs, build, ci, chore, ux`. A ticket without the line is not refused.
+- `planned` while the `- Kind:` line under the ticket's `## Goal` names none of the template's kinds: `<id>: not planned: <path> names Kind "<kind>", none of the template's: feat, fix, security, perf, refactor, test, docs, build, ci, chore, ux, content`. A ticket without the line is not refused.
 - A `ticket.md` that cannot be read when the ticket is moved to `planned`.
 - An `after` that names a ticket not on the same board, a dropped one, or leads back to the ticket through the afters on the board (a cycle, named as its chain, for example `DM0001 cannot wait for itself: DM0001 after DM0002 after DM0001`).
 - An unknown status; an id that is not on its project's board, or whose prefix no project has.

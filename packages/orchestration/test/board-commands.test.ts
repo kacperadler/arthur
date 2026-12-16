@@ -36,7 +36,7 @@ function tickets(root: string, prefix: string, specs: readonly (readonly [status
 	writeFileSync(join(root, "spec", "build.json"), JSON.stringify(board));
 }
 
-const KINDS = "feat, fix, security, perf, refactor, test, docs, build, ci, chore, ux";
+const KINDS = "feat, fix, security, perf, refactor, test, docs, build, ci, chore, ux, content";
 const USAGE = "usage: /board [PREFIX] [all | KIND | --kind KIND]";
 
 test("the board's three commands and /silent are phone commands, each in a channel's menu", async () => {

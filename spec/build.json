@@ -6380,9 +6380,9 @@
   {
     "id": "AR0794",
     "title": "marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0794-marketing-meta-a-scheduled-facebook-post-that-went-live-is-unscheduled-by/ticket.md",
-    "updated": "2026-12-16T09:32:07.121Z",
+    "updated": "2026-12-16T09:51:54.290Z",
     "after": [
       "AR0789"
     ]

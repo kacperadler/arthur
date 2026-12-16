@@ -10,6 +10,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0791 Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word (0156542d)
 
+#### Fixed
+
+- AR0794 marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck (734931af)
+
 ### 2026-12-15
 
 #### Added

@@ -6,12 +6,11 @@ import { adsView, call, field, type Instance, send, text } from "./graph-api.ts"
 import { adsOf, amount, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
 
-// `arthur meta ads create|show|discard|start` (spec/roadmap.md, entry 126): show reads every object back from Meta,
-// never from the brief, and prints the key, `meta ads start <project>/<campaign>` with a hash of what Meta holds;
-// start refuses ad sets or ads on Meta other than the record's, sends nothing without the owner's recorded `outside`
-// decision for that exact key (`decision.owner`, used once), refuses a hash that differs, and an account with neither
-// a spending limit nor is_prepay_account true (AR-D803: a prepaid account counts as limited by its balance); discard
-// deletes only a campaign never started.
+// `arthur meta ads create|show|discard|start` (spec/roadmap.md, entry 126): show reads every object back from Meta and
+// prints the key, `meta ads start <project>/<campaign>` with a hash of what Meta holds; start refuses ad sets or ads
+// other than the record's, sends nothing without the owner's `outside` decision for that exact key (`decision.owner`,
+// used once), and refuses an account with neither a spending limit nor is_prepay_account true (AR-D803: a prepaid
+// account counts as limited by its balance); discard deletes only a campaign never started.
 
 type Done = { readonly code: number; readonly lines: readonly string[] };
 type Back = { readonly campaign: unknown; readonly sets: readonly unknown[]; readonly ads: readonly { readonly ad: unknown; readonly creative: unknown }[] };
@@ -33,11 +32,10 @@ export async function campaignCommand(host: Host, instance: Instance, piece: Met
 		const currency = text(field(await readAccount(instance, ads.account, project), "currency"));
 		return { code: 0, lines: [...shown(back, kept, project, name, currency), `key: ${key}`] };
 	}
-	// `start` turns on the record's ad sets and ads, so those must be exactly the ones read back, shown and keyed: one
-	// missing, added or repeated on Meta is refused before the decision is touched.
-	const sorted = (ids: readonly unknown[]) => JSON.stringify(ids.map(String).toSorted());
-	if (sorted(back.sets.map((set) => field(set, "id"))) !== sorted(Object.values(kept.ids.adSets)) || sorted(back.ads.map(({ ad }) => field(ad, "id"))) !== sorted(Object.values(kept.ids.ads)))
-		throw new Error(`campaign ${project}/${name}: the ad sets and ads Meta holds are not the ones its record names; nothing sent: check them with arthur meta ads show ${name}, or discard it and create it again`);
+	// `start` turns on the record's ad sets and ads: exactly those must be the ones read back, shown and keyed.
+	const read = [...back.sets, ...back.ads.map(({ ad }) => ad)].map((each) => String(field(each, "id"))).toSorted();
+	if (JSON.stringify(read) !== JSON.stringify([...Object.values(kept.ids.adSets), ...Object.values(kept.ids.ads)].toSorted()))
+		throw new Error(`campaign ${project}/${name}: Meta holds other ad sets or ads than its record; arthur meta ads show ${name} prints them, or discard it`);
 	return start(host, instance, ads.account, project, name, kept, key, flags);
 }
 
@@ -52,17 +50,15 @@ async function discard(folder: string, instance: Instance, project: string, name
 
 const items = (answer: unknown): readonly unknown[] => (Array.isArray(field(answer, "data")) ? (field(answer, "data") as readonly unknown[]) : []);
 
-// Every item of a campaign's edge: Meta answers 25 a page and names a further one in `paging.next`, which is asked on
-// the configured server with the page's `after` cursor, never at the next URL, which may hold the token. A cursor
-// Meta repeats ends the read, so a broken answer cannot loop forever.
+// Every item of a campaign's edge: Meta answers 25 a page; a `paging.next` is asked on the configured server with the page's
+// `after` cursor, never at its URL, which may hold the token; a cursor Meta repeats ends the read, which cannot loop forever.
 async function every(view: Instance, path: string, fields: string, what: string): Promise<readonly unknown[]> {
 	const list: unknown[] = [];
 	for (let after = ""; ; ) {
 		const answer = await call(view, path, { fields, ...(after === "" ? {} : { after }) }, what, "ads_read");
 		list.push(...items(answer));
-		const paging = field(answer, "paging");
-		const next = field(field(paging, "cursors"), "after");
-		if (field(paging, "next") === undefined || typeof next !== "string" || next === after) return list;
+		const next = field(field(field(answer, "paging"), "cursors"), "after");
+		if (field(field(answer, "paging"), "next") === undefined || typeof next !== "string" || next === after) return list;
 		after = next;
 	}
 }
@@ -78,11 +74,9 @@ async function readBack(view: Instance, kept: Kept, project: string, name: strin
 	return { campaign, sets, ads };
 }
 
-// The key's hash covers what Meta holds (the AR0773 plan, AR0800): the campaign's objective, special_ad_categories,
-// status and spend_cap; each ad set's status, budgets, dates and targeting, the placements and optimization, and its
-// dsa_payor and dsa_beneficiary; each ad's status and ad set; each creative's text, headline, link, url_tags, button
-// and image hash. A change on Meta between the show and the yes makes another key, which decision.owner refuses
-// before any request.
+// The key's hash covers what Meta holds (the AR0773 plan, AR0800): the campaign's objective, special_ad_categories, status and
+// spend_cap; every ad set field read back but its id; each ad's name, status and ad set; each creative's text, headline, link,
+// url_tags, button and image hash. A change on Meta between the show and the yes makes another key, which decision.owner refuses.
 function hashOfBack({ campaign, sets, ads }: Back): string {
 	const one = (item: unknown, keys: readonly string[]) => keys.map((key) => JSON.stringify(field(item, key) ?? "")).join("|");
 	const lines = [

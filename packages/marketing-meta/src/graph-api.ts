@@ -2,8 +2,7 @@
 // or ads token as `Authorization: Bearer`, never as a query parameter, redirects never followed, so the token goes
 // only to the configured server; the one exception is `debug_token`, whose documented `input_token` parameter is the
 // inspected token itself (https://developers.facebook.com/docs/graph-api/reference/debug_token/). Meta's `paging.next`
-// URL, which may hold the token, is never printed or followed: a read that pages (ads-commands.ts) asks the next page
-// itself with the `after` cursor; every failing line masks each token the client holds.
+// URL, which may hold the token, is never printed or followed (a paged read asks by its `after` cursor); every failing line masks each token the client holds.
 
 export type Instance = {
 	readonly name: string | undefined;

@@ -490,7 +490,7 @@ test("start refuses ad sets or ads on Meta other than the record's, one missing,
 	const kept = record();
 	const read = async (edge: string) => ((await (await fetch(`${graph.url}/${kept.ids.campaign}/${edge}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] }).data;
 	const [sets, ads] = [await read("adsets"), await read("ads")];
-	const refused = "campaign shop/spring: the ad sets and ads Meta holds are not the ones its record names; nothing sent: check them with arthur meta ads show spring, or discard it and create it again";
+	const refused = "campaign shop/spring: Meta holds other ad sets or ads than its record; arthur meta ads show spring prints them, or discard it";
 	const rows: [string, string, Record<string, unknown>[]][] = [
 		["campaign-adsets", "an ad set missing", sets.slice(1)],
 		["campaign-adsets", "an ad set added", [...sets, { ...sets[0], id: "120210000000099" }]],

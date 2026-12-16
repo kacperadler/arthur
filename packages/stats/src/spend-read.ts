@@ -38,7 +38,8 @@ export const inSpan = (since: Since, clock: Clock, time: number): boolean => (si
 export function readSpend(folder: string, clock: Clock, filter: Filter): { readonly spent: Spent[]; readonly unread: number } {
 	const unread = { lines: 0 };
 	const sessions = join(folder, "sessions");
-	const names = existsSync(sessions) ? readdirSync(sessions).filter((name) => name.endsWith(".jsonl")) : [];
+	// Recursive: a role agent's session name holds a `/` (`agent:shop/marketing`), so its file is one folder down (roadmap 116).
+	const names = existsSync(sessions) ? readdirSync(sessions, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".jsonl")) : [];
 	const text = (value: unknown) => (typeof value === "string" ? value : "");
 	const read = (file: string, turn: boolean) =>
 		readLines(file, unread).flatMap((line): Spent[] => {

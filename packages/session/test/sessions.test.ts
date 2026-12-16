@@ -94,7 +94,7 @@ test("a project agent's fresh start waits only for its project's jobs and merges
 		const done = "session: agent:shop: fresh: done; the project agent of shop restarts in a fresh conversation, with no handoff: no project agent of shop was running";
 		const out = held.length === 1 ? [...held, done] : held;
 		await until("each session's outcome", () => box.out.length === out.length);
-		assert.deepEqual([box.out.toSorted(), box.restarted], [out.toSorted(), held.length === 1 ? ["shop"] : []], `${job} job, ${merge} merge`);
+		assert.deepEqual([box.out.toSorted(), box.restarted], [out.toSorted(), held.length === 1 ? ["agent:shop"] : []], `${job} job, ${merge} merge`);
 	}
 });
 
@@ -103,7 +103,7 @@ test("/restart restarts the session of the project the host names for its chat: 
 	await box.start();
 	const none = (who: string) => `no ${who} is running, so no handoff is asked; its next start goes on with --continue`;
 	for (const [from, who] of [
-		[{ channel: "test", place: "shop" }, "shop"],
+		[{ channel: "test", place: "shop" }, "agent:shop"],
 		[undefined, "coordinator"],
 		[{ channel: "test", place: "9" }, "coordinator"],
 		[{ channel: "other", place: "shop" }, "coordinator"],
@@ -111,23 +111,39 @@ test("/restart restarts the session of the project the host names for its chat: 
 		[{ channel: "test" }, "coordinator"],
 		[{ channel: "test", place: "gone" }, "coordinator"],
 	] as const) {
-		assert.equal(await box.route("/restart", from), none(who === "shop" ? "project agent of shop" : "coordinator"), JSON.stringify(from));
+		assert.equal(await box.route("/restart", from), none(who === "agent:shop" ? "project agent of shop" : "coordinator"), JSON.stringify(from));
 		assert.equal(box.restarted.at(-1), who, JSON.stringify(from));
 	}
 	const run = box.fake.commands.find((command) => command.name === "restart")?.run;
-	for (const [project, who] of [["shop", "shop"], ["acme", "coordinator"], [undefined, "coordinator"]] as const) {
+	for (const [project, who] of [["shop", "agent:shop"], ["acme", "coordinator"], [undefined, "coordinator"]] as const) {
 		assert.equal(await run?.({ args: [], project }), 0);
 		assert.equal(box.restarted.at(-1), who, String(project));
 	}
 	assert.equal(await run?.({ args: ["fresh"], project: "shop" }), 0);
-	assert.deepEqual([box.restarted.at(-1), box.restarts.at(-1)], ["shop", true]);
+	assert.deepEqual([box.restarted.at(-1), box.restarts.at(-1)], ["agent:shop", true]);
 	const [job, shop] = [box.job("2026-10-18-worker-0000000a"), { channel: "test", place: "shop" }];
 	assert.equal(await box.route("/restart", shop), none("project agent of shop"), "acme's job holds only the coordinator's");
-	assert.equal(box.restarted.at(-1), "shop");
+	assert.equal(box.restarted.at(-1), "agent:shop");
 	assert.equal(await box.route("/restart"), "error: 1 job running: 0000000a; run /stopall first");
 	job.end();
 	box.job("2026-10-18-worker-0000000b", "worker", "shop");
 	assert.equal(await box.route("/restart", shop), "error: 1 job running: 0000000b; run /stopall first");
+});
+
+test("a role agent's session: its folder is agents/<project>+<agent>; /restart in its channel restarts it alone, in the lead's the lead alone; a job of the project holds both", async (t) => {
+	const box = await loaded(t, {}, "2026-10-18T12:00:00+02:00", [], ["shop", "shop/marketing"]);
+	await box.start();
+	const marketing = join(box.folder, "agents", "shop+marketing");
+	assert.ok(existsSync(marketing), "the role agent's folder is made at setup");
+	const folders = box.fake.collect<{ env: Record<string, string> } | undefined>("coordinator.extension", { session: "agent:shop/marketing" }).map((each) => each?.env.ARTHUR_SESSION_FOLDER);
+	assert.deepEqual(folders, [marketing, marketing], "its extensions get its own folder, never the lead's");
+	const none = (who: string) => `no ${who} is running, so no handoff is asked; its next start goes on with --continue`;
+	assert.equal(await box.route("/restart", { channel: "test", place: "shop/marketing" }), none("role agent shop/marketing"));
+	assert.deepEqual(box.restarted, ["agent:shop/marketing"], "the lead and the coordinator stay");
+	assert.equal(await box.route("/restart", { channel: "test", place: "shop" }), none("project agent of shop"));
+	assert.deepEqual(box.restarted, ["agent:shop/marketing", "agent:shop"]);
+	box.job("2026-10-18-worker-0000000d", "worker", "shop");
+	assert.equal(await box.route("/restart", { channel: "test", place: "shop/marketing" }), "error: 1 job running: 0000000d; run /stopall first");
 });
 
 test("while a restart is due under the service, shop's /restart restarts shop alone; only the coordinator's restart due ends arthur run", async (t) => {
@@ -139,10 +155,10 @@ test("while a restart is due under the service, shop's /restart restarts shop al
 	arthur.merge("AR0002");
 	const reply = "no project agent of shop is running, so no handoff is asked; its next start goes on with --continue";
 	assert.equal(await box.route("/restart", { channel: "test", place: "shop" }), reply);
-	assert.deepEqual([box.restarted, box.ended], [["shop"], []]);
+	assert.deepEqual([box.restarted, box.ended], [["agent:shop"], []]);
 	job.end();
 	await until("arthur run ended", () => box.ended.length === 1);
-	assert.deepEqual(box.restarted, ["shop", "coordinator"]);
+	assert.deepEqual(box.restarted, ["agent:shop", "coordinator"]);
 	assert.equal(existsSync(join(box.folder, "agents", "shop", "request.json")), false, "the restart due is the coordinator's");
 });
 
@@ -159,7 +175,7 @@ test("/restart from shop's chat: shop's agent writes its handoff in its folder, 
 	writeFileSync(handoff, `${HANDOFF}\n`);
 	box.open("written");
 	await until("the restart", () => box.restarted.length === 1);
-	assert.deepEqual([box.restarted, box.out], [["shop"], ["session: agent:shop: restart: done; the project agent of shop restarts, which starts by reading the handoff"]]);
+	assert.deepEqual([box.restarted, box.out], [["agent:shop"], ["session: agent:shop: restart: done; the project agent of shop restarts, which starts by reading the handoff"]]);
 	assert.deepEqual(box.notices("shop"), [], "the coordinator's agent being up is no next agent of shop's");
 	await box.coordinator({ steps: [{ waitFor: box.gate("never") }] }, [], "shop").up();
 	await until("the notice", () => box.notices("shop").length === 1);

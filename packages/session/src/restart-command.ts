@@ -1,16 +1,23 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import type { Host } from "@arthur/core/plugin";
+import type { Host, PhoneFrom } from "@arthur/core/plugin";
 import { agentUp, put, REQUEST, type Request, readRequest } from "./request.ts";
 import { busy, due, RESTART_WAIT_SECONDS, restart } from "./restart.ts";
 import { servicePid } from "./service.ts";
 import { type Session, who } from "./sessions.ts";
 
-// `arthur restart [fresh]` and the phone command `/restart [fresh]`, answered without the model (spec/roadmap.md, entries 36 and
-// 88): `/restart` restarts the session of the project whose agent's chat it came from (the host's `project`), the coordinator's
-// for any other chat; `arthur restart` the session of the project it names (`--project`, a project agent's own by default), else
-// the coordinator's: docs/commands/restart.md.
+// `arthur restart [fresh]` and the phone command `/restart [fresh]`, answered without the model (spec/roadmap.md, entries 36,
+// 88 and 116): `/restart` restarts the session whose agent's chat it came from (the lead's in its chat, a role agent's in its
+// own, matched by channel, bot and place as its messages are), the coordinator's for any other chat; `arthur restart` the
+// session of the project it names (`--project`, a project agent's own by default), else the coordinator's: docs/commands/restart.md.
 export function registerRestart(host: Host, sessions: readonly Session[]): void {
+	// The session a chat's /restart acts on: the agent whose chat is the channel, bot and place it came from, a chat naming no
+	// bot being its channel's main one (`channel.main`); else the lead of the project the host resolved, else the coordinator.
+	const sessionFrom = (from: PhoneFrom): Session => {
+		const main = Object.fromEntries(host.collectEach("channel.main").flatMap((each) => ("error" in each ? [] : [[each.plugin, each.value]])));
+		const found = sessions.find(({ chat }) => chat !== undefined && from.channel !== undefined && chat.plugin === from.channel && chat.place === from.place && (chat.instance ?? main[chat.plugin]) === from.instance);
+		return found ?? sessions.find((each) => each.project === from.project) ?? (sessions[0] as Session);
+	};
 	const answer = (text: string, session: Session): { readonly code: number; readonly line: string } => {
 		const word = text.trim();
 		if (word !== "" && word !== "fresh") return { code: 2, line: "usage: /restart [fresh]" };
@@ -50,7 +57,7 @@ export function registerRestart(host: Host, sessions: readonly Session[]): void 
 		},
 		phone: {
 			about: "Restart this chat's agent (the coordinator, or a project agent in its chat) after its handoff, and arthur run too while a restart is due; /restart fresh starts a new conversation; refused while a job or a merge runs",
-			reply: (text, from) => answer(text, sessions.find((each) => each.project === from.project) ?? (sessions[0] as Session)).line,
+			reply: (text, from) => answer(text, sessionFrom(from)).line,
 		},
 	});
 }

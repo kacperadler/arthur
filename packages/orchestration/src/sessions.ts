@@ -2,42 +2,68 @@ import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
 import { type Coordinator, roleOptions } from "./orchestration-options.ts";
 
-// The sessions `arthur run` keeps running (spec/roadmap.md, entries 23 and 85): the coordinator's, then one per project whose
-// project file holds `orchestration.project({ chat })`, its project agent, in the list's order. An agent lives in
-// `<home>/orchestration/agents/<project>/`, in the tmux session `<coordinator's session>-<project>` on the coordinator's socket,
-// `.` written `_` since tmux reads it in a target (a project's name holds no `_`), on `roles.project`'s model and thinking.
+// The sessions `arthur run` keeps running (spec/roadmap.md, entries 23, 85 and 116): the coordinator's, then per project whose
+// project file holds `orchestration.project({ chat, agents? })`, its project agent (the lead) and one role agent per `agents`
+// entry, in the list's order. The lead lives in `<home>/orchestration/agents/<project>/`, in the tmux session
+// `<coordinator's session>-<project>` on the coordinator's socket, `.` written `_` since tmux reads it in a target; a role
+// agent in `agents/<project>+<agent>/` and `...-<project>+<agent>`. Neither `+` nor `/` can appear in a project's name
+// (`arthur projects --help`) or an agent's, so `shop-app`'s lead and `shop`'s agent `app` never share a session, a folder or a
+// tmux session. Every agent runs on `roles.project`'s model and thinking.
 
 // Where a project agent talks: a channel plugin's place, through the bot `instance` names, else that plugin's main one.
 export type Chat = { readonly plugin: string; readonly instance?: string; readonly place: string };
-export type Session = { readonly name: string; readonly project?: string; readonly chat?: Chat; readonly folder: string; readonly coordinator: Coordinator };
+export type Session = { readonly name: string; readonly project?: string; readonly agent?: string; readonly chat?: Chat; readonly folder: string; readonly coordinator: Coordinator };
 // What the inbox and the notices read of a session; the coordinator's first in a list.
-export type Box = Pick<Session, "name" | "project" | "chat" | "folder">;
-type Listed = { readonly name: string; readonly pieces?: { readonly orchestration?: { readonly chat: Chat } } };
+export type Box = Pick<Session, "name" | "project" | "agent" | "chat" | "folder">;
+type Piece = { readonly chat: Chat; readonly agents?: Readonly<Record<string, { readonly chat: Chat }>> };
+type Listed = { readonly name: string; readonly pieces?: { readonly orchestration?: Piece } };
 
 // An array is an object here too: its keys are indices, which no piece and no chat takes.
 const fields = (value: unknown) => (typeof value === "object" && value !== null ? (value as Readonly<Record<string, unknown>>) : {});
 const text = (value: unknown) => typeof value === "string" && value !== "";
+// An agent's name: lowercase letters, digits and dashes, so it never holds `+`, `/` or `.`.
+export const AGENT_NAME = /^[a-z0-9-]+$/;
 
-// A project's piece, `orchestration.project({ chat: { plugin, instance?, place } })`, checked before the plugin's setup.
+// A project's piece, `orchestration.project({ chat, agents? })`, checked before the plugin's setup: the lead's chat, and one
+// chat per role agent under `agents`, each name of `AGENT_NAME`'s form.
 export function chatProblem(value: unknown): string | undefined {
-	const { chat, ...rest } = fields(value);
-	const { plugin, instance, place, ...more } = fields(chat);
-	const fine = Object.keys(rest).length === 0 && Object.keys(more).length === 0 && text(plugin) && text(place) && (instance === undefined || text(instance));
-	return fine ? undefined : `expected { chat: { plugin, instance?, place } }, each a non-empty string, got ${JSON.stringify(value)}`;
+	const { agents, ...lead } = fields(value);
+	const one = (of: unknown): boolean => {
+		const { chat, ...rest } = fields(of);
+		const { plugin, instance, place, ...more } = fields(chat);
+		return Object.keys(rest).length === 0 && Object.keys(more).length === 0 && text(plugin) && text(place) && (instance === undefined || text(instance));
+	};
+	const shape = "expected { chat: { plugin, instance?, place }, agents?: { <name>: { chat } } }, each a non-empty string";
+	if (agents !== undefined && !("chat" in lead)) return `agents needs chat beside it, the project's lead: role agents stand beside a lead, never alone, got ${JSON.stringify(value)}`;
+	if (!one(lead) || (agents !== undefined && (typeof agents !== "object" || agents === null || Array.isArray(agents)))) return `${shape}, got ${JSON.stringify(value)}`;
+	for (const [name, each] of Object.entries(fields(agents))) {
+		if (!AGENT_NAME.test(name)) return `agents: an agent's name is lowercase letters, digits and dashes, got ${JSON.stringify(name)}`;
+		if (!one(each)) return `agents.${name}: ${shape.replace(", agents?: { <name>: { chat } }", "")}, got ${JSON.stringify(each)}`;
+	}
+	return undefined;
 }
 
-// Two projects in one place of one channel would each hear the other's messages, so the second is refused, naming both. The bots'
+// Two agents in one place of one channel would each hear the other's messages, so the second is refused, naming both. The bots'
 // names are compared as written: which bot is a channel's main one `arthur doctor` asks, once every plugin is set up (orchestration.ts).
 export function sessionList(host: Host, coordinator: Coordinator): Session[] {
 	const { model, thinking } = roleOptions(host.options, "project");
 	const list: Session[] = [{ name: "coordinator", folder: host.folder, coordinator }];
-	for (const { name, pieces } of host.collect<readonly Listed[]>("projects").flat()) {
-		const chat = pieces?.orchestration?.chat;
-		if (chat === undefined) continue;
+	const add = (project: string, chat: Chat, agent?: string) => {
 		const same = list.find((each) => each.chat?.plugin === chat.plugin && each.chat.instance === chat.instance && each.chat.place === chat.place);
-		if (same !== undefined) throw new Error(`project ${name}: orchestration.project(...): its chat ${JSON.stringify(chat)} is project ${same.project}'s too; each project agent needs a place of its own`);
-		const session = `${coordinator.session}-${name.replaceAll(".", "_")}`;
-		list.push({ name: `agent:${name}`, project: name, chat, folder: join(host.folder, "agents", name), coordinator: { ...coordinator, model: model as string | undefined, thinking, session } });
+		if (same !== undefined) {
+			const who = agent === undefined ? `project ${project}` : `project ${project}, agent ${agent}`;
+			const whose = same.agent === undefined ? `project ${same.project}` : `agent ${same.agent} of ${same.project}`;
+			throw new Error(`${who}: orchestration.project(...): its chat ${JSON.stringify(chat)} is ${whose}'s too; each agent needs a place of its own`);
+		}
+		const base = agent === undefined ? project : `${project}+${agent}`;
+		const session = `${coordinator.session}-${base.replaceAll(".", "_")}`;
+		list.push({ name: `agent:${project}${agent === undefined ? "" : `/${agent}`}`, project, agent, chat, folder: join(host.folder, "agents", base), coordinator: { ...coordinator, model: model as string | undefined, thinking, session } });
+	};
+	for (const { name, pieces } of host.collect<readonly Listed[]>("projects").flat()) {
+		const piece = pieces?.orchestration;
+		if (piece?.chat === undefined) continue;
+		add(name, piece.chat);
+		for (const [agent, each] of Object.entries(piece.agents ?? {})) add(name, each.chat, agent);
 	}
 	return list;
 }

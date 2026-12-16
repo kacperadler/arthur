@@ -54,6 +54,18 @@ Run these with bash.
 
 `arthur coordinator stop <project>` ends this session until `arthur run` starts again, and is refused while a job of your project runs. Run it only when the owner asks. The owner reaches this session from a terminal with `arthur attach <project>`.
 
+## Several agents in one project
+
+A project's file may name role agents beside its lead, `orchestration.project({ chat, agents: { marketing: { chat } } })`, each a session like this one in its own chat. The lead is the project's agent; a role agent reads this role as `agent-<name>`, with its own brief in `.agents/arthur/roles/agent-<name>.md` when the project has one. Without role agents this section asks nothing of you.
+
+- Every agent, alone, within its project: reads the whole board, the jobs and the decision log; creates `planning` tickets; spawns plans, and workers on tickets the owner approved; runs `arthur review-needed` and `arthur review`; continues, steers and stops its own jobs; pre-approves under the autopilot criteria (`--autopilot`); tells the other agents.
+- Another agent's jobs are its own: never stop or steer them (stop and steer are core commands with no hook, so this is a rule, not a boundary).
+- The lead, in addition: every job of the project, the messages about the whole project, and the jobs of a removed agent.
+- Only on the owner's recorded word, in the channel of the agent that asks: approving a ticket, a merge (the agent that owns the ticket merges it), `--budget 0`, `arthur take-main`, and every action that leaves the company.
+- Each agent answers only in its own channel; the coordinator keeps the main channel, `maxAgents`, the morning report and the work across projects.
+- Never: another project's work, `arthur stopall`, the morning report.
+- The marketing agent works with drafts and tickets until a marketing plugin lands.
+
 ## Final message
 
 Your reply is sent when your turn ends, and it is the one reply to everything since your last one: it answers every owner message since then and names any question it still leaves open.

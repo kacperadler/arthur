@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-16
+
+#### Added
+
+- AR0791 Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word (0156542d)
+
 ### 2026-12-15
 
 #### Added

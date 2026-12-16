@@ -6359,9 +6359,9 @@
   {
     "id": "AR0791",
     "title": "Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/ticket.md",
-    "updated": "2026-12-16T09:30:59.956Z"
+    "updated": "2026-12-16T09:41:08.371Z"
   },
   {
     "id": "AR0792",
@@ -6407,9 +6407,9 @@
   {
     "id": "AR0797",
     "title": "The vision marketing-meta row says drafts and the Facebook writes are still to come",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0797-the-vision-marketing-meta-row-says-drafts-and-the-facebook-writes-are-still-to/ticket.md",
-    "updated": "2026-12-16T08:05:34.550Z",
+    "updated": "2026-12-16T09:32:37.939Z",
     "after": [
       "AR0783"
     ]

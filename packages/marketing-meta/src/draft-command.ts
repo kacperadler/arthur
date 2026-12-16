@@ -1,6 +1,6 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { badAlt, badPicture, badText, type Draft, hashOf, numbers, parseNetworks, pictureOf, readDraft, where, writeDraft, writePicture } from "./drafts.ts";
+import { badAlt, badPicture, badText, claim, type Draft, hashOf, numbers, parseNetworks, pictureOf, readDraft, where, writeDraft, writePicture } from "./drafts.ts";
 import type { MetaPiece } from "./meta-page.ts";
 
 // `arthur meta drafts|draft new|edit|show|drop` (spec/roadmap.md, entry 123): a post an agent writes before the owner
@@ -56,7 +56,7 @@ function save(folder: string, piece: MetaPiece, project: string, n: string | und
 	if (text.trim() === "" && picture === undefined) throw new Error("an empty text with no picture: nothing to post");
 	const wordy = badText(text);
 	if (wordy !== undefined) throw new Error(wordy);
-	const at = n ?? String(Number(numbers(folder, project).at(-1) ?? "0") + 1);
+	const at = n ?? claim(folder, project);
 	if (flags.has("--picture") && picture !== undefined) writePicture(folder, project, at, picture);
 	writeDraft(folder, project, at, { text, ...(alt === undefined ? {} : { alt }), networks, states: Object.fromEntries(networks.map((network) => [network, { state: "draft" }])) });
 	return [n === undefined ? `draft ${project}/${at}` : `draft ${project}/${at} edited: its key changed, so an old decision no longer fits`];

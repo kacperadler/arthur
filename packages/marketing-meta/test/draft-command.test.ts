@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
-import type { Draft } from "../src/drafts.ts";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type Draft, numbers, readDraft } from "../src/drafts.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { fakeGraph, PAGE, TOKEN } from "./fake-graph.ts";
 
@@ -164,6 +167,50 @@ test("a draft.json that is not what arthur meta wrote is one line naming the fil
 		writeFileSync(path, broken);
 		assert.equal(await refusal(run("shop", "draft", "show", "7")), `draft shop/7 is broken: ${path} is not what arthur meta wrote; fix or remove it`, broken);
 	}
+});
+
+test("draft new claims its number by creating its folder alone: a taken number goes to the next, the taken folder untouched; a folder without draft.json is not a draft", async (t) => {
+	const { run, file, folder } = await load(t, (await fakeGraph(t)).url);
+	const text = file("Spring sale");
+	await run("shop", "draft", "new", "--networks", "facebook", "--text-file", text);
+	// Another writer claimed 2 and has kept only its picture so far; a file named 3 takes that number too.
+	const other = join(folder, "drafts", "shop", "2");
+	mkdirSync(other);
+	writeFileSync(join(other, "picture.jpg"), JPEG);
+	writeFileSync(join(folder, "drafts", "shop", "3"), "not a folder");
+	assert.deepEqual(await run("shop", "draft", "new", "--networks", "facebook", "--text-file", text), { code: 0, out: "draft shop/4", err: "" });
+	assert.deepEqual(readdirSync(other), ["picture.jpg"], "the other writer's folder is untouched");
+	assert.equal(readFileSync(join(folder, "drafts", "shop", "3"), "utf8"), "not a folder");
+	assert.deepEqual(readdirSync(join(folder, "drafts", "shop", "4")), ["draft.json"], "a text-only draft takes no other writer's picture");
+	assert.equal((await run("shop", "drafts")).out, "shop/1 facebook:draft Spring sale\nshop/4 facebook:draft Spring sale");
+	assert.equal(await refusal(run("shop", "draft", "show", "2")), "draft shop/2 does not exist; arthur meta drafts lists them");
+	// Once the other writer's draft.json is in place, its draft is there, its own.
+	writeFileSync(join(other, "draft.json"), JSON.stringify({ text: "Other", networks: ["facebook"], states: { facebook: { state: "draft" } } }));
+	assert.equal((await run("shop", "drafts")).out, "shop/1 facebook:draft Spring sale\nshop/2 facebook:draft Other\nshop/4 facebook:draft Spring sale");
+	assert.deepEqual(await run("shop", "draft", "new", "--networks", "facebook", "--text-file", text), { code: 0, out: "draft shop/5", err: "" });
+	// A folder that cannot be created for another reason than a taken number is refused, not retried forever.
+	if (process.getuid?.() === 0) return;
+	chmodSync(join(folder, "drafts", "shop"), 0o555);
+	t.after(() => chmodSync(join(folder, "drafts", "shop"), 0o755));
+	assert.match(await refusal(run("shop", "draft", "new", "--networks", "facebook", "--text-file", text)), /^EACCES: permission denied, mkdir '.*\/drafts\/shop\/6'$/);
+});
+
+test("two writers at once never share a number: each of their drafts is kept, with its own text", async () => {
+	const folder = temporaryFolder();
+	const drafts = pathToFileURL(join(import.meta.dirname, "..", "src", "drafts.ts")).href;
+	// Each writer says it is ready and waits for the go, so the two claim at the same time.
+	const script = [
+		`import { existsSync, writeFileSync } from "node:fs"; import { claim, writeDraft } from ${JSON.stringify(drafts)};`,
+		`const [folder, who] = process.argv.slice(1); writeFileSync(folder + "/ready-" + who, ""); while (!existsSync(folder + "/go"));`,
+		`for (let i = 0; i < 200; i++) { const n = claim(folder, "shop"); writeDraft(folder, "shop", n, { text: who + " " + i, networks: ["facebook"], states: { facebook: { state: "draft" } } }); console.log(n); }`,
+	].join("\n");
+	const writers = ["a", "b"].map((who) => promisify(execFile)(process.execPath, ["--input-type=module", "-e", script, folder, who]));
+	await until("both writers ready", () => existsSync(join(folder, "ready-a")) && existsSync(join(folder, "ready-b")));
+	writeFileSync(join(folder, "go"), "");
+	const said = (await Promise.all(writers)).map(({ stdout }) => stdout.trim().split("\n"));
+	assert.equal(new Set(said.flat()).size, 400, "400 answers, 400 numbers");
+	assert.equal(numbers(folder, "shop").length, 400, "400 drafts kept");
+	for (const [w, who] of ["a", "b"].entries()) for (const [i, n] of (said[w] ?? []).entries()) assert.equal(readDraft(folder, "shop", n)?.text, `${who} ${i}`, `${who}'s draft ${n}`);
 });
 
 test("--alt is kept, shown and part of the key; refused without a picture, empty, holding a control character or over 1000 characters; a draft from before alt existed reads and keeps its hash", async (t) => {

@@ -37,6 +37,20 @@ export function writePicture(folder: string, project: string, n: string, bytes: 
 	keep(where(folder, project, n), "picture.jpg", bytes);
 }
 
+// `draft new`'s number, claimed by creating its folder alone (AR0795): the one after the highest draft, or the first
+// free one above it, so two writers at once never share a folder, its picture or its `draft.json`.
+export function claim(folder: string, project: string): string {
+	mkdirSync(join(folder, "drafts", project), { recursive: true });
+	for (let n = Number(numbers(folder, project).at(-1) ?? "0") + 1; ; n++) {
+		try {
+			mkdirSync(where(folder, project, String(n)));
+			return String(n);
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+		}
+	}
+}
+
 export function pictureOf(folder: string, project: string, n: string): Buffer | undefined {
 	const path = join(where(folder, project, n), "picture.jpg");
 	return existsSync(path) ? readFileSync(path) : undefined;
@@ -60,11 +74,13 @@ export function readDraft(folder: string, project: string, n: string): Draft | u
 	return draft;
 }
 
-// The project's draft numbers, in order; `drafts/<project>/` may not exist yet.
+// The project's draft numbers, in order; `drafts/<project>/` may not exist yet, and a folder without its `draft.json`
+// (one `draft new` claimed and is still writing) is not a draft yet.
 export function numbers(folder: string, project: string): string[] {
 	const path = join(folder, "drafts", project);
 	const entries = existsSync(path) ? readdirSync(path, { withFileTypes: true }) : [];
-	return entries.flatMap((entry) => (entry.isDirectory() && /^\d{1,6}$/.test(entry.name) ? [entry.name] : [])).toSorted((a, b) => Number(a) - Number(b));
+	const drafts = entries.filter((entry) => entry.isDirectory() && /^\d{1,6}$/.test(entry.name) && existsSync(join(path, entry.name, "draft.json")));
+	return drafts.map((entry) => entry.name).toSorted((a, b) => Number(a) - Number(b));
 }
 
 // `--networks` as given: facebook and instagram, each at most once, at least one; undefined for anything else.

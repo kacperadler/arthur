@@ -49,3 +49,4 @@ Out:
 - 2026-12-15: Source: F1 of AR0787
 - 2026-12-16: Ticket approved by the owner: AR0796, prune on another machine removes a review checkout with leftover changes, budget $9.69; the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D829)
 - 2026-12-16: Merge AR0796; the owner: "AR-D847 1, AR-D845 1, AR-D841 1, AR-D840 1, AR-D839 1, AR-D842 1" (AR-D845)
+- 2026-12-16: Core line budget raised by 3 lines (7697 -> 7700) for the check on another machine; recorded by the coordinator from the worker's report.

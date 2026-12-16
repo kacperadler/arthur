@@ -6301,9 +6301,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-16T12:08:23.383Z",
+    "updated": "2026-12-16T16:52:19.432Z",
     "after": [
       "AR0783"
     ]
@@ -6335,9 +6335,9 @@
   {
     "id": "AR0788",
     "title": "A review of a large branch runs out of its fixed budget before its verdict",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
-    "updated": "2026-12-14T18:31:10.947Z"
+    "updated": "2026-12-16T16:45:54.936Z"
   },
   {
     "id": "AR0789",
@@ -6390,9 +6390,9 @@
   {
     "id": "AR0795",
     "title": "marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0795-marketing-meta-two-draft-new-at-once-take-the-same-number-so-a-draft-is-lost-or/ticket.md",
-    "updated": "2026-12-16T12:32:18.550Z",
+    "updated": "2026-12-16T16:57:04.177Z",
     "after": [
       "AR0794"
     ]
@@ -6427,5 +6427,12 @@
     "status": "planned",
     "path": "spec/features/AR0799-disk-and-inbox-watchdog-alerts-before-the-disk-or-its-inodes-fill-test-folders/ticket.md",
     "updated": "2026-12-16T16:02:23.419Z"
+  },
+  {
+    "id": "AR0800",
+    "title": "marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad",
+    "status": "planning",
+    "path": "spec/features/AR0800-marketing-meta-ads-start-the-start-key-reads-only-the-first-25-ads-and-ad-sets/ticket.md",
+    "updated": "2026-12-16T16:52:43.479Z"
   }
 ]

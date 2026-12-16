@@ -47,3 +47,4 @@ Out:
 - 2026-12-15: Source: audit spec/quality/2026-12-15.md
 - 2026-12-16: Ticket approved by the owner: AR0795, each draft number claimed by an exclusive folder, after AR0794; the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D827)
 - 2026-12-16: Run AR0795 on the Fable model with no budget limit (--budget 0); the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D828)
+- 2026-12-16: marketing-meta's line budget in test/structure.test.ts goes from 1209 to 1231 (+22): claim in drafts.ts, an exclusive folder creation over a fixed list of 100 tries with its refusal, and numbers skipping a folder without its draft.json. No file leaves green: drafts.ts 132 lines, draft-command.ts 83.

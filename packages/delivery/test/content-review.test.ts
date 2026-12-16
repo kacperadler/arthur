@@ -79,16 +79,21 @@ test("the project's content rules are appended under their heading; missing or e
 	}
 });
 
-test("content rules that are a symlink or a folder are never read: the rubric alone and a warning", async () => {
+test("content rules that are a symlink, under a symlinked folder, or a folder are never read: the rubric alone and a warning", async () => {
 	const secret = join(temporaryFolder(), "secret.md");
 	writeFileSync(secret, "SECRET\n");
-	const { root, section } = await load({ [TICKET]: ticketOf("content") });
+	const { root, section } = await load({ [TICKET]: ticketOf("content"), "docs/content.md": "ELSEWHERE\n" });
 	mkdirSync(join(root, dirname(PATH)), { recursive: true });
 	symlinkSync(secret, join(root, PATH));
 	const linked = section("worker");
 	assert.deepEqual(linked?.warnings, [WARNING], "a symlinked file");
 	assert.ok(linked.text.startsWith(RUBRIC) && !linked.text.includes("SECRET"));
-	rmSync(join(root, PATH));
+	rmSync(join(root, dirname(PATH)), { recursive: true });
+	symlinkSync(join(root, "docs"), join(root, dirname(PATH)));
+	const under = section("worker");
+	assert.deepEqual(under?.warnings, [WARNING], "a symlinked folder on the way");
+	assert.ok(!under.text.includes("ELSEWHERE"));
+	rmSync(join(root, dirname(PATH)));
 	mkdirSync(join(root, PATH), { recursive: true });
 	assert.deepEqual(section("reviewer")?.warnings, [WARNING], "a folder named content.md");
 });

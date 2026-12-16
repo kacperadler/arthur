@@ -6301,9 +6301,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-15T04:41:17.876Z",
+    "updated": "2026-12-16T12:08:23.383Z",
     "after": [
       "AR0783"
     ]
@@ -6390,9 +6390,9 @@
   {
     "id": "AR0795",
     "title": "marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0795-marketing-meta-two-draft-new-at-once-take-the-same-number-so-a-draft-is-lost-or/ticket.md",
-    "updated": "2026-12-16T08:05:33.171Z",
+    "updated": "2026-12-16T12:32:18.550Z",
     "after": [
       "AR0794"
     ]
@@ -6400,16 +6400,16 @@
   {
     "id": "AR0796",
     "title": "Prune keeps a read-only job checkout with changes on another machine",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
-    "updated": "2026-12-16T09:31:04.710Z"
+    "updated": "2026-12-16T12:08:24.811Z"
   },
   {
     "id": "AR0797",
     "title": "The vision marketing-meta row says drafts and the Facebook writes are still to come",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0797-the-vision-marketing-meta-row-says-drafts-and-the-facebook-writes-are-still-to/ticket.md",
-    "updated": "2026-12-16T09:32:37.939Z",
+    "updated": "2026-12-16T12:47:45.422Z",
     "after": [
       "AR0783"
     ]

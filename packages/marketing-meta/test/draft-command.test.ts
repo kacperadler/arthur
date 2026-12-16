@@ -213,6 +213,16 @@ test("two writers at once never share a number: each of their drafts is kept, wi
 	for (const [w, who] of ["a", "b"].entries()) for (const [i, n] of (said[w] ?? []).entries()) assert.equal(readDraft(folder, "shop", n)?.text, `${who} ${i}`, `${who}'s draft ${n}`);
 });
 
+test("drafts lists a folder of 1 to 6 digits holding its draft.json, no other name, and draft new counts on from the highest", async (t) => {
+	const { run, file, folder } = await load(t, (await fakeGraph(t)).url);
+	for (const name of ["notes", "1234567", "123456"]) {
+		mkdirSync(join(folder, "drafts", "shop", name), { recursive: true });
+		writeFileSync(join(folder, "drafts", "shop", name, "draft.json"), JSON.stringify({ text: name, networks: ["facebook"], states: { facebook: { state: "draft" } } }));
+	}
+	assert.equal((await run("shop", "drafts")).out, "shop/123456 facebook:draft 123456");
+	assert.deepEqual(await run("shop", "draft", "new", "--networks", "facebook", "--text-file", file("Next")), { code: 0, out: "draft shop/123457", err: "" });
+});
+
 test("--alt is kept, shown and part of the key; refused without a picture, empty, holding a control character or over 1000 characters; a draft from before alt existed reads and keeps its hash", async (t) => {
 	const { run, file, folder, draft } = await load(t, (await fakeGraph(t)).url);
 	const text = file("Sale");

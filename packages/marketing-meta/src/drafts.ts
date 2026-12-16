@@ -78,9 +78,8 @@ export function readDraft(folder: string, project: string, n: string): Draft | u
 // (one `draft new` claimed and is still writing) is not a draft yet.
 export function numbers(folder: string, project: string): string[] {
 	const path = join(folder, "drafts", project);
-	const entries = existsSync(path) ? readdirSync(path, { withFileTypes: true }) : [];
-	const drafts = entries.filter((entry) => entry.isDirectory() && /^\d{1,6}$/.test(entry.name) && existsSync(join(path, entry.name, "draft.json")));
-	return drafts.map((entry) => entry.name).toSorted((a, b) => Number(a) - Number(b));
+	const entries = existsSync(path) ? readdirSync(path) : [];
+	return entries.filter((name) => /^\d{1,6}$/.test(name) && existsSync(join(path, name, "draft.json"))).toSorted((a, b) => Number(a) - Number(b));
 }
 
 // `--networks` as given: facebook and instagram, each at most once, at least one; undefined for anything else.

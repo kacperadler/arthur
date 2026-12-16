@@ -6359,9 +6359,9 @@
   {
     "id": "AR0791",
     "title": "Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/ticket.md",
-    "updated": "2026-12-16T08:05:31.854Z"
+    "updated": "2026-12-16T09:14:33.535Z"
   },
   {
     "id": "AR0792",
@@ -6380,9 +6380,9 @@
   {
     "id": "AR0794",
     "title": "marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0794-marketing-meta-a-scheduled-facebook-post-that-went-live-is-unscheduled-by/ticket.md",
-    "updated": "2026-12-16T08:05:53.243Z",
+    "updated": "2026-12-16T09:04:14.820Z",
     "after": [
       "AR0789"
     ]

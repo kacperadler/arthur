@@ -6301,9 +6301,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-16T18:31:11.352Z",
+    "updated": "2026-12-16T19:26:12.355Z",
     "after": [
       "AR0783"
     ]
@@ -6424,9 +6424,9 @@
   {
     "id": "AR0799",
     "title": "Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0799-disk-and-inbox-watchdog-alerts-before-the-disk-or-its-inodes-fill-test-folders/ticket.md",
-    "updated": "2026-12-16T16:02:23.419Z"
+    "updated": "2026-12-16T19:26:25.097Z"
   },
   {
     "id": "AR0800",

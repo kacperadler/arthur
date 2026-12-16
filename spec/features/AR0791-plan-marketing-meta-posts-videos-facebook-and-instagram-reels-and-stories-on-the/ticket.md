@@ -32,3 +32,4 @@ Out:
 - Any code before the plan is approved.
 
 ## Decisions
+- 2026-12-16: Plan approved by the owner: plan.md at fe1919b8; the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D821)

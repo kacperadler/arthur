@@ -36,3 +36,4 @@ Out:
 ## Decisions
 - 2026-12-14: Ticket approved by the owner: AR0792, role agents in one project (roadmap 116), on Fable, budget $13.62; the owner: "AR-D816 1" (AR-D816)
 - 2026-12-14: AR0792 total budget raised to $35: it finishes entry 116, its tests and docs, commits, runs check, test and mutate on its tip and goes to review; the owner: "AR-D818 1" (AR-D818)
+- 2026-12-16: AR0792 total budget raised to $50: it commits its work, finishes the role text, tests and docs, runs the checks and goes to review; the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D822)

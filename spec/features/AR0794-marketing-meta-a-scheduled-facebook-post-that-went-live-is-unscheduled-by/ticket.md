@@ -54,3 +54,5 @@ Out:
 
 - 2026-12-15: Source: audit spec/quality/2026-12-15.md
 - 2026-12-15: Source: F1 of AR0785
+- 2026-12-16: Ticket approved by the owner: AR0794, unschedule refused once a post went live, the Page checked, the draft freed on delete; the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D825)
+- 2026-12-16: Run AR0794 on the Fable model with no budget limit (--budget 0); the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D826)

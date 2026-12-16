@@ -6321,9 +6321,9 @@
   {
     "id": "AR0786",
     "title": "A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0786-a-spawn-another-plugin-refuses-after-the-budget-check-still-spends-the-owner/ticket.md",
-    "updated": "2026-12-14T23:19:28.862Z"
+    "updated": "2026-12-16T08:05:47.858Z"
   },
   {
     "id": "AR0787",
@@ -6380,9 +6380,9 @@
   {
     "id": "AR0794",
     "title": "marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0794-marketing-meta-a-scheduled-facebook-post-that-went-live-is-unscheduled-by/ticket.md",
-    "updated": "2026-12-16T08:05:32.496Z",
+    "updated": "2026-12-16T08:05:53.243Z",
     "after": [
       "AR0789"
     ]

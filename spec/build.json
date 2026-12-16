@@ -6400,9 +6400,9 @@
   {
     "id": "AR0796",
     "title": "Prune keeps a read-only job checkout with changes on another machine",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
-    "updated": "2026-12-16T18:31:08.743Z"
+    "updated": "2026-12-16T19:53:29.712Z"
   },
   {
     "id": "AR0797",

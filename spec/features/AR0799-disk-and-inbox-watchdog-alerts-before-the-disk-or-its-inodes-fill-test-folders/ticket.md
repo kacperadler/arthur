@@ -50,4 +50,4 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-16: Plan approved by the owner: plan.md at 80b66069; the owner: "AR-D848 1" (AR-D848)

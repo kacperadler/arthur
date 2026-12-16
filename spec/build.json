@@ -6400,9 +6400,9 @@
   {
     "id": "AR0796",
     "title": "Prune keeps a read-only job checkout with changes on another machine",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
-    "updated": "2026-12-16T15:45:54.091Z"
+    "updated": "2026-12-16T15:53:15.061Z"
   },
   {
     "id": "AR0797",
@@ -6417,9 +6417,9 @@
   {
     "id": "AR0798",
     "title": "A mutated test run can fill the disk: a marketing-meta draft test made 1.7 million folders in its temporary folder, and nothing removes them",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0798-a-mutated-test-run-can-fill-the-disk-a-marketing-meta-draft-test-made-1-7/ticket.md",
-    "updated": "2026-12-16T15:52:12.146Z"
+    "updated": "2026-12-16T15:53:13.514Z"
   },
   {
     "id": "AR0799",

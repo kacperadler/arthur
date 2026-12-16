@@ -6417,9 +6417,9 @@
   {
     "id": "AR0798",
     "title": "A mutated test run can fill the disk: a marketing-meta draft test made 1.7 million folders in its temporary folder, and nothing removes them",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0798-a-mutated-test-run-can-fill-the-disk-a-marketing-meta-draft-test-made-1-7/ticket.md",
-    "updated": "2026-12-16T15:18:06.351Z"
+    "updated": "2026-12-16T15:52:12.146Z"
   },
   {
     "id": "AR0799",

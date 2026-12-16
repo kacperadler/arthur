@@ -170,7 +170,7 @@ test("refused before any job: not a worker, in a run, no ticket, nothing to revi
 	const jobs = () => (existsSync(join(home, "jobs")) ? readdirSync(join(home, "jobs")).length : 0);
 	assert.equal((await review("PASS", "nope")).err, "arthur review: no job nope; arthur jobs lists them");
 	assert.equal((await review("PASS")).code, 2);
-	assert.match((await review("PASS", "a", "--round", "0")).err, /--round needs a whole number of 1 or more, got 0\nusage: arthur review <worker job> \[--round <n>\]$/);
+	assert.match((await review("PASS", "a", "--round", "0")).err, /--round needs a whole number of 1 or more, got 0\nusage: arthur review <worker job> \[--round <n>\] \[--ignore-restart\]$/);
 	const job = await worker();
 	const reviewed = await review("PASS", job.id.slice(-8));
 	assert.equal((await review("PASS", reviewed.id)).err, `arthur review: ${reviewed.id} is a review job; a review is of a worker's branch`);
@@ -201,6 +201,30 @@ test("refused before any job: not a worker, in a run, no ticket, nothing to revi
 	await assert.rejects(fake.host.jobs.spawn({ task: `Ticket: ${TICKET}\nBranch: ${job.branch}\nCommit: ${job.commit}`, kind: "review" }), {
 		message: new RegExp(`^plugin delivery: beforeSpawn failed: ${join(fake.host.folder, "reviews", "broken.json")}: not a review record \\(.+\\); restore it or remove it$`),
 	});
+});
+
+test("--ignore-restart, anywhere among the flags, reaches the beforeSpawn checks: a guard that holds reviews while a restart is due lets it through; without it the same refusal, and every other check still refuses", async (t) => {
+	const { fake, worker, review, home } = await load(t);
+	const job = await worker();
+	const jobs = () => readdirSync(join(home, "jobs")).length;
+	const due = "restart due: AC0009 changed Arthur's code since arthur run started 2026-12-16 16:45 at 01f1130; restart arthur run once no job and no merge runs, or pass --ignore-restart";
+	let full = false;
+	// As session's restart guard: refused unless ignoreRestart; and a check that ignores it, as orchestration's maxAgents.
+	fake.beforeSpawn((spawn) => (spawn.ignoreRestart ? undefined : due));
+	fake.beforeSpawn(() => (full ? "maxAgents is 1 and 1 job is in a run: other; spawn again once one ends" : undefined));
+	const count = jobs();
+	assert.deepEqual(await review("PASS", job.id), { id: "", code: 1, err: `arthur review: refused by test: ${due}` });
+	assert.deepEqual(await review("PASS", job.id, "--ignore-restart=yes"), { id: "", code: 2, err: `arthur review: unknown flag --ignore-restart=yes\nusage: arthur review <worker job> [--round <n>] [--ignore-restart]` });
+	full = true;
+	assert.deepEqual(await review("PASS", job.id, "--ignore-restart"), { id: "", code: 1, err: "arthur review: refused by test: maxAgents is 1 and 1 job is in a run: other; spawn again once one ends" });
+	assert.equal((await review("PASS", "--ignore-restart", job.id, "--round", "3")).err, `arthur review: refused by delivery: round 3 is not the next one of ${job.branch}: it has 0 FAILs since its last PASS, so the next round is 1`);
+	assert.equal(jobs(), count, "no record for a refused review");
+	full = false;
+	for (const args of [[job.id, "--ignore-restart"], ["--ignore-restart", job.id.slice(-8)]]) {
+		const started = await review("Fixed.\n\nFAIL", ...args);
+		assert.equal(started.code, undefined, `${args.join(" ")}: ${started.err}`);
+		assert.match(started.id, /-review-[0-9a-f]{8}$/);
+	}
 });
 
 test("a tip arthur review-needed answered no review for is refused before any job, naming the answer; a no review of an older commit, one in the job's own folder, a review answer or none starts the review", async (t) => {

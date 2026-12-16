@@ -75,9 +75,10 @@ const STEPS: Readonly<Record<string, (home: string, args: readonly string[]) => 
 		const failed = await continueJob(home, id, instruction, budget === undefined ? undefined : Number(budget), agent, { slice, ...machineLimit() }, eventBus(home), (why) => console.log(`${UNCAPPED}${why}`), steps);
 		if (failed !== undefined) console.log(failed);
 	},
-	// Removes the worktree, Git deciding, the branch when it is still at `tip`, the branch the main checkout holds, and the
-	// record; prints what it did. A record gone already leaves nothing to do; one whose job changed where its spawn put it
-	// (`unpruned`, AR0610), against the project's repository here, is refused, everything kept.
+	// Removes the worktree, Git deciding, with its changes only when it is a read-only kind's that Git shows detached, the
+	// branch when it is still at `tip`, the branch the main checkout holds, and the record; prints what it did. A record gone
+	// already leaves nothing to do; one whose job changed where its spawn put it (`unpruned`, AR0610), against the project's
+	// repository here, is refused, everything kept.
 	prune(home, [id = "", tip = ""]) {
 		if (!ID.test(id) || !existsSync(join(home, "jobs", id, "kind"))) return;
 		const now = current(home, id);
@@ -89,7 +90,12 @@ const STEPS: Readonly<Record<string, (home: string, args: readonly string[]) => 
 		// `git worktree remove` runs `git status` in the worktree, which runs a clean filter the shared config or the worktree's own names (AR0394).
 		const refusal = present ? checkConfig(worktree).refusal : "";
 		if (refusal !== "") throw new Error(`git worktree: ${refusal}`);
-		git(present ? ["worktree", "remove", worktree] : ["worktree", "prune"], root);
+		// Git's own answer, never the record's, decides the force (AR0787, AR0796): a record edited to an empty `branch` while the worktree
+		// holds a worker's branch keeps its changes; only a checkout `git worktree list` shows detached, which no branch's work sits on, goes with them.
+		const listed = spawnSync("git", [...HOOKLESS, "worktree", "list", "--porcelain"], { cwd: root, encoding: "utf8" }).stdout ?? "";
+		const shown = listed.split("\n\n").find((block) => block.startsWith(`worktree ${worktree}\n`)) ?? "";
+		const force = branch === "" && shown.split("\n").includes("detached");
+		git(present ? ["worktree", "remove", ...(force ? ["--force"] : []), worktree] : ["worktree", "prune"], root);
 		const done = present ? [`worktree ${worktree} removed there`] : [];
 		const deleted = tip !== "" && spawnSync("git", [...HOOKLESS, "update-ref", "-d", `refs/heads/${branch}`, tip], { cwd: root, stdio: "ignore" }).status === 0;
 		if (branch !== "") done.push(deleted ? `branch ${branch} deleted there` : `kept branch ${branch} there: it is not the one here`);

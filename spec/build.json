@@ -6301,9 +6301,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-16T16:52:19.432Z",
+    "updated": "2026-12-16T18:31:11.352Z",
     "after": [
       "AR0783"
     ]
@@ -6368,7 +6368,7 @@
     "title": "Role agents in one project: their processes, chats and prompts (roadmap 116)",
     "status": "in-progress",
     "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
-    "updated": "2026-12-14T19:54:46.829Z"
+    "updated": "2026-12-16T19:25:27.921Z"
   },
   {
     "id": "AR0793",
@@ -6400,9 +6400,9 @@
   {
     "id": "AR0796",
     "title": "Prune keeps a read-only job checkout with changes on another machine",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
-    "updated": "2026-12-16T15:53:15.061Z"
+    "updated": "2026-12-16T18:31:08.743Z"
   },
   {
     "id": "AR0797",
@@ -6417,9 +6417,9 @@
   {
     "id": "AR0798",
     "title": "A mutated test run can fill the disk: a marketing-meta draft test made 1.7 million folders in its temporary folder, and nothing removes them",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0798-a-mutated-test-run-can-fill-the-disk-a-marketing-meta-draft-test-made-1-7/ticket.md",
-    "updated": "2026-12-16T15:53:13.514Z"
+    "updated": "2026-12-16T19:26:00.615Z"
   },
   {
     "id": "AR0799",
@@ -6441,8 +6441,8 @@
   {
     "id": "AR0801",
     "title": "A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0801-a-review-cannot-start-while-a-restart-is-due-the-guard-tells-it-to-pass-ignore/ticket.md",
-    "updated": "2026-12-16T18:08:18.156Z"
+    "updated": "2026-12-16T19:15:53.424Z"
   }
 ]

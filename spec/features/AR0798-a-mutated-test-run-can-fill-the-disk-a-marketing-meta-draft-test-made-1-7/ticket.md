@@ -26,6 +26,7 @@ Evidence, 2026-12-16 (times UTC):
 - The cause is named in the worker's final message: the test or mutant that made the folders, reproduced in a temporary folder with a cap (`ulimit` or a count check), never on the real `/tmp` unbounded.
 - The draft-number step cannot loop without bound: after a fixed number of tries it refuses with a line that names the drafts folder; a test fails before the change and passes after it.
 - A mutant's test run that times out has its temporary folder removed by `npm run mutate`; a test shows the folder gone after a mutant killed for time.
+- A test that makes read-only folders makes them writable again before its cleanup, so `rm -rf` of its temporary folder succeeds; four of the 2026-12-16 leftovers needed `chmod -R u+w` first.
 - `npm run check`, `npm test` and `npm run mutate` pass on the tip.
 
 ## Scope

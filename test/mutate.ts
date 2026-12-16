@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { constants } from "node:os";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { constants, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
 // `npm run mutate [-- --max <n>]` (AR0579): which tests do not catch a change to the branch's own code. For each source file
@@ -9,8 +9,10 @@ import { basename, dirname, join, resolve } from "node:path";
 // file and runs its tests: its same-name test, then the tests that import it, then the rest of its package's `test/`, each
 // only while the last passed. A mutant all of them pass survives and is named; a caught one is not. The file's bytes, kept in
 // memory, are written back after each mutant, at exit and on SIGINT, SIGTERM or SIGHUP; a tree with an uncommitted change to a
-// tracked file is refused, so `git checkout -- .` undoes even a SIGKILL. A run its deadline cut goes on where it stopped when
-// run again on the same commit and --max, and its summary counts every call. Exit 0 with no survivor, 1 with one, 2 when refused.
+// tracked file is refused, so `git checkout -- .` undoes even a SIGKILL. Each test run has a TMPDIR of its own, removed after it
+// with its closed folders opened first, so a run killed for time leaves no file (AR0798). A run its deadline cut goes on where
+// it stopped when run again on the same commit and --max, and its summary counts every call. Exit 0 with no survivor, 1 with
+// one, 2 when refused.
 
 type Mutant = { readonly file: string; readonly line: number; readonly what: string; readonly text: string };
 // A test run of one mutant that lasts longer is killed, its process group with it, and counts as caught: a mutant that hangs;
@@ -27,9 +29,11 @@ const INERT = /^(\/\/|\/?\*|import\b|(export\s+)?(type|interface)\b|(readonly\s+
 
 let kept: { readonly path: string; readonly bytes: Buffer } | undefined;
 let running: number | undefined;
+let scratch: string | undefined;
 
 process.on("exit", () => {
 	stopGroup(running);
+	clear(scratch);
 	if (kept !== undefined) writeFileSync(kept.path, kept.bytes);
 });
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(128 + constants.signals[signal]));
@@ -243,17 +247,22 @@ function tiers(file: string): string[][] {
 
 // Whether node --test passes on `tests` with the core's test kit, in a process group of its own, killed as the run ends; never
 // as the child of a node --test that runs this (NODE_TEST_CONTEXT), which would report to it and exit 0. Undefined when it
-// does not finish before `end` (spawn's timeout 0 would be none, so an `end` passed starts nothing).
+// does not finish before `end` (spawn's timeout 0 would be none, so an `end` passed starts nothing). Its TMPDIR, where the kit
+// makes its folders, goes when it ends: a killed run's kit removes none of its own.
 function passes(tests: readonly string[], end: number): Promise<boolean | undefined> {
 	const left = end - Date.now();
 	if (left <= 0) return Promise.resolve(undefined);
-	const child = spawn(process.execPath, ["--import", KIT, "--test", ...tests], { cwd: root, env: { ...process.env, NODE_TEST_CONTEXT: undefined }, detached: true, stdio: "ignore", timeout: Math.min(RUN_MS, left), killSignal: "SIGKILL" });
+	const folder = mkdtempSync(join(tmpdir(), "arthur-mutate-"));
+	scratch = folder;
+	const env = { ...process.env, NODE_TEST_CONTEXT: undefined, TMPDIR: folder };
+	const child = spawn(process.execPath, ["--import", KIT, "--test", ...tests], { cwd: root, env, detached: true, stdio: "ignore", timeout: Math.min(RUN_MS, left), killSignal: "SIGKILL" });
 	const { promise, resolve: done, reject } = Promise.withResolvers<boolean | undefined>();
 	running = child.pid;
 	child.on("error", reject);
 	child.on("exit", (code, signal) => {
 		stopGroup(running);
 		running = undefined;
+		clear(folder);
 		done(code === 0 ? true : signal === "SIGKILL" && left < RUN_MS ? undefined : false);
 	});
 	return promise;
@@ -263,4 +272,11 @@ function stopGroup(pid: number | undefined): void {
 	try {
 		if (pid !== undefined) process.kill(-pid, "SIGKILL");
 	} catch {} // ESRCH: no process of the group is left.
+}
+
+// A test run's TMPDIR and all in it, its closed folders (a test's chmod 0, 500 or 555 its own cleanup never undid) opened first.
+function clear(folder: string | undefined): void {
+	if (folder === undefined) return;
+	spawnSync("chmod", ["-R", "u+rwx", folder], { stdio: "ignore" });
+	rmSync(folder, { recursive: true, force: true });
 }

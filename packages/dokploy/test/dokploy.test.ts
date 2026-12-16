@@ -369,8 +369,12 @@ test("upload refuses before any request: a missing or unreadable path, a symlink
 		chmodSync(join(root, "secret.txt"), 0);
 		await refused(join(root, "secret.txt"), "cannot be read (EACCES)");
 		chmodSync(join(root, "site", "sub"), 0);
-		await refused(join(root, "site"), "cannot be read (EACCES)");
-		chmodSync(join(root, "site", "sub"), 0o700);
+		// Open again even when the line differs, so the folder's removal at the test's end succeeds (AR0798).
+		try {
+			await refused(join(root, "site"), "cannot be read (EACCES)");
+		} finally {
+			chmodSync(join(root, "site", "sub"), 0o700);
+		}
 	}
 	// The zip's size: every file stored as it is, a 30 and a 46 byte header and its name twice each, then 22 bytes.
 	const big = folder(t, { "big.bin": "" });

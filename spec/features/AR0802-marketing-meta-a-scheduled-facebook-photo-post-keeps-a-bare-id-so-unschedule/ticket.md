@@ -27,6 +27,7 @@ Evidence, 2026-12-16 about 22:40, from a project agent:
 - A scheduled photo post is recorded under an id unschedule and delete accept: the full `<page id>_<post id>` when Meta gives it; when Meta answers only a bare id, the worker finds from Meta's documentation (and says which page) what that id is and how the full post id is reached, and records that, never a guessed join of the Page id and a photo id.
 - A draft already recorded with a bare id (as the project's draft 4 is) can be unscheduled, or the refusal names the one command that works; tested with a draft.json that holds a bare id.
 - `arthur meta delete facebook <page id>_<post id>` sets back to a draft the draft whose recorded id is that post, in either recorded form; tested.
+- A draft left marked scheduled for a post already deleted on Meta (a project's draft 4 after `delete facebook` with the full id, 2026-12-16) can be set back to a draft: unschedule finds Meta answers the post is gone and records the draft as a draft instead of failing, with no write to Meta; tested with the fake API answering "does not exist".
 - The fake Graph API can answer a scheduled photo as Meta does (bare id), and a test schedules, then unschedules, a photo draft end to end with no refusal.
 - Every write stays gated by the owner's recorded decision; no new request before the decision.
 - `npm run check`, `npm test` and `npm run mutate` pass on the tip.

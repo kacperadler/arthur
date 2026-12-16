@@ -12,6 +12,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0786 A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes (02fc4de6)
 - AR0794 marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck (734931af)
 
 ### 2026-12-15

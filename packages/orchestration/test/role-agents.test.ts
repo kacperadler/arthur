@@ -71,9 +71,10 @@ test("refused at load, naming the project and the agent: agents without a chat, 
 	await assert.rejects(load(t, { shop: { agents: { marketing: whole } } }), {
 		message: `project shop: orchestration.project(...): agents needs chat beside it, the project's lead: role agents stand beside a lead, never alone, got {"agents":{"marketing":{"chat":{"plugin":"telegram","place":"4"}}}}`,
 	});
-	for (const name of ["Seo", "a+b", "a/b", "a.b", ""])
+	// The dash cases are the core's role-name rule too: `agent-x-` or `agent--x` would fail setup after the load check.
+	for (const name of ["Seo", "a+b", "a/b", "a.b", "", "x-", "-x", "a--b", "-"])
 		await assert.rejects(load(t, { shop: { ...whole, agents: { [name]: { chat: chat("5") } } } }), {
-			message: `project shop: orchestration.project(...): agents: an agent's name is lowercase letters, digits and dashes, got ${JSON.stringify(name)}`,
+			message: `project shop: orchestration.project(...): agents: an agent's name is lowercase letters, digits and dashes, never a dash at an end or doubled, got ${JSON.stringify(name)}`,
 		});
 	for (const broken of [{ chat: { plugin: "telegram" } }, { chat: chat("5"), more: 1 }, "telegram", null])
 		await assert.rejects(load(t, { shop: { ...whole, agents: { seo: broken } } }), {
@@ -98,9 +99,9 @@ test("two agents in one place of one channel refuse the load, of one project or 
 	});
 	const { fake } = await load(t, { shop: { chat: chat("4"), agents: {} } });
 	assert.deepEqual(fake.collect<unknown[]>("orchestration.sessions")[0]?.length, 2, "the coordinator's and the lead's only");
-	// Every character the form allows, the digits at both bounds included: the name loads and names its session.
-	const digits = await load(t, { shop: { chat: chat("4"), agents: { "a0-z9": { chat: chat("5") } } } });
-	assert.deepEqual(digits.fake.collect<{ name: string }[]>("orchestration.sessions")[0]?.map((each) => each.name), ["coordinator", "agent:shop", "agent:shop/a0-z9"]);
+	// Every character the form allows, the digits at both bounds and a digit-only name included: each loads and names its session.
+	const digits = await load(t, { shop: { chat: chat("4"), agents: { "a0-z9": { chat: chat("5") }, "9": { chat: chat("6") } } } });
+	assert.deepEqual(digits.fake.collect<{ name: string }[]>("orchestration.sessions")[0]?.map((each) => each.name), ["coordinator", "agent:shop", "agent:shop/9", "agent:shop/a0-z9"]);
 });
 
 test("each role agent: its session, folder, tmux session, role, chats line and variables; shop-app's lead and shop's agent app never collide", async (t) => {

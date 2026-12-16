@@ -21,8 +21,9 @@ type Listed = { readonly name: string; readonly pieces?: { readonly orchestratio
 // An array is an object here too: its keys are indices, which no piece and no chat takes.
 const fields = (value: unknown) => (typeof value === "object" && value !== null ? (value as Readonly<Record<string, unknown>>) : {});
 const text = (value: unknown) => typeof value === "string" && value !== "";
-// An agent's name: lowercase letters, digits and dashes, so it never holds `+`, `/` or `.`.
-export const AGENT_NAME = /^[a-z0-9-]+$/;
+// An agent's name: runs of lowercase letters and digits with single dashes between them, so it never holds `+`, `/` or `.`,
+// nor a dash at an end or doubled, and `agent-<name>` always passes the core's role-name rule (roles.ts).
+export const AGENT_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // A project's piece, `orchestration.project({ chat, agents? })`, checked before the plugin's setup: the lead's chat, and one
 // chat per role agent under `agents`, each name of `AGENT_NAME`'s form.
@@ -37,7 +38,7 @@ export function chatProblem(value: unknown): string | undefined {
 	if (agents !== undefined && !("chat" in lead)) return `agents needs chat beside it, the project's lead: role agents stand beside a lead, never alone, got ${JSON.stringify(value)}`;
 	if (!one(lead) || (agents !== undefined && (typeof agents !== "object" || agents === null || Array.isArray(agents)))) return `${shape}, got ${JSON.stringify(value)}`;
 	for (const [name, each] of Object.entries(fields(agents))) {
-		if (!AGENT_NAME.test(name)) return `agents: an agent's name is lowercase letters, digits and dashes, got ${JSON.stringify(name)}`;
+		if (!AGENT_NAME.test(name)) return `agents: an agent's name is lowercase letters, digits and dashes, never a dash at an end or doubled, got ${JSON.stringify(name)}`;
 		if (!one(each)) return `agents.${name}: ${shape.replace(", agents?: { <name>: { chat } }", "")}, got ${JSON.stringify(each)}`;
 	}
 	return undefined;

@@ -58,7 +58,7 @@ Run these with bash.
 
 A project's file may name role agents beside its lead, `orchestration.project({ chat, agents: { marketing: { chat } } })`, each a session like this one in its own chat. The lead is the project's agent; a role agent reads this role as `agent-<name>`, with its own brief in `.agents/arthur/roles/agent-<name>.md` when the project has one. Without role agents this section asks nothing of you.
 
-- Every agent, alone, within its project: reads the whole board, the jobs and the decision log; creates `planning` tickets; spawns plans, and workers on tickets the owner approved; runs `arthur review-needed` and `arthur review`; continues, steers and stops its own jobs; pre-approves under the autopilot criteria (`--autopilot`); tells the other agents.
+- Every agent, alone, within its project: reads the whole board, the jobs and the decision log; creates `planning` tickets; spawns plans, and workers on tickets the owner approved; runs `arthur review-needed` and `arthur review`; continues, steers and stops its own jobs; pre-approves under the autopilot criteria (`--autopilot`); tells the coordinator and the lead with `arthur agent tell` (today's targets; telling a role agent directly comes with a later entry).
 - Another agent's jobs are its own: never stop or steer them (stop and steer are core commands with no hook, so this is a rule, not a boundary).
 - The lead, in addition: every job of the project, the messages about the whole project, and the jobs of a removed agent.
 - Only on the owner's recorded word, in the channel of the agent that asks: approving a ticket, a merge (the agent that owns the ticket merges it), `--budget 0`, `arthur take-main`, and every action that leaves the company.

@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { clock } from "../src/clock.ts";
 import { eventBus } from "../src/events.ts";
 import { jobRunner } from "../src/jobs.ts";
@@ -223,6 +224,26 @@ test("prune never deletes a worktree on a machine it cannot reach, nor one Git r
 	assert.deepEqual([existsSync(join(worktree, "notes.txt")), existsSync(join(there, "jobs", job.id)), existsSync(join(home, "jobs", job.id))], [true, true, true]);
 	const other = jobRunner(home, there, join(there, "env"), { timeoutMinutes: 1, budgetUsd: 1, idleMinutes: 1, offlineGraceMinutes: 1, unsandboxed: true, ...jobSlice }, "omp", clock("UTC", undefined), eventBus(home), () => []);
 	await assert.rejects(other.stop(job.id), { message: `${job.id} runs on machine gpu, which no plugin registers; machines: local` });
+});
+
+test("prune there removes a read-only kind's checkout Git shows detached with its changes; a dirty worker stays, its record's branch emptied there or detached by hand", async () => {
+	const { home, there, jobs } = setup({ agent: fakeAgent({ steps: [{ message: "Done." }] }) });
+	const role = join(temporaryFolder(), "reviewer.md");
+	writeFileSync(role, "# Reviewer\n");
+	jobs.registerRole("delivery", { name: "reviewer", file: pathToFileURL(role), criteria: [] });
+	jobs.registerKind("delivery", { name: "review", readOnly: true, role: "reviewer" });
+	const [review, emptied, detached] = [await jobs.spawn({ task: "Review it.", kind: "review", machine: "gpu" }), await jobs.spawn({ task: "Go.", machine: "gpu" }), await jobs.spawn({ task: "Go.", machine: "gpu" })];
+	for (const job of [review, emptied, detached]) await endedThere(there, job.id);
+	await jobs.sweep();
+	const worktree = (id: string) => join(there, "repos/.arthur-worktrees", id);
+	// A reviewer's scratch file, as a run stopped mid-mutation leaves it, and a worker's uncommitted work.
+	for (const job of [review, emptied, detached]) writeFileSync(join(worktree(job.id), "notes.txt"), "not committed\n");
+	writeFileSync(join(there, "jobs", emptied.id, "branch"), "");
+	git(worktree(detached.id), "checkout", "--detach", "--quiet");
+	const kept = [emptied, detached].map((job) => `${job.id}: kept its worktree, branch and record: machine gpu: arthur remote-job prune: git worktree: fatal: '${worktree(job.id)}' contains modified or untracked files, use --force to delete it`);
+	assert.deepEqual(await jobs.prune([review.id, emptied.id, detached.id]), [`${review.id}: worktree ${worktree(review.id)} removed there; record deleted`, ...kept]);
+	const left = [review, emptied, detached].map((job) => [existsSync(join(worktree(job.id), "notes.txt")), existsSync(join(there, "jobs", job.id)), existsSync(join(home, "jobs", job.id))]);
+	assert.deepEqual(left, [[false, false, false], [true, true, true], [true, true, true]]);
 });
 
 test("a plugin's hold on a job there stands at each copy while it runs there and through an offline spell, and ends with its run", async () => {

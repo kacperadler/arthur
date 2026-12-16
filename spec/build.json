@@ -6437,5 +6437,12 @@
     "after": [
       "AR0784"
     ]
+  },
+  {
+    "id": "AR0801",
+    "title": "A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag",
+    "status": "planning",
+    "path": "spec/features/AR0801-a-review-cannot-start-while-a-restart-is-due-the-guard-tells-it-to-pass-ignore/ticket.md",
+    "updated": "2026-12-16T18:02:58.391Z"
   }
 ]

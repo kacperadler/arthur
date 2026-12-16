@@ -89,8 +89,8 @@ const STEPS: Readonly<Record<string, (home: string, args: readonly string[]) => 
 		// `git worktree remove` runs `git status` in the worktree, which runs a clean filter the shared config or the worktree's own names (AR0394).
 		const refusal = present ? checkConfig(worktree).refusal : "";
 		if (refusal !== "") throw new Error(`git worktree: ${refusal}`);
-		// Git's own answer, never the record's, forces (AR0787): a record emptied to no `branch` while the worktree holds a branch keeps its changes.
-		const listed = spawnSync("git", [...HOOKLESS, "worktree", "list", "--porcelain"], { cwd: root, encoding: "utf8" }).stdout ?? "";
+		// Git's own answer, never the record's, forces (AR0787); `git worktree list` runs no hook or fsmonitor and reads no object, so it goes plain.
+		const listed = spawnSync("git", ["worktree", "list", "--porcelain"], { cwd: root, encoding: "utf8" }).stdout ?? "";
 		const force = branch === "" && (listed.split("\n\n").find((block) => block.startsWith(`worktree ${worktree}\n`)) ?? "").split("\n").includes("detached");
 		git(present ? ["worktree", "remove", ...(force ? ["--force"] : []), worktree] : ["worktree", "prune"], root);
 		const done = present ? [`worktree ${worktree} removed there`] : [];

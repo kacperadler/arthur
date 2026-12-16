@@ -382,23 +382,33 @@ test("start refuses a hash that differs from the owner's yes, a decision the log
 	// The owner said yes to this exact campaign; Meta then changed (another spend_cap): the recomputed key differs.
 	gate.approved = `meta ads start shop/spring ${hash}`;
 	const kept = record();
-	graph.scripted.set("campaign-read", { status: 200, body: { name: "spring", objective: "OUTCOME_TRAFFIC", status: "PAUSED", special_ad_categories: [], spend_cap: "50000", id: kept.ids.campaign } });
+	const campaign = { name: "spring", objective: "OUTCOME_TRAFFIC", status: "PAUSED", special_ad_categories: [], spend_cap: "60000", id: kept.ids.campaign };
+	graph.scripted.set("campaign-read", { status: 200, body: { ...campaign, spend_cap: "50000" } });
 	graph.seen.length = 0;
 	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), /lets through meta ads start shop\/spring .*the campaign changed since his yes/);
 	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "a changed campaign goes nowhere near ACTIVE");
+	// The campaign's objective, special_ad_categories and status count too (AR0800).
+	for (const [what, value] of [["objective", "OUTCOME_SALES"], ["special_ad_categories", ["HOUSING"]], ["status", "ACTIVE"]] as const) {
+		graph.scripted.set("campaign-read", { status: 200, body: { ...campaign, [what]: value } });
+		assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), /lets through/, `the campaign's ${what} changes the key`);
+	}
+	graph.scripted.set("campaign-read", { status: 200, body: campaign });
+	assert.equal((await run("ads", "start", "spring")).code, 1, "the scripted campaign is the one created: the same key, the ask line");
 	graph.scripted.delete("campaign-read");
 	// Every piece of the key's hash counts: an ad set, ad or creative changed on Meta in any one field makes another key.
 	gate.approved = `meta ads start shop/spring ${hash}`;
 	graph.seen.length = 0;
 	const sets = (await (await fetch(`${graph.url}/${kept.ids.campaign}/adsets`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
-	for (const what of ["name", "daily_budget", "lifetime_budget", "start_time", "end_time", "targeting", "optimization_goal", "billing_event", "bid_strategy"]) {
+	for (const what of ["name", "status", "daily_budget", "lifetime_budget", "start_time", "end_time", "targeting", "optimization_goal", "billing_event", "bid_strategy", "dsa_payor", "dsa_beneficiary"]) {
 		graph.scripted.set("campaign-adsets", { status: 200, body: { data: sets.data.map((set, index) => (index === 0 ? { ...set, [what]: what === "targeting" ? { age_min: 99 } : "changed" } : set)) } });
 		assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D2")), /lets through/, `an ad set's ${what} changes the key`);
 	}
 	graph.scripted.delete("campaign-adsets");
 	const shown = (await (await fetch(`${graph.url}/${kept.ids.campaign}/ads`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
-	graph.scripted.set("campaign-ads", { status: 200, body: { data: shown.data.map((ad, index) => (index === 0 ? { ...ad, name: "renamed" } : ad)) } });
-	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D3")), /lets through/, "an ad's name changes the key");
+	for (const what of ["name", "status", "adset_id"]) {
+		graph.scripted.set("campaign-ads", { status: 200, body: { data: shown.data.map((ad, index) => (index === 0 ? { ...ad, [what]: "changed" } : ad)) } });
+		assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D3")), /lets through/, `an ad's ${what} changes the key`);
+	}
 	graph.scripted.delete("campaign-ads");
 	const creative = (await (await fetch(`${graph.url}/${kept.ids.creatives.a1}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { object_story_spec: { link_data: Record<string, unknown> }; url_tags: string };
 	for (const what of ["message", "name", "link", "image_hash", "call_to_action"]) {
@@ -432,6 +442,83 @@ test("start refuses a hash that differs from the owner's yes, a decision the log
 	const funded = await load(t, prepaid.url);
 	await funded.run("ads", "create", PATH);
 	assert.equal((await funded.run("ads", "start", "spring", "--decision", "SH-D3")).code, 0, "a prepaid account with no spending limit starts");
+});
+
+test("a campaign of 30 ad sets and 30 ads is read a page of 25 at a time, shown, keyed and started whole; the next page is asked on the configured server with its cursor", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, gate, record, key, write } = await load(t, graph.url);
+	// 30 ad sets of 1 PLN a day over 14 days, 420 PLN, under the 600 PLN cap; one ad in each.
+	const numbers = Array.from({ length: 30 }, (_, index) => index + 1);
+	const adSets = numbers.map((n) => ({ name: `s${n}`, budget: { daily: 1 }, optimize: "LINK_CLICKS", places: { countries: ["PL"] }, age: [18, 65], placements: "auto" }));
+	write({ ...BRIEF, adSets, ads: numbers.map((n) => ({ name: `a${n}`, adSet: `s${n}`, text: `Ad ${n}`, picture: "marketing/ads/a1.jpg", link: "https://acme.example/" })) });
+	assert.equal((await run("ads", "create", PATH)).code, 0);
+	const kept = record();
+	const first = async (edge: string) => ((await (await fetch(`${graph.url}/${kept.ids.campaign}/${edge}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { paging: { cursors: { after: string } } }).paging.cursors.after;
+	const cursors = { adsets: await first("adsets"), ads: await first("ads") };
+	graph.seen.length = 0;
+	const { code, out } = await run("ads", "show", "spring");
+	assert.equal(code, 0);
+	const edges = graph.seen.filter(({ path }) => /\/(adsets|ads)$/.test(path)).map(({ path, query }) => [path.replace(`/v27.0/${kept.ids.campaign}/`, ""), query.after]);
+	assert.deepEqual(edges, [["adsets", undefined], ["adsets", cursors.adsets], ["ads", undefined], ["ads", cursors.ads]], "two pages each, the second by the first's after cursor");
+	assert.deepEqual([out.match(/^ad set s\d+: PAUSED/gm)?.length, out.match(/^ad a\d+: PAUSED/gm)?.length], [30, 30], "every ad set and ad shown");
+	assert.match(out, /^ad set s30: /m);
+	assert.match(out, /^ad a30: /m);
+	const hash = await key();
+	// An ad and an ad set on the second page changed on Meta after the show: another key, nothing sent.
+	gate.approved = `meta ads start shop/spring ${hash}`;
+	for (const id of [kept.ids.ads.a30, kept.ids.adSets.s30]) {
+		const set = async (status: string) => {
+			const form = new FormData();
+			form.set("status", status);
+			await fetch(`${graph.url}/${id}`, { method: "POST", body: form, headers: { Authorization: `Bearer ${ADS_TOKEN}` } });
+		};
+		await set("ACTIVE");
+		graph.seen.length = 0;
+		assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), /lets through/, `${id} on the second page changes the key`);
+		assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), []);
+		await set("PAUSED");
+	}
+	graph.seen.length = 0;
+	assert.equal((await run("ads", "start", "spring", "--decision", "SH-D2")).code, 0);
+	assert.equal(graph.seen.filter((each) => each.method === "POST").length, 61, "30 ads, 30 ad sets and the campaign go ACTIVE");
+});
+
+test("start refuses ad sets or ads on Meta other than the record's, one missing, added or repeated, before the decision and with no POST; a page Meta repeats ends the read", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, uses, record } = await load(t, graph.url);
+	await run("ads", "create", PATH);
+	const kept = record();
+	const read = async (edge: string) => ((await (await fetch(`${graph.url}/${kept.ids.campaign}/${edge}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] }).data;
+	const [sets, ads] = [await read("adsets"), await read("ads")];
+	const refused = "campaign shop/spring: the ad sets and ads Meta holds are not the ones its record names; nothing sent: check them with arthur meta ads show spring, or discard it and create it again";
+	const rows: [string, string, Record<string, unknown>[]][] = [
+		["campaign-adsets", "an ad set missing", sets.slice(1)],
+		["campaign-adsets", "an ad set added", [...sets, { ...sets[0], id: "120210000000099" }]],
+		["campaign-adsets", "an ad set repeated in place of another", [sets[0] ?? {}, sets[0] ?? {}]],
+		["campaign-ads", "an ad missing", ads.slice(1)],
+		["campaign-ads", "an ad added", [...ads, { ...ads[0], id: "120210000000098" }]],
+		["campaign-ads", "an ad repeated in place of another", [ads[0] ?? {}, ads[0] ?? {}]],
+	];
+	for (const [route, what, data] of rows) {
+		graph.scripted.set(route, { status: 200, body: { data } });
+		graph.seen.length = 0;
+		assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), refused, what);
+		assert.deepEqual([graph.seen.filter((each) => each.method === "POST"), uses], [[], []], `${what}: nothing sent, no decision used`);
+		graph.scripted.delete(route);
+	}
+	// A page whose `next` comes with the cursor just asked is read once more, then the read ends: its ads twice, refused.
+	const next = `${graph.url}/${kept.ids.campaign}/ads?after=c1`;
+	graph.scripted.set("campaign-ads", { status: 200, body: { data: ads, paging: { cursors: { before: "c0", after: "c1" }, next } } });
+	graph.seen.length = 0;
+	assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), refused);
+	assert.deepEqual(graph.seen.filter(({ path }) => path.endsWith("/ads")).map(({ query }) => query.after), [undefined, "c1"]);
+	// A `next` without an `after` cursor ends the read at that page: the campaign as created, the ask line.
+	graph.scripted.set("campaign-ads", { status: 200, body: { data: ads, paging: { cursors: { before: "c0" }, next } } });
+	graph.seen.length = 0;
+	assert.equal((await run("ads", "start", "spring")).code, 1);
+	assert.deepEqual(graph.seen.filter(({ path }) => path.endsWith("/ads")).map(({ query }) => query.after), [undefined]);
+	graph.scripted.delete("campaign-ads");
+	assert.equal((await run("ads", "start", "spring", "--decision", "SH-D1")).code, 0, "the campaign as recorded starts");
 });
 
 test("ads discard deletes a campaign never started on Meta and removes the record; one cut short before the campaign existed is removed without a request", async (t) => {

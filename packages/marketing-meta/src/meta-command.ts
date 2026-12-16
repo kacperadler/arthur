@@ -13,8 +13,8 @@ import { writeCommand } from "./meta-writes.ts";
 // Facebook's writes, each only on the owner's
 // recorded decision: docs/commands/meta.md. A project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) runs it only for its own project; the
 // coordinator only for a project without its own agent (AR0780); the owner's shell for any; inside a job the CLI refuses it before it acts, and a job's
-// process never reads the token. Every refusal of the call's words comes before the first request. Meta's `paging` is never read, so no `paging.next` URL,
-// which may hold the token, is printed or followed; every printed line writes each token the client holds `[token]` besides.
+// process never reads the token. Every refusal of the call's words comes before the first request. No `paging.next` URL, which may hold the token, is
+// printed or followed: only a campaign's read-back pages, by the `after` cursor on the configured server; every printed line writes each token `[token]`.
 
 export const USAGE = [
 	"usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled|stats [--network facebook|instagram] [--limit <n>]",

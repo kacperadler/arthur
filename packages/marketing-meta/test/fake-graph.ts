@@ -77,6 +77,17 @@ export async function fakeGraph(
 	const minted = () => `12021000000000${String(++counter).padStart(4, "0")}`;
 	const routes = (path: string, method: string, query: Readonly<Record<string, string>>, fields: Readonly<Record<string, string>>): [string, unknown] | undefined => {
 		const paging = (list: readonly unknown[], edge: string) => ({ cursors: CURSORS, ...(list.length === 0 ? {} : { next: `${url}/${edge}?limit=25&after=${CURSORS.after}&access_token=${key}` }) });
+		// A campaign's edge a page at a time, as Meta's cursor pagination does (graph-api-results): `limit` items, 25 when
+		// not asked, from the one after the `after` cursor; `next` only while items remain, and it carries the token.
+		const paged = (list: readonly unknown[], edge: string) => {
+			const cursor = (at: number) => Buffer.from(`item:${at}`).toString("base64");
+			const from = query.after === undefined ? 0 : Number(Buffer.from(query.after, "base64").toString().replace("item:", "")) + 1;
+			const limit = Number(query.limit ?? 25);
+			const data = list.slice(from, from + limit);
+			const after = cursor(from + data.length - 1);
+			const cursors = data.length === 0 ? CURSORS : { before: cursor(from), after };
+			return { data, paging: { cursors, ...(from + data.length < list.length ? { next: `${url}/${edge}?limit=${limit}&after=${after}&access_token=${key}` } : {}) } };
+		};
 		if (path === "debug_token" && query.input_token === adsKey) {
 			// The same documented shape as the Page token's, the system user's scopes in it.
 			const data = {
@@ -183,7 +194,7 @@ export async function fakeGraph(
 					targeting: JSON.parse(set.targeting ?? "{}") as unknown, optimization_goal: set.optimization_goal ?? "", billing_event: set.billing_event ?? "", bid_strategy: set.bid_strategy ?? "",
 					dsa_payor: set.dsa_payor ?? "", dsa_beneficiary: set.dsa_beneficiary ?? "", id: set.id ?? "",
 				}));
-				return ["campaign-adsets", { data, paging: paging(data, path) }];
+				return ["campaign-adsets", paged(data, path)];
 			}
 			const sets = made.adsets.filter((set) => set.campaign_id === edge[1]).map((set) => set.id);
 			const data = made.ads.filter((ad) => sets.includes(ad.adset_id ?? "")).map((ad) => {
@@ -191,7 +202,7 @@ export async function fakeGraph(
 				const sent = JSON.parse(ad.creative ?? "{}") as { creative_id?: string };
 				return { name: ad.name ?? "", status: ad.status ?? "PAUSED", adset_id: ad.adset_id ?? "", creative: { id: sent.creative_id ?? "" }, preview_shareable_link: `https://www.facebook.com/ads/experience/confirmation?experience_id=${ad.id}`, id: ad.id ?? "" };
 			});
-			return ["campaign-ads", { data, paging: paging(data, path) }];
+			return ["campaign-ads", paged(data, path)];
 		}
 		const creative = made.creatives.find((each) => each.id === path);
 		if (method === "GET" && creative !== undefined)

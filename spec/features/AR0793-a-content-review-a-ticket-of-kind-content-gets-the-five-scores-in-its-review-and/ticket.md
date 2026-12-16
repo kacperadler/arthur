@@ -36,3 +36,4 @@ Out:
 ## Decisions
 - 2026-12-14: Ticket approved by the owner: AR0793, the content review of roadmap 132, on Fable, budget $13.62; the owner: "AR-D819 1" (AR-D819)
 - 2026-12-16: AR0793 total budget raised to $25: it commits its work, finishes the tests and docs, runs the checks and goes to review; the owner: "AR-D820 1, AR-D821 1, AR-D822 1, AR-D823 1, AR-D824 1, AR-D825 yes, AR-D826 yes, AR-D827 yes, AR-D828 yes, AR-D829 yes, AR-D830 yes" (AR-D823)
+- 2026-12-16: AR0793 total budget raised to $32: it fixes the npm run check failure, runs the checks and goes to review; the owner: "AR-D847 1, AR-D845 1, AR-D841 1, AR-D840 1, AR-D839 1, AR-D842 1" (AR-D839)

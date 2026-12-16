@@ -221,6 +221,11 @@ test("a picture over 8 MB is refused naming its size; one at exactly 8 MB passes
 	// A 40-character name is the boundary, in; 41 is refused in the table above.
 	write({ ...BRIEF, name: "a".repeat(40) });
 	assert.equal((await run("ads", "create", PATH)).code, 0, "a 40-character name passes");
+	// One day between start and end is the shortest campaign; the created line counts one ad set in the singular.
+	write({ ...BRIEF, name: "oneday", end: "2026-12-21", adSets: [BRIEF.adSets[0]], ads: [BRIEF.ads[0]] });
+	const oneday = await run("ads", "create", PATH);
+	assert.equal(oneday.code, 0, "end one day after start passes");
+	assert.match(oneday.out, /1 ad set and 1 ad, spend_cap 600 PLN/);
 });
 
 test("a path outside the checkout is refused in each form: absolute, a .. that climbs out and back, a symlink, a hard link, a folder, a missing file", async (t) => {
@@ -372,20 +377,28 @@ test("start refuses a hash that differs from the owner's yes, a decision the log
 	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), /lets through meta ads start shop\/spring .*the campaign changed since his yes/);
 	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "a changed campaign goes nowhere near ACTIVE");
 	graph.scripted.delete("campaign-read");
-	gate.approved = undefined;
-	// bid_strategy is in the hash: an ad set changed on Meta in that field alone makes another key.
-	const sets = (await (await fetch(`${graph.url}/${kept.ids.campaign}/adsets`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
-	graph.scripted.set("campaign-adsets", { status: 200, body: { data: sets.data.map((set, index) => (index === 0 ? { ...set, bid_strategy: "COST_CAP" } : set)) } });
+	// Every piece of the key's hash counts: an ad set, ad or creative changed on Meta in any one field makes another key.
 	gate.approved = `meta ads start shop/spring ${hash}`;
 	graph.seen.length = 0;
-	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D2")), /lets through/, "a changed bid strategy changes the key");
+	const sets = (await (await fetch(`${graph.url}/${kept.ids.campaign}/adsets`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	for (const what of ["name", "daily_budget", "lifetime_budget", "start_time", "end_time", "targeting", "optimization_goal", "billing_event", "bid_strategy"]) {
+		graph.scripted.set("campaign-adsets", { status: 200, body: { data: sets.data.map((set, index) => (index === 0 ? { ...set, [what]: what === "targeting" ? { age_min: 99 } : "changed" } : set)) } });
+		assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D2")), /lets through/, `an ad set's ${what} changes the key`);
+	}
 	graph.scripted.delete("campaign-adsets");
-	// Each creative's url_tags are in the hash too: rewritten UTM tags make another key.
-	const creative = (await (await fetch(`${graph.url}/${kept.ids.creatives.a1}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as Record<string, unknown>;
+	const shown = (await (await fetch(`${graph.url}/${kept.ids.campaign}/ads`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	graph.scripted.set("campaign-ads", { status: 200, body: { data: shown.data.map((ad, index) => (index === 0 ? { ...ad, name: "renamed" } : ad)) } });
+	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D3")), /lets through/, "an ad's name changes the key");
+	graph.scripted.delete("campaign-ads");
+	const creative = (await (await fetch(`${graph.url}/${kept.ids.creatives.a1}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { object_story_spec: { link_data: Record<string, unknown> }; url_tags: string };
+	for (const what of ["message", "name", "link", "image_hash", "call_to_action"]) {
+		graph.scripted.set("creative-read", { status: 200, body: { ...creative, object_story_spec: { ...creative.object_story_spec, link_data: { ...creative.object_story_spec.link_data, [what]: "changed" } } } });
+		assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D4")), /lets through/, `a creative's ${what} changes the key`);
+	}
 	graph.scripted.set("creative-read", { status: 200, body: { ...creative, url_tags: "utm_source=elsewhere" } });
-	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D3")), /lets through/, "changed UTM tags change the key");
+	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D5")), /lets through/, "changed UTM tags change the key");
 	graph.scripted.delete("creative-read");
-	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "neither changed campaign goes ACTIVE");
+	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "no changed campaign goes ACTIVE");
 	gate.approved = undefined;
 	// decision-use.ts's own refusals (used, another kind or project, policy, option 2) are the command's, nothing sent.
 	gate.why = "SH-D1 was used already (meta ads start shop/spring); ask the owner again";
@@ -423,6 +436,7 @@ test("ads discard deletes a campaign never started on Meta and removes the recor
 	assert.match((await run("ads", "status")).out, /campaigns: none/);
 	assert.equal(await refusal(run("ads", "discard", "spring")), "project shop has no campaign spring; arthur meta ads create <brief> makes one, arthur meta ads status lists them");
 	assert.equal(await refusal(run("ads", "show", "Nope")), "Nope is not a campaign name; arthur meta ads status lists them");
+	assert.equal(await refusal(run("ads", "show", "x")), "project shop has no campaign x; arthur meta ads create <brief> makes one, arthur meta ads status lists them", "one letter is a campaign name by shape");
 	// A creation that died before Meta returned the campaign id leaves a record discard removes without a request.
 	graph.scripted.set("campaign-create", graphError(400, 613, "Calls to this api have exceeded the rate limit."));
 	await refusal(run("ads", "create", PATH));
@@ -432,8 +446,12 @@ test("ads discard deletes a campaign never started on Meta and removes the recor
 	assert.deepEqual(graph.seen, [], "nothing existed on Meta, nothing is asked");
 	// A hand-edited record is one line naming the file, never half-read.
 	mkdirSync(join(folder, "ads", "shop", "spring"), { recursive: true });
-	writeFileSync(join(folder, "ads", "shop", "spring", "campaign.json"), "{broken");
-	assert.match(await refusal(run("ads", "show", "spring")), /campaign shop\/spring has a broken record: .*campaign\.json is not what arthur meta wrote; fix or remove it/);
+	const sound = { brief: PATH, hash: "0123456789ab", state: "paused", ids: { adSets: {}, images: {}, creatives: {}, ads: {} } };
+	const rows = ["{broken", JSON.stringify({ ...sound, hash: undefined }), JSON.stringify({ ...sound, brief: 7 }), JSON.stringify({ ...sound, state: "live" }), ...["adSets", "images", "creatives", "ads"].map((map) => JSON.stringify({ ...sound, ids: { ...sound.ids, [map]: undefined } }))];
+	for (const broken of rows) {
+		writeFileSync(join(folder, "ads", "shop", "spring", "campaign.json"), broken);
+		assert.match(await refusal(run("ads", "show", "spring")), /campaign shop\/spring has a broken record: .*campaign\.json is not what arthur meta wrote; fix or remove it/, broken.slice(0, 60));
+	}
 });
 
 test("wrong words on the campaign verbs exit 2 with the usage, before Meta is asked", async (t) => {

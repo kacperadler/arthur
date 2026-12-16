@@ -62,11 +62,12 @@ export function checkMoney(brief: Brief, account: unknown, cap: number, currency
 	const minor = MINOR[currency] ?? 100;
 	const spend = most(brief);
 	if (spend > cap) throw new Error(`the campaign can spend ${spend} ${currency} (its ad sets' budgets over ${brief.days} days), over ${project}'s cap of ${cap} ${currency} per campaign (capPerCampaign)`);
-	const minCap = Number(field(account, "min_campaign_group_spend_cap") ?? 0);
+	// A minimum Meta leaves out compares as NaN, which refuses nothing: only a limit Meta states can refuse.
+	const minCap = Number(field(account, "min_campaign_group_spend_cap"));
 	if (cap * minor < minCap) throw new Error(`the cap ${cap} ${currency} (capPerCampaign) is below Meta's minimum campaign spend cap, ${amount(minCap, currency)} (min_campaign_group_spend_cap)`);
-	const minDaily = Number(field(account, "min_daily_budget") ?? 0);
+	const minDaily = Number(field(account, "min_daily_budget"));
 	for (const set of brief.adSets) {
-		const share = Math.round((set.budget.daily ?? (set.budget.total ?? 0) / brief.days) * minor);
+		const share = Math.round((set.budget.daily ?? (set.budget.total as number) / brief.days) * minor);
 		if (share < minDaily) throw new Error(`ad set ${set.name}'s daily share, ${amount(share, currency)}, is below the account's minimum of ${amount(minDaily, currency)} a day (min_daily_budget)`);
 	}
 }
@@ -96,7 +97,8 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 		keep();
 	}
 	for (const set of brief.adSets.filter((set) => kept.ids.adSets[set.name] === undefined)) {
-		const budget: Readonly<Record<string, string>> = set.budget.total === undefined ? { daily_budget: minor(set.budget.daily ?? 0) } : { lifetime_budget: minor(set.budget.total) };
+		// readBrief held the budget to exactly one of the two, so `daily` is a number when `total` is not.
+		const budget: Readonly<Record<string, string>> = set.budget.total === undefined ? { daily_budget: minor(set.budget.daily as number) } : { lifetime_budget: minor(set.budget.total) };
 		kept.ids.adSets[set.name] = await made(
 			"adsets",
 			{ name: set.name, campaign_id: kept.ids.campaign, ...budget, start_time: `${brief.start}T00:00:00Z`, end_time: `${brief.end}T00:00:00Z`, targeting: JSON.stringify(targetingOf(set)), optimization_goal: set.optimize, billing_event: "IMPRESSIONS", bid_strategy: "LOWEST_COST_WITHOUT_CAP", dsa_payor: ads.payor, dsa_beneficiary: ads.beneficiary, status: "PAUSED" },

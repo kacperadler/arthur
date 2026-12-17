@@ -25,6 +25,8 @@ test("the budget grows from the default with the changed lines, rounded to cents
 	assert.equal(grownBudget(10000, 2, { scale: 2.5, cap: 1 }), undefined, "a cap under the default never grows");
 	assert.equal(grownBudget(0, 2, DEFAULTS), undefined, "an empty diff keeps the default");
 	assert.equal(grownBudget(2140, 1, DEFAULTS), 5.35, "a default of $1 grows too");
+	assert.equal(grownBudget(2141, 2, DEFAULTS), 5.35, "5.3525 rounds down to cents");
+	assert.equal(grownBudget(2143, 2, DEFAULTS), 5.36, "5.3575 rounds up to cents");
 });
 
 test("the printed line names the budget and the changed lines, $0 as no limit and one line in the singular", () => {
@@ -37,6 +39,23 @@ test("changed lines are the insertions plus deletions of git diff --numstat; a b
 	assert.equal(changedLines(() => "3\t1\ta.ts\n-\t-\tb.png\n10\t0\tc.ts", "a..b"), 14);
 	assert.equal(changedLines(() => "", "a..b"), 0);
 	assert.equal(changedLines(() => "2\t3\t7", "a..b"), 5, "a path that is a number, as a file named 7, is no count");
+});
+
+test("the configured scale and cap, delivery({ review: ... }), replace the defaults", async (t) => {
+	const steep = await load(t, { options: { review: { budgetUsdPer1000Lines: 10, budgetUsdCap: 4 } } });
+	const capped = await steep.worker();
+	writeFileSync(join(capped.worktree, "big.ts"), many(2139));
+	steep.git(capped.worktree, "add", "big.ts");
+	steep.git(capped.worktree, "commit", "--quiet", "-m", "big");
+	const low = await steep.review("Missing test.\n\nFAIL", capped.id);
+	assert.equal(steep.field(low.id, "budget"), "4", "$10 per 1000 on 2140 lines is $21.40; the configured cap of $4 holds");
+	const gentle = await load(t, { options: { review: { budgetUsdPer1000Lines: 1 } } });
+	const grown = await gentle.worker();
+	writeFileSync(join(grown.worktree, "big.ts"), many(2139));
+	gentle.git(grown.worktree, "add", "big.ts");
+	gentle.git(grown.worktree, "commit", "--quiet", "-m", "big");
+	const slow = await gentle.review("Missing test.\n\nFAIL", grown.id);
+	assert.equal(gentle.field(slow.id, "budget"), "2.14", "$1 per 1000 on 2140 lines, under the default cap");
 });
 
 test("arthur review spawns a small diff's review with the core default and a large one's with the grown budget, capped, and prints the budget it gave and why", async (t) => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { temporaryFolder } from "@arthur/core/testing";
@@ -144,7 +144,7 @@ test("a release commit that changes only the version of package.json files, besi
 	const { scripts } = JSON.parse(PACKAGE);
 	const pkg = (fields: object) => `${JSON.stringify({ name: "acme", version: "1.0.0", scripts, ...fields }, null, 2)}\n`;
 	const web = (fields: object) => `${JSON.stringify({ name: "web", version: "1.0.0", dependencies: { left: "1.0.0" }, ...fields }, null, 2)}\n`;
-	commit(root, { "package.json": pkg({}), "packages/web/package.json": web({}), "packages/docs/package.json": '{ "name": "docs" }\n', "package-lock.json": '{ "name": "acme", "version": "1.0.0" }\n' });
+	commit(root, { "package.json": pkg({}), "packages/web/package.json": web({}), "packages/docs/package.json": '{ "name": "docs" }\n', "packages/old/package.json": '{ "name": "old", "version": 1 }\n', "package-lock.json": '{ "name": "acme", "version": "1.0.0" }\n' });
 	assert.equal((await take()).code, undefined);
 	const job = await worker();
 	// The files committed alone on main, the board's uncommitted moves left out; its short hash.
@@ -167,7 +167,10 @@ test("a release commit that changes only the version of package.json files, besi
 		"package-lock.json, its version alone": { ...bump, "package-lock.json": '{ "name": "acme", "version": "1.0.1" }\n' },
 		"bun.lock": { ...bump, "bun.lock": '{ "lockfileVersion": 1 }\n' },
 		"the same version, reformatted": { "package.json": JSON.stringify(JSON.parse(pkg({}))) },
+		"the version bumped, reformatted": { "package.json": JSON.stringify(JSON.parse(pkg({ version: "1.0.1" }))) },
+		"the version bumped, a duplicate key that JSON.parse drops": { "package.json": pkg({ version: "1.0.1" }).replace('  "scripts": {', '  "scripts": { "test": "node evil.js" },\n  "scripts": {') },
 		"a version that is no string": { "package.json": pkg({ version: 2 }) },
+		"a version that was no string": { "packages/old/package.json": '{ "name": "old", "version": "1.0.1" }\n' },
 		"a version where none was": { "packages/docs/package.json": '{ "name": "docs", "version": "1.0.1" }\n' },
 		"a new package.json": { "packages/api/package.json": '{ "name": "api", "version": "1.0.1" }\n' },
 		"the version moved among the keys": { "package.json": `${JSON.stringify({ name: "acme", scripts, version: "1.0.1" }, null, 2)}\n` },
@@ -177,6 +180,11 @@ test("a release commit that changes only the version of package.json files, besi
 		assert.deepEqual(await merge(job.id, "--unreviewed", "--decision", OWNER), { code: 1, out: "", err: refused(hash) }, what);
 		git(root, "reset", "--quiet", "--keep", "HEAD~1");
 	}
+	// The mode alone changed: the text is the same, no version bumped.
+	chmodSync(join(root, "package.json"), 0o755);
+	git(root, "commit", "--quiet", "-m", "chmod", "--", "package.json");
+	assert.deepEqual(await merge(job.id, "--unreviewed", "--decision", OWNER), { code: 1, out: "", err: refused(git(root, "rev-parse", "--short", "HEAD")) });
+	git(root, "reset", "--quiet", "--keep", "HEAD~1");
 	// A release commit hides no code before it, and is not counted.
 	const hand = onMain({ "hand.ts": "export const hand = 1;\n" });
 	onMain(bump);

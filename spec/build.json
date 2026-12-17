@@ -6457,5 +6457,12 @@
     "after": [
       "AR0782"
     ]
+  },
+  {
+    "id": "AR0803",
+    "title": "The disk alert waits for disk.reclaim, which has no time limit and may take minutes",
+    "status": "planning",
+    "path": "spec/features/AR0803-the-disk-alert-waits-for-disk-reclaim-which-has-no-time-limit-and-may-take/ticket.md",
+    "updated": "2026-12-17T09:47:34.096Z"
   }
 ]

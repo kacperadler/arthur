@@ -85,7 +85,7 @@ test("ticket, the default: each open entry its own planning ticket, its Descript
 	const four = ticket("AC0003")?.text ?? "";
 	assert.doesNotMatch(four, /"budget"/, "a Budget that is no amount gives the ticket none");
 	assert.ok(four.includes("\n- Kind: feat\n"));
-	assert.ok((ticket("AC0004")?.text ?? "").includes("\n- Kind: <!-- feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux -->\n"), "a kind the ticket template does not know is left to the coordinator");
+	assert.ok((ticket("AC0004")?.text ?? "").includes("\n- Kind: <!-- feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux | content -->\n"), "a kind the ticket template does not know is left to the coordinator");
 });
 
 test("grouped: one planning ticket for every open entry; with one open entry, one ticket", async () => {

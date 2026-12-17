@@ -89,7 +89,7 @@ test("planned is refused for a ticket whose ticket.md is gone; other statuses ar
 	assert.equal(board.move("DM0001", "dropped").status, "dropped");
 });
 
-const KINDS = ["feat", "fix", "security", "perf", "refactor", "test", "docs", "build", "ci", "chore", "ux"];
+const KINDS = ["feat", "fix", "security", "perf", "refactor", "test", "docs", "build", "ci", "chore", "ux", "content"];
 
 test("the template's Kind line lists the kinds; planned refuses a Kind under the Goal that is none of them, not a ticket without one", () => {
 	const { board, root } = setup();

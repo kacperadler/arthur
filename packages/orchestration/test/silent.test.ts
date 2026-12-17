@@ -109,6 +109,7 @@ test("arthur silent on while on keeps since when and replaces the work; the cont
 	assert.deepEqual(await run("off"), [0, "silent: off, meanwhile: 1 notice held:\n- later"], "what came after the first on");
 	assert.deepEqual(await run("on"), [0, "silent: on until 11:30 on tue 2026-10-20"]);
 	assert.equal(await context(), `On since 11:30 on mon 2026-10-19, for: nothing named; the owner turned it on. ${ENDS("11:30 on tue 2026-10-20")}`);
+	assert.deepEqual(await run("off"), [0, "silent: off, nothing happened meanwhile"], "the notice it went on after, the last event then, is no part of it");
 });
 
 test("arthur silent off while off answers silent: off and changes nothing; a wrong word is the usage", async (t) => {

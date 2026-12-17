@@ -45,7 +45,7 @@ const BUDGETS = {
 
 	nvm: 98,
 
-	orchestration: 3476,
+	orchestration: 3542,
 
 	projects: 600,
 
@@ -53,7 +53,7 @@ const BUDGETS = {
 
 	schedule: 621,
 
-	session: 1049,
+	session: 1062,
 
 	speak: 248,
 

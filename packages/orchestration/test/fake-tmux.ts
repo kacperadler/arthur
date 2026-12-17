@@ -12,8 +12,9 @@ import { temporaryFolder } from "@arthur/core/testing";
 // `refuse(name)` makes each `new-session` of that name fail, `stub tmux: refused`. Each call's arguments, its socket's left
 // out, go to `calls.jsonl`.
 //
-// omp: notes each start in `starts.jsonl`, with its time, arguments and the variables a supervisor sets, then exits 1 when
-// `ARTHUR_PROJECT` is `crash`, else stays until `end()`; as a job's agent, outside every session, until `releaseJobs()`.
+// omp: notes each start in `starts.jsonl`, with its time, arguments and the variables a supervisor sets, then exits 1 for the
+// session of the lead or role agent named `crash` (`agent:crash`, `agent:shop/crash`), else stays until `end()`; as a job's
+// agent, outside every session, until `releaseJobs()`.
 
 const TMUX = (folder: string) => `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path"), { spawn } = require("node:child_process");
@@ -51,7 +52,8 @@ const fs = require("node:fs"), { env } = process;
 const noted = { pid: process.pid, at: Date.now(), cwd: process.cwd(), args: process.argv.slice(2) };
 for (const name of ["ARTHUR_PROJECT", "ARTHUR_ORCHESTRATION_SESSION", "ARTHUR_ORCHESTRATION_FOLDER", "ARTHUR_ORCHESTRATION_CONTEXT"]) noted[name] = env[name] ?? null;
 fs.appendFileSync(${JSON.stringify(join(folder, "starts.jsonl"))}, JSON.stringify(noted) + "\\n");
-if (env.ARTHUR_PROJECT === "crash") process.exit(1);
+const session = env.ARTHUR_ORCHESTRATION_SESSION ?? "";
+if (session.endsWith(":crash") || session.endsWith("/crash")) process.exit(1);
 const gate = ${JSON.stringify(join(folder, "release"))} + (env.ARTHUR_ORCHESTRATION_FOLDER === undefined ? "-jobs" : "");
 setInterval(() => fs.existsSync(gate) && process.exit(0), 50);
 `;

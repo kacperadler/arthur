@@ -208,8 +208,9 @@ test("the extension counts nothing twice across a resume and a restart; a subage
 	assert.deepEqual(lines(file).at(-1), { time: at(19_000), session: "coordinator", seconds: 0, until: 16_500, cost: 0, usage: {} });
 });
 
-// AR0705: orchestration names a project agent's session `agent:<project>` in ARTHUR_ORCHESTRATION_SESSION.
-test("a project agent's turns go to sessions/agent:<project>.jsonl under its name, an empty name is the coordinator's", (t) => {
+// AR0705: orchestration names a project agent's session `agent:<project>` in ARTHUR_ORCHESTRATION_SESSION; AR0792 (roadmap
+// 116): a role agent's is `agent:<project>/<agent>`, its file one folder down.
+test("an agent's turns go to sessions/<session>.jsonl under its name, a role agent's one folder down; an empty name is the coordinator's", (t) => {
 	t.after(() => {
 		delete process.env.ARTHUR_STATS_FOLDER;
 		delete process.env.ARTHUR_ORCHESTRATION_SESSION;
@@ -225,7 +226,9 @@ test("a project agent's turns go to sessions/agent:<project>.jsonl under its nam
 	const read = (name: string) => lines(join(process.env.ARTHUR_STATS_FOLDER ?? "", "sessions", `${name}.jsonl`)).map((line) => line.session);
 	process.env.ARTHUR_ORCHESTRATION_SESSION = "agent:shop";
 	turn();
+	process.env.ARTHUR_ORCHESTRATION_SESSION = "agent:shop/marketing";
+	turn();
 	process.env.ARTHUR_ORCHESTRATION_SESSION = "";
 	turn();
-	assert.deepEqual([read("agent:shop"), read("coordinator")], [["agent:shop"], ["coordinator"]]);
+	assert.deepEqual([read("agent:shop"), read("agent:shop/marketing"), read("coordinator")], [["agent:shop"], ["agent:shop/marketing"], ["coordinator"]]);
 });

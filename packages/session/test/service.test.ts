@@ -108,10 +108,10 @@ test("/restart while a plugin's messages.stuck names something ends arthur run u
 		if (unit.pid === process.pid) {
 			assert.equal(await box.route("/restart"), `${none("coordinator")}; then arthur run ends, Arthur being stuck, and its service starts it again; ${stuck}`);
 			await until("arthur run ended", () => box.ended.length === 1);
-			assert.deepEqual(box.restarted, ["shop", "coordinator"]);
+			assert.deepEqual(box.restarted, ["agent:shop", "coordinator"]);
 		} else {
 			assert.equal(await box.route("/restart"), `${none("coordinator")}; arthur run runs without its service, so only the coordinator restarts; ${stuck}`);
-			assert.deepEqual([box.restarted, box.ended], [["shop", "coordinator"], []]);
+			assert.deepEqual([box.restarted, box.ended], [["agent:shop", "coordinator"], []]);
 		}
 	}
 });

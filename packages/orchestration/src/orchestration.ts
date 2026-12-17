@@ -32,10 +32,11 @@ import { stuckLines, watchdog } from "./watchdog.ts";
 // autopilot.ts); the silent mode (entry 47, silent.ts); tmux as its `arthur doctor` requirement (entry 80); the morning
 // report (entry 65): with `morningReport.at`, an action schedule sends the coordinator with roles/coordinator/morning-report.md;
 // and the decision log (entry 96, decision-log.ts), `arthur decision` and `arthur decisions`, with what only the owner's decision lets through (decision-use.ts); the merge's check of a worker's branch (paper-check.ts); `actor`, who acts in a session (entry 99, actor.ts);
-// and a project agent per project whose file holds `orchestration.project({ chat })`, its `arthur doctor` line that its chat's plugin sends and no other project has its chat (entry 85, sessions.ts);
+// and a project agent per project whose file holds `orchestration.project({ chat })`, its `arthur doctor` line that its chat's plugin sends and no other agent has its chat (entry 85, sessions.ts);
 // its chat's messages and its project's job ends and plugin messages in its inbox, and `arthur agent tell` (entry 86, inbox.ts, agent-command.ts);
-// and for the session plugin, the list of sessions and the restart of each (entry 88); and the watchdog of `arthur run`, with
-// its lines of what is stuck for `/jobs` and `/restart` (AR0799, watchdog.ts).
+// role agents beside the lead, `orchestration.project({ chat, agents })`, each one more supervised omp in its own chat with the role `agent-<name>` (entry 116, sessions.ts);
+// and for the session plugin, the list of sessions and the restart of each by its name (entries 88 and 116); and the watchdog of
+// `arthur run`, with its lines of what is stuck for `/jobs` and `/restart` (AR0799, watchdog.ts).
 
 export type OrchestrationOptions = {
 	readonly enabled?: boolean;
@@ -112,18 +113,25 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			const report = { id: "report", at, option: "morningReport.at", action: { message: "Write the morning report.", procedure: fileURLToPath(new URL("../roles/coordinator/morning-report.md", import.meta.url)) } };
 			if (at !== undefined && host.collect("schedule.register", host.name, [report], host.package).length === 0)
 				throw new Error("morningReport.at needs the schedule plugin, which sends the morning report; add schedule() to the config's plugins, or leave morningReport out");
-			// Read like every role, its tone file too since it talks with the owner; no kind spawns it, `arthur run` starts it.
+			// Read like every role, its tone file too since it talks with the owner; no kind spawns it, `arthur run` starts it. A role
+			// agent's role is `agent-<name>` on the same file (entry 116), so its brief is the project override `agent-<name>.md` and its
+			// tone `agent-<name>.personality.md`, else `personality.md`, with no new reader.
 			host.jobs.registerRole({ name: "coordinator", file: new URL("../roles/coordinator.md", import.meta.url), criteria: ["styleguide", "autopilot", "report"], personality: true });
-			host.jobs.registerRole({ name: "project", file: new URL("../roles/project.md", import.meta.url), criteria: ["styleguide", "autopilot", "report"], personality: true });
-			const chats = sessions.flatMap(({ project, chat }) => (project === undefined || chat === undefined ? [] : [{ project, ...chat }]));
-			// For a channel's `arthur doctor` lines (telegram's topics): every project's chat, `{ project, plugin, instance?, place }`.
+			const project = new URL("../roles/project.md", import.meta.url);
+			for (const name of ["project", ...new Set(sessions.flatMap((each) => (each.agent === undefined ? [] : [`agent-${each.agent}`])))])
+				host.jobs.registerRole({ name, file: project, criteria: ["styleguide", "autopilot", "report"], personality: true });
+			const chats = sessions.flatMap(({ project, agent, chat }) => (project === undefined || chat === undefined ? [] : [{ project: agent === undefined ? project : `${project}/${agent}`, ...chat }]));
+			// For a channel's `arthur doctor` lines (telegram's topics): every agent's chat, `{ project, plugin, instance?, place }`,
+			// `project` being `<project>/<agent>` for a role agent's.
 			host.provide("orchestration.chats", () => chats);
 			// A chat its plugin cannot send to would leave its agent mute; `channel.send` with no file is refused before anything is sent.
 			const senders = () => host.collectEach("channel.send", { files: [] }).map((answer) => answer.plugin);
-			// The project whose agent gets a chat's messages: an earlier one's when both chats are one place of one bot, one naming its
-			// channel's main bot and one no bot, which the load lets through, since a channel answers `channel.main` only once set up.
-			const hears = ({ plugin, instance, place }: Chat, main = mainBots(host)) =>
-				sessionFor(sessions, { channel: plugin, instance: instance ?? main[plugin], place }, main).project;
+			// The agent that hears a chat, as "chat of" names one: an earlier one when both chats are one place of one bot, one naming
+			// its channel's main bot and one no bot, which the load lets through, since a channel answers `channel.main` only once set up.
+			const hears = ({ plugin, instance, place }: Chat, main = mainBots(host)) => {
+				const { project, agent } = sessionFor(sessions, { channel: plugin, instance: instance ?? main[plugin], place }, main);
+				return agent === undefined ? project : `${project}/${agent}`;
+			};
 			if (chats.length > 0)
 				host.provide("doctor", () =>
 					chats.map(({ project, ...chat }) => ({
@@ -131,7 +139,7 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 						check: () => {
 							const [main, { plugin }] = [mainBots(host), chat];
 							const other = hears(chat, main);
-							if (other !== project) return `missing: its chat ${JSON.stringify(chat)} is project ${other}'s too, ${plugin}'s main bot being ${main[plugin]}; each project agent needs a place of its own`;
+							if (other !== project) return `missing: its chat ${JSON.stringify(chat)} is ${other}'s too, ${plugin}'s main bot being ${main[plugin]}; each agent needs a place of its own`;
 							return senders().includes(plugin) ? "ok" : `missing: ${plugin} provides no channel.send; plugins that do: ${senders().join(", ") || "none"}`;
 						},
 						costs: `no agent of project ${project}, nor arthur run`,
@@ -144,14 +152,15 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 					})),
 				);
 			for (const command of [...coordinatorCommands(host, sessions), agentCommand(host, sessions)]) host.commands.register(command);
-			// For the session plugin (roadmap 88): each session `arthur run` keeps, the coordinator's first, `{ name, project?, chat?, folder }`.
-			host.provide("orchestration.sessions", () => sessions.map(({ name, project, chat, folder }) => ({ name, project, chat, folder })));
-			// For another plugin (session's /restart and fresh start): ends the session of `project`'s agent, the coordinator's without
-			// one, which `arthur run` starts again; a fresh one, without `--continue`, after the mark. Running jobs are the caller's to check.
-			host.provide("coordinator.restart", (asked: { readonly fresh?: unknown; readonly project?: unknown } = {}) => {
-				const session = sessions.find((each) => each.project === asked.project);
+			// For the session plugin (roadmap 88 and 116): each session `arthur run` keeps, the coordinator's first,
+			// `{ name, project?, agent?, chat?, folder }`, a role agent's `name` being `agent:<project>/<agent>`.
+			host.provide("orchestration.sessions", () => sessions.map(({ name, project, agent, chat, folder }) => ({ name, project, agent, chat, folder })));
+			// For another plugin (session's /restart and fresh start): ends the session `session` names, the coordinator's by default,
+			// which `arthur run` starts again; a fresh one, without `--continue`, after the mark. Running jobs are the caller's to check.
+			host.provide("coordinator.restart", (asked: { readonly fresh?: unknown; readonly session?: unknown } = {}) => {
+				const session = sessions.find((each) => each.name === (asked.session ?? "coordinator"));
 				if (typeof asked.fresh !== "boolean" || session === undefined)
-					throw new Error(`coordinator.restart: expected { fresh: true | false, project?: one with an agent (${sessions.flatMap((each) => each.project ?? []).join(", ") || "none"}) }, got ${JSON.stringify(asked)}`);
+					throw new Error(`coordinator.restart: expected { fresh: true | false, session?: one of ${sessions.map((each) => each.name).join(", ")} }, got ${JSON.stringify(asked)}`);
 				if (asked.fresh) writeFileSync(join(session.folder, FRESH), "");
 				tmux(session.coordinator, ["kill-session", "-t", `=${session.coordinator.session}`]);
 			});
@@ -170,9 +179,9 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			if (place === undefined) return;
 			const { sessions, agent, host } = place;
 			const turns = oneAtATime();
-			supervisors = sessions.map(({ name, project, folder, coordinator }) => {
+			supervisors = sessions.map(({ name, project, agent: role, folder, coordinator }) => {
 				const added = extensions(host.collectEach("coordinator.extension", { session: name }));
-				return supervise(coordinator, folder, agent, added, mcpServers(host.options, host.env, project === undefined ? "coordinator" : "project"), { project, turns });
+				return supervise(coordinator, folder, agent, added, mcpServers(host.options, host.env, project === undefined ? "coordinator" : "project"), { project, agent: role, turns });
 			});
 		},
 		async stop() {
@@ -183,5 +192,6 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 	};
 }
 
-// A project file's piece: `orchestration.project({ chat: { plugin: "telegram", place: "42" } })`, its own agent in that chat.
-orchestration.project = (piece: { readonly chat: Chat }) => ({ orchestration: piece });
+// A project file's piece: `orchestration.project({ chat: { plugin: "telegram", place: "42" }, agents: { marketing: { chat } } })`,
+// its own agent (the lead) in that chat, and one role agent per `agents` entry, each in its own chat (roadmap 116).
+orchestration.project = (piece: { readonly chat: Chat; readonly agents?: Readonly<Record<string, { readonly chat: Chat }>> }) => ({ orchestration: piece });

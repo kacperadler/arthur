@@ -86,7 +86,7 @@ test("a chat of the wrong shape refuses the load, naming the project and the hel
 	];
 	for (const value of shapes)
 		await assert.rejects(load(t, { docs: undefined, shop: value }), {
-			message: `project shop: orchestration.project(...): expected { chat: { plugin, instance?, place } }, each a non-empty string, got ${JSON.stringify(value)}`,
+			message: `project shop: orchestration.project(...): expected { chat: { plugin, instance?, place }, agents?: { <name>: { chat } } }, each a non-empty string, got ${JSON.stringify(value)}`,
 		});
 	const { fake } = await load(t, { shop: chat("telegram", "4", "shop"), blog: chat("telegram", "5") });
 	assert.deepEqual(fake.collect("orchestration.chats"), [[{ project: "shop", plugin: "telegram", instance: "shop", place: "4" }, { project: "blog", plugin: "telegram", place: "5" }]]);
@@ -95,7 +95,7 @@ test("a chat of the wrong shape refuses the load, naming the project and the hel
 
 test("two projects in one place of one channel refuse the load, naming both; another place, bot or channel does not", async (t) => {
 	const twice = { shop: chat("telegram", "4", "shop"), docs: undefined, blog: chat("telegram", "4", "shop") };
-	await assert.rejects(load(t, twice), { message: `project blog: orchestration.project(...): its chat {"plugin":"telegram","place":"4","instance":"shop"} is project shop's too; each project agent needs a place of its own` });
+	await assert.rejects(load(t, twice), { message: `project blog: orchestration.project(...): its chat {"plugin":"telegram","place":"4","instance":"shop"} is project shop's too; each agent needs a place of its own` });
 	await assert.rejects(load(t, { shop: chat("discord", "9"), blog: chat("discord", "9") }), { message: /^project blog: .* is project shop's too;/ });
 	for (const blog of [chat("telegram", "5", "shop"), chat("telegram", "4"), chat("telegram", "4", "blog"), chat("discord", "4", "shop")]) {
 		const { fake } = await load(t, { shop: chat("telegram", "4", "shop"), blog });
@@ -113,7 +113,7 @@ const noFile = () => {
 // AR0715: the load compares the bots' names as written, before a channel can say which bot is main.
 const [NAMED, UNNAMED] = [chat("test", "42", "first"), chat("test", "42")];
 const taken = (project: string, piece: { chat: unknown }, other = "shop") =>
-	line(project, "test", `missing: its chat ${JSON.stringify(piece.chat)} is project ${other}'s too, test's main bot being first; each project agent needs a place of its own`, `name another place or bot in the chat of ${project}'s orchestration.project(...), or of ${other}'s`);
+	line(project, "test", `missing: its chat ${JSON.stringify(piece.chat)} is ${other}'s too, test's main bot being first; each agent needs a place of its own`, `name another place or bot in the chat of ${project}'s orchestration.project(...), or of ${other}'s`);
 
 for (const [order, shop, blog] of [["the unnamed one first", UNNAMED, NAMED], ["the named one first", NAMED, UNNAMED]] as const)
 	test(`doctor: two projects in one place, one naming the channel's main bot and one no bot, are a critical line of the later one, naming both and the chat: ${order}`, async (t) => {
@@ -225,35 +225,35 @@ test("an agent crashing in a loop restarts never faster than restartDelaySeconds
 	assert.ok(out.some((line) => line.text.startsWith("orchestration: project agent blog started: omp (pid ") && line.text.endsWith(" in tmux session coord-blog")));
 });
 
-test("orchestration.sessions lists each session; coordinator.restart with project ends that agent alone, fresh once, and refuses a project without one", async (t) => {
+test("orchestration.sessions lists each session; coordinator.restart with a session's name ends that agent alone, fresh once, and refuses an unknown session", async (t) => {
 	const box = await load(t, { shop: chat("telegram", "4", "shop"), docs: undefined, blog: chat("telegram", "5") });
 	assert.deepEqual(box.fake.collect("orchestration.sessions"), [
 		[
-			{ name: "coordinator", project: undefined, chat: undefined, folder: box.fake.host.folder },
-			{ name: "agent:shop", project: "shop", chat: { plugin: "telegram", place: "4", instance: "shop" }, folder: box.folder("shop") },
-			{ name: "agent:blog", project: "blog", chat: { plugin: "telegram", place: "5" }, folder: box.folder("blog") },
+			{ name: "coordinator", project: undefined, agent: undefined, chat: undefined, folder: box.fake.host.folder },
+			{ name: "agent:shop", project: "shop", agent: undefined, chat: { plugin: "telegram", place: "4", instance: "shop" }, folder: box.folder("shop") },
+			{ name: "agent:blog", project: "blog", agent: undefined, chat: { plugin: "telegram", place: "5" }, folder: box.folder("blog") },
 		],
 	]);
 	await box.plugin.start?.();
 	await until("three starts", () => box.tmux.starts().length === 3);
-	box.fake.call("coordinator.restart", { fresh: true, project: "shop" });
+	box.fake.call("coordinator.restart", { fresh: true, session: "agent:shop" });
 	await until("shop's fresh start", () => box.of("shop").length === 2);
 	assert.equal(box.of("shop")[1]?.args[0], "--auto-approve", "no --continue");
 	assert.equal(existsSync(join(box.folder("shop"), "fresh")), false, "the mark is gone once the fresh start is made");
-	box.fake.call("coordinator.restart", { fresh: false, project: "shop" });
+	box.fake.call("coordinator.restart", { fresh: false, session: "agent:shop" });
 	await until("shop's next start", () => box.of("shop").length === 3);
 	assert.equal(box.of("shop")[2]?.args[0], "--continue");
 	assert.deepEqual([box.of(null).length, box.of("blog").length], [1, 1], "the coordinator and blog go on");
-	for (const asked of [{ fresh: true, project: "docs" }, { fresh: true, project: 3 }, { project: "shop" }])
-		assert.throws(() => box.fake.call("coordinator.restart", asked), { message: `coordinator.restart: expected { fresh: true | false, project?: one with an agent (shop, blog) }, got ${JSON.stringify(asked)}` });
+	for (const asked of [{ fresh: true, session: "agent:docs" }, { fresh: true, session: "shop" }, { fresh: true, session: 3 }, { session: "agent:shop" }])
+		assert.throws(() => box.fake.call("coordinator.restart", asked), { message: `coordinator.restart: expected { fresh: true | false, session?: one of coordinator, agent:shop, agent:blog }, got ${JSON.stringify(asked)}` });
 	box.fake.call("coordinator.restart", { fresh: false });
 	await until("the coordinator's next start", () => box.of(null).length === 2);
 	assert.deepEqual([box.of("shop").length, box.of("blog").length], [3, 1]);
 });
 
-test("coordinator.restart with no project agent names none in its refusal", async (t) => {
+test("coordinator.restart without a project agent knows only the coordinator's session", async (t) => {
 	const { fake } = await load(t, { docs: undefined });
-	assert.throws(() => fake.call("coordinator.restart", { fresh: true, project: "docs" }), { message: 'coordinator.restart: expected { fresh: true | false, project?: one with an agent (none) }, got {"fresh":true,"project":"docs"}' });
+	assert.throws(() => fake.call("coordinator.restart", { fresh: true, session: "agent:docs" }), { message: 'coordinator.restart: expected { fresh: true | false, session?: one of coordinator }, got {"fresh":true,"session":"agent:docs"}' });
 });
 
 test("the starts of every session go one at a time: an agent's waits for the coordinator's wait for its previous omp; an agent's refused or failed start is its own line", async (t) => {
@@ -279,10 +279,10 @@ test("arthur attach and arthur coordinator context name a project's agent; a pro
 	const none = "has no agent (no orchestration.project({ chat }) in its project file); projects with one: shop";
 	assert.deepEqual(await box.command("attach", ["docs"]), { code: 1, out: [], err: [`arthur attach: project docs ${none}`] });
 	assert.deepEqual(await box.command("attach", ["shop"]), { code: 1, out: [], err: [`arthur attach: no agent of project shop: ${where} is not running; arthur run starts it`] });
-	assert.deepEqual(await box.command("attach", ["shop", "now"]), { code: 2, out: [], err: ["usage: arthur attach [<project>]"] });
+	assert.deepEqual(await box.command("attach", ["shop", "now"]), { code: 2, out: [], err: ["usage: arthur attach [<project>[/<agent>]]"] });
 	assert.deepEqual(await box.command("coordinator", ["context", "docs"]), { code: 1, out: [], err: [`arthur coordinator context: project docs ${none}`] });
 	for (const args of [[], ["start", "shop"], ["stop", "shop", "now"], ["context", "shop", "now"]])
-		assert.deepEqual(await box.command("coordinator", args), { code: 2, out: [], err: ["usage: arthur coordinator stop|context [<project>]"] }, args.join(" "));
+		assert.deepEqual(await box.command("coordinator", args), { code: 2, out: [], err: ["usage: arthur coordinator stop|context [<project>[/<agent>]]"] }, args.join(" "));
 	// The agent's context: its role, the project's own override of it, then its project's data and the time (context.test.ts).
 	const root = box.projects[0]?.path ?? "";
 	mkdirSync(join(root, ".agents", "arthur", "roles"), { recursive: true });
@@ -487,5 +487,5 @@ test("in the shell, with orchestration before projects in the config: the agent 
 	assert.deepEqual([other.status, other.stderr], [1, "arthur attach: project blog has no agent (no orchestration.project({ chat }) in its project file); projects with one: shop\n"]);
 	assert.equal(arthur("coordinator", "stop", "shop").stdout, `arthur coordinator stop: tmux session arthur-shop (socket ${SOCKET}) was not running; it stays stopped until arthur run starts again\n`);
 	writeFileSync(join(folder, "arthur.config.ts"), config({ chat: { plugin: "telegram" } }));
-	assert.match(arthur("attach", "shop").stderr, /plugin orchestration: setup failed: project shop: orchestration\.project\(\.\.\.\): expected \{ chat: \{ plugin, instance\?, place \} \}/);
+	assert.match(arthur("attach", "shop").stderr, /plugin orchestration: setup failed: project shop: orchestration\.project\(\.\.\.\): expected \{ chat: \{ plugin, instance\?, place \}, agents\?: \{ <name>: \{ chat \} \} \}/);
 });

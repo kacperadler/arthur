@@ -10,8 +10,9 @@ import { resources } from "../src/resources.ts";
 const NOW = new Date("2026-12-16T13:00:00Z");
 const HOUR = 3_600_000;
 const SLOTS = 10_000;
-// 100 GB in the KiB df answers.
-const KIB = 100 * 2 ** 20;
+// A hair under 100 GB in the KiB df answers, so each free space is a hair under its tenth: a KiB of 1023 or 1025 bytes shows.
+const KIB = 100 * 2 ** 20 - 100;
+// A GB in KiB.
 const GB = 2 ** 20;
 
 // The fake `df` and `du` on PATH, for this file, each df call noted in its log. `df -Pk <path>...` and `df -Pi <path>...`
@@ -163,7 +164,8 @@ test("space and file slots, each filesystem on its own: 85% exactly alerts and 8
 	const [srv, project] = [join(temporaryFolder(), "docker"), join(temporaryFolder(), "web-shop")];
 	const [worktrees, jobs] = [join(project, "..", ".arthur-worktrees"), join(home, "jobs")];
 	const [a, b, c, d] = temporary(t, "test-a", "test-b", "test-c", "test-d") as [string, string, string, string];
-	folders([srv, 7 * GB, 70], [a, 6 * GB, 60], [b, 5 * GB, 50], [jobs, 4 * GB, 40], [worktrees, 3 * GB, 30], [c, 2 * GB, 20], [d, 1 * GB, 10], [project, 0, 0]);
+	// 7 GB exactly, and a hair under 6.1 GB: a KiB of 1023 or 1025 bytes shows in the tenth.
+	folders([srv, 7 * GB, 70], [a, 6_396_128, 60], [b, 5 * GB, 50], [jobs, 4 * GB, 40], [worktrees, 3 * GB, 30], [c, 2 * GB, 20], [d, 1 * GB, 10], [project, 0, 0]);
 	fake.provide("resources.disk", () => [srv]);
 	fake.provide("projects", () => [{ name: "web-shop", path: project, prefix: "WS" }]);
 	const rows = (root: readonly [number, number], docker: number): Row[] => [[home, "/dev/sda1", ...root, "/"], [srv, "/dev/sdb1", docker, -1, "/srv"], [tmpdir(), "/dev/sda1", ...root, "/"]];
@@ -171,7 +173,7 @@ test("space and file slots, each filesystem on its own: 85% exactly alerts and 8
 	await watch.tick();
 	assert.deepEqual(alerts, [
 		[
-			"Disk filling: /srv has 85% of its space used, 15 GB free of 100 GB.",
+			"Disk filling: /srv has 85% of its space used, 14.9 GB free of 99.9 GB.",
 			"Removed at once: removed 0 temporary folders; that freed 0 GB, 85% used now.",
 			`Largest: ${srv} 7 GB, ${a} 6 GB, ${b} 5 GB, ${jobs} 4 GB, ${worktrees} 3 GB.`,
 			ADVICE,
@@ -183,7 +185,7 @@ test("space and file slots, each filesystem on its own: 85% exactly alerts and 8
 	await watch.tick();
 	assert.deepEqual(
 		alerts.slice(1).map((alert) => alert.split("\n")[0]),
-		["Disk filling: / has 85% of its space used, 15 GB free of 100 GB.", "Disk almost full: / has 96% of its file slots used, 400 file slots free of 10000 file slots."],
+		["Disk filling: / has 85% of its space used, 14.9 GB free of 99.9 GB.", "Disk almost full: / has 96% of its file slots used, 400 file slots free of 10000 file slots."],
 		"two kinds on one filesystem: one alert each, the jump to 96% only the 95% one",
 	);
 	assert.equal(alerts[2]?.split("\n")[2], `Largest: ${srv} 70 file slots, ${a} 60 file slots, ${b} 50 file slots, ${jobs} 40 file slots, ${worktrees} 30 file slots.`);
@@ -193,7 +195,7 @@ test("space and file slots, each filesystem on its own: 85% exactly alerts and 8
 test("df failing or answering what is no df -P output is said once until a watch works; a wrong resources.disk answer leaves the home and temporary folder watched; a reclaim or an alert that throws is one line", async (t) => {
 	const { fake, home, alerts, lines, at, watch } = load(t);
 	at(50, 50);
-	writeFileSync(join(dir, "fail"), "df: /: Input/output error\n");
+	writeFileSync(join(dir, "fail"), "df: warning: one mount point is stale\ndf: /: Input/output error\n");
 	await watch.tick();
 	await watch.tick();
 	writeFileSync(join(dir, "garbage"), `${"x".repeat(100)}\nnor here\n`);
@@ -202,13 +204,13 @@ test("df failing or answering what is no df -P output is said once until a watch
 	await watch.tick();
 	at(50, 50);
 	await watch.tick();
-	writeFileSync(join(dir, "fail"), "df: /: Input/output error\n");
+	writeFileSync(join(dir, "fail"), "");
 	await watch.tick();
 	assert.deepEqual(lines(), [
 		"resources: disk watch: df -Pk failed: df: /: Input/output error",
 		`resources: disk watch: df -Pk answered "${"x".repeat(80)}", not POSIX df -P output`,
 		'resources: disk watch: df -Pk answered "Filesystem Used\\n/dev/sda1 1000 500 500 50% /", not POSIX df -P output',
-		"resources: disk watch: df -Pk failed: df: /: Input/output error",
+		"resources: disk watch: df -Pk failed: exit code 1",
 	]);
 	assert.deepEqual(alerts, []);
 	fake.provide("resources.disk", () => "docker");
@@ -228,7 +230,7 @@ test("df failing or answering what is no df -P output is said once until a watch
 	assert.deepEqual(
 		lines().slice(4).toSorted(),
 		[
-			"resources: Disk filling: / has 86% of its space used, 14 GB free of 100 GB.",
+			"resources: Disk filling: / has 86% of its space used, 13.9 GB free of 99.9 GB.",
 			"resources: channel.alert of test failed: Discord answered 500",
 			"resources: channel.alert of test failed: no main channel",
 			'resources: disk watch: resources.disk answered "docker", not an absolute path',

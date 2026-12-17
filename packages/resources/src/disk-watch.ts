@@ -6,12 +6,13 @@ import { diskGB, diskPaths } from "./machine-disk.ts";
 
 // The disk watch (AR0799): every WATCH_SECONDS in `arthur run`, the space and the file slots (inodes) of each filesystem this
 // machine's jobs write, its home, each `resources.disk` path and the temporary folder; one `channel.alert` per filesystem and
-// kind at 85% and at 95%, after `disk.reclaim` and with the largest consumers, and once back under 80%, the same alert at most
-// once an hour: docs/resources.md, "Disk watch".
+// kind at 85% and at 95%, after `disk.reclaim` (waited for at most RECLAIM_SECONDS) and with the largest consumers, and once
+// back under 80%, the same alert at most once an hour: docs/resources.md, "Disk watch".
 
 export const WATCH_SECONDS = 60;
 const DF_SECONDS = 10;
 const DU_SECONDS = 30;
+const RECLAIM_SECONDS = 60;
 const HOUR = 3_600_000;
 // The consumers an alert names, the largest first.
 const SHOWN = 5;
@@ -81,6 +82,7 @@ export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 	const home = host.jobs.home("local");
 	const [levels, sent] = [new Map<string, number>(), new Map<string, number>()];
 	let [said, busy] = [new Set<string>(), false];
+	let reclaiming: Promise<string[]> | undefined;
 	// Each failure once, until a watch without it, so a broken df does not write a line a minute.
 	const say = (lines: readonly string[]) => {
 		for (const line of lines) if (!said.has(line)) console.error(`resources: disk watch: ${line}`);
@@ -100,6 +102,13 @@ export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 		const each = (paths: readonly string[]) => paths.filter((path) => existsSync(path)).map((path) => ({ label: path, paths: [path] }));
 		const temporary = readdirSync(tmp).filter((name) => name.startsWith("arthur-")).map((name) => join(tmp, name));
 		return [...(temporary.length === 0 ? [] : [{ label: join(tmp, "arthur-*"), paths: temporary }]), ...each([...worktrees, join(home, "jobs"), ...disk])];
+	};
+	// `disk.reclaim`'s lines, `undefined` after RECLAIM_SECONDS: the alert goes, the reclaim goes on, a later watch waits for it.
+	const reclaimed = (): Promise<string[] | undefined> => {
+		reclaiming ??= reclaim(host).finally(() => (reclaiming = undefined));
+		const { promise: cut, resolve } = Promise.withResolvers<undefined>();
+		const timer = setTimeout(resolve, RECLAIM_SECONDS * 1000);
+		return Promise.race([reclaiming, cut]).finally(() => clearTimeout(timer));
 	};
 	const alert = (text: string) => {
 		console.error(`resources: ${text.split("\n")[0]}`);
@@ -122,9 +131,9 @@ export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 			return level === had || now - (sent.get(`${key} ${level}`) ?? -Infinity) < HOUR ? [] : [{ use, key, level }];
 		});
 		const rising = due.filter(({ level }) => level > 0);
-		const removed = rising.length === 0 ? [] : await reclaim(host);
+		const removed = rising.length === 0 ? [] : await reclaimed();
 		// Once a level rose its alert goes, whatever fails after the first df: what failed is "not measured", with why.
-		const again = rising.length === 0 ? [] : await measure(host, paths).then(({ uses }) => uses, (error: Error) => error.message);
+		const again = rising.length === 0 ? [] : removed === undefined ? `reclaim still running after ${RECLAIM_SECONDS} s` : await measure(host, paths).then(({ uses }) => uses, (error: Error) => error.message);
 		const kinds = [...new Set(rising.map(({ use }) => use.kind))];
 		const disk = "error" in named ? [] : named.slice(1);
 		const largest = new Map(kinds.map((kind) => [kind, Promise.try(() => consumers(host, kind, groups(disk), duSeconds)).catch((error: Error) => `not measured: ${error.message}`)]));
@@ -140,7 +149,7 @@ export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 			alert(
 				[
 					`Disk ${level === 2 ? "almost full" : "filling"}: ${stated(use)}.`,
-					`Removed at once: ${removed.join("; ") || "nothing, no plugin provides disk.reclaim"}; ${freed}.`,
+					`Removed at once: ${removed === undefined ? "no answer yet" : removed.join("; ") || "nothing, no plugin provides disk.reclaim"}; ${freed}.`,
 					`Largest: ${await largest.get(use.kind)}.`,
 					"To free more: arthur prune --all (the ended jobs' worktrees and records), arthur docker sweep (Docker's leftovers).",
 				].join("\n"),
@@ -149,7 +158,7 @@ export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 		return ["error" in named ? [named.error] : [], skipped].flat();
 	};
 	return {
-		// One watch, none while the one before still runs (a reclaim of a million file slots takes minutes).
+		// One watch, none while the one before still runs (its reclaim waited for up to RECLAIM_SECONDS, its du DU_SECONDS).
 		async tick(): Promise<void> {
 			if (busy) return;
 			busy = true;

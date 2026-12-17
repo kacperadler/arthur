@@ -89,7 +89,7 @@ function load(t: TestContext, duSeconds?: number) {
 	const fake = fakeHost({ name: "resources", now: NOW });
 	const home = fake.host.jobs.home("local");
 	const alerts: string[] = [];
-	const state = { reclaims: 0, reclaimed: () => "removed 0 temporary folders" };
+	const state = { reclaims: 0, reclaimed: (): string | Promise<string> => "removed 0 temporary folders" };
 	fake.provide("channel.alert", (text: string) => void alerts.push(text));
 	fake.provide("disk.reclaim", () => (state.reclaims++, state.reclaimed()));
 	const errors = t.mock.method(console, "error", () => {});
@@ -104,6 +104,16 @@ function temporary(t: TestContext, ...names: readonly string[]): string[] {
 	const paths = names.map((name) => join(tmpdir(), `arthur-${name}`));
 	t.after(() => paths.forEach((path) => rmSync(path, { recursive: true, force: true })));
 	return paths;
+}
+
+// The timers set for more than 30 s (df's and du's limits are 10 s and 30 s), kept instead of started: each its limit and a
+// call that fires it.
+function heldTimers(t: TestContext): { readonly ms: number; readonly fire: () => void }[] {
+	const held: { readonly ms: number; readonly fire: () => void }[] = [];
+	const start = globalThis.setTimeout;
+	const hold = (fn: (...args: unknown[]) => void, ms: number, ...args: unknown[]) => (ms > 30_000 ? void held.push({ ms, fire: () => fn(...args) }) : start(fn, ms, ...args));
+	t.mock.method(globalThis, "setTimeout", hold as typeof start);
+	return held;
 }
 
 const ADVICE = "To free more: arthur prune --all (the ended jobs' worktrees and records), arthur docker sweep (Docker's leftovers).";
@@ -292,6 +302,41 @@ test("once a level rose its alert goes with what failed after the first df not m
 	assert.equal(alerts.length, 1, "the level was kept");
 	assert.equal(state.reclaims, 1);
 	assert.deepEqual(lines(), ["resources: Disk filling: / has 90% of its file slots used, 1000 file slots free of 10000 file slots."]);
+});
+
+test("a reclaim not answered within 60 s holds no alert: it goes with what that freed not measured, the level is kept, and a watch while that reclaim runs starts none beside it but waits for it again", async (t) => {
+	const { alerts, state, at, watch } = load(t);
+	const held = heldTimers(t);
+	const answer = Promise.withResolvers<string>();
+	state.reclaimed = () => answer.promise;
+	at(50, 90);
+	const ticking = watch.tick();
+	await until("the reclaim's limit", () => held.length === 1);
+	assert.deepEqual(held.map(({ ms }) => ms), [60_000]);
+	held[0]?.fire();
+	await ticking;
+	assert.deepEqual(alerts[0]?.split("\n").slice(0, 2), [
+		"Disk filling: / has 90% of its file slots used, 1000 file slots free of 10000 file slots.",
+		"Removed at once: no answer yet; what that freed not measured: reclaim still running after 60 s.",
+	]);
+	assert.equal(dfCalls().length, 2, "no df again while the reclaim runs");
+	await watch.tick();
+	assert.equal(alerts.length, 1, "the level was kept");
+	at(90, 90);
+	const again = watch.tick();
+	await until("the second watch's limit", () => held.length === 2);
+	assert.equal(state.reclaims, 1, "no reclaim beside the running one");
+	answer.resolve("removed 2 temporary folders");
+	await again;
+	assert.deepEqual(alerts[1]?.split("\n").slice(0, 2), [
+		"Disk filling: / has 90% of its space used, 9.9 GB free of 99.9 GB.",
+		"Removed at once: removed 2 temporary folders; that freed 0 GB, 90% used now.",
+	]);
+	at(90, 96);
+	state.reclaimed = () => "removed 0 temporary folders";
+	await watch.tick();
+	assert.equal(state.reclaims, 2, "once it answered, the next rise reclaims again");
+	assert.equal(alerts.length, 3);
 });
 
 test("without disk.reclaim the alert says nothing was removed; a du cut after its limit is named, not waited for; a second tick while one runs does nothing", async (t) => {

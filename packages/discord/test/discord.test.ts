@@ -167,16 +167,23 @@ test("messages.stuck: the messages the event log did not take, since the oldest,
 	const time = fake.host.clock.local(fake.host.clock.now()).time;
 	api.message({ content: "First." });
 	await until("first told", () => api.took.length === 1);
+	const cause = "ENOSPC: no space left on device, write";
+	assert.deepEqual(stuck(), [`1 Discord message from you not saved since ${time}, cause: ${cause}`]);
 	fake.setNow(new Date(fake.host.clock.now().getTime() + 3_600_000));
 	const second = api.message({ content: "Second.", channel_id: PROJECT });
 	await until("second told", () => api.took.length === 2);
-	const cause = "ENOSPC: no space left on device, write";
 	const lines = [`2 Discord messages from you not saved since ${time}, cause: ${cause}`];
 	assert.deepEqual(stuck(), lines, "since the oldest");
 	assert.deepEqual(stuck({ retry: true }), lines, "a retry that fails again keeps them");
+	// The log's folder gone: the retry fails another way, and that failure is the cause from then on.
+	rmSync(log);
+	symlinkSync(join(folder, "gone", "events.jsonl"), log);
+	const other = new RegExp(`^2 Discord messages from you not saved since ${time}, cause: ENOENT: no such file or directory`);
+	assert.match(stuck({ retry: true })?.[0] ?? "", other);
+	assert.match(stuck({})?.[0] ?? "", other);
 	rmSync(log);
 	renameSync(`${log}.aside`, log);
-	assert.deepEqual(stuck({}), lines, "without retry nothing goes");
+	assert.match(stuck({})?.[0] ?? "", other, "without retry nothing goes");
 	assert.equal(received().length, 1);
 	assert.deepEqual(stuck({ retry: true }), [], "the retry took both");
 	assert.deepEqual(received().slice(1), [

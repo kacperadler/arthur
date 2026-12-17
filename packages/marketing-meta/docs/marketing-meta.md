@@ -1,6 +1,6 @@
 # The marketing-meta plugin
 
-A project's posts on its Facebook Page and on the Instagram account linked to that Page, through Meta's Graph API v27.0 (spec/roadmap.md, entries 122 to 125). Entry 122 reads: `arthur meta status|posts|scheduled` show the Page token's health, the published posts and the scheduled ones. Entry 123 adds drafts and Facebook's publish, schedule, unschedule and delete, each write only on the owner's recorded decision of kind `outside` (`arthur meta --help`); Instagram's writes come with entry 124. Entry 125 adds `arthur meta stats` (each post's reach and engagement) and the ads reads, `arthur meta ads status|targeting`, with the system user's ads token; nothing in them creates or spends. One instance per Meta app, named or unnamed; each holds a long-lived Page token in the variable its `tokenEnv` names, the ads token in its `adsTokenEnv`, so no token passes through a chat.
+A project's posts and ad campaigns on its Facebook Page, the Instagram account linked to that Page and its ad account, through Meta's Graph API v27.0 (spec/roadmap.md, entries 122 to 126). Entry 122 reads: `arthur meta status|posts|scheduled` show the Page token's health, the published posts and the scheduled ones. Entry 123 adds drafts and Facebook's publish, schedule, unschedule and delete, each write only on the owner's recorded decision of kind `outside` (`arthur meta --help`). Entry 124 adds Instagram's, on the same keys and decisions: the picture goes up as an unpublished temporary Page photo whose own Meta URL the Instagram container reads, so Arthur exposes nothing, and since Instagram's API has no scheduling, `arthur run` publishes a kept slot when it is due. Entry 125 adds `arthur meta stats` (each post's reach and engagement) and the ads reads, `arthur meta ads status|targeting`, with the system user's ads token. Entry 126 adds the campaigns: `arthur meta ads create` builds one from a brief in the project's repository, every object paused, `ads show` prints it as Meta holds it, and `ads start` makes it live only on the owner's own decision for that exact campaign. One instance per Meta app, named or unnamed; each holds a long-lived Page token in the variable its `tokenEnv` names, the ads token in its `adsTokenEnv`, so no token passes through a chat.
 
 ```ts
 // arthur.config.ts
@@ -43,9 +43,19 @@ No new permission: `pages_manage_posts`, which every write uses, is already amon
 2. Run `arthur meta publish 1 --project <p>` without `--decision`: nothing is sent, and it prints the exact `arthur decision ask --kind outside ...` line. Run that line, answer it yourself (`arthur decision answer <id> --picked 1 --decided 'Test post' '<id> yes'` after saying `<id> yes` in your channel), then run the publish again with `--decision <id>`.
 3. Look at the post from a logged-out browser, then delete it: `arthur meta delete facebook <post id> --project <p>`, with its own decision the same way.
 
+## The owner's steps for entry 124, once
+
+No new permission: `instagram_content_publish` and `instagram_manage_contents`, which Instagram's writes use, are among the eight of step 2; `arthur meta status` must say `permissions all 8` and show the Instagram account. Then one test post, run by the owner himself:
+
+1. Make a draft with a picture (a JPEG of at most 8 MB; Instagram takes an aspect ratio of 4:5 to 1.91:1) and its alt text: `arthur meta draft new --networks instagram --text-file /tmp/test-post.txt --picture /tmp/test-post.jpg --alt '<what the picture shows>' --project <p>`.
+2. Run `arthur meta publish 1 --project <p>` without `--decision`, ask and answer the line it prints as for entry 123, then run it again with `--decision <id>`. It prints `instagram: published <media id> <link>`.
+3. The run's one question (entry 124's Done means): whether Meta takes its own URL of the unpublished temporary photo as the container's `image_url`. If the publish fails at the container (an error saying the media could not be fetched, or a container in `ERROR`), say so: the plugin then switches, on your word, to the project's agent putting the picture on the project's site first (for example with `arthur dokploy upload`) and passing its URL (`--picture-url`).
+4. Look at the post from a logged-out browser, then delete it: `arthur meta delete instagram <media id> --project <p>`, with its own decision the same way.
+5. While `arthur run` runs, make a second draft as in step 1 and schedule it 15 minutes ahead (`arthur meta schedule 2 --at <time> --project <p>`, with its decision): `arthur meta scheduled` lists the slot, and once it is due the project's agent gets the post's link. Delete it the same way.
+
 ## The owner's ads setup, once (entry 125)
 
-Nothing here creates an ad or spends; `arthur meta ads status` and `arthur meta ads targeting` only read. The campaigns come with entries 126 to 129.
+Nothing here creates an ad or spends; `arthur meta ads status` and `arthur meta ads targeting` only read. The campaign commands come with entry 126 (its smoke run below); each ad's stats, changes and the judging come with entries 127 to 129.
 
 1. **Ad account.** Have an ad account in the Business portfolio, in PLN (or EUR, USD, GBP: the plugin's currency table), with a payment method added in Billing; Meta's API cannot add one, and without one "it will still be possible to create ads but these ads will get no delivery" ([ad account](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account)).
 2. **Account spending limit.** Set one in Billing (Meta's `spend_cap`: "When the amount is reached, all delivery stops"); the plugin never writes it, and Meta stops at it even when Arthur is down. A prepaid account that Meta gives no spending limit counts as limited by its balance (`is_prepay_account`, AR-D803): `ads status` shows it as prepaid with the balance.
@@ -57,6 +67,17 @@ Nothing here creates an ad or spends; `arthur meta ads status` and `arthur meta 
 8. **Smoke run** (entry 125's Done means): one read with the system user's token, `arthur meta ads status`. If Meta answers error 270 (an app with development access whose token's user is not admin of both the app and the ad account), the plugin's way out, on your word, is your own long-lived user token in `adsTokenEnv`'s variable, renewed every 60 days after a notice 14 days ahead (the AR0773 plan's Option 2).
 
 What stays yours, because Meta's API does not let an app do it or because Arthur leaves it to you: adding a payment method; the account spending limit (an app could set it, Arthur never does); assigning the system user to the account and the Page; an App Review for Full access; appealing a rejected ad.
+
+## The owner's smoke run for entry 126, once
+
+A real campaign on your own account, created paused, looked at, then thrown away: no money can move while everything is `PAUSED`, and nothing starts without your recorded yes (`arthur meta --help`, "Campaigns from a brief").
+
+1. Have your project's agent write a small brief into the project's repository (the keys and limits are on the command's page), for example `marketing/ads/test.json` with one ad set, one ad and a tiny budget, then run `arthur meta ads create marketing/ads/test.json --project <p>`.
+2. Run `arthur meta ads show <campaign> --project <p>`: every line comes back from Meta, each object `PAUSED`. The agent sends you each picture with `arthur send --file <checkout>/<picture path>` and each `preview:` link.
+3. Open a preview link on your phone. This is the run's one question (entry 126's Done means): if the link does not open there, say so; the plugin then switches, on your word, to sending `generatepreviews`' `src` for each chosen placement's format instead (the AR0773 plan's third gap, Option 2).
+4. Do not start it: run `arthur meta ads discard <campaign> --project <p>`, which deletes the never-started campaign on Meta and removes Arthur's record. Nothing was delivered and nothing was spent.
+
+A campaign you do start (`ads start`, with the decision the ask line names) delivers only while the account has a spending limit, or is prepaid and so limited by its balance (AR-D803); Meta also holds the campaign's own `spend_cap`, your `capPerCampaign`, and stops it there even when Arthur is down.
 
 ## Renewal, only when the token dies
 

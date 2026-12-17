@@ -5,8 +5,8 @@ import type { MetaPiece } from "./meta-page.ts";
 
 // `arthur meta drafts|draft new|edit|show|drop` (spec/roadmap.md, entry 123): a post an agent writes before the owner
 // decides on it, kept in the plugin's own folder with a copy of its picture. The picture is checked first, then the
-// caption; an edit changes the draft's key, so an old decision no longer fits; a scheduled, published or unknown
-// draft is neither edited nor dropped. docs/commands/meta.md.
+// caption; an edit changes the draft's key, so an old decision no longer fits; a scheduled, publishing, published or
+// unknown draft is neither edited nor dropped. docs/commands/meta.md.
 
 // The lines to print; a refusal throws one line. The caller checked the verb, the word count and the flags.
 export function draftCommand(folder: string, piece: MetaPiece, project: string, verb: string, words: readonly string[], flags: ReadonlyMap<string, string>): string[] {
@@ -17,11 +17,12 @@ export function draftCommand(folder: string, piece: MetaPiece, project: string, 
 	const draft = readDraft(folder, project, n);
 	if (draft === undefined) throw new Error(`draft ${project}/${n} does not exist; arthur meta drafts lists them`);
 	if (verb === "draft show") return show(folder, project, n, draft);
-	// An edit or drop of a scheduled, published or unknown draft is refused: what is live, waiting or unconfirmed on
-	// Meta is not changed under the owner's recorded yes.
+	// An edit or drop of a scheduled, publishing, published or unknown draft is refused: what is live, waiting, being sent
+	// or unconfirmed on Meta is not changed under the owner's recorded yes.
 	for (const network of draft.networks) {
 		const state = draft.states[network]?.state;
-		if (state === "scheduled" || state === "published" || state === "unknown") throw new Error(`draft ${project}/${n} is ${state} on ${network}: a scheduled, published or unknown draft is not edited or dropped`);
+		if (state === "scheduled" || state === "publishing" || state === "published" || state === "unknown")
+			throw new Error(`draft ${project}/${n} is ${state} on ${network}: a scheduled, publishing, published or unknown draft is not edited or dropped`);
 	}
 	if (verb === "draft edit") return save(folder, piece, project, n, flags, draft);
 	rmSync(where(folder, project, n), { recursive: true, force: true });

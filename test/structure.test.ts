@@ -13,7 +13,7 @@ const BUDGETS = {
 
 	"commit-rules": 184,
 
-	core: 7706,
+	core: 7709,
 
 	"core/testing": 413,
 
@@ -39,7 +39,7 @@ const BUDGETS = {
 
 	manage: 1477,
 
-	"marketing-meta": 1231,
+	"marketing-meta": 1951,
 
 	models: 546,
 

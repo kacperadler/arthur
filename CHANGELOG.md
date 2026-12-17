@@ -4,10 +4,22 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-17
+
+#### Added
+
+- AR0782 marketing-meta: Instagram publish, schedule, unschedule and delete on the owner word (roadmap 124) (7faad1ab)
+
+#### Fixed
+
+- AR0800 marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad (d07b0496)
+- AR0801 A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag (a1f5c58d)
+
 ### 2026-12-16
 
 #### Added
 
+- AR0784 marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126) (eeb55885)
 - AR0791 Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word (0156542d)
 
 #### Fixed
@@ -15,6 +27,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0786 A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes (02fc4de6)
 - AR0794 marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck (734931af)
 - AR0795 marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture (f1c733a6)
+- AR0796 Prune keeps a read-only job checkout with changes on another machine (0aa395f4)
 - AR0798 A mutated test run can fill the disk: a marketing-meta draft test made 1.7 million folders in its temporary folder, and nothing removes them (5bf5aa94)
 
 #### Changed

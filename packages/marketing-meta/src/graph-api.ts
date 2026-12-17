@@ -2,7 +2,7 @@
 // or ads token as `Authorization: Bearer`, never as a query parameter, redirects never followed, so the token goes
 // only to the configured server; the one exception is `debug_token`, whose documented `input_token` parameter is the
 // inspected token itself (https://developers.facebook.com/docs/graph-api/reference/debug_token/). Meta's `paging.next`
-// URL, which may hold the token, is never read or followed; every failing line masks each token the client holds.
+// URL, which may hold the token, is never printed or followed (a paged read asks by its `after` cursor); every failing line masks each token the client holds.
 
 export type Instance = {
 	readonly name: string | undefined;
@@ -66,9 +66,10 @@ export async function send(instance: Instance, method: "POST" | "DELETE", path: 
 async function request(instance: Instance, method: string, path: string, query: Readonly<Record<string, string>>, form: FormData | undefined, what: string, permission?: string): Promise<unknown> {
 	const { label, tokenEnv, token, base, hide } = instance;
 	const url = new URL(`${base}/${path}`);
-	// `unanswered` marks a failure that leaves Meta's verdict unknown: the write may have gone through.
-	const fail = (said: string, unanswered = false) =>
-		new Error(`instance ${label}: ${text(hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), said).replace(/\s+/g, " ")).slice(0, 300)}`, unanswered ? { cause: "unanswered" } : undefined);
+	// `unanswered` marks a failure that leaves Meta's verdict unknown: the write may have gone through; `throttled` a
+	// throttle, which the Instagram slot timer tries again each minute (entry 124).
+	const fail = (said: string, cause?: "unanswered" | "throttled") =>
+		new Error(`instance ${label}: ${text(hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), said).replace(/\s+/g, " ")).slice(0, 300)}`, cause === undefined ? undefined : { cause });
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 	let response: Response;
 	let body: string;
@@ -76,18 +77,18 @@ async function request(instance: Instance, method: string, path: string, query: 
 		response = await fetch(url, { method, body: form, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_SECONDS * 1000) });
 		body = await response.text();
 	} catch (error) {
-		if (error instanceof DOMException && error.name === "TimeoutError") throw fail(`no answer in ${TIMEOUT_SECONDS} s from ${base} for ${what}`, true);
+		if (error instanceof DOMException && error.name === "TimeoutError") throw fail(`no answer in ${TIMEOUT_SECONDS} s from ${base} for ${what}`, "unanswered");
 		const cause = error instanceof Error && error.cause instanceof Error ? error.cause : undefined;
 		// fetch carries a custom header to wherever a redirect points, so none is followed.
-		if (cause?.message === "unexpected redirect") throw fail(`${base} answered ${what} with a redirect, which is not followed: the token goes only to the configured url`, true);
+		if (cause?.message === "unexpected redirect") throw fail(`${base} answered ${what} with a redirect, which is not followed: the token goes only to the configured url`, "unanswered");
 		const code = cause !== undefined && "code" in cause && typeof cause.code === "string" ? ` (${cause.code})` : "";
-		throw fail(`cannot reach ${base} for ${what}${code}`, true);
+		throw fail(`cannot reach ${base} for ${what}${code}`, "unanswered");
 	}
 	let answer: unknown;
 	try {
 		answer = JSON.parse(body);
 	} catch {
-		throw fail(`the answer for ${what} is not JSON`, true);
+		throw fail(`the answer for ${what} is not JSON`, "unanswered");
 	}
 	if (response.ok) return answer;
 	// Meta's error body: { error: { message, type, code, error_subcode, fbtrace_id } }
@@ -98,7 +99,7 @@ async function request(instance: Instance, method: string, path: string, query: 
 	const verb = method === "GET" ? "read" : "write";
 	const [name, renew] = instance.word === "ads" ? ["ads token", ADS_RENEWAL] : ["Page token", RENEWAL];
 	if (code === 190) throw fail(`the ${name} in ${tokenEnv} was refused (error 190${typeof subcode === "number" ? `/${subcode}` : ""}) for ${what}: ${said}; ${renew}`);
-	if (typeof code === "number" && THROTTLED.includes(code)) throw fail(`rate limited (error ${code}) for ${what}: wait ${wait(response.headers)}, then try again: ${said}`);
+	if (typeof code === "number" && THROTTLED.includes(code)) throw fail(`rate limited (error ${code}) for ${what}: wait ${wait(response.headers)}, then try again: ${said}`, "throttled");
 	// Error 270: an app with development access to the Marketing API whose token's user is not admin of both the app
 	// and the ad account; the owner's way out is the doc page's switch to his own token (the AR0773 plan, Option 2).
 	if (code === 270) throw fail(`may not ${verb} ${what} (error 270): ${said}; the app has development access and the ads token's user is not admin of both the app and the ad account: assign the system user to both, or switch to your own token (the ads setup of packages/marketing-meta/docs/marketing-meta.md)`);

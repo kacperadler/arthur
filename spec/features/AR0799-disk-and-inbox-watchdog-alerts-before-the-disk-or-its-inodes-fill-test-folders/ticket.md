@@ -51,3 +51,9 @@ Out:
 ## Decisions
 
 - 2026-12-16: Plan approved by the owner: plan.md at 80b66069; the owner: "AR-D848 1" (AR-D848)
+- 2026-12-17: T3 (disk watch): the resources line budget in test/structure.test.ts goes from 661 to 824 (+163), `disk-watch.ts` at 154 lines; recorded by the coordinator from the worker's report.
+- 2026-12-17: T1 (no Discord message lost): core's line budget goes from 7697 to 7706 (+9) and discord's from 983 to 1047 (+64) in test/structure.test.ts, no file into yellow or red; recorded by the coordinator from the worker's report.
+- 2026-12-17: T2 (test folders always removed): `core/testing`'s line budget goes from 413 to 461 (+48) and manage's from 1477 to 1556 (+79) in test/structure.test.ts, no file into yellow or red; recorded by the coordinator from the worker's report. The worker departs from the plan: every process that loads the test kit removes dead runs' folders, not only the runner, since on Node 24 the runner does not load the kit; to be judged in review and told to the owner.
+- 2026-12-17: T3 fix round after review FAIL: the resources line budget goes from 824 to 830 (+6), `disk-watch.ts` at 159 lines, no file into yellow or red; recorded by the coordinator from the worker's report.
+- 2026-12-17: T4 (watchdog): core's line budget goes from 7700 to 7707 (+7), discord's from 983 to 998 (+15) and orchestration's from 3350 to 3476 (+126, `watchdog.ts` at 95 lines) in test/structure.test.ts, measured from main; with T1 merged first, core 7713 and discord 1062. No file into yellow or red; recorded by the coordinator from the worker's report.
+- 2026-12-17: AR0799 part 1 total budget raised to $20: it merges main, reruns check, test and mutate, and goes to a merge-only review; the owner: "AR-D853 1, AR-D854 1, AR-D855 1, AR-D856 1, AR-D857 1" (AR-D857)

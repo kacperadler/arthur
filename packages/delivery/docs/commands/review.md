@@ -1,6 +1,9 @@
 # arthur review
 
-Usage: `arthur review <worker job> [--round <n>]`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; a review takes no option (delivery's `review.alwaysReview` is `arthur review-needed`'s, which says whether a branch needs a review at all).
+Usage: `arthur review <worker job> [--round <n>] [--ignore-restart]`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; a review takes no option (delivery's `review.alwaysReview` is `arthur review-needed`'s, which says whether a branch needs a review at all).
+
+- `--round <n>`: starts the round past the limit, on the owner's word only (below, "The limit").
+- `--ignore-restart`: a switch, no value, anywhere among the flags, as at `arthur spawn --help`: the `beforeSpawn` checks get it as `ignoreRestart: true`, so the session plugin's restart guard lets this review start while a restart is due (`refused by session: restart due: ...`; `packages/session/docs/session.md`, "The restart guard"). Every other check and refusal below still applies. The hand-back's next review (below) never takes it: it waits for the restart.
 
 Starts a review of an ended worker's branch at its tip and prints the review job's id, as `arthur spawn` does (warnings and the model's line on stderr). The worker job is its full id or the 8 hex digits that end it. The review is a job of the kind `review`:
 

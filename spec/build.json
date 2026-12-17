@@ -6431,9 +6431,9 @@
   {
     "id": "AR0800",
     "title": "marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0800-marketing-meta-ads-start-the-start-key-reads-only-the-first-25-ads-and-ad-sets/ticket.md",
-    "updated": "2026-12-17T06:34:56.933Z",
+    "updated": "2026-12-17T06:44:24.782Z",
     "after": [
       "AR0784"
     ]

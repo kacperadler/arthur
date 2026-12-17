@@ -31,16 +31,32 @@ const refused = ({ code }: ApiError) => code >= 400 && code < 500 && code !== 42
 let last = 0;
 let count = 0;
 
-// `text` in slices of one message, each a file for `bot`, to `place` (a channel) when given.
+// `text` in slices of one message, each a file for `bot`, to `place` (a channel) when given. All or none: a write that fails
+// (a full disk) removes the slices written before it and throws, so the caller's fallback sends the text whole, once.
 export function enqueue(folder: string, bot: Bot, text: string, place: string | undefined): void {
 	const outbox = join(folder, "outbox");
 	mkdirSync(outbox, { recursive: true });
+	const written: string[] = [];
 	for (const part of slices(text, MESSAGE)) {
 		last = Math.max(Date.now(), last);
 		const name = `${String(last).padStart(15, "0")}-${String(process.pid).padStart(10, "0")}-${String(count++).padStart(12, "0")}.json`;
 		const slice: Slice = { bot: bot.name ?? null, text: part, ...(place === undefined ? {} : { place }) };
-		writeFileSync(join(outbox, `${name}.tmp`), JSON.stringify(slice));
-		renameSync(join(outbox, `${name}.tmp`), join(outbox, name));
+		written.push(name);
+		try {
+			writeFileSync(join(outbox, `${name}.tmp`), JSON.stringify(slice));
+			renameSync(join(outbox, `${name}.tmp`), join(outbox, name));
+		} catch (error) {
+			for (const each of written) for (const path of [each, `${each}.tmp`]) rmSync(join(outbox, path), { force: true });
+			throw error;
+		}
+	}
+}
+
+// `text` to channel `to` at once, slice by slice, as the outbox sends one, with no file written: a text the outbox cannot take,
+// an alert. A send under way ends even at a stop, as the outbox's. A failure rejects, naming the bot and the call; no slice after it goes.
+export async function direct(host: Host, bot: Bot, text: string, to: string): Promise<void> {
+	for (const part of slices(text, MESSAGE)) {
+		await rest(bot, "POST", `/channels/${to}/messages`, { content: part, allowed_mentions: { parse: [] }, flags: host.clock.isQuiet() ? QUIET : 0 }, new AbortController().signal);
 	}
 }
 

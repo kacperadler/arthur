@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -88,19 +88,143 @@ test("dropped unanswered: another user, another server, the bot itself, a webhoo
 	assert.deepEqual(api.took, []);
 });
 
-test("a message that cannot be kept as heard is said on stderr and dropped; the messages after it are still heard", async (t) => {
+test("a message whose seen.json cannot be written still reaches the coordinator, once, with one line on stderr", async (t) => {
 	const api = await fakeDiscord(t);
 	const { plugin, received, errors, folder } = await load(t, { apiUrl: api.url });
 	await plugin.start?.();
 	await until("identified", () => api.sent(2).length === 1);
 	// A folder where seen.json's temporary file goes: writing it fails.
 	mkdirSync(join(folder, "seen.json.tmp"));
-	const lost = api.message({ content: "Lost." });
-	await until("the failure said", () => errors.some((line) => line.startsWith(`discord bot (unnamed): message ${lost.id} is not read: EISDIR`)));
-	rmSync(join(folder, "seen.json.tmp"), { recursive: true });
-	api.message({ content: "Heard." });
-	await until("the next", () => received().length === 1);
+	const unkept = api.message({ content: "Heard." });
+	await until("the failure said", () => errors.length === 1);
+	assert.ok(errors[0]?.startsWith(`discord bot (unnamed): message ${unkept.id} is not kept as heard in ${join(folder, "seen.json")}: EISDIR`), errors[0]);
+	assert.ok(errors[0]?.endsWith("; a restart may read it again"), errors[0]);
 	assert.deepEqual(received(), [{ channel: "discord", parts: said("Heard.") }]);
+	rmSync(join(folder, "seen.json.tmp"), { recursive: true });
+	api.dispatch("MESSAGE_CREATE", unkept);
+	api.message({ content: "Next." });
+	await until("the next", () => received().length === 2);
+	assert.deepEqual(received()[1], { channel: "discord", parts: said("Next.") }, "the one heard in this process is not heard again");
+});
+
+test("a message the event log cannot take (ENOSPC) is told at once where it came, with no file written, and goes before the next one, in order, once", async (t) => {
+	const api = await fakeDiscord(t);
+	const { plugin, received, errors, folder, queued } = await load(t, { apiUrl: api.url });
+	await plugin.start?.();
+	await until("identified", () => api.sent(2).length === 1);
+	const before = api.message({ content: "Before." });
+	await until("heard", () => received().length === 1);
+	// Every append to the log fails as on a full disk; nothing reads it meanwhile, since /dev/full reads endless zeros.
+	const log = join(folder, "..", "events.jsonl");
+	renameSync(log, `${log}.aside`);
+	symlinkSync("/dev/full", log);
+	const first = api.message({ content: "First." });
+	const second = api.message({ content: "Second.", channel_id: PROJECT });
+	const line = "Arthur could not save your message: ENOSPC: no space left on device, write; it goes to the coordinator with your next message";
+	await until("both told", () => api.took.length === 2);
+	assert.deepEqual(api.took.toSorted((a, b) => a.channel.localeCompare(b.channel)), [sent(MAIN, line), sent(PROJECT, line)]);
+	assert.deepEqual(queued(), [], "told without an outbox file");
+	assert.deepEqual(errors, [first, second].map((each) => `discord bot (unnamed): message ${each.id} is not saved: ENOSPC: no space left on device, write; it goes with the owner's next message`));
+	assert.deepEqual(JSON.parse(readFileSync(join(folder, "seen.json"), "utf8"))[""], { [MAIN]: before.id }, "neither counts as heard yet");
+	// A line Discord refuses is said on stderr; the message still waits.
+	api.fail(`POST /channels/${MAIN}/messages`, 403, { message: "Missing Permissions", code: 50013 });
+	const untold = api.message({ content: "Untold." });
+	await until("the failed line said", () => errors.length === 4);
+	assert.equal(errors[3], `discord bot (unnamed): POST /channels/${MAIN}/messages: 403: Missing Permissions; the owner was not told that message ${untold.id} is not saved`);
+	// A new session reads them again from Discord: they wait already, so neither is taken twice.
+	api.history = [first, second];
+	api.drop(4009);
+	await until("the backlog read", () => api.calls.filter((call) => call.path.startsWith(`/channels/${PROJECT}/messages?`)).length === 2);
+	await until("identified again", () => api.sent(2).length === 2);
+	rmSync(log);
+	renameSync(`${log}.aside`, log);
+	const third = api.message({ content: "Third." });
+	await until("all four", () => received().length === 5);
+	assert.deepEqual(received().slice(1), [
+		{ channel: "discord", parts: said("First.") },
+		{ channel: "discord", parts: said("Second."), place: PROJECT },
+		{ channel: "discord", parts: said("Untold.") },
+		{ channel: "discord", parts: said("Third.") },
+	]);
+	await plugin.stop?.();
+	assert.deepEqual(received().length, 5, "nothing taken twice");
+	assert.equal(api.took.length, 2, "nothing told twice");
+	assert.deepEqual(JSON.parse(readFileSync(join(folder, "seen.json"), "utf8"))[""], { [MAIN]: third.id, [PROJECT]: second.id });
+});
+
+test("a reply or notice the outbox cannot take goes to Discord directly, whole and in order, with one line on stderr", async (t) => {
+	const api = await fakeDiscord(t);
+	const { fake, plugin, errors, folder, queued } = await load(t, { apiUrl: api.url });
+	await plugin.start?.();
+	await until("identified", () => api.sent(2).length === 1);
+	// A file where the outbox folder goes: no slice can be written.
+	rmSync(join(folder, "outbox"), { recursive: true });
+	writeFileSync(join(folder, "outbox"), "");
+	const [a, b] = ["a".repeat(1500), "b".repeat(500)];
+	fake.emit("coordinator-replied", { text: `${a}\n${b}`, answers: [1] });
+	fake.emit("notice", { text: "To the shop.", place: PROJECT });
+	fake.emit("notice", { text: "To no channel of the server.", place: "1300000000000000099" });
+	await until("four slices", () => api.took.length === 4);
+	assert.deepEqual(api.took, [sent(MAIN, a), sent(MAIN, b), sent(PROJECT, "To the shop."), sent(MAIN, "To no channel of the server.")]);
+	assert.equal(errors.length, 3);
+	for (const line of errors) assert.ok(line.startsWith("discord: E") && line.endsWith("; the text goes to Discord directly, without the outbox"), line);
+	api.fail(`POST /channels/${MAIN}/messages`, 403, { message: "Missing Permissions", code: 50013 });
+	const lost = `${"x".repeat(199)}yz`;
+	fake.emit("notice", { text: lost });
+	await until("the loss said", () => errors.length === 5);
+	assert.equal(errors[4], `discord bot (unnamed): POST /channels/${MAIN}/messages: 403: Missing Permissions; this text is lost: ${"x".repeat(199)}y`);
+	assert.equal(api.took.length, 4);
+	rmSync(join(folder, "outbox"));
+	// The second slice's file fails as on a full disk: the first, written already, is removed, so the text goes once, whole, directly.
+	const fixed = Date.now() + 86_400_000;
+	const at = t.mock.method(Date, "now", () => fixed);
+	fake.emit("notice", { text: "Probe." });
+	const [probe = ""] = queued();
+	const next = (n: number) => probe.replace(/-(\d{12})\.json$/, (_, count: string) => `-${String(Number(count) + n).padStart(12, "0")}.json`);
+	symlinkSync("/dev/full", join(folder, "outbox", `${next(2)}.tmp`));
+	fake.emit("notice", { text: `${a}\n${b}` });
+	at.mock.restore();
+	await until("the probe and both slices", () => api.took.length === 7);
+	assert.deepEqual(api.took.slice(4).map((each) => each.body.content).sort(), ["Probe.", a, b]);
+	assert.deepEqual(readdirSync(join(folder, "outbox")), [], `neither ${next(1)} nor the link of ${next(2)} is left`);
+	assert.equal(errors[5], "discord: ENOSPC: no space left on device, write; the text goes to Discord directly, without the outbox");
+});
+
+test("a stop waits until Discord took a text the outbox could not take, as a restart's own reply", async (t) => {
+	const api = await fakeDiscord(t);
+	const { fake, plugin, folder } = await load(t, { apiUrl: api.url });
+	await plugin.start?.();
+	await until("identified", () => api.sent(2).length === 1);
+	rmSync(join(folder, "outbox"), { recursive: true });
+	writeFileSync(join(folder, "outbox"), "");
+	// Every REST call waits for `open`, so the send is under way when the stop begins.
+	const { promise: gate, resolve: open } = Promise.withResolvers<void>();
+	const real = globalThis.fetch;
+	t.mock.method(globalThis, "fetch", async (...args: Parameters<typeof fetch>) => (await gate, real(...args)));
+	fake.emit("notice", { text: "Restarting." });
+	let stopped = false;
+	const stopping = Promise.resolve(plugin.stop?.()).then(() => void (stopped = true));
+	await until("the gateway closed", () => api.connections.at(-1)?.closed === 1000);
+	await new Promise(setImmediate);
+	assert.equal(stopped, false);
+	open();
+	await stopping;
+	assert.deepEqual(api.took, [sent(MAIN, "Restarting.")]);
+});
+
+test("channel.alert: at once by the main bot to its main channel, with no outbox file and no event, silent mode or not, any time; a blank text is refused", async (t) => {
+	const api = await fakeDiscord(t);
+	const { fake, asked, queued } = await load(t, { apiUrl: api.url }, { held: () => true });
+	await fake.call<Promise<void>>("channel.alert", "Arthur is stuck: 1 message from you not delivered since 14:21, cause: ENOSPC");
+	assert.deepEqual(api.took, [sent(MAIN, "Arthur is stuck: 1 message from you not delivered since 14:21, cause: ENOSPC")]);
+	assert.deepEqual([asked, queued(), fake.emitted], [[], [], []]);
+	const [a, b] = ["a".repeat(1999), "b".repeat(10)];
+	fake.setNow(new Date("2026-10-31T22:30:00Z"));
+	await fake.call<Promise<void>>("channel.alert", `${a}\n${b}`);
+	assert.deepEqual(api.took.slice(1), [sent(MAIN, a, 4096), sent(MAIN, b, 4096)], "in slices, without a notification in quiet hours");
+	for (const text of ["", "  ", undefined, 7]) assert.throws(() => fake.call("channel.alert", text), { message: `channel.alert: expected a text, got ${JSON.stringify(text)}` });
+	api.fail(`POST /channels/${MAIN}/messages`, 403, { message: "Missing Permissions", code: 50013 });
+	await assert.rejects(fake.call<Promise<void>>("channel.alert", "Refused."), { message: `discord bot (unnamed): POST /channels/${MAIN}/messages: 403: Missing Permissions` });
 });
 
 test("a thread, a forum post or a voice channel's chat gets one line in the main channel; a sticker, or neither text nor file, a line where it came, its text still going", async (t) => {

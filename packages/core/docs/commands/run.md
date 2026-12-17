@@ -16,6 +16,8 @@ Once an event has reached every subscriber, its number goes to `<home>/events.de
 
 A handler's promise is not awaited: an event counts as delivered once every handler was called. A SIGTERM during a delivery lets it finish, so the event is not delivered again; a crash during it (SIGKILL, power loss) delivers that event again at the next start.
 
+A number that cannot be written (a full disk) stops no delivery: one line, `arthur run: event <seq> was delivered, but <home>/events.delivered is not kept: <error>; the next event delivered keeps it`, and the next event whose number is written catches up. A crash before then delivers the events after the last number written again, as above.
+
 Refused, starting nothing:
 
 - A critical requirement missing (`arthur doctor --help`): its lines, then `arthur run: refused: a critical requirement is missing; fix each line above, then run arthur doctor`. Checked before the lock, so the home folder's own line comes before any write there.

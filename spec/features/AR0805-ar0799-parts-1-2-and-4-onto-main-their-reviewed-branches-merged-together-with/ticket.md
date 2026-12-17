@@ -41,3 +41,4 @@ Out:
 
 - 2026-12-17: Source: AR0799's approved plan (AR-D848); filed by the coordinator after part 3's merge moved AR0799 to merged.
 - 2026-12-17: AR0805 approved: one worker carries AR0799 parts 1, 2 and 4 onto main with the two pieces that needed part 1; budget $13.98; the owner: "AR-D860 1" (AR-D860)
+- 2026-12-17: Line budgets as merged: core 7716 (main's 7700, part 1 +9, part 4 +7; the 7713 named above undercounted), discord 1081 (the 1062 named above, plus 19 for messages.stuck of unsaved messages and its retry), orchestration 3476, core/testing 461, manage 1556; recorded by the coordinator from the worker's report.

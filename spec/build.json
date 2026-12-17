@@ -6376,9 +6376,9 @@
   {
     "id": "AR0793",
     "title": "A content review: a ticket of Kind content gets the five scores in its review and its worker (roadmap 132)",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0793-a-content-review-a-ticket-of-kind-content-gets-the-five-scores-in-its-review-and/ticket.md",
-    "updated": "2026-12-17T02:55:21.046Z"
+    "updated": "2026-12-17T09:21:53.004Z"
   },
   {
     "id": "AR0794",
@@ -6427,9 +6427,9 @@
   {
     "id": "AR0799",
     "title": "Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0799-disk-and-inbox-watchdog-alerts-before-the-disk-or-its-inodes-fill-test-folders/ticket.md",
-    "updated": "2026-12-17T09:02:19.156Z"
+    "updated": "2026-12-17T09:16:09.816Z"
   },
   {
     "id": "AR0800",
@@ -6451,9 +6451,9 @@
   {
     "id": "AR0802",
     "title": "marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0802-marketing-meta-a-scheduled-facebook-photo-post-keeps-a-bare-id-so-unschedule/ticket.md",
-    "updated": "2026-12-17T09:16:02.422Z",
+    "updated": "2026-12-17T09:16:16.057Z",
     "after": [
       "AR0782"
     ]

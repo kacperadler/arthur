@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `spec/features/_template/ticket.md:19`
 - What: the template's Kind line ends at `ux`; the branch adds the kind `content` everywhere else. A worker cannot change it: the write guard and orchestration's paper-check (`packages/orchestration/src/paper-check.ts:8`) refuse any branch that changes a `spec/features/*/ticket.md`, `_template` included. `test/ticket-kinds.test.ts` now pins the other templates exactly and this one as a prefix of the list, so the suite is green before and after the coordinator's sync.
 - Suggestion: after the merge, the coordinator commits on main the one line `- Kind: feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux | content` at `spec/features/_template/ticket.md:19`. Nothing else.
-- Status: open
+- Status: deferred (client summary)

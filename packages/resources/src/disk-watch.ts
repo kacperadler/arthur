@@ -31,25 +31,28 @@ const stated = (use: Use) => `${use.mount} has ${percent(use)}% of its ${use.kin
 const levelOf = (used: number, had: number) => (used >= 95 ? 2 : used >= 85 ? Math.max(had, 1) : used < 80 ? 0 : had);
 
 // The use of each filesystem `paths` lie on, each once, both kinds; a filesystem with no file slots (btrfs, `0` of `0`) has a
-// percent of them that is no number, which reaches no level.
-async function measure(host: Host, paths: readonly string[]): Promise<Use[]> {
-	const uses: Use[] = [];
+// percent of them that is no number, which reaches no level. A line df answers that is no POSIX `df -P` line skips its
+// filesystem for that kind, said in `skipped`.
+async function measure(host: Host, paths: readonly string[]): Promise<{ readonly uses: Use[]; readonly skipped: string[] }> {
+	const [uses, skipped] = [[] as Use[], [] as string[]];
 	for (const [kind, flag] of KINDS) {
 		const ran = await host.jobs.run("local", ["df", flag, ...paths], DF_SECONDS);
 		if (ran.code !== 0) throw new Error(`df ${flag} failed: ${ran.stderr.trim().split("\n").at(-1) || `exit code ${ran.code}`}`);
 		const seen = new Set<string>();
 		const lines = ran.stdout.split("\n").filter((each) => each.trim() !== "" && !/^Filesystem\s/.test(each));
-		const unread = `df ${flag} answered ${JSON.stringify(ran.stdout.trim().slice(0, 80))}, not POSIX df -P output`;
-		if (lines.length !== paths.length) throw new Error(unread);
+		if (lines.length !== paths.length) throw new Error(`df ${flag} answered ${JSON.stringify(ran.stdout.trim().slice(0, 80))}, not one line per path`);
 		for (const line of lines) {
 			const [, filesystem, used, free, mount] = LINE.exec(line) ?? [];
-			if (mount === undefined) throw new Error(unread);
+			if (mount === undefined) {
+				skipped.push(`df ${flag} answered ${JSON.stringify(line.slice(0, 80))}, not a POSIX df -P line: its filesystem's ${kind} not watched`);
+				continue;
+			}
 			const scale = kind === "space" ? 1024 : 1;
 			if (!seen.has(`${filesystem} ${mount}`)) uses.push({ mount, kind, used: Number(used) * scale, free: Number(free) * scale });
 			seen.add(`${filesystem} ${mount}`);
 		}
 	}
-	return uses;
+	return { uses, skipped };
 }
 
 // The largest consumers of `kind` in `groups`, one du per group, cut after `seconds`: "<path> <amount>", the largest first,
@@ -77,11 +80,11 @@ async function reclaim(host: Host): Promise<string[]> {
 export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 	const home = host.jobs.home("local");
 	const [levels, sent] = [new Map<string, number>(), new Map<string, number>()];
-	let [said, busy] = ["", false];
-	// A failure once, until a watch that works, so a broken df does not write a line a minute.
-	const say = (line: string) => {
-		if (line !== said && line !== "") console.error(`resources: disk watch: ${line}`);
-		said = line;
+	let [said, busy] = [new Set<string>(), false];
+	// Each failure once, until a watch without it, so a broken df does not write a line a minute.
+	const say = (lines: readonly string[]) => {
+		for (const line of lines) if (!said.has(line)) console.error(`resources: disk watch: ${line}`);
+		said = new Set(lines);
 	};
 	const projects = () => {
 		try {
@@ -106,13 +109,13 @@ export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 			else Promise.resolve(answer.value).catch(failed);
 		}
 	};
-	// The line `say` gets: a provider's wrong `resources.disk` answer, the watch going on with the home.
-	const watch = async (): Promise<string> => {
+	// The lines `say` gets: a provider's wrong `resources.disk` answer, the watch going on with the home; each df line skipped.
+	const watch = async (): Promise<string[]> => {
 		const named = await diskPaths(host, "local").catch((error: Error) => ({ error: error.message }));
 		const paths = [...new Set(["error" in named ? home : named, tmpdir()].flat())].filter((path) => existsSync(path));
-		const before = await measure(host, paths);
+		const { uses, skipped } = await measure(host, paths);
 		const now = host.clock.now().getTime();
-		const due = before.flatMap((use) => {
+		const due = uses.flatMap((use) => {
 			const key = `${use.mount} ${use.kind}`;
 			const had = levels.get(key) ?? 0;
 			const level = levelOf(percent(use), had);
@@ -120,10 +123,11 @@ export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 		});
 		const rising = due.filter(({ level }) => level > 0);
 		const removed = rising.length === 0 ? [] : await reclaim(host);
-		const after = rising.length === 0 ? before : await measure(host, paths);
+		// Once a level rose its alert goes, whatever fails after the first df: what failed is "not measured", with why.
+		const again = rising.length === 0 ? [] : await measure(host, paths).then(({ uses }) => uses, (error: Error) => error.message);
 		const kinds = [...new Set(rising.map(({ use }) => use.kind))];
 		const disk = "error" in named ? [] : named.slice(1);
-		const largest = new Map(await Promise.all(kinds.map(async (kind) => [kind, await consumers(host, kind, groups(disk), duSeconds)] as const)));
+		const largest = new Map(kinds.map((kind) => [kind, Promise.try(() => consumers(host, kind, groups(disk), duSeconds)).catch((error: Error) => `not measured: ${error.message}`)]));
 		for (const { use, key, level } of due) {
 			levels.set(key, level);
 			sent.set(`${key} ${level}`, now);
@@ -131,24 +135,25 @@ export function diskWatch(host: Host, duSeconds = DU_SECONDS) {
 				alert(`Disk back under 80%: ${stated(use)}.`);
 				continue;
 			}
-			const later = after.find((each) => each.mount === use.mount && each.kind === use.kind) ?? use;
+			const later = typeof again === "string" ? undefined : again.find((each) => each.mount === use.mount && each.kind === use.kind);
+			const freed = later === undefined ? `what that freed not measured${typeof again === "string" ? `: ${again}` : ""}` : `that freed ${amount(use.kind, Math.max(0, later.free - use.free))}, ${percent(later)}% used now`;
 			alert(
 				[
 					`Disk ${level === 2 ? "almost full" : "filling"}: ${stated(use)}.`,
-					`Removed at once: ${removed.join("; ") || "nothing, no plugin provides disk.reclaim"}; that freed ${amount(use.kind, Math.max(0, later.free - use.free))}, ${percent(later)}% used now.`,
-					`Largest: ${largest.get(use.kind)}.`,
+					`Removed at once: ${removed.join("; ") || "nothing, no plugin provides disk.reclaim"}; ${freed}.`,
+					`Largest: ${await largest.get(use.kind)}.`,
 					"To free more: arthur prune --all (the ended jobs' worktrees and records), arthur docker sweep (Docker's leftovers).",
 				].join("\n"),
 			);
 		}
-		return "error" in named ? named.error : "";
+		return ["error" in named ? [named.error] : [], skipped].flat();
 	};
 	return {
 		// One watch, none while the one before still runs (a reclaim of a million file slots takes minutes).
 		async tick(): Promise<void> {
 			if (busy) return;
 			busy = true;
-			await watch().then(say, (error: Error) => say(error.message)).finally(() => (busy = false));
+			await watch().then(say, (error: Error) => say([error.message])).finally(() => (busy = false));
 		},
 	};
 }

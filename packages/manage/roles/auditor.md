@@ -27,7 +27,7 @@ At most 5 proposals, most valuable first. Fewer good ones beat five weak ones. E
 ```
 ## <n>. <title>
 Takes F<n> of <id>
-Kind: feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux
+Kind: feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux | content
 Budget: <USD>
 Evidence:
 - <file:line>: <what you saw there>

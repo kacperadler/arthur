@@ -59,7 +59,7 @@ say({ type: "agent_end", messages: [] });
 
 // The board's commit, as the roles and procedures ask for it (AR0738); the stub of a run commits nothing.
 const commit = (message: string): Step => ({ bash: `arthur commit-board '${message}'` });
-const KIND = "- Kind: <!-- feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux -->";
+const KIND = "- Kind: <!-- feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux | content -->";
 const DECISION = "<!-- - YYYY-MM-DD: one decision the human made, in one line. -->";
 const APPROVED = "- 2026-10-21: The owner approved it.\n";
 const SH0004 = "spec/features/SH0004-show-the-cart-s-total-with-tax/ticket.md";

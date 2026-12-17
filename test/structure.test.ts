@@ -17,7 +17,7 @@ const BUDGETS = {
 
 	"core/testing": 413,
 
-	delivery: 2511,
+	delivery: 2558,
 
 	develop: 769,
 

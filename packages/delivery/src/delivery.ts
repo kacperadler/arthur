@@ -5,6 +5,7 @@ import { autoMergePiece, type DeliveryPiece } from "./auto-merge.ts";
 import { changelogCommand } from "./changelog.ts";
 import { type CiEnd, type CiWaits, ciEnded, ciWaits } from "./ci-wait.ts";
 import { type Commit, commitBoardCommand, commitPaths } from "./commit-board.ts";
+import { contentSection } from "./content-review.ts";
 import { ALWAYS_REVIEW, checkOptions, STEP_SECONDS } from "./delivery-options.ts";
 import { type HandBack, handBack } from "./hand-back.ts";
 import { identityRequirement, mergeCommand } from "./merge-command.ts";
@@ -58,6 +59,8 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 			const held = (path: string) => always.some((glob) => matchesGlob(path, glob));
 			host.jobs.registerRole({ name: "reviewer", file: new URL("../roles/reviewer.md", import.meta.url), criteria: ["styleguide", "review", "verify"] });
 			host.provide("prompt", (role: string, job: Job) => (role === "worker" ? workerCriteria(host, job) : undefined));
+			// A ticket of Kind content (entry 132): the content rubric and the project's own content rules, for its reviewer and its worker.
+			host.provide("prompt", (role: string, job: Job) => (role === "worker" || role === "reviewer" ? contentSection(host, job) : undefined));
 			host.jobs.registerKind({ name: REVIEW, readOnly: true, role: "reviewer", verdicts: ["PASS", "FAIL"], file: reviewFiler(host) });
 			host.jobs.beforeSpawn(({ kind, task, tickets, project }) => (kind === REVIEW ? refusal(host, task, tickets, project) : undefined));
 			host.jobs.prepare(async (job, _env, continued) => {

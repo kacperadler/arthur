@@ -4,11 +4,11 @@ import { join } from "node:path";
 import type { Command, Host, JobRecord } from "@arthur/core/plugin";
 import { failsSincePass, LIMIT, noReview } from "./review-records.ts";
 
-// `arthur review <worker job> [--round <n>]` (spec/roadmap.md, entry 52): a review of a worker's branch at its tip, its task built
+// `arthur review <worker job> [--round <n>] [--ignore-restart]` (spec/roadmap.md, entry 52): a review of a worker's branch at its tip, its task built
 // here so it carries the ticket, the branch and the commit; refused at the limit with the procedure for the owner's choice, before
 // the job's checks passed on the tip (AR0580), and on a tip review-needed answered `no review` for (AR0630). docs/commands/review.md.
 
-const USAGE = "usage: arthur review <worker job> [--round <n>]";
+const USAGE = "usage: arthur review <worker job> [--round <n>] [--ignore-restart]";
 export const FEATURE = /(?:^|\/)(spec\/features\/[A-Z]+\d{4,}-[^/]+)\//;
 
 export function reviewCommand(host: Host, procedure: URL): Command {
@@ -16,7 +16,7 @@ export function reviewCommand(host: Host, procedure: URL): Command {
 		name: "review",
 		doc: new URL("../docs/commands/review.md", import.meta.url),
 		async run({ args }) {
-			const parsed = parse(args);
+			const parsed = parse(args.filter((arg) => arg !== "--ignore-restart"));
 			if (typeof parsed === "string") {
 				console.error(`arthur review: ${parsed}\n${USAGE}`);
 				return 2;
@@ -28,7 +28,7 @@ export function reviewCommand(host: Host, procedure: URL): Command {
 			let started;
 			try {
 				// The tip goes to the review's machine with its base, so the review checks it out there wherever the worker ran.
-				started = await host.jobs.spawn({ task, kind: "review", project: job.project, fetch: commit });
+				started = await host.jobs.spawn({ task, kind: "review", project: job.project, fetch: commit, ignoreRestart: args.includes("--ignore-restart") });
 			} catch (error) {
 				console.error(`arthur review: ${error instanceof Error ? error.message : String(error)}`);
 				if (parsed.round === undefined && failsSincePass(host, job.branch).length >= LIMIT) console.error(`\n${readFileSync(procedure, "utf8").trim()}`);
@@ -44,7 +44,7 @@ export function reviewCommand(host: Host, procedure: URL): Command {
 	};
 }
 
-// One job, by its id or the 8 hex digits that end it, and `--round` once, a whole number of 1 or more.
+// One job, by its id or the 8 hex digits that end it, and `--round` once, a whole number of 1 or more; `run` takes `--ignore-restart` out first (AR0801).
 function parse(args: readonly string[]): { readonly job: string; readonly round?: number } | string {
 	const words: string[] = [];
 	let round: number | undefined;

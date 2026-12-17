@@ -1,30 +1,32 @@
 import type { Plugin } from "@arthur/core/plugin";
 import type { Instance } from "./graph-api.ts";
+import { slotSweeper } from "./instagram-slots.ts";
 import { metaCommand } from "./meta-command.ts";
 import { requirements } from "./meta-doctor.ts";
 import { API_URL, checkOptions } from "./meta-options.ts";
 import { checkAds, type MetaPiece, type Project, type Served } from "./meta-page.ts";
 import { dailyCheck } from "./meta-token.ts";
 
-// The marketing-meta plugin (spec/roadmap.md, entries 122, 123, 125 and 126): a project's Facebook Page and the
-// Instagram account linked to it, each instance a Meta app whose long-lived Page token lives in the variable its
-// `tokenEnv` names, the system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the
-// published and the scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts,
-// writes to Facebook and creates, shows and starts a project's ad campaigns, each write and each start only on the
-// owner's recorded decision of kind `outside`; Instagram's writes come with entry 124, the ads' stats and changes
-// with 127 to 129. docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
+// The marketing-meta plugin (spec/roadmap.md, entries 122 to 126): a project's Facebook Page and the Instagram account
+// linked to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv` names, the
+// system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the published and the
+// scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts, writes to Facebook and
+// Instagram and creates, shows and starts a project's ad campaigns, each write and each start only on the owner's
+// recorded decision of kind `outside`; the ads' stats and changes come with 127 to 129. docs/marketing-meta.md,
+// docs/commands/meta.md. It needs the project list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string; readonly adsTokenEnv?: string };
 
 export type MarketingMetaOptions = { readonly enabled?: boolean; readonly instances: readonly InstanceOptions[]; readonly apiUrl?: string };
 
-// A day in milliseconds: how often `start()` reads each token's health.
-const DAY = 24 * 60 * 60 * 1000;
+// A day in milliseconds: how often `start()` reads each token's health; a minute: how often it sweeps the Instagram slots.
+const [DAY, MINUTE] = [24 * 60 * 60 * 1000, 60 * 1000];
 
 export function marketingMeta(options: MarketingMetaOptions): Plugin {
 	let servers: readonly Instance[] = [];
 	let look = () => {};
-	let timer: NodeJS.Timeout | undefined;
+	let slots = () => {};
+	let timers: NodeJS.Timeout[] = [];
 	return {
 		name: "marketing-meta",
 		module: import.meta.url,
@@ -59,15 +61,19 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 			host.commands.register({ name: "meta", doc, run: ({ args, project }) => metaCommand(host, servers, projects, () => host.collect("actor"), args, project) });
 			host.provide("doctor", () => requirements(servers, served));
 			look = () => void dailyCheck(servers, () => host.clock.now(), (text) => void host.events.emit("notice", { text }));
+			// Sweeps that overlap take each slot once: under the draft's lock it is `publishing` before the first request.
+			const sweep = slotSweeper(host, served);
+			slots = () => void sweep().catch((error: Error) => console.error(`marketing-meta: the Instagram slot sweep failed: ${error.message}`));
 		},
 		// Only `arthur run` runs it: the token's health once a day, a notice when it is invalid, lacks a permission, or
-		// ends within 14 days.
+		// ends within 14 days; the Instagram slots each minute, the due ones published (entry 124).
 		start() {
 			look();
-			timer = setInterval(look, DAY);
+			slots();
+			timers = [setInterval(look, DAY), setInterval(slots, MINUTE)];
 		},
 		stop() {
-			clearInterval(timer);
+			for (const timer of timers) clearInterval(timer);
 		},
 	};
 }

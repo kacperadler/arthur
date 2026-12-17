@@ -315,8 +315,8 @@ export default defineConfig({
 		}),
 
 		// A project's posts on its Facebook Page and the Instagram account linked to it: read through `arthur meta
-		// status|posts|scheduled` (roadmap 122); drafts, and each Facebook publish, schedule, unschedule or delete, only on
-		// the owner's recorded decision (roadmap 123); Instagram's writes come with roadmap 124. `arthur meta stats` and the
+		// status|posts|scheduled` (roadmap 122); drafts, and each Facebook and Instagram publish, schedule, unschedule or delete,
+		// only on the owner's recorded decision (roadmap 123 and 124; `arthur run` publishes an Instagram slot). `arthur meta stats` and the
 		// ads reads, `arthur meta ads status|targeting`, come with roadmap 125. One instance per Meta app
 		// of the owner; each holds a long-lived
 		// Page token in the variable its tokenEnv names, the unnamed one's in ARTHUR_MARKETING_META_TOKEN, a named one's in

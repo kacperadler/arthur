@@ -40,6 +40,15 @@ export type Seen = { readonly method: string; readonly path: string; readonly qu
 
 export const PAGE: FakePage = { id: "134895793791914", name: "Acme Shop", instagram: { id: "17841405822304914", username: "acmeshop" } };
 
+// Entry 124's ids, the reference pages' own samples: the Page photo (the temporary one too), the IG container and the
+// published IG media; OTHER owns the `others` media, another account's. The photo's two image URLs, the widest the one
+// the container gets, carry a signature like Meta's, never to be printed.
+export const [PHOTO, CONTAINER, MEDIA, OTHER] = ["1063068124", "17889455560051444", "17920238422030506", "17841400008460056"];
+export const IMAGES = [
+	{ height: 130, source: `https://scontent.xx.fbcdn.net/v/t39.30808-6/${PHOTO}_s.jpg?oh=00_AfSmallSig&oe=6790A1B2`, width: 130 },
+	{ height: 1080, source: `https://scontent.xx.fbcdn.net/v/t39.30808-6/${PHOTO}_n.jpg?oh=00_AfWideSig0x5ecret&oe=6790A1B2`, width: 1440 },
+];
+
 export const ACCOUNT: FakeAccount = { id: "act_1029384756", name: "Acme Ads", currency: "PLN", timezone_name: "Europe/Warsaw", spend_cap: "200000", amount_spent: "35000", funding_source: "2318987224863360", is_prepay_account: false, balance: "0", account_status: 1, min_campaign_group_spend_cap: "10000", min_daily_budget: 100 };
 
 // Targeting matches (https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/targeting-search;
@@ -65,15 +74,17 @@ export const usageHeader = (minutes: number) => ({
 const CURSORS = { before: "NDMyNzQyODI3OTQw", after: "MTAxNTExOTQ1MjAwNzI5NDE=" };
 
 // The fake, with the `page` it serves, its published `posts`, `scheduled` posts, Instagram `media`, the posts already
-// published today (`quotaUsed`), the `token`'s and the `adsToken`'s health, the ad `account`, and the targeting
-// `interests` and `places`; `scripted` what a route answers instead of its own, by route name (debug_token,
-// debug_token_ads, page, published_posts, scheduled_posts, instagram, media, content_publishing_limit, photos, feed,
-// delete, ad-account, targeting-interest, targeting-place, post-insights, instagram-media-insights, and entry 126's
-// campaign-create, adset-create, adimage-create, creative-create, ad-create, campaign-read, campaign-adsets,
-// campaign-ads, creative-read, object-update, campaign-delete); `seen`: every request, in order.
+// published today (`quotaUsed`), the `token`'s and the `adsToken`'s health, the ad `account`, the targeting `interests`
+// and `places`, the `statuses` a container answers read after read (the last one kept), and the `others`, media of
+// another account; `scripted` what a route answers instead of its own, by route name (debug_token, debug_token_ads,
+// page, published_posts, scheduled_posts, instagram, media, content_publishing_limit, photos, feed, delete, ad-account,
+// targeting-interest, targeting-place, post-insights, instagram-media-insights, entry 126's campaign-create,
+// adset-create, adimage-create, creative-create, ad-create, campaign-read, campaign-adsets, campaign-ads, creative-read,
+// object-update, campaign-delete, and entry 124's photo, container-create, container, media-publish, media-node,
+// media-delete); `seen`: every request, in order.
 export async function fakeGraph(
 	t: TestContext,
-	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN } = {},
+	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN, statuses = ["FINISHED"] as readonly string[], others = [] as readonly string[] } = {},
 ) {
 	const scripted = new Map<string, Scripted>();
 	const seen: Seen[] = [];
@@ -81,6 +92,8 @@ export async function fakeGraph(
 	const made = { campaigns: [] as Record<string, string>[], adsets: [] as Record<string, string>[], creatives: [] as Record<string, string>[], ads: [] as Record<string, string>[] };
 	let counter = 0;
 	const minted = () => `12021000000000${String(++counter).padStart(4, "0")}`;
+	// How many times the container was read: the index into `statuses`.
+	let reads = 0;
 	const routes = (path: string, method: string, query: Readonly<Record<string, string>>, fields: Readonly<Record<string, string>>): [string, unknown] | undefined => {
 		const paging = (list: readonly unknown[], edge: string) => ({ cursors: CURSORS, ...(list.length === 0 ? {} : { next: `${url}/${edge}?limit=25&after=${CURSORS.after}&access_token=${key}` }) });
 		// A campaign's edge a page at a time, as Meta's cursor pagination does (graph-api-results): `limit` items, 25 when
@@ -135,7 +148,7 @@ export async function fakeGraph(
 		if (path === `${page.id}/published_posts`) return ["published_posts", { data: posts, paging: paging(posts, `${page.id}/published_posts`) }];
 		if (path === `${page.id}/scheduled_posts`) return ["scheduled_posts", { data: scheduled, paging: paging(scheduled, `${page.id}/scheduled_posts`) }];
 		if (path === page.instagram?.id) return ["instagram", { username: page.instagram.username, id: page.instagram.id }];
-		if (path === `${page.instagram?.id}/media`) return ["media", { data: media, paging: paging(media, `${page.instagram?.id}/media`) }];
+		if (method === "GET" && path === `${page.instagram?.id}/media`) return ["media", { data: media, paging: paging(media, `${page.instagram?.id}/media`) }];
 		if (path === `${page.instagram?.id}/content_publishing_limit`) return ["content_publishing_limit", { data: [{ quota_usage: quotaUsed, config: { quota_total: 100, quota_duration: 86400 } }] }];
 		if (path === account.id)
 			return ["ad-account", { name: account.name, account_status: account.account_status, amount_spent: account.amount_spent, balance: account.balance, currency: account.currency, ...(account.funding_source === undefined ? {} : { funding_source: account.funding_source }), is_prepay_account: account.is_prepay_account, min_campaign_group_spend_cap: account.min_campaign_group_spend_cap, min_daily_budget: account.min_daily_budget, spend_cap: account.spend_cap, timezone_name: account.timezone_name, id: account.id }];
@@ -149,8 +162,20 @@ export async function fakeGraph(
 			}];
 		if (node !== path && media.some((each) => each.id === node))
 			return ["instagram-media-insights", { data: [entry(node, "reach", 321), entry(node, "views", 654), entry(node, "likes", 12), entry(node, "comments", 3), entry(node, "shares", 2), entry(node, "saved", 5), entry(node, "total_interactions", 22)] }];
-		if (method === "POST" && path === `${page.id}/photos`) return ["photos", { id: "1063068124", post_id: `${page.id}_1063068124` }];
+		if (method === "POST" && path === `${page.id}/photos`) return ["photos", { id: PHOTO, post_id: `${page.id}_${PHOTO}` }];
 		if (method === "POST" && path === `${page.id}/feed`) return ["feed", { id: `${page.id}_1075688055816001` }];
+		// Entry 124's Instagram writes: the Return Types and fields of test/marketing-meta-shapes.json.
+		if (method === "GET" && path === PHOTO) return ["photo", { images: IMAGES, id: PHOTO }];
+		if (method === "POST" && path === `${page.instagram?.id}/media`) return ["container-create", { id: CONTAINER }];
+		if (method === "GET" && path === CONTAINER) {
+			const status = statuses[Math.min(reads++, statuses.length - 1)] ?? "FINISHED";
+			// `status` is an error subcode when the container is in ERROR (the IG Container reference); else its state in words.
+			return ["container", { status_code: status, status: status === "ERROR" ? "2207026" : status.toLowerCase().replace("_", " "), id: CONTAINER }];
+		}
+		if (method === "POST" && path === `${page.instagram?.id}/media_publish`) return ["media-publish", { id: MEDIA }];
+		const mine = [MEDIA, ...media.map((each) => each.id)].includes(path);
+		if (method === "GET" && (mine || others.includes(path))) return ["media-node", { owner: { id: mine ? page.instagram?.id : OTHER }, permalink: `https://www.instagram.com/p/C${path.slice(-6)}/`, id: path }];
+		if (method === "DELETE" && (mine || others.includes(path))) return ["media-delete", { success: true, deleted_id: path }];
 		// Entry 126's Marketing API: every Return Type as the reference pages show it (test/marketing-meta-shapes.json).
 		if (method === "POST" && path === `${account.id}/campaigns`) {
 			const row = { ...fields, id: minted() };

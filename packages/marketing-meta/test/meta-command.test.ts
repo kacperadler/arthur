@@ -139,8 +139,8 @@ test("wrong usage prints the usage line and exits 2, before anything is asked of
 	for (const args of [[], ["draft"], ["draft", "x"], ["drafts", "3"], ["posts", "--network", "x"], ["posts", "--limit", "0"], ["posts", "--limit", "101"], ["posts", "--limit", "ten"], ["posts", "--limit"], ["posts", "--limit", "-1"], ["posts", "--limit", "5", "--limit", "5"], ["status", "--network", "facebook"], ["scheduled", "--limit", "5"], ["draft", "new", "--text-file", "f"], ["publish"], ["publish", "3", "5"], ["schedule", "3"], ["unschedule", "--decision", "AC-D1"], ["delete", "facebook"]])
 		assert.deepEqual(await run(undefined, ...args), { code: 2, out: "", err: USAGE }, args.join(" "));
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
-	// The usage names each verb and flag of entries 122, 123, 125 and 126, so a stale usage line fails here, not in a chat.
-	for (const named of ["status", "posts", "scheduled", "stats", "ads status", "ads targeting interest|place <words>", "ads create <brief path>", "ads show <campaign>", "ads discard <campaign>", "ads start <campaign>", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook <post id>", "--decision", "--networks", "--text-file", "--picture", "--alt", "--project"]) assert.ok(USAGE.includes(named), named);
+	// The usage names each verb and flag of entries 122 to 126, so a stale usage line fails here, not in a chat.
+	for (const named of ["status", "posts", "scheduled", "stats", "ads status", "ads targeting interest|place <words>", "ads create <brief path>", "ads show <campaign>", "ads discard <campaign>", "ads start <campaign>", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook|instagram <post id>", "--decision", "--networks", "--text-file", "--picture", "--alt", "--project"]) assert.ok(USAGE.includes(named), named);
 });
 
 test("the coordinator and a project's own agent read it, a role agent too; another project's agent is refused before Meta is asked", async (t) => {
@@ -249,6 +249,10 @@ test("an empty error message falls back to the HTTP reason, only 200 to 299 read
 	// A wait that is no number, "19" as text too, is never printed as one.
 	graph.scripted.set("scheduled_posts", graphError(400, 4, "(#4) Limit reached", undefined, { "x-business-use-case-usage": JSON.stringify({ p: [{ estimated_time_to_regain_access: "19" }] }) }));
 	assert.match(await refusal(run(undefined, "scheduled")), /wait a few minutes, then try again/);
+	// Meta's text is cut so the line after the instance holds 300 characters at most.
+	graph.scripted.set("scheduled_posts", graphError(400, 1, "x".repeat(400)));
+	const cut = await refusal(run(undefined, "scheduled"));
+	assert.equal(cut, `instance (unnamed): ${`error 1 for the scheduled posts of shop: ${"x".repeat(400)}`.slice(0, 300)}`);
 	// A field Meta sends as a number prints as its digits, not unknown.
 	graph.scripted.set("scheduled_posts", { status: 200, body: { data: [{ id: 9, message: "x", scheduled_publish_time: 1798675200 }], paging: { cursors: { before: "b", after: "a" } } } });
 	assert.deepEqual(await run(undefined, "scheduled"), { code: 0, out: "facebook 9 2026-12-31T00:00:00.000Z x", err: "" });

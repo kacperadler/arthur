@@ -3,11 +3,13 @@ import { numbers, readDraft, setState } from "./drafts.ts";
 import { field, type Instance, send } from "./graph-api.ts";
 import { mediaNode } from "./instagram-post.ts";
 import type { MetaPiece } from "./meta-page.ts";
+import { photosOf } from "./meta-post.ts";
 import { type Done, gate } from "./meta-writes.ts";
 
 // `arthur meta delete facebook|instagram <post id>` (spec/roadmap.md, entries 123 and 124), keyed `meta delete <project>/<network>/<post id>`, only a post
 // of the project's own Page or account (AR0785): a Facebook id is `<page id>_<post id>`, checked before the decision and any request; an Instagram post's
-// owner is read first. A draft that published or scheduled that post starts over (AR0794). docs/commands/meta.md.
+// owner is read first. A draft that published or scheduled that post starts over (AR0794), one that kept the bare photo id of a scheduled
+// photo too (AR0802): the post's photos are read before it goes, only when a draft holds such an id. docs/commands/meta.md.
 export async function deleteCommand(host: Host, instance: Instance, piece: MetaPiece, project: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const [network = "", post = ""] = words;
 	if (network !== "facebook" && network !== "instagram") throw new Error(`${network} is not a network arthur meta deletes from: facebook or instagram`);
@@ -21,10 +23,13 @@ export async function deleteCommand(host: Host, instance: Instance, piece: MetaP
 	const owner = network === "instagram" ? field(field(await mediaNode(instance, post, project), "owner"), "id") : piece.instagram;
 	if (owner !== piece.instagram) throw new Error(`${post} is not a post of project ${project}'s Instagram account (${piece.instagram}); arthur meta posts --network instagram lists them`);
 	const [what, permission] = network === "facebook" ? ["post", "pages_manage_posts"] : ["Instagram post", "instagram_manage_contents"];
-	await send(instance, "DELETE", post, {}, `the ${what} ${post} of ${project}`, permission);
-	for (const n of numbers(host.folder, project)) {
+	const held = (n: string) => {
 		const state = readDraft(host.folder, project, n)?.states[network];
-		if ((state?.state === "published" || state?.state === "scheduled") && state.id === post) setState(host.folder, project, n, network, { state: "draft" });
-	}
+		return state?.state === "published" || state?.state === "scheduled" ? state.id : undefined;
+	};
+	const bare = network === "facebook" && numbers(host.folder, project).some((n) => /^\d+$/.test(held(n) ?? ""));
+	const ids = bare ? [post, ...(await photosOf(instance, post, project))] : [post];
+	await send(instance, "DELETE", post, {}, `the ${what} ${post} of ${project}`, permission);
+	for (const n of numbers(host.folder, project)) if (ids.includes(held(n) ?? "")) setState(host.folder, project, n, network, { state: "draft" });
 	return { code: 0, lines: [`${network} ${post} deleted`] };
 }

@@ -3,13 +3,15 @@ import { type Draft, hashOf, lockDraft, type Network, type NetworkState, picture
 import { field, type Instance, send, text } from "./graph-api.ts";
 import { instagramPost, instagramRefusal } from "./instagram-post.ts";
 import { instantOf } from "./meta-at.ts";
+import { postOf, scheduledPostOf } from "./meta-post.ts";
 import type { MetaPiece } from "./meta-page.ts";
 
 // `arthur meta publish|schedule|unschedule` (spec/roadmap.md, entries 123 and 124): the writes of a draft to Facebook and Instagram, each only on the
 // owner's recorded decision of kind `outside`, in this project's own decision log, whose key names this exact draft, content and time, an unschedule's
-// post id too (`decision.owner`, used once; AR0785); without `--decision` nothing is sent and the command prints the exact line to ask him. One yes sends
-// each network of the draft not yet published. A post Meta refuses is recorded `failed` with Meta's line; one Meta never answered `unknown`, and nothing
-// retries on its own. Instagram has no scheduling: its slot is kept in the draft and `arthur run` publishes it (instagram-slots.ts). docs/commands/meta.md.
+// post or kept photo id too (`decision.owner`, used once; AR0785, AR0802); without `--decision` nothing is sent and the command prints the exact line to
+// ask him. One yes sends each network of the draft not yet published. A post Meta refuses is recorded `failed` with Meta's line; one Meta never answered
+// `unknown`, and nothing retries on its own. Instagram has no scheduling: its slot is kept in the draft and `arthur run` publishes it
+// (instagram-slots.ts). docs/commands/meta.md.
 
 // Everything one write needs; `n` the draft's number.
 type Write = { readonly host: Host; readonly instance: Instance; readonly piece: MetaPiece; readonly project: string; readonly n: string; readonly draft: Draft; readonly picture: Buffer | undefined; readonly flags: ReadonlyMap<string, string> };
@@ -103,6 +105,8 @@ async function facebook(write: Write, when?: { readonly at: number; readonly utc
 	} catch (error) {
 		throw failure(write, "facebook", error);
 	}
+	// A scheduled photo comes back as its bare photo id (AR0802): its post is recorded, the photo id while the post cannot be read.
+	if (!id.includes("_")) id = (await scheduledPostOf(instance, piece, project, id).catch(() => undefined)) ?? id;
 	const link = `https://www.facebook.com/${id}`;
 	setState(write.host.folder, project, n, "facebook", when === undefined ? { state: "published", id, link } : { state: "scheduled", id, at: when.utc });
 	return when === undefined ? `facebook: published ${id} ${link}` : `facebook: scheduled ${id} for ${when.utc}`;
@@ -125,7 +129,9 @@ async function schedule(write: Write, networks: readonly Network[]): Promise<Don
 function live(host: Host, project: string, n: string, state: NetworkState): string | undefined {
 	const slot = Date.parse(state.at ?? "");
 	if (Number.isNaN(slot)) return `draft ${project}/${n}'s facebook at (${state.at}) is not a time, so the slot cannot be checked: arthur meta scheduled shows what Facebook holds`;
-	return slot <= host.clock.now().getTime() ? `draft ${project}/${n}'s scheduled facebook post went live at ${state.at}: arthur meta delete facebook ${state.id} removes it from the Page` : undefined;
+	if (slot > host.clock.now().getTime()) return undefined;
+	const post = state.id?.includes("_") === true ? state.id : `<page id>_<post id> (arthur meta posts lists it; photo ${state.id})`;
+	return `draft ${project}/${n}'s scheduled facebook post went live at ${state.at}: arthur meta delete facebook ${post} removes it from the Page`;
 }
 
 // Facebook's scheduled post deleted, Instagram's slot dropped from the draft under its lock, on one yes; a slot `arthur run`
@@ -138,9 +144,10 @@ async function unschedule(write: Write): Promise<Done> {
 	const slot = instagram?.state === "scheduled" ? instagram.at : undefined;
 	if (fb === undefined && slot === undefined) throw new Error(`draft ${project}/${n} is ${draft.networks.map((network) => `${draft.states[network]?.state} on ${network}`).join(" and ")}, not scheduled: nothing to unschedule`);
 	if (fb?.id !== undefined) {
-		// Before the decision and before any request: only `<project Page id>_<digits>`, what delete accepts (AR0785), and only
-		// while the slot is ahead: from the slot on, DELETE would remove a live public post (AR0794).
-		const tail = fb.id.startsWith(`${piece.page}_`) ? fb.id.slice(piece.page.length + 1) : "";
+		// Before the decision and before any request: `<project Page id>_<digits>`, what delete accepts (AR0785), or the bare photo
+		// id a scheduled photo kept (AR0802), only ever looked up among the Page's own scheduled posts; and only while the slot
+		// is ahead: from the slot on, DELETE would remove a live public post (AR0794).
+		const tail = fb.id.startsWith(`${piece.page}_`) ? fb.id.slice(piece.page.length + 1) : fb.id;
 		if (!/^\d{1,30}$/.test(tail)) throw new Error(`draft ${project}/${n}'s facebook id (${fb.id}) is not on project ${project}'s Page (${piece.page}_...); arthur meta scheduled shows what Facebook holds`);
 		const gone = live(host, project, n, fb);
 		if (gone !== undefined) throw new Error(gone);
@@ -149,10 +156,12 @@ async function unschedule(write: Write): Promise<Done> {
 	if (refused !== undefined) return refused;
 	const done: string[] = [];
 	if (fb?.id !== undefined) {
+		// A post Meta holds no more (deleted meanwhile) leaves nothing to delete: the draft is a draft again, nothing sent.
 		// A failed DELETE leaves the draft scheduled, which is what Meta most likely still holds: arthur meta scheduled shows the truth.
-		await send(instance, "DELETE", fb.id, {}, `the scheduled post ${fb.id} of ${project}/${n}`, "pages_manage_posts");
+		const post = await postOf(instance, piece, project, fb.id);
+		if (post !== undefined) await send(instance, "DELETE", post, {}, `the scheduled post ${post} of ${project}/${n}`, "pages_manage_posts");
 		setState(host.folder, project, n, "facebook", { state: "draft" });
-		done.push(`facebook: unscheduled ${fb.id}`);
+		done.push(post === undefined ? `facebook: ${fb.id} is no longer scheduled on Meta, nothing deleted` : `facebook: unscheduled ${post}`);
 	}
 	if (slot !== undefined) {
 		const taken = lockDraft(host.folder, project, n, () => {

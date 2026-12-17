@@ -24,9 +24,15 @@ const drift = (got: unknown, shape: unknown, at = ""): string[] => {
 
 test("every route of the fake Graph API answers with the fields Meta's v27.0 documentation shows, at every depth", async (t) => {
 	const posts = [{ id: `${PAGE.id}_1075688055814992`, created_time: "2026-12-10T18:00:00+0000", message: "Winter sale\nEverything on the shelf", permalink_url: "https://www.facebook.com/134895793791914/posts/1075688055814992" }];
-	const scheduled = [{ id: `${PAGE.id}_1075688055815000`, message: "New year post", scheduled_publish_time: 1798761600 }];
+	// Two, so the edge's first page at limit=1 is not its last and carries `paging.next`; a photo post holds its photo as an attachment.
+	const scheduled = [
+		{ id: `${PAGE.id}_1075688055815000`, message: "New year post", scheduled_publish_time: 1798761600, attachments: { data: [{ target: { id: PHOTO } }] } },
+		{ id: `${PAGE.id}_1075688055815001`, message: "Spring post", scheduled_publish_time: 1798848000, attachments: { data: [{ target: { id: "1063068125" } }] } },
+	];
 	const media = [{ id: "17895695668004550", caption: "Bronzed fonzes #sale", timestamp: "2026-12-09T22:36:43+0000", permalink: "https://www.instagram.com/p/CMebAChB/" }];
 	const full = await fakeGraph(t, { posts, scheduled, media });
+	// A scheduled photo as Meta answered it on a live Page (AR0802): the photo id alone.
+	const later = await fakeGraph(t, { bareSchedule: true });
 	const bad = await fakeGraph(t, { token: { is_valid: false, expires_at: 1765584000 } });
 	const bare = await fakeGraph(t, { page: { id: PAGE.id, name: PAGE.name } });
 	const unpaid = await fakeGraph(t, { account: { ...ACCOUNT, funding_source: undefined } });
@@ -35,6 +41,10 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	const photo = new FormData();
 	photo.set("message", "Winter sale");
 	photo.set("source", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "picture.jpg");
+	const timed = new FormData();
+	for (const [name, value] of photo) timed.set(name, value);
+	timed.set("published", "false");
+	timed.set("scheduled_publish_time", "1798761600");
 	const feed = new FormData();
 	feed.set("message", "Winter sale");
 	const idOf = (answer: unknown): string => (typeof answer === "object" && answer !== null && "id" in answer ? String(answer.id) : "");
@@ -80,9 +90,11 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 		["page-feed", await act(`${PAGE.id}/feed`, "POST", feed)],
 		["page-no-instagram", await get(bare.url, `${PAGE.id}?fields=name,access_token,instagram_business_account`)],
 		["page-photos", await act(`${PAGE.id}/photos`, "POST", photo)],
+		["page-photos-scheduled", await (await fetch(`${later.url}/${PAGE.id}/photos`, { method: "POST", body: timed, headers: { Authorization: `Bearer ${TOKEN}` } })).json()],
+		["page-post", await get(full.url, `${scheduled[0]?.id}?fields=id,attachments{target{id}}`)],
 		["page-post-delete", await act(posts[0]?.id ?? "", "DELETE")],
 		["page-published-posts", await get(full.url, `${PAGE.id}/published_posts?fields=id,created_time,message,permalink_url`)],
-		["page-scheduled-posts", await get(full.url, `${PAGE.id}/scheduled_posts?fields=id,message,scheduled_publish_time`)],
+		["page-scheduled-posts", await get(full.url, `${PAGE.id}/scheduled_posts?limit=1&fields=id,message,scheduled_publish_time,attachments{target{id}}`)],
 		["post-insights", await get(full.url, `${posts[0]?.id}/insights?metric=post_total_media_view_unique,post_media_view,post_reactions_by_type_total,post_clicks`)],
 		["targeting-interest", await get(full.url, "search?type=adinterest&q=yoga", ADS_TOKEN)],
 		["targeting-place", await get(full.url, "search?type=adgeolocation&q=warsaw", ADS_TOKEN)],

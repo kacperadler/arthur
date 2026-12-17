@@ -265,7 +265,7 @@ The names plugins provide and ask for today; who provides, who asks, and what th
 | `models.lists` | orchestration | models | Every role's model list. |
 | `machines.round` | resources | machines | A round of machine checks as it begins: a `Map` of each machine's name to the paths its check's df reads (AR0269). |
 | `resources.free` | resources | machines | The jobs a machine has room for. |
-| `resources.disk` | docker | resources, each check of a machine with `keepFree.disk` | `(machine)`: the absolute paths there its jobs write, besides its home; docker's data root on a machine labelled `tools: docker` (above, "Changes since entry 51"). |
+| `resources.disk` | docker | resources, each check of a machine with `keepFree.disk`, and its disk watch of `local` every 60 s in `arthur run` (AR0799) | `(machine)`: the absolute paths there its jobs write, besides its home; docker's data root on a machine labelled `tools: docker` (above, "Changes since entry 51"). |
 | `machines.labels` | machines | docker | `(machine)`: that machine's labels, `local`'s with its detected `os` and `arch`, undefined for a name not registered by the machines plugin (above, "Changes since entry 51"). |
 | `schedule.register` | schedule | orchestration, manage, docker | Registers another plugin's schedule entries. |
 | `schedule.message` | schedule | develop (`arthur eval`) | `(id, message, procedure text)`: the text the coordinator gets for that action due on time, `[scheduled <id>] <message>` with the procedure's text under a blank line. |

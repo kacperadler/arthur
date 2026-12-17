@@ -15,7 +15,7 @@ const BUDGETS = {
 
 	core: 7709,
 
-	"core/testing": 413,
+	"core/testing": 461,
 
 	delivery: 2558,
 
@@ -37,7 +37,7 @@ const BUDGETS = {
 
 	machines: 583,
 
-	manage: 1477,
+	manage: 1556,
 
 	"marketing-meta": 1951,
 

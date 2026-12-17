@@ -16,6 +16,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0800 marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad (d07b0496)
 - AR0801 A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag (a1f5c58d)
+- AR0803 The disk alert waits for disk.reclaim, which has no time limit and may take minutes (6b04eb33)
 
 ### 2026-12-16
 

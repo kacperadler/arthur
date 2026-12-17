@@ -6451,9 +6451,9 @@
   {
     "id": "AR0802",
     "title": "marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0802-marketing-meta-a-scheduled-facebook-photo-post-keeps-a-bare-id-so-unschedule/ticket.md",
-    "updated": "2026-12-17T13:47:50.105Z",
+    "updated": "2026-12-17T14:40:20.863Z",
     "after": [
       "AR0782"
     ]
@@ -6461,9 +6461,9 @@
   {
     "id": "AR0803",
     "title": "The disk alert waits for disk.reclaim, which has no time limit and may take minutes",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0803-the-disk-alert-waits-for-disk-reclaim-which-has-no-time-limit-and-may-take/ticket.md",
-    "updated": "2026-12-17T13:30:02.831Z"
+    "updated": "2026-12-17T14:48:35.644Z"
   },
   {
     "id": "AR0804",

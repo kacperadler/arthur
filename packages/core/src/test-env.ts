@@ -43,11 +43,12 @@ function alive(pid: number): boolean {
 // `path` and all in it removed, a link never followed; when that fails, each folder a test closed (chmod 0, 500 or 555) and
 // never opened again is opened for its owner, and the removal is tried once more. No file's mode changes: a hard link's is its file's.
 export function remove(path: string): void {
+	const all = { recursive: true };
 	try {
-		rmSync(path, { recursive: true, force: true });
+		rmSync(path, all);
 	} catch {
 		reopen(path);
-		rmSync(path, { recursive: true, force: true });
+		rmSync(path, all);
 	}
 }
 

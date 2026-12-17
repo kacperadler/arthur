@@ -179,7 +179,7 @@ test("a test kit's root whose process is gone goes at any age; a live one's stay
 	const gone = spawnSync(process.execPath, ["-e", ""]).pid;
 	// Made now, by the host's clock: only the pid rule removes one, its name's end of each kind of letter. Pid 1 is another
 	// user's (root's), which this one may not signal.
-	const kits = { gone: folder(temp, `arthur-test-${gone}-aB3dEf`, NOW), live: folder(temp, `arthur-test-${process.pid}-abcdef`, NOW), init: folder(temp, "arthur-test-1-abcdef", NOW), short: folder(temp, `arthur-test-${gone}-abc`, NOW) };
+	const kits = { gone: folder(temp, `arthur-test-${gone}-aB9dEf`, NOW), live: folder(temp, `arthur-test-${process.pid}-abcdef`, NOW), init: folder(temp, "arthur-test-1-abcdef", NOW), short: folder(temp, `arthur-test-${gone}-abc`, NOW) };
 	// Old enough to go unless used. The command line also names `arthur-argx`, `arthur-dot.x` and `arthur-dash-x`, which no
 	// folder is: the start of each a folder's name, which goes.
 	const used = { cwd: folder(temp, "arthur-cwd", ago(2 * DAY)), arg: folder(temp, "arthur-arg", ago(2 * DAY)), env: folder(temp, "arthur-env", ago(2 * DAY)) };

@@ -27,7 +27,7 @@ function removeTemporary(temp: string, before: number, uid: number): Removal {
 		const path = join(temp, name);
 		const stat = lstatSync(path, { throwIfNoEntry: false });
 		const pid = KIT.exec(name)?.[1];
-		if (stat === undefined || !stat.isDirectory() || (stat.mtimeMs >= before && (pid === undefined || alive(Number(pid))))) continue;
+		if (!stat?.isDirectory() || (stat.mtimeMs >= before && (pid === undefined || alive(Number(pid))))) continue;
 		if (stat.uid !== uid) {
 			kept.push(`kept ${path}: user ${stat.uid} owns it, not Arthur's user ${uid}`);
 			continue;
@@ -79,11 +79,12 @@ function alive(pid: number): boolean {
 // `path` and all in it removed; when that fails, each folder in it a test closed (chmod 0, 500 or 555) is opened for its
 // owner and the removal tried once more. No file's mode changes: a hard link's is its file's too.
 function remove(path: string): void {
+	const all = { recursive: true };
 	try {
-		rmSync(path, { recursive: true, force: true });
+		rmSync(path, all);
 	} catch {
 		reopen(path);
-		rmSync(path, { recursive: true, force: true });
+		rmSync(path, all);
 	}
 }
 

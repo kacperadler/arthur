@@ -1,12 +1,12 @@
 import { basename } from "node:path";
 
-// Main's first-parent commits in `range` that change code against their first parent (AR0361, AR0441), newest first, short:
-// a file outside spec/, CHANGELOG.md and *.md, unless it is a release commit (AR0807) that changes there only the "version"
-// string of one or more package.json files and nothing else in them. docs/commands/merge.md.
+// Main's first-parent commits in `range` that change code against their first parent (AR0361, AR0441), newest first, short: a file
+// outside spec/ and *.md (CHANGELOG.md too; excludes alone start from the whole tree), unless a release commit (AR0807) changes there
+// only the "version" string of one or more package.json files and nothing else in them. docs/commands/merge.md.
 
 type Git = (...words: string[]) => { readonly stdout: string };
 
-const CODE = [".", ":(exclude)spec", ":(exclude)CHANGELOG.md", ":(exclude)*.md"];
+const CODE = [":(exclude)spec", ":(exclude)*.md"];
 
 export function codeCommits(git: Git, range: string): string[] {
 	const listed = git("log", "--first-parent", "--format=%h", range, "--", ...CODE).stdout.trim().split("\n").filter(Boolean);

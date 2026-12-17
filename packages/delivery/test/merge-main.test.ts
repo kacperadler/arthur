@@ -144,7 +144,7 @@ test("a release commit that changes only the version of package.json files, besi
 	const { scripts } = JSON.parse(PACKAGE);
 	const pkg = (fields: object) => `${JSON.stringify({ name: "acme", version: "1.0.0", scripts, ...fields }, null, 2)}\n`;
 	const web = (fields: object) => `${JSON.stringify({ name: "web", version: "1.0.0", dependencies: { left: "1.0.0" }, ...fields }, null, 2)}\n`;
-	commit(root, { "package.json": pkg({}), "packages/web/package.json": web({}), "packages/docs/package.json": '{ "name": "docs" }\n', "package-lock.json": "{}\n" });
+	commit(root, { "package.json": pkg({}), "packages/web/package.json": web({}), "packages/docs/package.json": '{ "name": "docs" }\n', "package-lock.json": '{ "name": "acme", "version": "1.0.0" }\n' });
 	assert.equal((await take()).code, undefined);
 	const job = await worker();
 	// The files committed alone on main, the board's uncommitted moves left out; its short hash.
@@ -164,7 +164,7 @@ test("a release commit that changes only the version of package.json files, besi
 		"a script": { "package.json": pkg({ version: "1.0.1", scripts: { ...scripts, test: "true" } }) },
 		"a code file beside": { ...bump, "shop.ts": "export const shop = 2;\n" },
 		"a package.json that does not parse": { "package.json": '{ "name": "acme", "version": "1.0.1",\n' },
-		"package-lock.json": { ...bump, "package-lock.json": '{ "version": "1.0.1" }\n' },
+		"package-lock.json, its version alone": { ...bump, "package-lock.json": '{ "name": "acme", "version": "1.0.1" }\n' },
 		"bun.lock": { ...bump, "bun.lock": '{ "lockfileVersion": 1 }\n' },
 		"the same version, reformatted": { "package.json": JSON.stringify(JSON.parse(pkg({}))) },
 		"a version that is no string": { "package.json": pkg({ version: 2 }) },

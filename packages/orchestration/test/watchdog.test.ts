@@ -30,7 +30,7 @@ function lines(t: TestContext, start = false) {
 	}
 	const stuck = stuckLines(fake.host, [{ name: "coordinator", folder: fake.host.folder }], box);
 	const time = (seq: number) => Date.parse(fake.host.events.read(seq)[0]?.time ?? "");
-	return { fake, stuck, time, folder: fake.host.folder };
+	return { fake, stuck, time, box, folder: fake.host.folder };
 }
 
 test("a message of the last day counts from 5 minutes on until no session's inbox queued, handed over or answered it; one that is no message never", (t) => {
@@ -78,16 +78,19 @@ test("only a retry takes a stuck message again, into received/, the cause its fa
 });
 
 test("a pass over received/ that failed is the cause until one goes through; a retry asks for the pass again", async (t) => {
-	const { fake, stuck, time, folder } = lines(t, true);
+	const { fake, stuck, time, box, folder } = lines(t, true);
 	mkdirSync(join(folder, "inbox"), { recursive: true });
 	writeFileSync(join(folder, "inbox", "queued"), "a file where the folder goes");
 	const seq = fake.emit("message-received", said("Status?")).seq;
 	fake.setNow(new Date(time(seq) + STUCK_MS + 1));
 	const line = await until("the failed pass", () => stuck()[0]?.includes("cause:") && stuck()[0]);
-	assert.equal(line, `1 message from you not delivered since ${at(fake, time(seq))}, cause: EEXIST: file already exists, mkdir '${join(folder, "inbox", "queued")}'`);
+	const failure = `EEXIST: file already exists, mkdir '${join(folder, "inbox", "queued")}'`;
+	assert.equal(line, `1 message from you not delivered since ${at(fake, time(seq))}, cause: ${failure}`);
+	assert.equal(box.failure(), failure);
 	rmSync(join(folder, "inbox", "queued"));
 	stuck({ retry: true });
 	assert.deepEqual(await until("queued", () => stuck().length === 0 && stuck()), []);
+	assert.equal(box.failure(), "", "a pass that went through clears it");
 });
 
 // The watchdog alone: the test answers `messages.stuck` with `answer` and takes `channel.alert`, its clock at NOW in UTC.
@@ -95,7 +98,7 @@ function dog(t: TestContext) {
 	t.mock.timers.enable({ apis: ["setInterval"] });
 	const errors = t.mock.method(console, "error", () => {});
 	const fake = fakeHost({ name: "orchestration", now: NOW });
-	const state = { answer: [] as unknown, asked: [] as unknown[], alerts: [] as string[], refuse: false, pending: undefined as PromiseWithResolvers<void> | undefined };
+	const state = { answer: [] as unknown, asked: [] as unknown[], alerts: [] as string[], refuse: "" as "" | "reject" | "throw", pending: undefined as PromiseWithResolvers<void> | undefined };
 	fake.provide("messages.stuck", (asked: unknown) => {
 		state.asked.push(asked);
 		if (state.answer instanceof Error) throw state.answer;
@@ -103,7 +106,8 @@ function dog(t: TestContext) {
 	});
 	fake.provide("channel.alert", (text: string) => {
 		state.alerts.push(text);
-		if (state.refuse) return Promise.reject(new Error("POST /channels/{id}/messages: 503"));
+		if (state.refuse === "throw") throw new Error("channel.alert: expected a text");
+		if (state.refuse === "reject") return Promise.reject(new Error("POST /channels/{id}/messages: 503"));
 		return state.pending?.promise;
 	});
 	const watch = watchdog(fake.host, [{ name: "coordinator", folder: fake.host.folder }]);
@@ -143,14 +147,14 @@ test("the watchdog asks every minute with retry; tells at the first stuck line, 
 	assert.equal(state.asked.length, 7);
 });
 
-test("an alert that fails is tried at the next minute; one under way holds the next tick; a provider that throws is a line naming it", async (t) => {
-	const { state, minute, errors } = dog(t);
+test("an alert that fails is tried at the next minute; one under way holds the next tick; a provider that throws is a line naming it; a tick that throws is a line", async (t) => {
+	const { fake, state, minute, errors } = dog(t);
 	state.answer = new Error("outbox unreadable");
-	state.refuse = true;
+	state.refuse = "reject";
 	await minute(0);
 	assert.deepEqual(state.alerts, ["Arthur is stuck: test: messages.stuck failed: outbox unreadable"]);
 	assert.ok(errors().includes("orchestration: watchdog: test's channel.alert failed: POST /channels/{id}/messages: 503"), errors().join("\n"));
-	state.refuse = false;
+	state.refuse = "";
 	state.pending = Promise.withResolvers<void>();
 	await minute(MINUTE);
 	assert.equal(state.alerts.length, 2, "tried again");
@@ -161,14 +165,24 @@ test("an alert that fails is tried at the next minute; one under way holds the n
 	await minute(3 * MINUTE);
 	assert.deepEqual([state.asked.length, state.alerts.length], [3, 2], "taken: not again within the hour");
 	state.answer = [];
-	state.refuse = true;
+	state.refuse = "throw";
 	await minute(4 * MINUTE);
+	assert.ok(errors().includes("orchestration: watchdog: test's channel.alert failed: channel.alert: expected a text"), errors().join("\n"));
+	state.refuse = "reject";
 	await minute(5 * MINUTE);
-	state.refuse = false;
+	state.refuse = "";
 	await minute(6 * MINUTE);
 	assert.deepEqual(state.alerts.slice(2), Array(3).fill("Arthur works again: nothing is stuck any more (stuck since 13:21)"), "works again is tried until taken");
 	await minute(7 * MINUTE);
 	assert.equal(state.alerts.length, 5);
+	// silent.json a folder: the read throws, the tick is one line, and the next tick runs.
+	mkdirSync(join(fake.host.folder, "silent.json"));
+	state.answer = ["1 message from you not delivered since 13:29"];
+	await minute(8 * MINUTE);
+	assert.ok(errors().some((line) => line.startsWith("orchestration: watchdog: EISDIR")), errors().join("\n"));
+	rmSync(join(fake.host.folder, "silent.json"), { recursive: true });
+	await minute(9 * MINUTE);
+	assert.deepEqual([state.asked.length, state.alerts.at(-1)], [9, "Arthur is stuck: 1 message from you not delivered since 13:29"]);
 });
 
 test("while silent is on, the alert says how many replies it held since it went on; stopped, no tick; without any channel.alert, the line is on stderr once an hour", async (t) => {

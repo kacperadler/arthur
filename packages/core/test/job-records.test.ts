@@ -108,6 +108,20 @@ test("/jobs adds the plugins' stuck lines under the list, one each; none adds no
 	assert.deepEqual(printed.mock.calls.map((call) => call.arguments[0]), ["no jobs"]);
 });
 
+// The loaded plugins reach /jobs through the CLI's own load (cli.ts, core-commands.ts), as in arthur run.
+test("through the arthur binary, /jobs a plugin routes lists the stuck lines of every plugin's messages.stuck", () => {
+	const root = temporaryFolder();
+	writeFileSync(join(root, "doc.md"), "# arthur poll\n");
+	const plugin = `{ name: "orchestration", setup(host) {
+		host.provide("messages.stuck", () => ["1 message from you not delivered since 14:21"]);
+		host.commands.register({ name: "poll", doc: new URL("./doc.md", import.meta.url), run: async () => console.log(await host.commands.route("/jobs")) });
+	} }`;
+	writeFileSync(join(root, "arthur.config.ts"), `export default { core: { timeZone: "UTC" }, plugins: [${plugin}] };\n`);
+	const cli = join(import.meta.dirname, "..", "src", "cli.ts");
+	const ran = spawnSync(process.execPath, [cli, "poll"], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH ?? "", XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_JOB_SLICE: jobSlice.slice } });
+	assert.deepEqual([ran.stdout, ran.status], ["no jobs\n\nStuck:\n- 1 message from you not delivered since 14:21\n", 0], ran.stderr);
+});
+
 test("host.jobs.list(): every record in any state, newest spawn first, missing files empty; running() is the ids of those in a run", () => {
 	const { home, jobs } = setup();
 	assert.deepEqual([jobs.records(), jobs.running()], [[], []]);

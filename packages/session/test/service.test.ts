@@ -93,11 +93,13 @@ test("/restart while a plugin's messages.stuck names something ends arthur run u
 		const box = await load(t, {}, "2026-10-18T12:00:00+02:00", checkout().code, ["shop"]);
 		service(t, unit);
 		box.fake.provide("messages.stuck", (asked: unknown) => (assert.deepEqual(asked, {}), ["3 messages from you not delivered since 14:21, cause: ENOSPC", 4]));
-		box.fake.provide("messages.stuck", () => {
-			throw new Error("outbox unreadable");
-		});
+		// One line alone under the service; a second, from a plugin whose answer throws, without it.
+		if (unit.pid !== process.pid)
+			box.fake.provide("messages.stuck", () => {
+				throw new Error("outbox unreadable");
+			});
 		await box.start();
-		const stuck = "stuck: 3 messages from you not delivered since 14:21, cause: ENOSPC; test: messages.stuck failed: outbox unreadable";
+		const stuck = `stuck: 3 messages from you not delivered since 14:21, cause: ENOSPC${unit.pid === process.pid ? "" : "; test: messages.stuck failed: outbox unreadable"}`;
 		const none = (who: string) => `no ${who} is running, so no handoff is asked; its next start goes on with --continue`;
 		assert.equal(await box.route("/restart", { channel: "test", place: "shop" }), none("project agent of shop"));
 		const job = box.job("2026-10-18-worker-0000000a");

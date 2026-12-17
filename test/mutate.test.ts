@@ -24,12 +24,27 @@ const TESTS = {
 };
 
 // A same-name test that keeps its TMPDIR's path in `blocked.tmp`, closes a folder there as a test can (chmod 0, its cleanup
-// never reached), then its pid in `blocked.pid`, and blocks until stopped.
-const BLOCKS = `${HEAD}import { chmodSync, mkdirSync } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\ntest("blocks", async () => {\n\tmkdirSync(join(tmpdir(), "closed", "inside"), { recursive: true });\n\tchmodSync(join(tmpdir(), "closed"), 0);\n\twriteFileSync(new URL("../../../blocked.tmp", import.meta.url), tmpdir());\n\twriteFileSync(new URL("../../../blocked.pid", import.meta.url), String(process.pid));\n\tawait new Promise(() => setInterval(() => {}, 1000));\n});\n`;
+// never reached), starts two processes out of its process group as a test job's wrapper and agent are (detached), one naming
+// its TMPDIR in its arguments, one working there, their pids in `left.pid`, then its own pid in `blocked.pid`, and blocks.
+const BLOCKS = `${HEAD}import { spawn } from "node:child_process";\nimport { chmodSync, mkdirSync } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\ntest("blocks", async () => {\n\tmkdirSync(join(tmpdir(), "closed", "inside"), { recursive: true });\n\tchmodSync(join(tmpdir(), "closed"), 0);\n\twriteFileSync(new URL("../../../blocked.tmp", import.meta.url), tmpdir());\n\tconst keep = (args, cwd) => spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", ...args], { cwd, detached: true, stdio: "ignore" }).pid;\n\twriteFileSync(new URL("../../../left.pid", import.meta.url), [keep([tmpdir()], "/"), keep([], tmpdir())].join(" "));\n\twriteFileSync(new URL("../../../blocked.pid", import.meta.url), String(process.pid));\n\tawait new Promise(() => setInterval(() => {}, 1000));\n});\n`;
 // No folder of a mutant's test run is left: the TMPDIR the blocked test saw, and none of mutate's in this test's own (AR0798).
 function noScratch(root: string): void {
 	assert.equal(existsSync(readFileSync(join(root, "blocked.tmp"), "utf8")), false, "the blocked test's TMPDIR is gone");
 	assert.deepEqual(readdirSync(tmpdir()).filter((name) => name.startsWith("arthur-mutate-")), []);
+}
+
+// No process the blocked test left out of its process group runs, killed and not a zombie, either one (AR0742).
+async function noneLeft(root: string): Promise<void> {
+	const left = readFileSync(join(root, "left.pid"), "utf8").split(" ");
+	assert.equal(left.length, 2, "the blocked test started both");
+	const running = (pid: string) => {
+		try {
+			return !/^\d+ \(.*\) Z /.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
+		} catch {
+			return false;
+		}
+	};
+	await until("the processes the blocked test left gone", () => !left.some(running));
 }
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -204,7 +219,7 @@ test("a run the deadline cut goes on where it stopped on the same commit and --m
 	clean();
 });
 
-test("a mutant whose tests the deadline cuts is not run, not caught; its file is back, its tests stopped and their TMPDIR gone", async () => {
+test("a mutant whose tests the deadline cuts is not run, not caught; its file is back, its tests and the processes they left stopped, their TMPDIR gone", async () => {
 	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": BLOCKS });
 	// The deadline 2 s away as the first mutant's same-name test starts, which blocks until it.
 	const run = late(root, [0, 1_498_000]);
@@ -220,6 +235,7 @@ test("a mutant whose tests the deadline cuts is not run, not caught; its file is
 			return true;
 		}
 	});
+	await noneLeft(root);
 });
 
 test("a deadline reached after a mutant's first tier passed starts none of its other tiers: the mutant is not run", () => {
@@ -279,7 +295,7 @@ test("a capped run takes a new file's mutants in an order their text fixes, its 
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
 });
 
-test("a signal mid-run writes the file's bytes back, stops the running tests and removes their TMPDIR", async () => {
+test("a signal mid-run writes the file's bytes back, stops the running tests and the processes they left, and removes their TMPDIR", async () => {
 	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": BLOCKS });
 	const [file, pid] = [join(root, "packages/a/src/limit.ts"), join(root, "blocked.pid")];
 	const child = spawn(process.execPath, [MUTATE], { cwd: root, stdio: "ignore" });
@@ -298,6 +314,7 @@ test("a signal mid-run writes the file's bytes back, stops the running tests and
 			return true;
 		}
 	});
+	await noneLeft(root);
 });
 
 test("a test run's TMPDIR that cannot be removed is named on stderr; the run goes on, the file is back and the summary is printed", { skip: process.getuid?.() === 0 && "root removes anything" }, (t) => {

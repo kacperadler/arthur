@@ -32,10 +32,11 @@ let kept: { readonly path: string; readonly bytes: Buffer } | undefined;
 let running: number | undefined;
 let scratch: string | undefined;
 
+// The file first: a SIGKILL during a long clear of the scratch folder then leaves the tree whole (AR0804).
 process.on("exit", () => {
+	if (kept !== undefined) writeFileSync(kept.path, kept.bytes);
 	stopGroup(running);
 	clear(scratch);
-	if (kept !== undefined) writeFileSync(kept.path, kept.bytes);
 });
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(128 + constants.signals[signal]));
 

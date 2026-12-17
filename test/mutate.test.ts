@@ -330,6 +330,31 @@ test("a signal mid-run writes the file's bytes back, stops the running tests and
 	await noneLeft(root, outside);
 });
 
+test("a signal writes the file back before it clears the test run's TMPDIR, so a SIGKILL during a long clear leaves the tree whole", async (t) => {
+	const blocks = `${HEAD}test("blocks", async () => {\n\twriteFileSync(new URL("../../../blocked.pid", import.meta.url), String(process.pid));\n\tawait new Promise(() => setInterval(() => {}, 1000));\n});\n`;
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": blocks });
+	// The `chmod` clear runs first hangs, as a long clear does, its pid in `chmod.pid` beside it once it runs.
+	const bin = temporaryFolder();
+	writeFileSync(join(bin, "chmod"), '#!/bin/sh\necho $$ > "$0.pid"\nexec sleep 600\n', { mode: 0o755 });
+	t.after(() => {
+		try {
+			process.kill(Number(readFileSync(join(bin, "chmod.pid"), "utf8")), "SIGKILL");
+		} catch {} // No hang started.
+	});
+	const file = join(root, "packages/a/src/limit.ts");
+	const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: temporaryFolder() };
+	const child = spawn(process.execPath, [MUTATE], { cwd: root, env, stdio: "ignore" });
+	const exited = once(child, "exit");
+	await until("the first mutant written and its test running", () => existsSync(join(root, "blocked.pid")) && readFileSync(file, "utf8") === "export const unit = 1;\n");
+	child.kill("SIGTERM");
+	await until("the clear hanging", () => existsSync(join(bin, "chmod.pid")));
+	assert.equal(readFileSync(file, "utf8"), LIMIT, "the file is back as the clear starts");
+	child.kill("SIGKILL");
+	assert.deepEqual(await exited, [null, "SIGKILL"]);
+	assert.equal(readFileSync(file, "utf8"), LIMIT);
+	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+});
+
 test("a test run's TMPDIR that cannot be removed is named on stderr; the run goes on, the file is back and the summary is printed", { skip: process.getuid?.() === 0 && "root removes anything" }, (t) => {
 	// The mutant's test closes the folder mutate makes each run's TMPDIR in, so that TMPDIR cannot leave it, and fails.
 	const parent = temporaryFolder();

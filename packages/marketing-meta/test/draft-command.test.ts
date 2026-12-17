@@ -118,7 +118,7 @@ test("draft new checks the picture first, then the caption: not a JPEG, over 8 M
 	assert.match(await wrong("shop", "--networks", "facebook", "--text-file", text, "--picture", "/nowhere/none.jpg"), /^--picture \/nowhere\/none\.jpg: cannot read it \(ENOENT\)$/);
 });
 
-test("draft edit rechecks everything, resets each network to draft and changes the key; a scheduled, published or unknown draft is neither edited nor dropped", async (t) => {
+test("draft edit rechecks everything, resets each network to draft and changes the key; a scheduled, publishing, published or unknown draft is neither edited nor dropped", async (t) => {
 	const { run, file, folder, draft } = await load(t, (await fakeGraph(t)).url);
 	await run("shop", "draft", "new", "--networks", "facebook", "--text-file", file("First try"));
 	const before = (await run("shop", "draft", "show", "1")).out;
@@ -131,14 +131,16 @@ test("draft edit rechecks everything, resets each network to draft and changes t
 	// A failed network goes back to draft on an edit: the content it failed with is gone.
 	const path = join(folder, "drafts", "shop", "1", "draft.json");
 	const kept = draft("shop", "1");
-	for (const state of ["scheduled", "published", "unknown"]) {
-		writeFileSync(path, JSON.stringify({ ...kept, states: { ...kept.states, facebook: { state, id: "134895793791914_9" } } }));
-		assert.equal(await refusal(run("shop", "draft", "edit", "1", "--text-file", file("x"))), `draft shop/1 is ${state} on facebook: a scheduled, published or unknown draft is not edited or dropped`, state);
-		assert.equal(await refusal(run("shop", "draft", "drop", "1")), `draft shop/1 is ${state} on facebook: a scheduled, published or unknown draft is not edited or dropped`, state);
+	// Instagram's `publishing`, a slot arthur run is sending (entry 124), is refused the same way.
+	for (const [network, state] of [["facebook", "scheduled"], ["facebook", "published"], ["facebook", "unknown"], ["instagram", "publishing"]]) {
+		writeFileSync(path, JSON.stringify({ ...kept, states: { ...kept.states, [network ?? ""]: { state, id: "134895793791914_9" } } }));
+		const why = `draft shop/1 is ${state} on ${network}: a scheduled, publishing, published or unknown draft is not edited or dropped`;
+		assert.equal(await refusal(run("shop", "draft", "edit", "1", "--text-file", file("x"))), why, state);
+		assert.equal(await refusal(run("shop", "draft", "drop", "1")), why, state);
 	}
-	writeFileSync(path, JSON.stringify({ ...kept, states: { facebook: { state: "failed", line: "error 368" }, instagram: { state: "draft" } } }));
-	assert.equal((await run("shop", "draft", "edit", "1", "--text-file", file("Third try"))).code, 0, "a failed draft is edited");
-	assert.equal(draft("shop", "1").states.facebook?.state, "draft");
+	writeFileSync(path, JSON.stringify({ ...kept, states: { facebook: { state: "failed", line: "error 368" }, instagram: { state: "missed", at: "2026-12-20T17:00Z" } } }));
+	assert.equal((await run("shop", "draft", "edit", "1", "--text-file", file("Third try"))).code, 0, "a failed or missed draft is edited");
+	assert.deepEqual([draft("shop", "1").states.facebook?.state, draft("shop", "1").states.instagram?.state], ["draft", "draft"]);
 	assert.deepEqual(await run("shop", "draft", "drop", "1"), { code: 0, out: "draft shop/1 dropped", err: "" });
 	assert.equal(existsSync(join(folder, "drafts", "shop", "1")), false, "the folder is gone");
 	assert.equal((await run("shop", "drafts")).out, "no drafts");

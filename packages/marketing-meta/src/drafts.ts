@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { withLock } from "@arthur/core/lock";
 
 // A project's drafts (spec/roadmap.md, entry 123): `.arthur/marketing-meta/drafts/<project>/<n>/` holds `draft.json`
 // and `picture.jpg`, each written under a temporary name and renamed, so a reader never sees half of one. Each
@@ -8,9 +9,11 @@ import { join } from "node:path";
 
 export const NETWORKS = ["facebook", "instagram"] as const;
 export type Network = (typeof NETWORKS)[number];
-const STATES = ["draft", "scheduled", "published", "failed", "unknown", "missed"] as const;
-// `at`: the UTC minute a scheduled post goes live; `line`: the one-line failure Meta answered a `failed` post with.
-export type NetworkState = { readonly state: (typeof STATES)[number]; readonly id?: string; readonly link?: string; readonly at?: string; readonly line?: string };
+// `publishing`: an Instagram slot `arthur run` took and is sending (entry 124), which no command changes meanwhile.
+const STATES = ["draft", "scheduled", "publishing", "published", "failed", "unknown", "missed"] as const;
+// `at`: the UTC minute a scheduled post goes live; `line`: the one-line failure Meta answered a `failed` post with;
+// `key`: an Instagram slot's key hash, the owner's yes the timer publishes it on.
+export type NetworkState = { readonly state: (typeof STATES)[number]; readonly id?: string; readonly link?: string; readonly at?: string; readonly line?: string; readonly key?: string };
 export type Draft = { readonly text: string; readonly alt?: string; readonly networks: readonly Network[]; readonly states: Readonly<Record<string, NetworkState>> };
 // One plain line: an alt with a line break could imitate the text's lines in the key hash (two drafts, one key, one
 // yes covering a post the owner never saw) or print a fake line in `draft show`; readDraft holds it so a hand edit
@@ -31,6 +34,20 @@ function keep(folder: string, name: string, bytes: string | Buffer): void {
 
 export function writeDraft(folder: string, project: string, n: string, draft: Draft): void {
 	keep(where(folder, project, n), "draft.json", `${JSON.stringify(draft, null, "\t")}\n`);
+}
+
+// `run` under the draft's own lock, `draft.lock` beside `draft.json` (the core's lock between processes): the slot timer
+// of `arthur run` and a command never change a draft's states at once, so a slot is published or unscheduled, never both.
+export function lockDraft<T>(folder: string, project: string, n: string, run: () => T): T {
+	return withLock(join(where(folder, project, n), "draft.lock"), run);
+}
+
+// One network's state, the draft read again under its lock, so a write of the other network meanwhile is kept.
+export function setState(folder: string, project: string, n: string, network: Network, state: NetworkState): void {
+	lockDraft(folder, project, n, () => {
+		const draft = readDraft(folder, project, n);
+		if (draft !== undefined) writeDraft(folder, project, n, { ...draft, states: { ...draft.states, [network]: state } });
+	});
 }
 
 export function writePicture(folder: string, project: string, n: string, bytes: Buffer): void {

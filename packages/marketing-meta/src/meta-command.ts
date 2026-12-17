@@ -1,26 +1,28 @@
 import type { Host } from "@arthur/core/plugin";
 import { campaignCommand } from "./ads-commands.ts";
 import { draftCommand } from "./draft-command.ts";
+import { type Draft, numbers, readDraft } from "./drafts.ts";
 import { call, field, type Instance, PERMISSIONS, text } from "./graph-api.ts";
 import { adsStatus, targeting } from "./meta-ads.ts";
+import { deleteCommand } from "./meta-delete.ts";
 import { instagramUser, type MetaPiece, type Project, publishingLimit, readPage } from "./meta-page.ts";
 import { statsCommand } from "./meta-stats.ts";
 import { expiry, missing, tokenHealth } from "./meta-token.ts";
 import { writeCommand } from "./meta-writes.ts";
 
-// `arthur meta` (spec/roadmap.md, entries 122, 123, 125 and 126): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
+// `arthur meta` (spec/roadmap.md, entries 122 to 126): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
 // campaigns (ads create, show, discard, start) and
-// Facebook's writes, each only on the owner's
+// the writes to Facebook and Instagram, each only on the owner's
 // recorded decision: docs/commands/meta.md. A project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) runs it only for its own project; the
 // coordinator only for a project without its own agent (AR0780); the owner's shell for any; inside a job the CLI refuses it before it acts, and a job's
-// process never reads the token. Every refusal of the call's words comes before the first request. Meta's `paging` is never read, so no `paging.next` URL,
-// which may hold the token, is printed or followed; every printed line writes each token the client holds `[token]` besides.
+// process never reads the token. Every refusal of the call's words comes before the first request. No `paging.next` URL, which may hold the token, is
+// printed or followed: only a campaign's read-back pages, by the `after` cursor on the configured server; every printed line writes each token `[token]`.
 
 export const USAGE = [
 	"usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled|stats [--network facebook|instagram] [--limit <n>]",
 	"       arthur meta ads status|ads targeting interest|place <words>|ads create <brief path>|ads show <campaign>|ads discard <campaign>|ads start <campaign> [--decision <id>]",
 	"       arthur meta drafts|draft new --networks <nets> --text-file <f> [--picture <jpeg>] [--alt <text>]|draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>] [--alt <text>]|draft show <n>|draft drop <n>",
-	"       arthur meta publish <n>|schedule <n> --at <time>|unschedule <n>|delete facebook <post id>, each [--decision <id>]",
+	"       arthur meta publish <n>|schedule <n> --at <time>|unschedule <n>|delete facebook|instagram <post id>, each [--decision <id>]",
 	"       each [--project <name>]",
 ].join("\n");
 
@@ -81,13 +83,13 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 	const print = (line: string) => console.log(instance.hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
 	if (verb === "status") for (const line of await status(instance, piece, target)) print(line);
 	if (verb === "posts") for (const line of await posts(instance, piece, target, network, limit)) print(line);
-	if (verb === "scheduled") for (const line of await scheduled(instance, piece, target)) print(line);
+	if (verb === "scheduled") for (const line of await scheduled(host.folder, instance, piece, target)) print(line);
 	if (verb === "stats") for (const line of await statsCommand(instance, piece, target, network, limit)) print(line);
 	if (verb === "ads status") for (const line of await adsStatus(host.folder, instance, piece, target)) print(line);
 	if (verb === "ads targeting") for (const line of await targeting(instance, piece, target, words[0] ?? "", words.slice(1).join(" "))) print(line);
 	if (verb === "drafts" || verb.startsWith("draft ")) for (const line of draftCommand(host.folder, piece, target, verb, words, flags)) print(line);
 	if (["publish", "schedule", "unschedule", "delete"].includes(verb)) {
-		const { code, lines } = await writeCommand(host, instance, piece, target, verb, words, flags);
+		const { code, lines } = await (verb === "delete" ? deleteCommand(host, instance, piece, target, words, flags) : writeCommand(host, instance, piece, target, verb, words, flags));
 		for (const line of lines) print(line);
 		return code;
 	}
@@ -156,9 +158,9 @@ async function posts(instance: Instance, piece: MetaPiece, project: string, netw
 	return newest.length === 0 ? ["no posts"] : newest.map((each) => each.line);
 }
 
-// Facebook's scheduled posts, from the Page's own edge; the Instagram slots Arthur keeps join once roadmap 124 saves them
-// (https://developers.facebook.com/docs/graph-api/reference/page/scheduled_posts/).
-async function scheduled(instance: Instance, piece: MetaPiece, project: string): Promise<string[]> {
+// Facebook's scheduled posts, from the Page's own edge (https://developers.facebook.com/docs/graph-api/reference/page/scheduled_posts/),
+// then the Instagram slots Arthur keeps in the drafts (entry 124), `instagram <project>/<n> <time>`; a broken draft is skipped.
+async function scheduled(folder: string, instance: Instance, piece: MetaPiece, project: string): Promise<string[]> {
 	const answer = await call(instance, `${piece.page}/scheduled_posts`, { fields: "id,message,scheduled_publish_time" }, `the scheduled posts of ${project}`, "pages_read_engagement");
 	const lines = items(answer).map((item) => {
 		const at = field(item, "scheduled_publish_time");
@@ -166,5 +168,15 @@ async function scheduled(instance: Instance, piece: MetaPiece, project: string):
 		const first = firstLine(field(item, "message"));
 		return `facebook ${text(field(item, "id"))} ${when}${first === "" ? "" : ` ${first}`}`;
 	});
+	for (const n of numbers(folder, project)) {
+		let draft: Draft | undefined;
+		try {
+			draft = readDraft(folder, project, n);
+		} catch {
+			continue;
+		}
+		const [slot, first] = [draft?.states.instagram, firstLine(draft?.text)];
+		if (slot?.state === "scheduled") lines.push(`instagram ${project}/${n} ${slot.at}${first === "" ? "" : ` ${first}`}`);
+	}
 	return lines.length === 0 ? ["no scheduled posts"] : lines;
 }

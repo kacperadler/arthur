@@ -6281,9 +6281,9 @@
   {
     "id": "AR0782",
     "title": "marketing-meta: Instagram publish, schedule, unschedule and delete on the owner word (roadmap 124)",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0782-marketing-meta-instagram-publish-schedule-unschedule-and-delete-on-the-owner/ticket.md",
-    "updated": "2026-12-16T21:31:09.900Z",
+    "updated": "2026-12-17T03:32:41.296Z",
     "after": [
       "AR0784"
     ]
@@ -6373,9 +6373,9 @@
   {
     "id": "AR0793",
     "title": "A content review: a ticket of Kind content gets the five scores in its review and its worker (roadmap 132)",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0793-a-content-review-a-ticket-of-kind-content-gets-the-five-scores-in-its-review-and/ticket.md",
-    "updated": "2026-12-16T22:32:59.215Z"
+    "updated": "2026-12-17T02:55:21.046Z"
   },
   {
     "id": "AR0794",
@@ -6424,16 +6424,16 @@
   {
     "id": "AR0799",
     "title": "Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0799-disk-and-inbox-watchdog-alerts-before-the-disk-or-its-inodes-fill-test-folders/ticket.md",
-    "updated": "2026-12-16T19:26:25.097Z"
+    "updated": "2026-12-17T07:58:45.238Z"
   },
   {
     "id": "AR0800",
     "title": "marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0800-marketing-meta-ads-start-the-start-key-reads-only-the-first-25-ads-and-ad-sets/ticket.md",
-    "updated": "2026-12-16T21:30:13.438Z",
+    "updated": "2026-12-17T06:44:24.782Z",
     "after": [
       "AR0784"
     ]
@@ -6441,15 +6441,18 @@
   {
     "id": "AR0801",
     "title": "A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0801-a-review-cannot-start-while-a-restart-is-due-the-guard-tells-it-to-pass-ignore/ticket.md",
-    "updated": "2026-12-16T19:15:53.424Z"
+    "updated": "2026-12-16T23:05:22.583Z"
   },
   {
     "id": "AR0802",
     "title": "marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled",
     "status": "planning",
     "path": "spec/features/AR0802-marketing-meta-a-scheduled-facebook-photo-post-keeps-a-bare-id-so-unschedule/ticket.md",
-    "updated": "2026-12-16T21:40:51.957Z"
+    "updated": "2026-12-16T21:40:51.957Z",
+    "after": [
+      "AR0782"
+    ]
   }
 ]

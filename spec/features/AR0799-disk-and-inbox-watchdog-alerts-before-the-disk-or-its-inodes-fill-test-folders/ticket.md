@@ -51,3 +51,4 @@ Out:
 ## Decisions
 
 - 2026-12-16: Plan approved by the owner: plan.md at 80b66069; the owner: "AR-D848 1" (AR-D848)
+- 2026-12-17: T3 (disk watch): the resources line budget in test/structure.test.ts goes from 661 to 824 (+163), `disk-watch.ts` at 154 lines; recorded by the coordinator from the worker's report.

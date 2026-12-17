@@ -6426,14 +6426,14 @@
     "title": "Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner",
     "status": "in-progress",
     "path": "spec/features/AR0799-disk-and-inbox-watchdog-alerts-before-the-disk-or-its-inodes-fill-test-folders/ticket.md",
-    "updated": "2026-12-16T19:26:25.097Z"
+    "updated": "2026-12-17T05:30:39.420Z"
   },
   {
     "id": "AR0800",
     "title": "marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad",
     "status": "in-progress",
     "path": "spec/features/AR0800-marketing-meta-ads-start-the-start-key-reads-only-the-first-25-ads-and-ad-sets/ticket.md",
-    "updated": "2026-12-17T00:16:16.973Z",
+    "updated": "2026-12-17T05:47:59.130Z",
     "after": [
       "AR0784"
     ]

@@ -6461,9 +6461,9 @@
   {
     "id": "AR0803",
     "title": "The disk alert waits for disk.reclaim, which has no time limit and may take minutes",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0803-the-disk-alert-waits-for-disk-reclaim-which-has-no-time-limit-and-may-take/ticket.md",
-    "updated": "2026-12-17T10:06:41.976Z"
+    "updated": "2026-12-17T11:46:07.804Z"
   },
   {
     "id": "AR0804",
@@ -6478,9 +6478,9 @@
   {
     "id": "AR0805",
     "title": "AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0805-ar0799-parts-1-2-and-4-onto-main-their-reviewed-branches-merged-together-with/ticket.md",
-    "updated": "2026-12-17T11:45:05.156Z"
+    "updated": "2026-12-17T11:51:54.209Z"
   },
   {
     "id": "AR0806",

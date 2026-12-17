@@ -40,3 +40,4 @@ Out:
 ## Decisions
 
 - 2026-12-17: Source: AR0799's approved plan (AR-D848); filed by the coordinator after part 3's merge moved AR0799 to merged.
+- 2026-12-17: AR0805 approved: one worker carries AR0799 parts 1, 2 and 4 onto main with the two pieces that needed part 1; budget $13.98; the owner: "AR-D860 1" (AR-D860)

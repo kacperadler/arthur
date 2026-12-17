@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { basename, dirname, join } from "node:path";
 import type { Command, Host } from "@arthur/core/plugin";
 import { entryOf } from "./auto-merge.ts";
+import { contentTicket } from "./content-review.ts";
 import { branchOf, tipChecks, worker } from "./review-command.ts";
 
 // `arthur review-needed <worker job>` (spec/roadmap.md, entry 53): whether an ended worker's branch needs a review, by the first rule that holds, its
@@ -39,7 +40,8 @@ export function reviewNeededCommand(host: Host, held: (path: string) => boolean)
 				return ran.stdout.trim();
 			};
 			const [checks, kept] = [join(host.folder, job.id, "checks"), join(host.folder, "review-needed", `${job.id}.json`)];
-			const answer = decide(git, base, tip, held, existsSync(checks) ? readFileSync(checks, "utf8") : "");
+			const content = contentTicket(root, join(feature, "ticket.md")) ? ticket : undefined;
+			const answer = decide(git, base, tip, held, existsSync(checks) ? readFileSync(checks, "utf8") : "", content);
 			if (answer.startsWith("no review")) host.board.move(ticket, "done");
 			mkdirSync(dirname(kept), { recursive: true });
 			writeFileSync(`${kept}.${process.pid}`, `${JSON.stringify({ answer, ticket, branch: job.branch, commit: tip, at: Date.now() })}\n`);
@@ -55,9 +57,10 @@ export function reviewNeededCommand(host: Host, held: (path: string) => boolean)
 
 // The answer for `base..tip`, `review: <why>` or `no review: <why>`, by the first rule that holds: a file on the always-review
 // list (both names of a renamed one), a deleted file, a `.env` file, `.env` in a changed line outside docs and tests, a binary
-// file (numstat's `-` for its counts, a `*.md` too); then only docs (`*.md`); over SMALL lines; then the job's `checks`, for each
+// file (numstat's `-` for its counts, a `*.md` too); then `content`, the ticket's id when it is a content ticket (entry 132),
+// whose branch is always reviewed, a posts-only one too; then only docs (`*.md`); over SMALL lines; then the job's `checks`, for each
 // script the tip's package.json declares its latest line (`<script> <result> <commit> clean|dirty`) on the tip's clean tree passing.
-function decide(git: (...words: string[]) => string, base: string, tip: string, held: (path: string) => boolean, checks: string): string {
+function decide(git: (...words: string[]) => string, base: string, tip: string, held: (path: string) => boolean, checks: string, content: string | undefined): string {
 	const diff = (options: readonly string[], paths: readonly string[] = []) => git("diff", "--no-renames", ...options, base, tip, "--", ...paths);
 	const numstat = diff(["--numstat"]).split("\n").filter(Boolean).map((line) => line.split("\t"));
 	const files = numstat.map(([, , path = ""]) => path);
@@ -70,6 +73,7 @@ function decide(git: (...words: string[]) => string, base: string, tip: string, 
 	const mention = mentions(diff(["--unified=0"], [".", ":(exclude)*.md", ":(exclude,glob)**/test/**"]));
 	if (mention !== undefined) return `review: the diff mentions .env in ${mention}`;
 	for (const [added, , path] of numstat) if (added === "-") return `review: changes a binary file ${path}`;
+	if (content !== undefined) return `review: ${content} is a content ticket`;
 	if (files.length > 0 && files.every((path) => path.endsWith(".md"))) return `no review: ${files.length} file${files.length === 1 ? "" : "s"}, all docs (*.md)`;
 	const size = numstat.reduce((sum, [added, removed]) => sum + Number(added) + Number(removed), 0);
 	const lines = `${size} line${size === 1 ? "" : "s"} changed`;

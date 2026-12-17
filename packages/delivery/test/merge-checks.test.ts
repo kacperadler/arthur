@@ -114,8 +114,10 @@ test("a step's nested repository and .git file are removed after it, one line ea
 	assert.equal(lines.length, 2, "a step that plants nothing adds no line");
 });
 
-test("a failed step is swept too: a submodule's .git file it rewrote, a repository in a folder it made unreadable, and one it made unremovable; the checkout's own .git, even remade by a step run bare, and the checkout with a HEAD at its top stay, and the .git it moved away is removed", () => {
+test("a failed step is swept too: a submodule's .git file it rewrote, a repository in a folder it made unreadable, and one it made unremovable; the checkout's own .git, even remade by a step run bare, and the checkout with a HEAD at its top stay, and the .git it moved away is removed", (t) => {
 	const { root, gitfile, git, run, lines } = planted();
+	// The step's closed folders open again before the kit removes its folder, even when the sweep left them (AR0798).
+	t.after(() => execFileSync("chmod", ["-R", "u+rwx", root]));
 	const head = git(root, "rev-parse", "HEAD");
 	const command = ["mv .git .git-old", "cp -R .git-old .git", "echo 'ref: refs/heads/main' > HEAD", `echo '${gitfile}' > vendor/lib/.git`, "mkdir -p deep/x hard", "git init -q deep/x", "chmod 300 deep", "git init -q hard", "chmod 500 hard/.git/objects hard", "exit 1"].join(" && ");
 	const ran = run(command, process.env);
@@ -125,8 +127,9 @@ test("a failed step is swept too: a submodule's .git file it rewrote, a reposito
 	assert.equal(git(root, "rev-parse", "HEAD"), head);
 });
 
-test("a .git folder there before the first step that a step wrote in, its config appended to in place and a folder in it closed, or replaced is removed, and a git call there runs no planted fsmonitor", () => {
+test("a .git folder there before the first step that a step wrote in, its config appended to in place and a folder in it closed, or replaced is removed, and a git call there runs no planted fsmonitor", (t) => {
 	const { root, pwned, git, run, lines } = planted();
+	t.after(() => execFileSync("chmod", ["-R", "u+rwx", root]));
 	const command = [`printf '[core]\\n\\tfsmonitor = touch %s\\n' '${pwned}' >> tools/scratch/.git/config`, "chmod 000 tools/scratch/.git/info", "rm -rf tools/other/.git", "git init -q tools/other", `git -C tools/other config core.fsmonitor "touch '${pwned}'"`].join(" && ");
 	const ran = run(command, process.env);
 	assert.equal(ran.status, 0, ran.stderr);

@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { takeLock } from "@arthur/core/lock";
@@ -31,22 +31,39 @@ const refused = ({ code }: ApiError) => code >= 400 && code < 500 && code !== 42
 let last = 0;
 let count = 0;
 
-// `text` in slices of one message, each a file for `bot`, to `place` (a channel) when given.
+// `text` in slices of one message, each a file for `bot`, to `place` (a channel) when given. All or none: a write that fails
+// (a full disk) removes the slices written before it and throws, so the caller's fallback sends the text whole, once.
 export function enqueue(folder: string, bot: Bot, text: string, place: string | undefined): void {
 	const outbox = join(folder, "outbox");
 	mkdirSync(outbox, { recursive: true });
+	const written: string[] = [];
 	for (const part of slices(text, MESSAGE)) {
 		last = Math.max(Date.now(), last);
 		const name = `${String(last).padStart(15, "0")}-${String(process.pid).padStart(10, "0")}-${String(count++).padStart(12, "0")}.json`;
 		const slice: Slice = { bot: bot.name ?? null, text: part, ...(place === undefined ? {} : { place }) };
-		writeFileSync(join(outbox, `${name}.tmp`), JSON.stringify(slice));
-		renameSync(join(outbox, `${name}.tmp`), join(outbox, name));
+		written.push(name);
+		try {
+			writeFileSync(join(outbox, `${name}.tmp`), JSON.stringify(slice));
+			renameSync(join(outbox, `${name}.tmp`), join(outbox, name));
+		} catch (error) {
+			for (const each of written) for (const path of [each, `${each}.tmp`]) rmSync(join(outbox, path), { force: true });
+			throw error;
+		}
 	}
 }
 
-// The sender of one plugin: `flush` sends what the outbox holds, after the send under way; `idle` is the last one's end. A
-// slice names its bot; one no longer configured goes from `main`. `known` is a bot's text channels, undefined until the
-// gateway named them. `signal` cuts every wait short, a call under way excepted.
+// `text` to channel `to` at once, slice by slice, as the outbox sends one, with no file written: a text the outbox cannot take,
+// an alert. A send under way ends even at a stop, as the outbox's. A failure rejects, naming the bot and the call; no slice after it goes.
+export async function direct(host: Host, bot: Bot, text: string, to: string): Promise<void> {
+	for (const part of slices(text, MESSAGE)) {
+		await rest(bot, "POST", `/channels/${to}/messages`, { content: part, allowed_mentions: { parse: [] }, flags: host.clock.isQuiet() ? QUIET : 0 }, new AbortController().signal);
+	}
+}
+
+// The sender of one plugin: `flush` sends what the outbox holds, after the send under way; `idle` is the last one's end;
+// `waiting` the slices queued, the time of the oldest and the failure said last, for `messages.stuck`. A slice names its bot;
+// one no longer configured goes from `main`. `known` is a bot's text channels, undefined until the gateway named them.
+// `signal` cuts every wait short, a call under way excepted.
 export function outbox(host: Host, bots: readonly Bot[], main: Bot, known: (bot: Bot) => ReadonlySet<string> | undefined, signal: AbortSignal) {
 	const folder = join(host.folder, "outbox");
 	// `sending` is the last drain, `scheduled` whether one more waits behind it. Discord's last 429 holds every call until
@@ -138,6 +155,10 @@ export function outbox(host: Host, bots: readonly Bot[], main: Bot, known: (bot:
 				.catch((error: Error) => console.error(`discord: the outbox ${folder}: ${error.message}`));
 		},
 		idle: () => sending,
+		waiting() {
+			const names = existsSync(folder) ? queued() : [];
+			return { count: names.length, since: Number(names[0]?.split("-")[0]), error: said };
+		},
 	};
 }
 

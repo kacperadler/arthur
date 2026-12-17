@@ -13,15 +13,15 @@ const BUDGETS = {
 
 	"commit-rules": 184,
 
-	core: 7692,
+	core: 7721,
 
-	"core/testing": 413,
+	"core/testing": 461,
 
-	delivery: 2563,
+	delivery: 2610,
 
 	develop: 769,
 
-	discord: 983,
+	discord: 1081,
 
 	docker: 745,
 
@@ -37,19 +37,19 @@ const BUDGETS = {
 
 	machines: 583,
 
-	manage: 1477,
+	manage: 1556,
 
-	"marketing-meta": 900,
+	"marketing-meta": 2014,
 
 	models: 546,
 
 	nvm: 98,
 
-	orchestration: 3336,
+	orchestration: 3476,
 
 	projects: 600,
 
-	resources: 661,
+	resources: 840,
 
 	schedule: 621,
 

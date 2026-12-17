@@ -1,6 +1,9 @@
 # arthur review
 
-Usage: `arthur review <worker job> [--round <n>]`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; a review takes no flag but `--round` (delivery's `review.alwaysReview` is `arthur review-needed`'s, which says whether a branch needs a review at all; `review.budgetUsdPer1000Lines` and `review.budgetUsdCap` grow its budget with the branch's diff, below, "The budget").
+Usage: `arthur review <worker job> [--round <n>] [--ignore-restart]`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; a review takes no option (delivery's `review.alwaysReview` is `arthur review-needed`'s, which says whether a branch needs a review at all; `review.budgetUsdPer1000Lines` and `review.budgetUsdCap` grow its budget with the branch's diff, below, "The budget").
+
+- `--round <n>`: starts the round past the limit, on the owner's word only (below, "The limit").
+- `--ignore-restart`: a switch, no value, anywhere among the flags, as at `arthur spawn --help`: the `beforeSpawn` checks get it as `ignoreRestart: true`, so the session plugin's restart guard lets this review start while a restart is due (`refused by session: restart due: ...`; `packages/session/docs/session.md`, "The restart guard"). Every other check and refusal below still applies. The hand-back's next review (below) never takes it: it waits for the restart.
 
 Starts a review of an ended worker's branch at its tip and prints the review job's id, as `arthur spawn` does (warnings and the model's line on stderr). The worker job is its full id or the 8 hex digits that end it. The review is a job of the kind `review`:
 
@@ -27,6 +30,12 @@ Review the branch ... The range to judge is <base>..<commit> ... git show <HEAD>
 ## The budget
 
 A review's budget is the core default (`core.jobs.budgetUsd`, default $2; `arthur spawn --help`) for a small diff and grows with the branch's diff against the main checkout's HEAD, so a large branch gets a verdict on the first try (AR0788): with `lines`, the changed lines of the range to judge (insertions plus deletions of `git diff --numstat <base>..<commit>`; a binary file counts none), the budget is `lines` times `review.budgetUsdPer1000Lines` per 1000 (default `2.5`), rounded to cents, once that passes the default, and at most `review.budgetUsdCap` (default `10`); a cap at or under the default, a scale of `0`, and a default of `0` (no limit, which covers any diff) keep the default for every diff. `arthur review` prints the budget it gave and why on stderr, after the model's line: `budget $5.35 for 2140 changed lines` (`budget $0 (no limit) for ...` on a free model or a default of 0, whose record's budget is 0). The hand-back's next review (below) is spawned with the same budget, grown from the branch's diff at that moment; the worker's continue keeps its own budget rule. The options are numbers of USD, 0 or more; anything else is refused at config load (`review.budgetUsdCap: expected a number of USD, 0 or more, got ...`).
+
+## A content ticket
+
+On a ticket that says `- Kind: content` under its Goal (its deliverable is posts, ads or other marketing copy; the Kind is read in the ticket's `ticket.md` in the main checkout, as the reviewer judges the ticket), the reviewer's prompt holds one more section: delivery's content rubric (`packages/delivery/roles/content-review.md`), then the project's own content rules from `<criteriaDir>/content.md` when that file exists (tone, language, words to avoid, hashtag and length rules), read as `review.md` is - never through a symlink, with the same spawn warning; missing or empty, the rubric alone. It is deliberately not in the reviewer role's criteria list, so a project without content work sees no missing-criteria warning on its code reviews. The same section goes into every worker's prompt on a content ticket, so pieces are written to the bar, not discovered against it.
+
+The rubric fixes the scores: each piece the range adds or changes is scored 1 to 10, whole numbers, on copy, writing, picture, clarity and sounding human; the final message holds, per piece, its score table, then every problem as a quote (`file:line`, the exact words), why it costs points, and a rewrite, a suggestion only (the review kind is read-only). The verdict stays this page's: `FAIL` when any score of any piece is under 8, or when the review criteria fail the range's code; `PASS` only at 8 or more on every score of every piece. A below-8 FAIL is handed back as any FAIL is (below), the findings - scores, quotes, rewrites - as the worker's instruction. A content ticket's branch always needs a review, a posts-only, all-Markdown one too (`arthur review-needed --help`, "The rules").
 
 ## The verdict
 

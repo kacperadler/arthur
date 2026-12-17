@@ -42,7 +42,7 @@ export type SpawnRequest = {
 	readonly fetch?: string;
 };
 
-// A spawn as `beforeSpawn` checks it: `tickets` holds every `Ticket:` file the task names, as written; `quick` is omp's `--smol`; `ignoreRestart` its `--ignore-restart` (session's restart guard); `modelWhy` why its model was picked (job-model.ts), `free` whether it costs nothing, its budget then 0; `decision` the request's, on a paid model only; `id` a continue's job. A check's reason refuses it; undefined lets it go on.
+// A spawn as `beforeSpawn` checks it: `tickets` holds every `Ticket:` file the task names, as written; `quick` is omp's `--smol`; `ignoreRestart` its `--ignore-restart` (session's restart guard); `modelWhy` why its model was picked (job-model.ts), `free` whether it costs nothing, its budget then 0; `decision` the request's, on a paid model only; `id` a continue's job. A check's reason refuses it; undefined lets it go on; a returned function lets it go on too and runs once every check passed, still under the spawn lock, so what it spends (orchestration's budget decision) stays unspent when a later check refuses (AR0786).
 export type Spawn = {
 	readonly task: string;
 	readonly kind: string;
@@ -66,7 +66,7 @@ export type Job = Spawn & Caps & { readonly id: string; readonly root: string; r
 // A job as `spawn` returns it: `warnings` are the prompt's; `failed` why its wrapper did not start, the job ended `failed`.
 export type Started = Job & { readonly warnings: readonly string[]; readonly failed: string | undefined };
 
-export type SpawnCheck = (spawn: Spawn) => string | undefined | Promise<string | undefined>;
+export type SpawnCheck = (spawn: Spawn) => string | undefined | (() => void) | Promise<string | undefined | (() => void)>;
 export type Prepare = (job: Job, env: Readonly<Record<string, string>>, continued: boolean) => void | Readonly<Record<string, string>> | Promise<void | Readonly<Record<string, string>>>;
 
 // The runner of one load; `owner` is the plugin that registers, named in refusals. `prune` keeps a record a plugin's `jobs.keep` asks for,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Event } from "../src/event-log.ts";
@@ -78,6 +78,20 @@ test("a handler that throws or rejects does not stop the others and is logged wi
 		"plugin session: handler of job-ended (event 1) failed: no session",
 		"plugin session: handler of job-ended (event 2) failed: no session",
 	]);
+});
+
+test("whatever stops a delivery, the next emit delivers again", (t) => {
+	t.mock.method(console, "error", () => undefined);
+	const bus = eventBus(temporaryFolder());
+	const got: string[] = [];
+	// A thrown value with no prototype, which even the failure's line cannot turn into text.
+	bus.on("schedule", "notice", (event) => {
+		if (event.data === "first") throw Object.create(null);
+	});
+	bus.on("telegram", "notice", (event) => void got.push(String(event.data)));
+	assert.throws(() => bus.emit("core", "notice", "first"), TypeError);
+	bus.emit("core", "notice", "second");
+	assert.deepEqual(got, ["second"]);
 });
 
 test("two processes appending at once never interleave a line nor repeat a sequence number", async () => {
@@ -298,4 +312,29 @@ test("own events from before the follow, and the log a first start skips, count 
 	daemon().follow(10)();
 	t.mock.timers.tick(30);
 	assert.deepEqual(got, ["3 own, in setup", "2 while down"], "a restart delivers neither again");
+});
+
+test("a delivered number that cannot be kept (ENOSPC) is one line on stderr; delivery goes on, and the next keep that works catches up", (t) => {
+	t.mock.timers.enable({ apis: ["setInterval"] });
+	const warned = t.mock.method(console, "error", () => {});
+	const home = temporaryFolder();
+	const daemon = eventBus(home);
+	const got: string[] = [];
+	daemon.on("telegram", "notice", (event) => void got.push(`${event.seq} ${event.data}`));
+	t.after(daemon.follow(10));
+	// Every write of the temporary file fails as on a full disk.
+	symlinkSync("/dev/full", `${deliveredOf(home)}.tmp`);
+	daemon.emit("core", "notice", "first");
+	daemon.emit("core", "notice", "second");
+	assert.deepEqual(got, ["1 first", "2 second"], "a failed keep stops no delivery");
+	assert.deepEqual(
+		warned.mock.calls.map((call) => call.arguments[0]),
+		[1, 2].map((seq) => `arthur run: event ${seq} was delivered, but ${deliveredOf(home)} is not kept: ENOSPC: no space left on device, write; the next event delivered keeps it`),
+	);
+	assert.equal(readFileSync(deliveredOf(home), "utf8"), "0\n", "the number kept at the follow, before the failures");
+	rmSync(`${deliveredOf(home)}.tmp`);
+	eventBus(home).emit("core", "notice", "from another process");
+	t.mock.timers.tick(10);
+	assert.deepEqual(got, ["1 first", "2 second", "3 from another process"]);
+	assert.equal(readFileSync(deliveredOf(home), "utf8"), "3\n");
 });

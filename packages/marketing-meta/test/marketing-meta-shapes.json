@@ -1,26 +1,105 @@
 {
-	"how": "the keys of each answer at every depth; a list holds its first item's keys, any other value null. Each shape comes from the fields the plugin requests of the route, as the route's reference page documents them; the edges' envelope (data, paging.cursors.before/after, paging.next) is the cursor pagination of graph-api-results. debug-token-invalid adds the documented error object a bad token carries; page-no-instagram is the Page answer when no Instagram account is linked, which simply lacks instagram_business_account; page-photos, page-feed and page-post-delete are the Return Type of each write (entry 123). The fake changes shape only through a reviewed change of this file.",
-	"recorded": "2026-12-13 (entry 122) and 2026-12-14 (entry 123: page-feed, page-photos, page-post): every source page below read on its day, Graph API v27.0",
+	"how": "the keys of each answer at every depth; a list holds its first item's keys, any other value null. Each shape comes from the fields the plugin requests of the route, as the route's reference page documents them; the edges' envelope (data, paging.cursors.before/after, paging.next) is the cursor pagination of graph-api-results, post-insights' previous/next pair the platforminsights page's own sample. debug-token-invalid adds the documented error object a bad token carries; debug-token-ads is the same documented shape inspecting the system user's ads token; page-no-instagram is the Page answer when no Instagram account is linked, which simply lacks instagram_business_account; ad-account-no-payment is the account answer when no payment method is on file, which simply lacks funding_source; page-photos, page-feed and page-post-delete are the Return Type of each write (entry 123); targeting-interest's audience_size_lower_bound, audience_size_upper_bound and description come from the detailed-targeting page's response fields, which every targeting search answers with. Entry 126: campaign-create, adset-create, creative-create and ad-create are each POST edge's documented Return Type, Struct { id, success }; adimage-create is adimages' documented Map of the sent field name to the image's struct; object-update and campaign-delete are the update's and delete's Struct { success }; campaign-read, campaign-adsets, campaign-ads and creative-read hold the fields ads show requests, as their reference pages document them. Entry 124: page-photos is also the answer to the temporary photo (published=false, temporary=true), the same Return Type; photo-images is the photo's images, each a platform-image-source; instagram-container-create and instagram-media-publish are the documented { id } (media_publish's config_issue and caption_add_on_attachment_status are omitted when there is nothing to report, so a plain publish lacks them); instagram-container holds the fields status_code and status the plugin reads; instagram-media-node the IG Media's owner and permalink; instagram-media-delete the delete's documented { success, deleted_id }. AR0802: page-photos-scheduled is the Return Type as Meta answered a scheduled photo (published=false with scheduled_publish_time) on a live Page, 2026-12-16, its photo id alone, without post_id; page-scheduled-posts holds both requests' fields, scheduled's id, message and scheduled_publish_time and the lookup's attachments{target{id}} (a Page post's attachments edge, each a story-attachment whose target is a story-attachment-target); page-post is a Page post read with id,attachments{target{id}}. The fake changes shape only through a reviewed change of this file.",
+	"recorded": "2026-12-13 (entry 122), 2026-12-14 (entry 123: page-feed, page-photos, page-post), 2026-12-14 (entry 125: ad-account, detailed-targeting, targeting-search, post-insights, instagram-media-insights), 2026-12-15 (entry 126: ad-campaign-group, ad-campaign, ad-creative, ad-account-adcreatives, adgroup, ad-account-adimages, and the ad account's min_campaign_group_spend_cap and min_daily_budget), 2026-12-16 (entry 124: page-photos, photo, platform-image-source, instagram-media-edge, instagram-container, instagram-media-publish, instagram-media) and 2026-12-17 (AR0802: page-photos, photo, page-post, page-scheduled-posts, story-attachment, story-attachment-target): every source page below read on its day, Graph API v27.0",
 	"sources": {
+		"ad-account": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account",
+		"ad-account-adcreatives": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account/adcreatives",
+		"ad-account-adimages": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account/adimages",
+		"ad-campaign": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-campaign",
+		"ad-campaign-group": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-campaign-group",
+		"ad-creative": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-creative",
+		"adgroup": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/adgroup",
 		"content-publishing-limit": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/content_publishing_limit",
 		"debug-token": "https://developers.facebook.com/docs/graph-api/reference/debug_token/",
+		"detailed-targeting": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/detailed-targeting",
 		"error": "https://developers.facebook.com/docs/graph-api/guides/error-handling/",
 		"graph-api-results": "https://developers.facebook.com/docs/graph-api/results",
+		"instagram-container": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-container",
 		"instagram-media": "https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media",
 		"instagram-media-edge": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+		"instagram-media-insights": "https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights",
+		"instagram-media-publish": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media_publish",
 		"instagram-user": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user",
 		"page": "https://developers.facebook.com/docs/graph-api/reference/page/",
 		"page-feed": "https://developers.facebook.com/docs/graph-api/reference/page/feed/",
+		"page-photos": "https://developers.facebook.com/docs/graph-api/reference/page/photos/",
 		"page-post": "https://developers.facebook.com/docs/graph-api/reference/page-post/",
 		"page-published-posts": "https://developers.facebook.com/docs/graph-api/reference/page/published_posts/",
 		"page-scheduled-posts": "https://developers.facebook.com/docs/graph-api/reference/page/scheduled_posts/",
-		"rate-limiting": "https://developers.facebook.com/docs/graph-api/overview/rate-limiting/"
+		"photo": "https://developers.facebook.com/docs/graph-api/reference/photo/",
+		"platform-image-source": "https://developers.facebook.com/docs/graph-api/reference/platform-image-source/",
+		"post-insights": "https://developers.facebook.com/documentation/pages-api/platforminsights/page",
+		"rate-limiting": "https://developers.facebook.com/docs/graph-api/overview/rate-limiting/",
+		"story-attachment": "https://developers.facebook.com/docs/graph-api/reference/story-attachment/",
+		"story-attachment-target": "https://developers.facebook.com/docs/graph-api/reference/story-attachment-target/",
+		"targeting-search": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/targeting-search"
 	},
 	"shapes": {
+		"ad-account": {
+			"name": null,
+			"account_status": null,
+			"amount_spent": null,
+			"balance": null,
+			"currency": null,
+			"funding_source": null,
+			"is_prepay_account": null,
+			"min_campaign_group_spend_cap": null,
+			"min_daily_budget": null,
+			"spend_cap": null,
+			"timezone_name": null,
+			"id": null
+		},
+		"ad-account-no-payment": {
+			"name": null,
+			"account_status": null,
+			"amount_spent": null,
+			"balance": null,
+			"currency": null,
+			"is_prepay_account": null,
+			"min_campaign_group_spend_cap": null,
+			"min_daily_budget": null,
+			"spend_cap": null,
+			"timezone_name": null,
+			"id": null
+		},
+		"adimage-create": {
+			"images": { "bytes": { "hash": null, "url": null, "url_128": null, "url_256": null, "url_256_height": null, "url_256_width": null, "height": null, "width": null, "name": null } }
+		},
+		"adset-create": { "id": null, "success": null },
+		"ad-create": { "id": null, "success": null },
+		"campaign-adsets": {
+			"data": [{ "name": null, "status": null, "daily_budget": null, "lifetime_budget": null, "start_time": null, "end_time": null, "targeting": null, "optimization_goal": null, "billing_event": null, "bid_strategy": null, "dsa_payor": null, "dsa_beneficiary": null, "id": null }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		},
+		"campaign-ads": {
+			"data": [{ "name": null, "status": null, "adset_id": null, "creative": { "id": null }, "preview_shareable_link": null, "id": null }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		},
+		"campaign-create": { "id": null, "success": null },
+		"campaign-delete": { "success": null },
+		"campaign-read": { "name": null, "objective": null, "status": null, "special_ad_categories": null, "spend_cap": null, "id": null },
+		"creative-create": { "id": null, "success": null },
+		"creative-read": { "name": null, "object_story_spec": null, "url_tags": null, "id": null },
+		"object-update": { "success": null },
 		"content-publishing-limit": {
 			"data": [{ "quota_usage": null, "config": { "quota_total": null, "quota_duration": null } }]
 		},
 		"debug-token": {
+			"data": {
+				"app_id": null,
+				"application": null,
+				"data_access_expires_at": null,
+				"expires_at": null,
+				"is_valid": null,
+				"issued_at": null,
+				"metadata": { "auth_type": null },
+				"profile_id": null,
+				"scopes": [null],
+				"granular_scopes": [{ "scope": null, "target_ids": [null] }],
+				"user_id": null
+			}
+		},
+		"debug-token-ads": {
 			"data": {
 				"app_id": null,
 				"application": null,
@@ -54,22 +133,45 @@
 		"error": {
 			"error": { "message": null, "type": null, "code": null, "error_subcode": null, "error_user_title": null, "error_user_msg": null, "fbtrace_id": null }
 		},
+		"instagram-container": { "status_code": null, "status": null, "id": null },
+		"instagram-container-create": { "id": null },
 		"instagram-media": {
 			"data": [{ "id": null, "caption": null, "timestamp": null, "permalink": null }],
 			"paging": { "cursors": { "before": null, "after": null }, "next": null }
 		},
+		"instagram-media-insights": {
+			"data": [{ "name": null, "period": null, "values": [{ "value": null }], "title": null, "description": null, "id": null }]
+		},
+		"instagram-media-delete": { "success": null, "deleted_id": null },
+		"instagram-media-node": { "owner": { "id": null }, "permalink": null, "id": null },
+		"instagram-media-publish": { "id": null },
 		"instagram-user": { "username": null, "id": null },
 		"page": { "name": null, "access_token": null, "instagram_business_account": { "id": null }, "id": null },
 		"page-feed": { "id": null },
 		"page-no-instagram": { "name": null, "access_token": null, "id": null },
 		"page-photos": { "id": null, "post_id": null },
+		"page-photos-scheduled": { "id": null },
+		"page-post": { "attachments": { "data": [{ "target": { "id": null } }] }, "id": null },
 		"page-post-delete": { "success": null },
+		"photo-images": { "images": [{ "height": null, "source": null, "width": null }], "id": null },
 		"page-published-posts": {
 			"data": [{ "id": null, "created_time": null, "message": null, "permalink_url": null }],
 			"paging": { "cursors": { "before": null, "after": null }, "next": null }
 		},
 		"page-scheduled-posts": {
-			"data": [{ "id": null, "message": null, "scheduled_publish_time": null }],
+			"data": [{ "id": null, "message": null, "scheduled_publish_time": null, "attachments": { "data": [{ "target": { "id": null } }] } }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		},
+		"post-insights": {
+			"data": [{ "name": null, "period": null, "values": [{ "value": null }], "title": null, "description": null, "id": null }],
+			"paging": { "previous": null, "next": null }
+		},
+		"targeting-interest": {
+			"data": [{ "id": null, "name": null, "audience_size_lower_bound": null, "audience_size_upper_bound": null, "path": [null], "description": null }],
+			"paging": { "cursors": { "before": null, "after": null }, "next": null }
+		},
+		"targeting-place": {
+			"data": [{ "key": null, "name": null, "type": null, "country_code": null, "country_name": null, "region": null, "region_id": null, "supports_region": null, "supports_city": null }],
 			"paging": { "cursors": { "before": null, "after": null }, "next": null }
 		}
 	}

@@ -122,11 +122,12 @@ test("the fake host records the kinds and roles a plugin registers and spawns on
 	const prompt = readFileSync(join(dirname(fake.host.folder), "jobs", job.id, "prompt"), "utf8");
 	assert.match(prompt, /^# Reviewer\n\nJudge the branch.\n\n## Every job\n\n[^]*\n\nCommit rules for the reviewer.\n$/);
 	assert.equal(readFileSync(join(dirname(fake.host.folder), "jobs", job.id, "task"), "utf8"), "Review.");
-	// A plugin's cleanup hook runs as that plugin, named in the prune's line, once the job ended.
+	// A plugin's cleanup hook runs as that plugin, named in the prune's line, once the job ended; the read-only
+	// checkout goes with its untracked REVIEW file, nothing in it being work to keep (AR0787).
 	fake.host.jobs.cleanup((each) => `${each.id} cleaned on ${each.machine}`);
 	await until("the review's end", () => fake.host.jobs.list().find((each) => each.id === job.id)?.state === "ended");
 	const [line = ""] = await fake.host.jobs.prune([job.id]);
-	assert.ok(line.startsWith(`${job.id}: delivery: ${job.id} cleaned on local; kept its worktree, branch and record: git worktree: `), line);
+	assert.equal(line, `${job.id}: delivery: ${job.id} cleaned on local; worktree ${job.worktree} removed; record deleted`);
 	const alone = fakeHost({ name: "delivery" });
 	await assert.rejects(alone.host.jobs.spawn({ task: "Review." }), { message: /is not in a Git repository/ });
 });
@@ -241,6 +242,49 @@ test("the kit clears every ARTHUR_ and tmux variable and GIT_NO_REPLACE_OBJECTS 
 		assert.equal(existsSync(seen.folder), false, `${seen.folder} is left after: ${script || "a pass"}`);
 		assert.equal(status, script === "" ? 0 : 1);
 	}
+});
+
+// A process that loads the kit with `temp` as its TMPDIR, outside this test runner.
+const kitRun = (temp: string, args: readonly string[]) =>
+	spawnSync(process.execPath, ["--import", import.meta.resolve("@arthur/core/testing"), ...args], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, TMPDIR: temp }, encoding: "utf8" });
+
+test("a run SIGKILL ended leaves its root with closed folders in it; the next test file's process, failed or not, removes it, never a live process's or another name's", { skip: process.getuid?.() === 0 && "root removes anything" }, () => {
+	const temp = temporaryFolder();
+	// Two closed folders as a test can leave them: `a` chmod 0 around `b`, chmod 500 around a file.
+	const code = `const { temporaryFolder } = await import(${JSON.stringify(import.meta.resolve("@arthur/core/testing"))});
+		const { chmodSync, mkdirSync, writeFileSync } = await import("node:fs");
+		const a = temporaryFolder() + "/a";
+		mkdirSync(a + "/b", { recursive: true });
+		writeFileSync(a + "/b/file", "x");
+		chmodSync(a + "/b", 0o500);
+		chmodSync(a, 0);
+		process.kill(process.pid, "SIGKILL");`;
+	const killed = kitRun(temp, ["--input-type=module", "-e", code]);
+	assert.equal(killed.signal, "SIGKILL", killed.stderr);
+	const left = readdirSync(temp);
+	assert.match(left.join(" "), new RegExp(`^arthur-test-${killed.pid}-[A-Za-z0-9]{6}$`), "the killed run's root is left");
+	// Pid 1 is another user's (root's), which this one may not signal: it runs. A gone run's root of each kind of letter goes too.
+	const kept = [`arthur-test-${process.pid}-abcdef`, "arthur-test-1-abcdef", "arthur-test-abcdef", `arthur-test-${killed.pid}-abc`];
+	for (const name of [...kept, `arthur-test-${killed.pid}-aB9dEf/inside`]) mkdirSync(join(temp, name), { recursive: true });
+	// node --test's runner loads no kit; the failing file's process does, as each one of npm test does, and its exit opens the folder it closed.
+	const failing = join(temporaryFolder(), "failing.test.ts");
+	const closes = 'import { chmodSync, mkdirSync } from "node:fs";\nimport { tmpdir } from "node:os";\nmkdirSync(tmpdir() + "/closed/inside", { recursive: true });\nchmodSync(tmpdir() + "/closed", 0);\n';
+	writeFileSync(failing, `${closes}import { test } from "node:test";\ntest("fails", () => { throw new Error("a failed test"); });\n`);
+	assert.equal(kitRun(temp, ["--test", failing]).status, 1);
+	assert.deepEqual(readdirSync(temp).sort(), [...kept].sort(), "only the gone run's root is removed, and the failed run's own");
+});
+
+test("a gone run's root the kit cannot take, a folder of this process's pid in its name's place, is kept with a line and nothing else is removed", () => {
+	const temp = temporaryFolder();
+	const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+	mkdirSync(join(temp, `arthur-test-${gone}-zzzzzz`, "inside"), { recursive: true });
+	// `exec` keeps the shell's pid, which names the folder in the way.
+	const kit = import.meta.resolve("@arthur/core/testing");
+	const run = spawnSync("sh", ["-c", 'mkdir -p "$1/arthur-test-$$-zzzzzz/inside" && exec "$0" --import "$2" -e ""', process.execPath, temp, kit], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, TMPDIR: temp }, encoding: "utf8" });
+	assert.equal(run.status, 0, run.stderr);
+	assert.match(run.stderr, new RegExp(`^test kit: kept ${join(temp, `arthur-test-${gone}-zzzzzz`)}: (ENOTEMPTY|EEXIST)`));
+	assert.deepEqual(readdirSync(temp).sort(), [`arthur-test-${gone}-zzzzzz`, `arthur-test-${run.pid}-zzzzzz`].sort());
+	assert.deepEqual([readdirSync(join(temp, `arthur-test-${gone}-zzzzzz`)), readdirSync(join(temp, `arthur-test-${run.pid}-zzzzzz`))], [["inside"], ["inside"]]);
 });
 
 test("the kit's job slice is not Arthur's, and is stopped with what runs in it and its limits removed when the process exits", { skip: spawnSync("systemctl", ["--user", "show-environment"]).status !== 0 && "no systemd user manager" }, () => {

@@ -4,16 +4,65 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-17
+
+#### Added
+
+- AR0782 marketing-meta: Instagram publish, schedule, unschedule and delete on the owner word (roadmap 124) (7faad1ab)
+- AR0793 A content review: a ticket of Kind content gets the five scores in its review and its worker (roadmap 132) (a0338c3d)
+- AR0799 Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner (d093063c)
+- AR0805 AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1 (ab981c9c)
+
+#### Fixed
+
+- AR0800 marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad (d07b0496)
+- AR0801 A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag (a1f5c58d)
+- AR0802 marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled (e20782d5)
+- AR0803 The disk alert waits for disk.reclaim, which has no time limit and may take minutes (6b04eb33)
+
+### 2026-12-16
+
+#### Added
+
+- AR0784 marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126) (eeb55885)
+- AR0791 Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word (0156542d)
+
+#### Fixed
+
+- AR0786 A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes (02fc4de6)
+- AR0794 marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck (734931af)
+- AR0795 marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture (f1c733a6)
+- AR0796 Prune keeps a read-only job checkout with changes on another machine (0aa395f4)
+- AR0798 A mutated test run can fill the disk: a marketing-meta draft test made 1.7 million folders in its temporary folder, and nothing removes them (5bf5aa94)
+
+#### Changed
+
+- AR0797 The vision marketing-meta row says drafts and the Facebook writes are still to come (cd3bf8fa)
+
+### 2026-12-15
+
+#### Added
+
+- AR0783 marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125) (1ee3608a)
+- AR0789 marketing-meta: a draft picture carries alt text, sent to Meta with the photo (6a4ee862)
+
+#### Fixed
+
+- AR0785 marketing-meta writes: the unscheduled post id in the key, delete only on the project Page, the decision of the write project, and no grant answers an outside ask (d3e5bb2d)
+- AR0787 A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree (fe63b36b)
+
 ### 2026-12-14
 
 #### Added
 
 - AR0774 marketing-meta: the plugin, its Page token, arthur meta status and the reads (roadmap 122) (27735155)
 - AR0778 marketing-meta: drafts, and Facebook publish, schedule, unschedule and delete on the owner word (roadmap 123) (8bb68a7e)
+- AR0790 A content review: social and marketing tickets are rated on copy, writing, picture, clarity and sounding human, and pass at 8 of 10 (c66da7df)
 
 #### Fixed
 
 - AR0779 An approved class answers merge questions that merge and take-main then refuse as not the owner's word (4e6f8eb1)
+- AR0780 marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused (efdabb29)
 
 ### 2026-12-13
 

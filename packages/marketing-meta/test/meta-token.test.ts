@@ -10,7 +10,7 @@ import { fakeGraph, graphError, PAGE, TOKEN } from "./fake-graph.ts";
 
 const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN };
 const RENEW = "renew it: steps 2 and 3 of packages/marketing-meta/docs/marketing-meta.md";
-const SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "instagram_manage_contents"];
+const SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "instagram_manage_contents", "read_insights", "instagram_manage_insights"];
 
 const instance = (url: string) => ({ name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: url, token: TOKEN, hide: [TOKEN] });
 
@@ -34,7 +34,7 @@ test("problems names an invalid token, each missing permission and an end within
 	assert.deepEqual(problems({ valid: true, scopes: SCOPES, expiresAt: at + 14 * day - 60 }, now), ["the Page token ends 2026-12-27"], "within 14 days");
 	assert.deepEqual(problems({ valid: false, scopes: SCOPES.slice(0, 4), expiresAt: 0 }, now), [
 		"the Page token is invalid (is_valid false)",
-		"the Page token lacks instagram_content_publish, instagram_manage_contents",
+		"the Page token lacks instagram_content_publish, instagram_manage_contents, read_insights, instagram_manage_insights",
 	]);
 });
 
@@ -84,12 +84,28 @@ test("start() checks each token at once and notices what is wrong; stop() ends t
 	assert.deepEqual(quiet.fake.emitted, [], "a healthy token is no notice");
 });
 
+test("start() reads each token's health again once a day: not before 24 hours, at 24 hours", async (t) => {
+	const healthy = await fakeGraph(t);
+	const { plugin } = await loaded(t, healthy.url, {});
+	t.mock.timers.enable({ apis: ["setInterval"] });
+	// Each check calls fetch before its first await, so the count holds right after a tick.
+	const fetches = t.mock.method(globalThis, "fetch");
+	plugin.start?.();
+	assert.equal(fetches.mock.callCount(), 1, "the check at start");
+	t.mock.timers.tick(24 * 60 * 60 * 1000 - 1);
+	assert.equal(fetches.mock.callCount(), 1, "not again within the day");
+	t.mock.timers.tick(1);
+	assert.equal(fetches.mock.callCount(), 2, "again after a day");
+	plugin.stop?.();
+	await until("both checks answered", () => (healthy.seen.length === 2 ? true : undefined));
+});
+
 test("the doctor requirements check the token, its permissions, the Page and the Instagram account, each against Meta", async (t) => {
 	const graph = await fakeGraph(t);
 	const { fake } = await loaded(t, graph.url, marketingMeta.project({ page: PAGE.id, instagram: PAGE.instagram?.id ?? "" }));
 	const [requirements = []] = fake.collect<readonly { name: string; check(): Promise<string>; costs: string; fix: string }[]>("doctor");
 	assert.deepEqual(requirements.map(({ name }) => name), ["meta token ((unnamed))", "meta page (shop)"]);
-	assert.deepEqual(await Promise.all(requirements.map((each) => each.check())), ["ok (expires never, all 6 permissions)", "ok (page Acme Shop, instagram @acmeshop)"]);
+	assert.deepEqual(await Promise.all(requirements.map((each) => each.check())), ["ok (expires never, all 8 permissions)", "ok (page Acme Shop, instagram @acmeshop)"]);
 	assert.deepEqual(requirements.map(({ costs }) => costs), ["arthur meta cannot read the Pages and Instagram accounts of this instance's projects", "arthur meta cannot read shop's posts"]);
 	assert.deepEqual([...new Set(requirements.map(({ fix }) => fix))], ["follow the setup steps of packages/marketing-meta/docs/marketing-meta.md, then run arthur doctor"]);
 });
@@ -103,11 +119,11 @@ test("a doctor check answers missing: for an invalid token, missing permissions,
 	const lacking = await fakeGraph(t, { token: { scopes: ["instagram_basic"] } });
 	const two = await loaded(t, lacking.url, shop);
 	const [[short] = []] = two.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
-	assert.match((await short?.check()) ?? "", /^missing: the Page token lacks pages_show_list, pages_read_engagement, pages_manage_posts, instagram_content_publish, instagram_manage_contents; grant them in Graph API Explorer/);
+	assert.match((await short?.check()) ?? "", /^missing: the Page token lacks pages_show_list, pages_read_engagement, pages_manage_posts, instagram_content_publish, instagram_manage_contents, read_insights, instagram_manage_insights; grant them in Graph API Explorer/);
 	// One missing permission is enough for a missing: line.
-	const almost = await loaded(t, (await fakeGraph(t, { token: { scopes: SCOPES.slice(0, 5) } })).url, shop);
+	const almost = await loaded(t, (await fakeGraph(t, { token: { scopes: SCOPES.slice(0, 7) } })).url, shop);
 	const [[nearly] = []] = almost.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
-	assert.equal(await nearly?.check(), `missing: the Page token lacks instagram_manage_contents; grant them in Graph API Explorer, then ${RENEW}`);
+	assert.equal(await nearly?.check(), `missing: the Page token lacks instagram_manage_insights; grant them in Graph API Explorer, then ${RENEW}`);
 	const dead = await fakeGraph(t);
 	dead.scripted.set("debug_token", graphError(401, 190, "Session has expired", 460));
 	dead.scripted.set("page", graphError(403, 200, "(#200) Permissions error"));

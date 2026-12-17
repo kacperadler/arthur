@@ -6451,9 +6451,9 @@
   {
     "id": "AR0802",
     "title": "marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0802-marketing-meta-a-scheduled-facebook-photo-post-keeps-a-bare-id-so-unschedule/ticket.md",
-    "updated": "2026-12-17T11:44:19.314Z",
+    "updated": "2026-12-17T12:52:51.389Z",
     "after": [
       "AR0782"
     ]
@@ -6478,9 +6478,9 @@
   {
     "id": "AR0805",
     "title": "AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0805-ar0799-parts-1-2-and-4-onto-main-their-reviewed-branches-merged-together-with/ticket.md",
-    "updated": "2026-12-17T11:51:54.209Z"
+    "updated": "2026-12-17T11:52:00.202Z"
   },
   {
     "id": "AR0806",

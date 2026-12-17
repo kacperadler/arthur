@@ -38,3 +38,4 @@ Out:
 ## Decisions
 
 - 2026-12-17: Source: finding F1 of AR0799's review, filed by the coordinator.
+- 2026-12-17: AR0803 approved: the disk alert waits at most 60 s for the cleanup before it; budget $10.48; the owner: "AR-D858 1" (AR-D858)

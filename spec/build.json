@@ -6424,9 +6424,9 @@
   {
     "id": "AR0799",
     "title": "Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0799-disk-and-inbox-watchdog-alerts-before-the-disk-or-its-inodes-fill-test-folders/ticket.md",
-    "updated": "2026-12-17T05:30:39.420Z"
+    "updated": "2026-12-17T07:58:45.238Z"
   },
   {
     "id": "AR0800",

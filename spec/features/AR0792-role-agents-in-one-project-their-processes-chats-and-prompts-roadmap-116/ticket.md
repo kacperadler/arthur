@@ -40,3 +40,4 @@ Out:
 - 2026-12-16: AR0792 total budget raised to $65: it commits first, finishes the role text, tests and docs, runs the checks and goes to review; the owner: "AR-D837 1" (AR-D837)
 - 2026-12-16: AR0792 total budget raised to $78: it adds the two test rows, runs the checks and goes to review; the owner: "AR-D847 1, AR-D845 1, AR-D841 1, AR-D840 1, AR-D839 1, AR-D842 1" (AR-D840)
 - 2026-12-16: Line budgets raised for entry 116: orchestration 3336 -> 3456 (+120), session 1049 -> 1064 (+15); `orchestration.ts` in the yellow zone (202 lines); recorded by the coordinator from the worker's report, for the owner to see with the merge question.
+- 2026-12-17: Line budgets measured from main (ab981c9c) after merging it into the branch: orchestration 3476 -> 3542 (+66), session 1049 -> 1062 (+13), the structure test's measured numbers; recorded by the coordinator from the worker's report.

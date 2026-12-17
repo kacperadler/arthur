@@ -472,6 +472,9 @@ test("a scheduled photo whose post is not found, is another Page's or cannot be 
 	assert.deepEqual(await schedule({ pages: () => ({ data: [], paging: { cursors } }) }), kept([""]), "no scheduled post holds it");
 	assert.deepEqual(await schedule({ pages: () => ({ data: [holding("999943217654321_77", PHOTO)], paging: { cursors } }) }), kept([""]), "another Page's post");
 	assert.deepEqual(await schedule({ pages: () => ({ data: [holding(`${PAGE.id}_12a`, PHOTO)], paging: { cursors } }) }), kept([""]), "no post id");
+	assert.deepEqual(await schedule({ pages: () => ({ data: [holding(`${PAGE.id}_${"9".repeat(31)}`, PHOTO)], paging: { cursors } }) }), kept([""]), "31 digits is no post id");
+	const longest = `${PAGE.id}_${"9".repeat(30)}`;
+	assert.deepEqual(await schedule({ pages: () => ({ data: [holding(longest, PHOTO)], paging: { cursors } }) }), [0, `facebook: scheduled ${longest} for 2026-12-20T17:00Z`, longest, [""]], "30 digits is");
 	assert.deepEqual(await schedule({ pages: () => ({ data: [], paging: { next: "https://graph.facebook.com/v27.0/next" } }) }), kept([""]), "a next page without its cursor ends the read");
 	const endless = () => ({ data: [holding(`${PAGE.id}_5`, "1063068125")], paging: { cursors, next: "https://graph.facebook.com/v27.0/next" } });
 	assert.deepEqual(await schedule({ pages: endless }), kept(["", ...Array<string>(9).fill("a")]), "ten pages, then it stops");

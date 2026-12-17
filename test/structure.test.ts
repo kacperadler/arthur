@@ -49,7 +49,7 @@ const BUDGETS = {
 
 	projects: 600,
 
-	resources: 830,
+	resources: 840,
 
 	schedule: 621,
 

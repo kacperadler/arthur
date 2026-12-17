@@ -98,6 +98,11 @@ export function coordinatorContext(
 	const when = (ms: number) => (Number.isNaN(ms) ? "an unknown time" : (({ time, day, date }) => `${time} on ${day} ${date}`)(host.clock.local(new Date(ms))));
 	const agents = sessions.flatMap(({ project, agent, folder }) => (project === undefined ? [] : [{ who: agent === undefined ? project : `${project}/${agent}`, ...agentSince(folder) }]));
 	if (agents.length > 0) parts.push(`## Project agents\n\n${agents.map(({ who, up, since }) => `- ${who}: ${up ? "up" : "down"} since ${when(since)}`).join("\n")}`);
+	// Which session this is, so a role agent never takes itself for the lead (roadmap 116): its own form for attach, stop and context.
+	if (own !== undefined) {
+		const name = scope.agent === undefined ? own : `${own}/${scope.agent}`;
+		parts.push(`## Session\n\nYou are the ${scope.agent === undefined ? `project agent of ${own}, its lead` : `role agent ${name}`}: arthur attach, arthur coordinator stop and arthur coordinator context take ${name} for this session.`);
+	}
 	// Every job in a run takes a slot, whatever its project (spawn-rules.ts), so the agent sees what it may still spawn.
 	if (own !== undefined) parts.push(`## Slots\n\nSlots: ${host.jobs.running().length} of ${(host.options.maxAgents as number | undefined) ?? MAX_AGENTS} in use, every project counted.`);
 	parts.push(timeContext(host, checkout?.at ?? host.clock.now()));

@@ -48,3 +48,4 @@ Out:
 - 2026-12-17: AR0802 approved: unschedule of a scheduled Facebook photo post, draft reset after delete, stuck draft reset; the owner: "AR-D853 1, AR-D854 1, AR-D855 1, AR-D856 1, AR-D857 1" (AR-D854)
 - 2026-12-17: Run the AR0802 worker with no budget limit (--budget 0); the owner: "AR-D853 1, AR-D854 1, AR-D855 1, AR-D856 1, AR-D857 1" (AR-D855)
 - 2026-12-17: marketing-meta's line budget in test/structure.test.ts goes from 1951 to 2012 (+61; new file `meta-post.ts` at 47 lines), no file into yellow or red; the package was at exactly 1951, so any fix needed a raise; recorded by the coordinator from the worker's report.
+- 2026-12-17: After the review's FAIL, marketing-meta's line budget goes from 2012 to 2014 (+2, 1951 to 2014 in all): the refusal of a lookup that cannot read to the end of the scheduled posts; recorded by the coordinator from the worker's report.

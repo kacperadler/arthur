@@ -5986,9 +5986,9 @@
   {
     "id": "AR0742",
     "title": "npm run mutate leaves test jobs' wrapper and agent processes running under /tmp/arthur-test-*",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0742-npm-run-mutate-leaves-test-jobs-wrapper-and-agent-processes-running-under-tmp/ticket.md",
-    "updated": "2026-12-17T09:16:03.116Z",
+    "updated": "2026-12-17T20:12:36.031Z",
     "after": [
       "AR0805"
     ]
@@ -6340,7 +6340,7 @@
     "title": "A review of a large branch runs out of its fixed budget before its verdict",
     "status": "in-progress",
     "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
-    "updated": "2026-12-17T16:19:24.707Z"
+    "updated": "2026-12-17T20:13:42.934Z"
   },
   {
     "id": "AR0789",
@@ -6369,9 +6369,9 @@
   {
     "id": "AR0792",
     "title": "Role agents in one project: their processes, chats and prompts (roadmap 116)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
-    "updated": "2026-12-17T17:42:09.788Z"
+    "updated": "2026-12-17T20:12:24.677Z"
   },
   {
     "id": "AR0793",
@@ -6492,8 +6492,8 @@
   {
     "id": "AR0807",
     "title": "A release commit that only bumps the version in package.json needs the owner take-main before the next merge",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0807-a-release-commit-that-only-bumps-the-version-in-package-json-needs-the-owner/ticket.md",
-    "updated": "2026-12-17T15:37:12.400Z"
+    "updated": "2026-12-17T20:13:27.843Z"
   }
 ]

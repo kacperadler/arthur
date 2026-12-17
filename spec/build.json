@@ -5990,7 +5990,7 @@
     "path": "spec/features/AR0742-npm-run-mutate-leaves-test-jobs-wrapper-and-agent-processes-running-under-tmp/ticket.md",
     "updated": "2026-12-17T09:16:03.116Z",
     "after": [
-      "AR0799"
+      "AR0805"
     ]
   },
   {
@@ -6451,9 +6451,9 @@
   {
     "id": "AR0802",
     "title": "marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0802-marketing-meta-a-scheduled-facebook-photo-post-keeps-a-bare-id-so-unschedule/ticket.md",
-    "updated": "2026-12-17T09:16:16.057Z",
+    "updated": "2026-12-17T11:44:19.314Z",
     "after": [
       "AR0782"
     ]
@@ -6474,5 +6474,19 @@
     "after": [
       "AR0742"
     ]
+  },
+  {
+    "id": "AR0805",
+    "title": "AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1",
+    "status": "planning",
+    "path": "spec/features/AR0805-ar0799-parts-1-2-and-4-onto-main-their-reviewed-branches-merged-together-with/ticket.md",
+    "updated": "2026-12-17T11:45:05.156Z"
+  },
+  {
+    "id": "AR0806",
+    "title": "Merging one worker branch of a ticket marks it merged, so the other worker branches of the same ticket can no longer be reviewed or merged",
+    "status": "planning",
+    "path": "spec/features/AR0806-merging-one-worker-branch-of-a-ticket-marks-it-merged-so-the-other-worker/ticket.md",
+    "updated": "2026-12-17T11:45:05.641Z"
   }
 ]

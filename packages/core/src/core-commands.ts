@@ -23,8 +23,8 @@ import { setup } from "./setup.ts";
 export const USAGE = "usage: arthur <command> [args] [--project <name>]; arthur <command> --help; arthur help <command>";
 
 // What `arthur run` starts: the plugins as loaded, in setup order, the home folder and how to follow the event log; `jobs` is
-// what `arthur spawn` uses, `board`, the core's, and `autopilot` and `owner` what `arthur ticket` uses; `channels` what `arthur send` uses.
-export type Loaded = Pick<LoadedPlugins, "plugins" | "follow" | "jobs" | "board" | "autopilot" | "owner" | "doctor" | "emit" | "channels"> & { readonly home: string };
+// what `arthur spawn` uses, `board`, the core's, and `autopilot` and `owner` what `arthur ticket` uses; `channels` what `arthur send` uses; `stuck` what `/jobs` adds.
+export type Loaded = Pick<LoadedPlugins, "plugins" | "follow" | "jobs" | "board" | "autopilot" | "owner" | "doctor" | "emit" | "channels" | "stuck"> & { readonly home: string };
 
 // `problem`: why the plugins' commands are missing, said with every list of the commands; `loaded` once the plugins are set up;
 // `config` when it loaded and a plugin did not, for the core's own requirements and each plugin's own `doctor`.
@@ -41,7 +41,7 @@ export function coreCommands(problem: string | undefined, loaded: () => Loaded |
 	commands.register("core", rolesCommand(need("the roles are what the plugins registered, and ", (app) => app.jobs)));
 	commands.register("core", spawnCommand(jobs));
 	commands.register("core", sendCommand(need("the channels are plugins, and ", (app) => app.channels)));
-	for (const command of jobCommands(need("the job records are in the configured home folder, and ", (app) => app.home), jobs, need("", (app) => app.emit))) commands.register("core", command);
+	for (const command of jobCommands(need("the job records are in the configured home folder, and ", (app) => app.home), jobs, need("", (app) => app.emit), need("", (app) => app.stuck))) commands.register("core", command);
 	commands.register("core", remoteJobCommand());
 	commands.register("core", { name: "version", doc: new URL("../docs/commands/version.md", import.meta.url), inJob: true, run: () => console.log(arthurVersion()) });
 	commands.register("core", updateCommand(() => loaded()?.plugins ?? []));

@@ -103,12 +103,13 @@ test("arthur silent on while on keeps since when and replaces the work; the cont
 	assert.deepEqual(await run("on", "AR0207 merged"), [0, ON]);
 	fake.setNow(new Date("2026-10-19T09:30:00Z"));
 	fake.emit("notice", { text: "later" });
-	assert.deepEqual(await run("on", WORK), [0, "silent: on until 11:30 on tue 2026-10-20"], "its end is this on's");
+	assert.deepEqual(await run("on", WORK), [0, "silent: on until 11:30 on tue 2026-10-20; 0 replies held since 10:00 on mon 2026-10-19"], "its end is this on's");
 	assert.deepEqual(state(), { since: NOW.toISOString(), seq: 0, work: WORK, until: "2026-10-20T09:30:00.000Z" });
 	assert.equal(await context(), `On since 10:00 on mon 2026-10-19, for: ${WORK}. ${ENDS("11:30 on tue 2026-10-20")}`);
 	assert.deepEqual(await run("off"), [0, "silent: off, meanwhile: 1 notice held:\n- later"], "what came after the first on");
 	assert.deepEqual(await run("on"), [0, "silent: on until 11:30 on tue 2026-10-20"]);
 	assert.equal(await context(), `On since 11:30 on mon 2026-10-19, for: nothing named; the owner turned it on. ${ENDS("11:30 on tue 2026-10-20")}`);
+	assert.deepEqual(await run("off"), [0, "silent: off, nothing happened meanwhile"], "the notice it went on after, the last event then, is no part of it");
 });
 
 test("arthur silent off while off answers silent: off and changes nothing; a wrong word is the usage", async (t) => {
@@ -144,15 +145,17 @@ test("while on, a reply to only Arthur's messages is held; an owner's is sent; a
 	await sweep();
 	assert.deepEqual(replied(), sent("Your answer."));
 	assert.equal(held(), 2);
-	assert.deepEqual(await run("ask"), [0, "silent: on; the reply of this turn goes to the owner"]);
+	// One held before this on, by an earlier one: not counted.
+	writeFileSync(join(folder, "outbox", "held", `${NOW.getTime() - 1}-000000.json`), JSON.stringify({ text: "Earlier.", answers: [], channels: [] }));
+	assert.deepEqual(await run("ask"), [0, "silent: on; the reply of this turn goes to the owner; 2 replies held since 10:00 on mon 2026-10-19"]);
 	reply("Before the ask, swept after it.", [], Date.now() - 1000);
 	reply("A decision for you.", [], Date.now() + 1);
 	reply("The next wake.", [], Date.now() + 2);
 	await sweep();
 	assert.deepEqual(replied(), sent("Your answer.", "A decision for you."));
 	assert.equal(existsSync(join(folder, "silent-ask")), false, "one ask, one reply");
-	assert.equal(held(), 4);
-	await run("off");
+	assert.equal(held(), 5);
+	assert.deepEqual(await run("off"), [0, "silent: off, meanwhile: 4 replies held"]);
 	reply("Done: all merged.", []);
 	await sweep();
 	assert.deepEqual(replied(), sent("Your answer.", "A decision for you.", "Done: all merged."));
@@ -162,14 +165,14 @@ test("while on, a reply to only Arthur's messages is held; an owner's is sent; a
 	await run("on");
 	reply("A wake after a stale ask.", [], Date.now() + 5);
 	await sweep();
-	assert.equal(held(), 5, "off removes an ask left behind");
+	assert.equal(held(), 6, "off removes an ask left behind");
 	await run("off");
 	// A mark a crashed process left while off.
 	writeFileSync(join(folder, "silent-ask"), String(Date.now()));
 	await run("on");
 	reply("A wake after an ask from before on.", [], Date.now() + 10);
 	await sweep();
-	assert.equal(held(), 6, "on from off removes an ask left behind");
+	assert.equal(held(), 7, "on from off removes an ask left behind");
 });
 
 // AR0713: the ask was one file for every session, so an agent's job-end reply used it up and the coordinator's question was held.
@@ -192,7 +195,7 @@ test("an ask lets through only the next reply of the session that ran it; anothe
 	assert.deepEqual([replied(), held(), asks()], [sent("Merge AR0207?"), 0, [false, false]]);
 	// In the agent's session: its own ask, which the coordinator's reply does not use up.
 	process.env.ARTHUR_ORCHESTRATION_FOLDER = shop;
-	assert.deepEqual(await run("ask"), [0, "silent: on; the reply of this turn goes to the owner"]);
+	assert.deepEqual(await run("ask"), [0, "silent: on; the reply of this turn goes to the owner; 1 reply held since 10:00 on mon 2026-10-19"]);
 	assert.deepEqual(asks(), [false, true]);
 	reply("A job ended.", [], Date.now() + 3);
 	await sweep();
@@ -269,7 +272,7 @@ test("at its end the mode goes off on its own: nothing a moment before; then one
 	fake.setNow(new Date("2026-10-20T07:00:00.000Z"));
 	reply("The review passed.", []);
 	await sweep();
-	const told = `silent: off on its own, its end 09:00 on tue 2026-10-20 came (on since 10:00 on mon 2026-10-19, for: ${WORK}); meanwhile: 1 job ended: 1 finished (${job}); 1 notice held:\n- later`;
+	const told = `silent: off on its own, its end 09:00 on tue 2026-10-20 came (on since 10:00 on mon 2026-10-19, for: ${WORK}); meanwhile: 1 job ended: 1 finished (${job}); 1 reply held; 1 notice held:\n- later`;
 	assert.deepEqual(notices(), [{ text: told }]);
 	assert.deepEqual([state(), silent({ text: "x" }), readdirSync(folder).filter((name) => name.startsWith("silent")), existsSync(join(shop, "silent-ask"))], [undefined, false, [], false]);
 	assert.deepEqual([replied(), held()], [sent("The review passed."), 1], "the reply of the sweep that ended it goes out, and what was held stays held");
@@ -339,9 +342,9 @@ test("--until without --recommend: from the shell and the phone, each on's own; 
 	assert.equal(await route(`/silent on ${WORK} --until 18:30`), "silent: on until 18:30 on mon 2026-10-19");
 	assert.deepEqual(state(), { since: NOW.toISOString(), seq: 2, work: WORK, until: "2026-10-19T16:30:00.000Z" }, "the flag is no part of the work");
 	fake.setNow(new Date("2026-10-19T12:00:00Z"));
-	assert.deepEqual(await run("on", "--until", "10:00", WORK), [0, "silent: on until 10:00 on tue 2026-10-20"], "10:00 today is past: the next one");
+	assert.deepEqual(await run("on", "--until", "10:00", WORK), [0, "silent: on until 10:00 on tue 2026-10-20; 0 replies held since 10:00 on mon 2026-10-19"], "10:00 today is past: the next one");
 	assert.deepEqual(state(), { since: NOW.toISOString(), seq: 2, work: WORK, until: "2026-10-20T08:00:00.000Z" });
-	assert.equal(await route("/silent on two  spaces"), "silent: on until 14:00 on tue 2026-10-20");
+	assert.equal(await route("/silent on two  spaces"), "silent: on until 14:00 on tue 2026-10-20; 0 replies held since 10:00 on mon 2026-10-19");
 	assert.equal(state()?.work, "two  spaces", "without a flag the phone's work is the text as written");
 });
 

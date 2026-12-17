@@ -8,7 +8,8 @@ import type { JobRunner } from "./jobs.ts";
 // `arthur stop`, `continue` and `steer` (spec/roadmap.md, entry 14), `arthur jobs`, `prune` and `stopall` (entry 15), on a
 // job's full or short id, on another machine there (entry 22); `/jobs`, `/steer <id> <text>` and `/stopall` on a channel.
 // `home` and `jobs` throw when the config did not load, since the record lives in the configured home folder; `emit` logs the
-// core's event, `job-steered` once a steer is queued or a continue started (AR0569).
+// core's event, `job-steered` once a steer is queued or a continue started (AR0569); `stuck` is what `/jobs` adds under its
+// list, the plugins' `messages.stuck` lines (AR0799).
 
 const USAGE = {
 	stop: "usage: arthur stop <id>",
@@ -19,7 +20,7 @@ const USAGE = {
 	stopall: "usage: arthur stopall",
 };
 
-export function jobCommands(home: () => string, jobs: () => JobRunner, emit: () => (name: string, data: unknown) => void): Command[] {
+export function jobCommands(home: () => string, jobs: () => JobRunner, emit: () => (name: string, data: unknown) => void, stuck: () => () => string[]): Command[] {
 	const steered = (id: string, text: string, via: "steer" | "continue") => emit()("job-steered", { id, kind: field(home(), id)("kind"), text, via });
 	const steer = (query: string, text: string) => {
 		const id = findJob(home(), query);
@@ -48,7 +49,7 @@ export function jobCommands(home: () => string, jobs: () => JobRunner, emit: () 
 				if (follow === undefined) return console.log(jobs().list(state));
 				if (state !== undefined) return usage("jobs", "--follow goes without --state");
 				await followJob(home(), follow, (line) => console.log(line));
-			}, { about: "jobs by state, one line each, with the short id; in a project's chat, its own", reply: (_, from) => jobs().list(undefined, from.project) }),
+			}, { about: "jobs by state, one line each, with the short id; in a project's chat, its own", reply: (_, from) => [jobs().list(undefined, from.project), ...stuck()().map((line, index) => `${index === 0 ? "\nStuck:\n" : ""}- ${line}`)].join("\n") }),
 			inJob: true,
 		},
 		command("prune", -1, async (ids, { all }) => {

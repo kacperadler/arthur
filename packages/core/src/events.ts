@@ -47,12 +47,16 @@ export function eventBus(home: string, hide: (text: string) => string = (text) =
 		// An event emitted by a handler waits in the queue until the current one has reached every subscriber.
 		if (delivering) return;
 		delivering = true;
-		for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-			for (const { plugin, fn } of handlers.get(next.name) ?? []) deliver(plugin, next, fn);
-			// After the handlers ran: a crash before this line delivers the event again at the next start.
-			if (read !== undefined) keep(kept, next.seq);
+		try {
+			for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+				for (const { plugin, fn } of handlers.get(next.name) ?? []) deliver(plugin, next, fn);
+				// After the handlers ran: a crash before this line delivers the event again at the next start.
+				if (read !== undefined) keep(kept, next.seq);
+			}
+		} finally {
+			// Whatever stopped this drain, the next emit or tick delivers again.
+			delivering = false;
 		}
-		delivering = false;
 	};
 	const catchUp = (fd: number, at: Position, size: number) => {
 		for (const event of readNew(fd, at, size)) if (!early.delete(event.seq)) queue.push(event);
@@ -122,10 +126,15 @@ function resume(kept: string, end: Position): Position {
 	return end;
 }
 
-// Whole, through a temporary file, so a crash leaves the number before or the one after.
+// Whole, through a temporary file, so a crash leaves the number before or the one after. A write that fails (a full disk) is one
+// line on stderr: the event was delivered, the next keep that works catches up, and a crash before it delivers it again.
 function keep(path: string, seq: number): void {
-	writeFileSync(`${path}.tmp`, `${seq}\n`);
-	renameSync(`${path}.tmp`, path);
+	try {
+		writeFileSync(`${path}.tmp`, `${seq}\n`);
+		renameSync(`${path}.tmp`, path);
+	} catch (error) {
+		console.error(`arthur run: event ${seq} was delivered, but ${path} is not kept: ${(error as Error).message}; the next event delivered keeps it`);
+	}
 }
 
 // A handler that throws, or whose promise rejects, is logged with its plugin's name; the other handlers still get the event.

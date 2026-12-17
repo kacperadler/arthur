@@ -10,9 +10,9 @@ import { basename, dirname, join, resolve } from "node:path";
 // only while the last passed. A mutant all of them pass survives and is named; a caught one is not. The file's bytes, kept in
 // memory, are written back after each mutant, at exit and on SIGINT, SIGTERM or SIGHUP; a tree with an uncommitted change to a
 // tracked file is refused, so `git checkout -- .` undoes even a SIGKILL. Each test run has a TMPDIR of its own, removed after it
-// with its closed folders opened first, so a run killed for time leaves no file (AR0798). A run its deadline cut goes on where
-// it stopped when run again on the same commit and --max, and its summary counts every call. Exit 0 with no survivor, 1 with
-// one, 2 when refused.
+// with its closed folders opened first, so a run killed for time leaves no file (AR0798); one that cannot be removed is named
+// on stderr and the run goes on (AR0799). A run its deadline cut goes on where it stopped when run again on the same commit and
+// --max, and its summary counts every call. Exit 0 with no survivor, 1 with one, 2 when refused.
 
 type Mutant = { readonly file: string; readonly line: number; readonly what: string; readonly text: string };
 // A test run of one mutant that lasts longer is killed, its process group with it, and counts as caught: a mutant that hangs;
@@ -274,9 +274,14 @@ function stopGroup(pid: number | undefined): void {
 	} catch {} // ESRCH: no process of the group is left.
 }
 
-// A test run's TMPDIR and all in it, its closed folders (a test's chmod 0, 500 or 555 its own cleanup never undid) opened first.
+// A test run's TMPDIR and all in it, its closed folders (a test's chmod 0, 500 or 555 its own cleanup never undid) opened first;
+// one that cannot go is named, never thrown, so the next mutant runs and an exit still writes the file back (AR0799).
 function clear(folder: string | undefined): void {
 	if (folder === undefined) return;
 	spawnSync("chmod", ["-R", "u+rwx", folder], { stdio: "ignore" });
-	rmSync(folder, { recursive: true, force: true });
+	try {
+		rmSync(folder, { recursive: true, force: true });
+	} catch (error) {
+		console.error(`mutate: ${folder} is left: ${(error as Error).message}`);
+	}
 }

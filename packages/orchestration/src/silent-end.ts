@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
 import type { Session } from "./sessions.ts";
@@ -63,18 +63,26 @@ export function turnOff(folder: string, sessions: readonly Pick<Session, "folder
 export function silentEnd(host: Host, sessions: readonly Pick<Session, "folder">[]): void {
 	const state = silentState(host.folder);
 	if (typeof state !== "object" || host.clock.now().getTime() < endOf(state) || turnOff(host.folder, sessions) === undefined) return;
-	host.events.emit("notice", { text: `silent: off on its own, its end ${when(host, endOf(state))} came (on since ${when(host, state.since)}, for: ${state.work || "nothing named"}); ${meanwhile(host, state.seq)}` });
+	host.events.emit("notice", { text: `silent: off on its own, its end ${when(host, endOf(state))} came (on since ${when(host, state.since)}, for: ${state.work || "nothing named"}); ${meanwhile(host, state, sessions)}` });
 }
 
 // The notice of a job blocked on the owner (blocked-notice.ts) carries `blocked`, the one of an answer he must see recorded
 // (decision-writes.ts) `decision`; while silent is on, every other is held.
 export const holds = (notice: unknown) => !["blocked", "decision"].some((key) => typeof (notice as Readonly<Record<string, unknown>> | undefined)?.[key] === "string");
 
-// What happened since event `seq`, built without the model: the jobs that ended, by state; the tickets merged; the notices held.
-export function meanwhile(host: Host, seq: number): string {
+// The replies the mode held since `since`, in every session's `outbox/held/`, by the time each one's name starts with.
+export function heldSince(sessions: readonly Pick<Session, "folder">[], since: string): number {
+	const boxes = sessions.map(({ folder }) => join(folder, "outbox", "held"));
+	return boxes.flatMap((box) => (existsSync(box) ? readdirSync(box) : [])).filter((name) => name.endsWith(".json") && Number(name.split("-")[0]) >= Date.parse(since)).length;
+}
+export const replies = (n: number) => `${n} ${n === 1 ? "reply" : "replies"} held`;
+
+// What happened since the mode went on, built without the model: the jobs that ended, by state; the tickets merged; the
+// replies and the notices held.
+export function meanwhile(host: Host, state: On, sessions: readonly Pick<Session, "folder">[]): string {
 	const ended = new Map<string, string[]>();
-	const [merged, notices] = [[] as string[], [] as string[]];
-	for (const { name, data } of host.events.read(seq + 1)) {
+	const [merged, notices, held] = [[] as string[], [] as string[], heldSince(sessions, state.since)];
+	for (const { name, data } of host.events.read(state.seq + 1)) {
 		const each = (data ?? {}) as Readonly<Record<string, unknown>>;
 		if (name === "job-ended") {
 			const state = each.state === "blocked" ? "blocked" : String(each.reason ?? each.state).split(":")[0] || "ended";
@@ -87,6 +95,7 @@ export function meanwhile(host: Host, seq: number): string {
 	const parts = [
 		...(ended.size === 0 ? [] : [`${count([...ended.values()].flat().length, "job")} ended: ${[...ended].map(([state, ids]) => `${ids.length} ${state} (${ids.join(", ")})`).join(", ")}`]),
 		...(merged.length === 0 ? [] : [`${count(merged.length, "ticket")} merged: ${merged.join(", ")}`]),
+		...(held === 0 ? [] : [replies(held)]),
 		...(notices.length === 0 ? [] : [`${count(notices.length, "notice")} held:\n${notices.join("\n")}`]),
 	];
 	return parts.length === 0 ? "nothing happened meanwhile" : `meanwhile: ${parts.join("; ")}`;

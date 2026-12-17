@@ -5,7 +5,7 @@ import { requirements } from "./discord-doctor.ts";
 import { gateway } from "./gateway.ts";
 import { outgoing } from "./media-out.ts";
 import { menuCommands } from "./menu.ts";
-import { channelId, enqueue, outbox } from "./outbox.ts";
+import { channelId, direct, enqueue, outbox } from "./outbox.ts";
 import { type Ear, receiver, type Send } from "./receive.ts";
 import type { Bot } from "./rest.ts";
 
@@ -14,11 +14,12 @@ import type { Bot } from "./rest.ts";
 // (receive.ts), the phone commands also listed in Discord's `/` menu (menu.ts) and run when picked there (interaction.ts); the
 // coordinator's replies by the bot the messages they answer came through, else the bot their `instance` names (a project
 // agent's, entry 86), the notices by the bot their `instance` names, else the unnamed bot, else the first, and to their place
-// only when their `channel` is none or discord; through the outbox (outbox.ts), without a notification in quiet hours, and a
-// notice only when `call("coordinator.silent", notice)` does not hold it; files by `channel.send` (media-out.ts), which
-// `arthur send` asks, by the bot its `instance` names, else the main one; each bot's requirements for `arthur doctor`
-// (discord-doctor.ts): packages/discord/docs/discord.md. Only `arthur run` starts the plugin, so only it connects and sends
-// texts; what comes before the start, as the replay of the event log, is queued at the start.
+// only when their `channel` is none or discord; through the outbox (outbox.ts), straight over REST when it cannot be written,
+// without a notification in quiet hours, and a notice only when `call("coordinator.silent", notice)` does not hold it; files by
+// `channel.send` (media-out.ts), which `arthur send` asks, by the bot its `instance` names, else the main one; an alert by
+// `channel.alert` at once over REST to the main channel; each bot's requirements for `arthur doctor` (discord-doctor.ts):
+// packages/discord/docs/discord.md. Only `arthur run` starts the plugin, so only it connects and sends replies and notices;
+// what comes before the start, as the replay of the event log, is queued at the start.
 
 export type BotOptions = { readonly name?: string; readonly tokenEnv: string; readonly guildIdEnv: string; readonly userIdEnv: string; readonly channelIdEnv: string };
 
@@ -27,6 +28,8 @@ export type DiscordOptions = { readonly enabled?: boolean; readonly bots: readon
 const asRecord = (value: unknown) => (typeof value === "object" && value !== null ? value : {}) as Readonly<Record<string, unknown>>;
 // Discord's own REST API, version 10, when `apiUrl` is left out.
 export const API_URL = "https://discord.com/api/v10";
+// How long a slice waits in the outbox before `messages.stuck` names it.
+const STUCK_MS = 300_000;
 
 // `closeMs`: how long a close the gateway does not answer is waited for (gateway.ts), shorter in a test only.
 export function discord(options: DiscordOptions, closeMs?: number): Plugin {
@@ -48,9 +51,19 @@ export function discord(options: DiscordOptions, closeMs?: number): Plugin {
 			// What comes before the start, in order; the outbox is written only by a started plugin.
 			const early: Parameters<Send>[] = [];
 			let ready = false;
+			// The texts the outbox could not take, sent straight to Discord one after another.
+			let fallback = Promise.resolve();
 			const send: Send = (to, text, place) => {
 				if (!ready) return void early.push([to, text, place]);
-				enqueue(host.folder, to, text, place);
+				try {
+					enqueue(host.folder, to, text, place);
+				} catch (error) {
+					// The outbox cannot be written (a full disk): the main channel for a place the gateway has not named.
+					console.error(`discord: ${(error as Error).message}; the text goes to Discord directly, without the outbox`);
+					const at = place !== undefined && ears.get(to)?.known()?.has(place) === true ? place : to.channel;
+					fallback = fallback.then(() => direct(host, to, text, at)).catch((failed: Error) => console.error(`${failed.message}; this text is lost: ${text.slice(0, 200)}`));
+					return;
+				}
 				box.flush();
 			};
 			for (const each of bots) ears.set(each, receiver(host, each, send, box.flush, stopping.signal));
@@ -85,12 +98,26 @@ export function discord(options: DiscordOptions, closeMs?: number): Plugin {
 			// The messages in hand first, since a command's reply joins the outbox.
 			idle = async () => {
 				await Promise.all([...ears.values()].map((each) => each.idle()));
-				await box.idle();
+				await Promise.all([box.idle(), fallback]);
 			};
 			host.provide("doctor", () => bots.flatMap((each) => requirements(each, () => menuCommands(host), join(host.folder, "commands.json"))));
+			// For orchestration's watchdog, `/jobs` and `/restart`: each bot's messages the event log did not take, and the slices waiting
+			// over 5 minutes; both tried again when the watchdog asks to `retry`, the slices only by a started plugin.
+			host.provide("messages.stuck", ({ retry }: { readonly retry?: unknown } = {}) => {
+				const lines = [...ears.values()].flatMap((each) => each.stuck(retry === true));
+				const { count, since, error } = box.waiting();
+				if (count === 0 || host.clock.now().getTime() - since <= STUCK_MS) return lines;
+				if (retry === true && ready) box.flush();
+				return [...lines, `${count} Discord ${count === 1 ? "message" : "messages"} not sent since ${host.clock.local(new Date(since)).time}${error === "" ? "" : `, cause: ${error}`}`];
+			});
 			host.provide("channel.send", (message: unknown) => outgoing(named(asRecord(message).instance), () => host.clock.isQuiet(), message));
 			// The main bot's name, none for the unnamed one: a project's chat that names no bot is its (orchestration's routing).
 			host.provide("channel.main", () => main.name);
+			// A text to the owner at once, by the main bot to its main channel: no outbox file, no event, never held by silent mode.
+			host.provide("channel.alert", (text: unknown) => {
+				if (typeof text !== "string" || text.trim() === "") throw new Error(`channel.alert: expected a text, got ${JSON.stringify(text)}`);
+				return direct(host, main, text, main.channel);
+			});
 		},
 		start() {
 			connections = begin();

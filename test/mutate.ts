@@ -289,17 +289,16 @@ function clear(folder: string | undefined): void {
 	}
 }
 
-// SIGKILL to each process but this one that works in `folder` or names it in its arguments: one a test started out of the run's
-// process group (a test job's detached wrapper, its agent), which the kit of a SIGKILLed test process never stops (AR0742).
-// Again until a pass kills none, as one forked mid-pass (a wrapper starting its agent) is missed; a pid gone or not ours throws.
+// SIGKILL to each process that works in `folder` or names it in its arguments: one a test started out of the run's process
+// group (a test job's detached wrapper, its agent), which the kit of a SIGKILLed test process never stops (AR0742); again
+// while a pass killed one, as one forked mid-pass (a wrapper starting its agent) is missed. The match and the kill share one
+// line and the match has no negation, so no one-line or one-operand change makes it signal any other process: a mutant of
+// an earlier form, `if (pid === process.pid || !(match)) continue;` without its second operand, killed every process of the user.
 function stopLeft(folder: string): void {
-	for (let killed = true; killed; ) {
-		killed = false;
-		for (const pid of existsSync("/proc") ? readdirSync("/proc").map(Number) : [])
-			try {
-				if (pid === process.pid || !(`${readlinkSync(`/proc/${pid}/cwd`)}/`.startsWith(`${folder}/`) || readFileSync(`/proc/${pid}/cmdline`).includes(folder))) continue;
-				process.kill(pid, "SIGKILL");
-				killed = true;
-			} catch {}
-	}
+	let killed = false;
+	for (const pid of existsSync("/proc") ? readdirSync("/proc").map(Number) : [])
+		try {
+			if (`${readlinkSync(`/proc/${pid}/cwd`)}/`.startsWith(`${folder}/`) || readFileSync(`/proc/${pid}/cmdline`).includes(folder)) killed = process.kill(pid, "SIGKILL");
+		} catch {} // A pid gone, another user's, or none (NaN).
+	if (killed) stopLeft(folder);
 }

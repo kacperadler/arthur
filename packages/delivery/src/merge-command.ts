@@ -12,6 +12,7 @@ import { settleTicket } from "./merge-outcome.ts";
 import { resetMerge } from "./merge-reset.ts";
 import { FEATURE } from "./review-command.ts";
 import { noReview, reviewsOf } from "./review-records.ts";
+import { codeCommits } from "./strays.ts";
 import { lastMerge, saveLastMerge } from "./take-main.ts";
 import { pruneTicket } from "./ticket-prune.ts";
 
@@ -112,16 +113,16 @@ async function merge(host: Host, job: JobRecord, mode: Mode, merging: string): P
 	const subjects = git("log", "--reverse", "--no-merges", "--format=%s", `${before}..${tip}`).stdout.trim();
 	if (subjects === "") throw new Error(`${job.branch} at ${tip.slice(0, 7)} adds nothing to ${main} (${before.slice(0, 7)}): nothing to merge`);
 	// Only a merge of `arthur merge` puts code on main (AR0361, AR0441): a commit of main's first-parent line since the last one,
-	// as delivery recorded it (take-main.ts), that changes a file outside spec/, CHANGELOG.md and *.md against its first parent,
-	// a merge another made included, reached main by another route. Without a record (a missing file, or one holding no hash),
-	// from main's last merge commit (from the root without one), and no merge comes after that. A record HEAD no longer holds,
-	// or reaches only off its first-parent line, refuses until the owner's `arthur take-main` (AR-D67).
+	// as delivery recorded it (take-main.ts), that changes code (strays.ts), a merge another made included, reached main by
+	// another route. Without a record (a missing file, or one holding no hash), from main's last merge commit (from the root
+	// without one), and no merge comes after that. A record HEAD no longer holds, or reaches only off its first-parent line,
+	// refuses until the owner's `arthur take-main` (AR-D67).
 	const recorded = lastMerge(host, job.project, git);
 	const lift = "only a merge puts code on main; the owner decides, and arthur take-main lifts it: main is unchanged";
 	if (recorded?.at === "gone") throw new Error(`${main} no longer holds ${recorded.hash.slice(0, 7)}, the last merge arthur merge made; ${lift}`);
 	if (recorded?.at === "off") throw new Error(`${main}'s first-parent line no longer passes ${recorded.hash.slice(0, 7)}, the last merge arthur merge made; ${lift}`);
 	const since = recorded?.hash ?? git("rev-list", "-1", "--merges", "--first-parent", "HEAD").stdout.trim();
-	const strays = git("log", "--first-parent", "--format=%h", since === "" ? "HEAD" : `${since}..HEAD`, "--", ".", ":(exclude)spec", ":(exclude)CHANGELOG.md", ":(exclude)*.md").stdout.trim().split("\n").filter(Boolean);
+	const strays = codeCommits(git, since === "" ? "HEAD" : `${since}..HEAD`);
 	// A history of plain commits (squash or rebase merges, a solo project) lists up to all of it: the first 10 named (AR0442).
 	const named = strays.length > 10 ? `${strays.slice(0, 10).join(", ")} and ${strays.length - 10} more` : strays.join(", ");
 	if (strays.length > 0) throw new Error(`${main} has ${strays.length} commits since its last merge that change code (${named}); ${lift}`);

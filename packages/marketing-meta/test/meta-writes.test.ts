@@ -5,7 +5,7 @@ import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import type { Draft } from "../src/drafts.ts";
-import { fakeGraph, graphError, MEDIA, PAGE, TOKEN } from "./fake-graph.ts";
+import { fakeGraph, graphError, MEDIA, PAGE, PHOTO, SCHEDULED, type Scripted, TOKEN } from "./fake-graph.ts";
 
 // `arthur meta publish|schedule|unschedule|delete` on the fake host, against the fake Graph API (spec/roadmap.md,
 // entry 123): each write goes out only on the owner's recorded `outside` decision, asked of `decision.owner` with the
@@ -209,13 +209,13 @@ test("schedule takes a wall time in the config's timeZone or an ISO offset, 10 m
 	assert.deepEqual([posted?.path, posted?.fields], [`/v27.0/${PAGE.id}/feed`, { message: "New year post", published: "false", scheduled_publish_time: String(Date.parse("2026-12-20T17:00:00Z") / 1000) }]);
 	assert.deepEqual(state("1"), { state: "scheduled", id: `${PAGE.id}_1075688055816001`, at: "2026-12-20T17:00Z" });
 	assert.equal(await refusal(run("publish", "1", "--decision", "SH-D6")), `draft shop/1 is scheduled on facebook (${PAGE.id}_1075688055816001): unschedule it first`);
-	// Unschedule deletes the scheduled post and the draft is a draft again.
+	// Unschedule reads the scheduled post (it still exists), deletes it, and the draft is a draft again.
 	graph.seen.length = 0;
 	uses.length = 0;
 	const back = await run("unschedule", "1", "--decision", "SH-D7");
 	assert.deepEqual(uses, [{ id: "SH-D7", what: `meta unschedule shop/1 ${PAGE.id}_1075688055816001 ${plain}`, kind: "outside", use: "meta unschedule shop/1", project: "shop" }]);
 	assert.deepEqual(back, { code: 0, out: `facebook: unscheduled ${PAGE.id}_1075688055816001; draft shop/1 is a draft again`, err: "" });
-	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["DELETE", `/v27.0/${PAGE.id}_1075688055816001`]]);
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["GET", `/v27.0/${PAGE.id}_1075688055816001`], ["DELETE", `/v27.0/${PAGE.id}_1075688055816001`]]);
 	assert.deepEqual(state("1"), { state: "draft" });
 	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D8")), "draft shop/1 is draft on facebook, not scheduled: nothing to unschedule");
 	// A published post is never DELETEd by unschedule: only a scheduled one.
@@ -319,7 +319,7 @@ test("unschedule keys the scheduled post's id; an id rewritten in draft.json aft
 	// With the id the owner saw back in place, the same yes deletes that post alone.
 	writeFileSync(path, JSON.stringify({ ...draft, states: { ...draft.states, facebook: { ...draft.states.facebook, id: post } } }));
 	const back = await run("unschedule", "1", "--decision", "SH-D2");
-	assert.deepEqual([back.code, graph.seen.map((each) => [each.method, each.path])], [0, [["DELETE", `/v27.0/${post}`]]]);
+	assert.deepEqual([back.code, graph.seen.map((each) => [each.method, each.path])], [0, [["GET", `/v27.0/${post}`], ["DELETE", `/v27.0/${post}`]]]);
 });
 
 // AR0794: Facebook publishes a scheduled post on its own at the slot. From the slot on it is a live public post: unschedule,
@@ -334,7 +334,7 @@ test("from the slot on, unschedule, publish and schedule refuse naming delete fa
 	setNow(new Date("2026-12-20T16:59:59Z"));
 	graph.seen.length = 0;
 	const back = await run("unschedule", "1", "--decision", "SH-D2");
-	assert.deepEqual([back.code, graph.seen.map((each) => [each.method, each.path]), state("1")], [0, [["DELETE", `/v27.0/${post}`]], { state: "draft" }]);
+	assert.deepEqual([back.code, graph.seen.map((each) => [each.method, each.path]), state("1")], [0, [["GET", `/v27.0/${post}`], ["DELETE", `/v27.0/${post}`]], { state: "draft" }]);
 	// At the slot the post is live: refused before the decision and before any request, in the same words for each verb.
 	setNow(new Date("2026-12-14T12:00:00Z"));
 	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D3");
@@ -394,7 +394,8 @@ test("unschedule refuses an id off the project's Page and an at that is not a ti
 	assert.equal((await run("unschedule", "1", "--decision", "SH-D2")).code, 0);
 	put({ state: "scheduled", id: `${PAGE.id}_${"9".repeat(30)}`, at: "2026-12-20T17:00Z" });
 	assert.equal((await run("unschedule", "1", "--decision", "SH-D3")).code, 0);
-	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["DELETE", `/v27.0/${PAGE.id}_7`], ["DELETE", `/v27.0/${PAGE.id}_${"9".repeat(30)}`]]);
+	const sent = [`${PAGE.id}_7`, `${PAGE.id}_${"9".repeat(30)}`].flatMap((id) => [["GET", `/v27.0/${id}`], ["DELETE", `/v27.0/${id}`]]);
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), sent);
 });
 
 // AR0794: delete frees exactly the draft whose published or scheduled facebook post it deleted: another post's draft
@@ -417,5 +418,152 @@ test("delete resets only the draft of the post it deleted, never another id or a
 		[state("1"), state("2"), state("3")],
 		[{ state: "draft" }, { state: "scheduled", id: `${PAGE.id}_42`, at: "2026-12-20T17:00Z" }, { state: "unknown", id: post }],
 		"only the deleted post's scheduled draft starts over",
+	);
+});
+
+// A draft's facebook state written as a hand or an older arthur meta left it.
+function putFacebook(folder: string, n: string, facebook: object): void {
+	const path = join(folder, "drafts", "shop", n, "draft.json");
+	writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, "utf8")) as Draft), states: { facebook } }));
+}
+
+// A Page post holding the photo `photo`, as the scheduled_posts edge answers it with attachments{target{id}}.
+const holding = (id: string, photo: string) => ({ id, message: "Photo post", scheduled_publish_time: 1797786000, attachments: { data: [{ target: { id: photo } }] } });
+
+// AR0802: Meta answers a scheduled photo with its bare photo id, no post_id. Schedule records the post that holds the photo,
+// found among the Page's scheduled posts by its attachment, never a join of the Page id and the photo id.
+test("a scheduled photo Meta answers with its bare photo id is recorded as the post holding it, and unscheduled end to end", async (t) => {
+	const graph = await fakeGraph(t, { bareSchedule: true });
+	const { run, uses, file, state } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Photo post"), "--picture", file(JPEG));
+	graph.seen.length = 0;
+	const post = `${PAGE.id}_${SCHEDULED}`;
+	const sent = await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
+	assert.deepEqual(sent, { code: 0, out: `facebook: scheduled ${post} for 2026-12-20T17:00Z`, err: "" });
+	const lookup = ["GET", `/v27.0/${PAGE.id}/scheduled_posts`, { fields: "id,attachments{target{id}}", limit: "100" }];
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path, each.query]), [["POST", `/v27.0/${PAGE.id}/photos`, {}], lookup]);
+	assert.deepEqual(state("1"), { state: "scheduled", id: post, at: "2026-12-20T17:00Z" });
+	// Unschedule asks the owner first, nothing sent; on his yes it reads that post and deletes it, no refusal.
+	graph.seen.length = 0;
+	uses.length = 0;
+	const asked = await run("unschedule", "1");
+	assert.match(asked.out.split("\n")[1] ?? "", new RegExp(`--what 'meta unschedule shop/1 ${post} [0-9a-f]{12}'`));
+	assert.deepEqual([graph.seen, uses], [[], []], "nothing sent, no decision used");
+	const back = await run("unschedule", "1", "--decision", "SH-D2");
+	assert.deepEqual(back, { code: 0, out: `facebook: unscheduled ${post}; draft shop/1 is a draft again`, err: "" });
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["GET", `/v27.0/${post}`], ["DELETE", `/v27.0/${post}`]]);
+	assert.deepEqual(state("1"), { state: "draft" });
+});
+
+test("a scheduled photo whose post is not found, is another Page's or cannot be read keeps its photo id; the lookup pages by cursor, 10 pages at most", async (t) => {
+	const graph = await fakeGraph(t, { bareSchedule: true });
+	const { run, folder, file, state } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Photo post"), "--picture", file(JPEG));
+	const schedule = async (script: Scripted) => {
+		graph.scripted.set("scheduled_posts", script);
+		putFacebook(folder, "1", { state: "draft" });
+		graph.seen.length = 0;
+		const { code, out } = await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
+		return [code, out, state("1")?.id, graph.seen.filter((each) => each.method === "GET").map((each) => each.query.after ?? "")];
+	};
+	const kept = (reads: string[]) => [0, `facebook: scheduled ${PHOTO} for 2026-12-20T17:00Z`, PHOTO, reads];
+	const cursors = { before: "b", after: "a" };
+	assert.deepEqual(await schedule(graphError(500, 1, "An unknown error occurred")), kept([""]), "a lookup Meta refuses: the photo is scheduled all the same");
+	assert.deepEqual(await schedule({ pages: () => ({ data: [], paging: { cursors } }) }), kept([""]), "no scheduled post holds it");
+	assert.deepEqual(await schedule({ pages: () => ({ data: [holding("999943217654321_77", PHOTO)], paging: { cursors } }) }), kept([""]), "another Page's post");
+	assert.deepEqual(await schedule({ pages: () => ({ data: [holding(`${PAGE.id}_12a`, PHOTO)], paging: { cursors } }) }), kept([""]), "no post id");
+	assert.deepEqual(await schedule({ pages: () => ({ data: [], paging: { next: "https://graph.facebook.com/v27.0/next" } }) }), kept([""]), "a next page without its cursor ends the read");
+	const endless = () => ({ data: [holding(`${PAGE.id}_5`, "1063068125")], paging: { cursors, next: "https://graph.facebook.com/v27.0/next" } });
+	assert.deepEqual(await schedule({ pages: endless }), kept(["", ...Array<string>(9).fill("a")]), "ten pages, then it stops");
+	const next = { cursors: { before: "b", after: "P2" }, next: "https://graph.facebook.com/v27.0/next" };
+	const second = (query: Readonly<Record<string, string>>) => (query.after === "P2" ? { data: [holding(`${PAGE.id}_6`, PHOTO)], paging: { cursors } } : { data: [holding(`${PAGE.id}_5`, "1063068125")], paging: next });
+	assert.deepEqual(await schedule({ pages: second }), [0, `facebook: scheduled ${PAGE.id}_6 for 2026-12-20T17:00Z`, `${PAGE.id}_6`, ["", "P2"]], "found on the second page, asked by its cursor");
+});
+
+// AR0802: a draft an older arthur meta scheduled keeps the bare photo id (a project's draft 4); unschedule takes it, looks up
+// the post holding it after the owner's yes, and when no scheduled post holds it any more frees the draft with nothing sent.
+test("unschedule of a draft that kept the bare photo id deletes the post holding it, or frees the draft when none does", async (t) => {
+	const post = `${PAGE.id}_${SCHEDULED}`;
+	const graph = await fakeGraph(t, { scheduled: [holding(post, PHOTO)] });
+	const { run, uses, folder, file, state, setNow } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Photo post"));
+	putFacebook(folder, "1", { state: "scheduled", id: PHOTO, at: "2026-12-20T17:00Z" });
+	graph.seen.length = 0;
+	const asked = await run("unschedule", "1");
+	assert.match(asked.out.split("\n")[1] ?? "", new RegExp(`--what 'meta unschedule shop/1 ${PHOTO} [0-9a-f]{12}'`));
+	assert.deepEqual([graph.seen, uses], [[], []], "nothing sent before the decision");
+	const back = await run("unschedule", "1", "--decision", "SH-D1");
+	assert.deepEqual(back, { code: 0, out: `facebook: unscheduled ${post}; draft shop/1 is a draft again`, err: "" });
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["GET", `/v27.0/${PAGE.id}/scheduled_posts`], ["DELETE", `/v27.0/${post}`]]);
+	assert.deepEqual(state("1"), { state: "draft" });
+	// No scheduled post holds the photo (its post was deleted): the draft is a draft again, nothing deleted.
+	putFacebook(folder, "1", { state: "scheduled", id: "1063068125", at: "2026-12-20T17:00Z" });
+	graph.seen.length = 0;
+	const freed = await run("unschedule", "1", "--decision", "SH-D2");
+	assert.deepEqual(freed, { code: 0, out: "facebook: 1063068125 is no longer scheduled on Meta, nothing deleted; draft shop/1 is a draft again", err: "" });
+	assert.deepEqual([graph.seen.map((each) => each.method), state("1")], [["GET"], { state: "draft" }]);
+	// A bare id is 1 to 30 digits; anything else is refused before the decision and before any request.
+	graph.seen.length = 0;
+	uses.length = 0;
+	for (const id of ["9".repeat(31), "12a"]) {
+		putFacebook(folder, "1", { state: "scheduled", id, at: "2026-12-20T17:00Z" });
+		assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D3")), `draft shop/1's facebook id (${id}) is not on project shop's Page (${PAGE.id}_...); arthur meta scheduled shows what Facebook holds`);
+	}
+	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
+	// A Page holding more scheduled posts than the lookup reads: refused, the draft left scheduled.
+	graph.scripted.set("scheduled_posts", { pages: () => ({ data: [], paging: { cursors: { before: "b", after: "a" }, next: "https://graph.facebook.com/v27.0/next" } }) });
+	putFacebook(folder, "1", { state: "scheduled", id: "9".repeat(30), at: "2026-12-20T17:00Z" });
+	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D4")), `instance (unnamed): project shop's Page holds over 1000 scheduled posts, none read holds photo ${"9".repeat(30)}: arthur meta scheduled shows them`);
+	assert.equal(state("1")?.state, "scheduled");
+	// From the slot on, the refusal names the delete that works: the post id, which a bare photo id is not.
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	putFacebook(folder, "1", { state: "scheduled", id: PHOTO, at: "2026-12-20T17:00Z" });
+	const live = `draft shop/1's scheduled facebook post went live at 2026-12-20T17:00Z: arthur meta delete facebook <page id>_<post id> (arthur meta posts lists it; photo ${PHOTO}) removes it from the Page`;
+	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D5")), live);
+});
+
+// AR0802: a draft left scheduled for a post already deleted on Meta (deleted by hand, or by an older delete that missed the
+// draft) is freed by unschedule: Meta answers the post does not exist, so nothing is deleted and the draft is a draft again.
+test("unschedule of a post Meta answers does not exist frees the draft with no write; any other failed read leaves it scheduled", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, state } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Deleted post"));
+	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
+	const post = `${PAGE.id}_1075688055816001`;
+	const said = `Unsupported get request. Object with ID '${post}' does not exist, cannot be loaded due to missing permissions, or does not support this operation`;
+	for (const [code, subcode] of [[100, undefined], [1, 33]] as const) {
+		graph.scripted.set("post", graphError(400, code, said, subcode));
+		graph.seen.length = 0;
+		assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D2")), `instance (unnamed): error ${code} for the scheduled post ${post} of shop: ${said}`);
+		assert.deepEqual([graph.seen.map((each) => each.method), state("1")?.state], [["GET"], "scheduled"], `${code}/${subcode}: not proof the post is gone`);
+	}
+	graph.scripted.set("post", graphError(400, 100, said, 33));
+	graph.seen.length = 0;
+	const freed = await run("unschedule", "1", "--decision", "SH-D3");
+	assert.deepEqual(freed, { code: 0, out: `facebook: ${post} is no longer scheduled on Meta, nothing deleted; draft shop/1 is a draft again`, err: "" });
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path, each.query]), [["GET", `/v27.0/${post}`, { fields: "id" }]], "a read, no write");
+	assert.deepEqual(state("1"), { state: "draft" });
+});
+
+// AR0802: delete takes the full post id; a draft that kept the bare photo id of that post is freed too, the post's photos read
+// after the owner's yes and before the delete, and only when a draft holds such an id.
+test("delete facebook frees the draft that kept the post's bare photo id as well as the one that kept its post id", async (t) => {
+	const post = `${PAGE.id}_${SCHEDULED}`;
+	const graph = await fakeGraph(t, { scheduled: [holding(post, PHOTO)] });
+	const { run, uses, folder, file, state } = await load(t, graph.url);
+	for (const text of ["One", "Two", "Three", "Four"]) await run("draft", "new", "--networks", "facebook", "--text-file", file(text));
+	putFacebook(folder, "1", { state: "scheduled", id: PHOTO, at: "2026-12-20T17:00Z" });
+	putFacebook(folder, "2", { state: "scheduled", id: post, at: "2026-12-20T17:00Z" });
+	putFacebook(folder, "3", { state: "scheduled", id: "1063068125", at: "2026-12-20T17:00Z" });
+	putFacebook(folder, "4", { state: "published", id: PHOTO, link: "https://www.facebook.com/1" });
+	graph.seen.length = 0;
+	assert.equal((await run("delete", "facebook", post)).code, 1);
+	assert.deepEqual([graph.seen, uses], [[], []], "nothing read before the decision");
+	assert.equal((await run("delete", "facebook", post, "--decision", "SH-D1")).code, 0);
+	assert.deepEqual(graph.seen.map((each) => [each.method, each.path, each.query]), [["GET", `/v27.0/${post}`, { fields: "id,attachments{target{id}}" }], ["DELETE", `/v27.0/${post}`, {}]]);
+	assert.deepEqual(
+		[state("1"), state("2"), state("3"), state("4")],
+		[{ state: "draft" }, { state: "draft" }, { state: "scheduled", id: "1063068125", at: "2026-12-20T17:00Z" }, { state: "draft" }],
+		"the post's photo and the post itself, in either state, never another photo",
 	);
 });

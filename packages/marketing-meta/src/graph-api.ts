@@ -67,8 +67,8 @@ async function request(instance: Instance, method: string, path: string, query: 
 	const { label, tokenEnv, token, base, hide } = instance;
 	const url = new URL(`${base}/${path}`);
 	// `unanswered` marks a failure that leaves Meta's verdict unknown: the write may have gone through; `throttled` a
-	// throttle, which the Instagram slot timer tries again each minute (entry 124).
-	const fail = (said: string, cause?: "unanswered" | "throttled") =>
+	// throttle, which the Instagram slot timer tries again each minute (entry 124); `missing` an id Meta holds no object for.
+	const fail = (said: string, cause?: "unanswered" | "throttled" | "missing") =>
 		new Error(`instance ${label}: ${text(hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), said).replace(/\s+/g, " ")).slice(0, 300)}`, cause === undefined ? undefined : { cause });
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 	let response: Response;
@@ -105,7 +105,8 @@ async function request(instance: Instance, method: string, path: string, query: 
 	if (code === 270) throw fail(`may not ${verb} ${what} (error 270): ${said}; the app has development access and the ads token's user is not admin of both the app and the ad account: assign the system user to both, or switch to your own token (the ads setup of packages/marketing-meta/docs/marketing-meta.md)`);
 	if (code === 10 || (typeof code === "number" && code >= 200 && code <= 299))
 		throw fail(`may not ${verb} ${what} (error ${code}): ${said}; the token lacks ${permission ?? "a permission"}${instance.word === "ads" ? `; ${ADS_RENEWAL} with it` : `: grant it in Graph API Explorer, then ${RENEWAL}`}`);
-	throw fail(`error ${typeof code === "number" ? code : response.status} for ${what}: ${said}`);
+	// Meta's GraphMethodException for an id that does not exist (100/33): unschedule's post deleted meanwhile (AR0802).
+	throw fail(`error ${typeof code === "number" ? code : response.status} for ${what}: ${said}`, code === 100 && subcode === 33 ? "missing" : undefined);
 }
 
 // The wait a throttled answer names: `estimated_time_to_regain_access`, minutes, anywhere in the

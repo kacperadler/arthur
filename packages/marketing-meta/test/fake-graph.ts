@@ -18,7 +18,8 @@ export const ADS_TOKEN = "EAAGm0PX4ZCpsZBadsSystemUserTokenNeverInAnyOutput11223
 
 export type FakePage = { readonly id: string; readonly name: string; readonly instagram?: { readonly id: string; readonly username: string } };
 export type FakePost = { readonly id: string; readonly created_time: string; readonly message?: string; readonly permalink_url: string };
-export type FakeScheduled = { readonly id: string; readonly message?: string; readonly scheduled_publish_time: number };
+// `attachments`: a photo post's, its photo the target (https://developers.facebook.com/docs/graph-api/reference/story-attachment/).
+export type FakeScheduled = { readonly id: string; readonly message?: string; readonly scheduled_publish_time: number; readonly attachments?: { readonly data: readonly { readonly target: { readonly id: string } }[] } };
 export type FakeMedia = { readonly id: string; readonly caption?: string; readonly timestamp: string; readonly permalink: string };
 // The ad account (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account):
 // `funding_source` left undefined is an account without a payment method, as Meta leaves the field out.
@@ -44,6 +45,8 @@ export const PAGE: FakePage = { id: "134895793791914", name: "Acme Shop", instag
 // published IG media; OTHER owns the `others` media, another account's. The photo's two image URLs, the widest the one
 // the container gets, carry a signature like Meta's, never to be printed.
 export const [PHOTO, CONTAINER, MEDIA, OTHER] = ["1063068124", "17889455560051444", "17920238422030506", "17841400008460056"];
+// The post part of a `bareSchedule` photo's scheduled post id, unlike its photo's, as no join of the Page and photo ids can guess it.
+export const SCHEDULED = "1075688055817001";
 export const IMAGES = [
 	{ height: 130, source: `https://scontent.xx.fbcdn.net/v/t39.30808-6/${PHOTO}_s.jpg?oh=00_AfSmallSig&oe=6790A1B2`, width: 130 },
 	{ height: 1080, source: `https://scontent.xx.fbcdn.net/v/t39.30808-6/${PHOTO}_n.jpg?oh=00_AfWideSig0x5ecret&oe=6790A1B2`, width: 1440 },
@@ -75,21 +78,24 @@ const CURSORS = { before: "NDMyNzQyODI3OTQw", after: "MTAxNTExOTQ1MjAwNzI5NDE=" 
 
 // The fake, with the `page` it serves, its published `posts`, `scheduled` posts, Instagram `media`, the posts already
 // published today (`quotaUsed`), the `token`'s and the `adsToken`'s health, the ad `account`, the targeting `interests`
-// and `places`, the `statuses` a container answers read after read (the last one kept), and the `others`, media of
-// another account; `scripted` what a route answers instead of its own, by route name (debug_token, debug_token_ads,
-// page, published_posts, scheduled_posts, instagram, media, content_publishing_limit, photos, feed, delete, ad-account,
-// targeting-interest, targeting-place, post-insights, instagram-media-insights, entry 126's campaign-create,
+// and `places`, the `statuses` a container answers read after read (the last one kept), the `others`, media of
+// another account, and `bareSchedule`: a scheduled photo answered as Meta answered the owner's Page (AR0802), its photo id
+// alone, its post (SCHEDULED) then among the scheduled posts; `scripted` what a route answers instead of its own, by route
+// name (debug_token, debug_token_ads, page, published_posts, scheduled_posts, post, instagram, media, content_publishing_limit,
+// photos, feed, delete, ad-account, targeting-interest, targeting-place, post-insights, instagram-media-insights, entry 126's campaign-create,
 // adset-create, adimage-create, creative-create, ad-create, campaign-read, campaign-adsets, campaign-ads, creative-read,
 // object-update, campaign-delete, and entry 124's photo, container-create, container, media-publish, media-node,
 // media-delete); `seen`: every request, in order.
 export async function fakeGraph(
 	t: TestContext,
-	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN, statuses = ["FINISHED"] as readonly string[], others = [] as readonly string[] } = {},
+	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN, statuses = ["FINISHED"] as readonly string[], others = [] as readonly string[], bareSchedule = false } = {},
 ) {
 	const scripted = new Map<string, Scripted>();
 	const seen: Seen[] = [];
 	// What the campaign routes created, kept so the reads answer it back; ids are Meta-shaped numeric strings.
 	const made = { campaigns: [] as Record<string, string>[], adsets: [] as Record<string, string>[], creatives: [] as Record<string, string>[], ads: [] as Record<string, string>[] };
+	// The scheduled posts, a `bareSchedule` photo's added.
+	const queued: FakeScheduled[] = [...scheduled];
 	let counter = 0;
 	const minted = () => `12021000000000${String(++counter).padStart(4, "0")}`;
 	// How many times the container was read: the index into `statuses`.
@@ -146,7 +152,7 @@ export async function fakeGraph(
 		}
 		if (path === page.id) return ["page", { name: page.name, access_token: PAGE_TOKEN, ...(page.instagram === undefined ? {} : { instagram_business_account: { id: page.instagram.id } }), id: page.id }];
 		if (path === `${page.id}/published_posts`) return ["published_posts", { data: posts, paging: paging(posts, `${page.id}/published_posts`) }];
-		if (path === `${page.id}/scheduled_posts`) return ["scheduled_posts", { data: scheduled, paging: paging(scheduled, `${page.id}/scheduled_posts`) }];
+		if (path === `${page.id}/scheduled_posts`) return ["scheduled_posts", paged(queued, `${page.id}/scheduled_posts`)];
 		if (path === page.instagram?.id) return ["instagram", { username: page.instagram.username, id: page.instagram.id }];
 		if (method === "GET" && path === `${page.instagram?.id}/media`) return ["media", { data: media, paging: paging(media, `${page.instagram?.id}/media`) }];
 		if (path === `${page.instagram?.id}/content_publishing_limit`) return ["content_publishing_limit", { data: [{ quota_usage: quotaUsed, config: { quota_total: 100, quota_duration: 86400 } }] }];
@@ -162,7 +168,16 @@ export async function fakeGraph(
 			}];
 		if (node !== path && media.some((each) => each.id === node))
 			return ["instagram-media-insights", { data: [entry(node, "reach", 321), entry(node, "views", 654), entry(node, "likes", 12), entry(node, "comments", 3), entry(node, "shares", 2), entry(node, "saved", 5), entry(node, "total_interactions", 22)] }];
+		if (method === "POST" && path === `${page.id}/photos` && bareSchedule && fields.scheduled_publish_time !== undefined) {
+			queued.push({ id: `${page.id}_${SCHEDULED}`, message: fields.message ?? "", scheduled_publish_time: Number(fields.scheduled_publish_time), attachments: { data: [{ target: { id: PHOTO } }] } });
+			return ["photos", { id: PHOTO }];
+		}
 		if (method === "POST" && path === `${page.id}/photos`) return ["photos", { id: PHOTO, post_id: `${page.id}_${PHOTO}` }];
+		// A Page post read: its id, and a scheduled photo post's attachments.
+		if (method === "GET" && /^\d+_\d+$/.test(path)) {
+			const held = queued.find((each) => each.id === path)?.attachments;
+			return ["post", { ...(held === undefined ? {} : { attachments: held }), id: path }];
+		}
 		if (method === "POST" && path === `${page.id}/feed`) return ["feed", { id: `${page.id}_1075688055816001` }];
 		// Entry 124's Instagram writes: the Return Types and fields of test/marketing-meta-shapes.json.
 		if (method === "GET" && path === PHOTO) return ["photo", { images: IMAGES, id: PHOTO }];

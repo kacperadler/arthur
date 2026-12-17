@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { temporaryFolder, until } from "@arthur/core/testing";
@@ -21,6 +22,15 @@ const TESTS = {
 	"packages/b/package.json": "{}\n",
 	"packages/b/test/b.test.ts": `${HEAD}test("b", () => assert.fail("package b's tests run only for package b"));\n`,
 };
+
+// A same-name test that keeps its TMPDIR's path in `blocked.tmp`, closes a folder there as a test can (chmod 0, its cleanup
+// never reached), then its pid in `blocked.pid`, and blocks until stopped.
+const BLOCKS = `${HEAD}import { chmodSync, mkdirSync } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\ntest("blocks", async () => {\n\tmkdirSync(join(tmpdir(), "closed", "inside"), { recursive: true });\n\tchmodSync(join(tmpdir(), "closed"), 0);\n\twriteFileSync(new URL("../../../blocked.tmp", import.meta.url), tmpdir());\n\twriteFileSync(new URL("../../../blocked.pid", import.meta.url), String(process.pid));\n\tawait new Promise(() => setInterval(() => {}, 1000));\n});\n`;
+// No folder of a mutant's test run is left: the TMPDIR the blocked test saw, and none of mutate's in this test's own (AR0798).
+function noScratch(root: string): void {
+	assert.equal(existsSync(readFileSync(join(root, "blocked.tmp"), "utf8")), false, "the blocked test's TMPDIR is gone");
+	assert.deepEqual(readdirSync(tmpdir()).filter((name) => name.startsWith("arthur-mutate-")), []);
+}
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 const mutate = (root: string, ...args: string[]) => spawnSync(process.execPath, [MUTATE, ...args], { cwd: root, encoding: "utf8" });
@@ -194,14 +204,14 @@ test("a run the deadline cut goes on where it stopped on the same commit and --m
 	clean();
 });
 
-test("a mutant whose tests the deadline cuts is not run, not caught; its file is back and its tests stopped", async () => {
-	const blocks = `${HEAD}test("blocks", async () => {\n\twriteFileSync(new URL("../../../blocked.pid", import.meta.url), String(process.pid));\n\tawait new Promise(() => setInterval(() => {}, 1000));\n});\n`;
-	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": blocks });
+test("a mutant whose tests the deadline cuts is not run, not caught; its file is back, its tests stopped and their TMPDIR gone", async () => {
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": BLOCKS });
 	// The deadline 2 s away as the first mutant's same-name test starts, which blocks until it.
 	const run = late(root, [0, 1_498_000]);
 	assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 0 mutants, 0 caught, 0 survived; 12 not run (time)\n", "", 0]);
 	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+	noScratch(root);
 	await until("the blocked test process gone", () => {
 		try {
 			process.kill(Number(readFileSync(join(root, "blocked.pid"), "utf8")), 0);
@@ -269,9 +279,8 @@ test("a capped run takes a new file's mutants in an order their text fixes, its 
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
 });
 
-test("a signal mid-run writes the file's bytes back and stops the running tests", async () => {
-	const blocks = `${HEAD}test("blocks", async () => {\n\twriteFileSync(new URL("../../../blocked.pid", import.meta.url), String(process.pid));\n\tawait new Promise(() => setInterval(() => {}, 1000));\n});\n`;
-	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": blocks });
+test("a signal mid-run writes the file's bytes back, stops the running tests and removes their TMPDIR", async () => {
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": BLOCKS });
 	const [file, pid] = [join(root, "packages/a/src/limit.ts"), join(root, "blocked.pid")];
 	const child = spawn(process.execPath, [MUTATE], { cwd: root, stdio: "ignore" });
 	const exited = once(child, "exit");
@@ -280,6 +289,7 @@ test("a signal mid-run writes the file's bytes back and stops the running tests"
 	assert.deepEqual(await exited, [143, null]);
 	assert.equal(readFileSync(file, "utf8"), LIMIT);
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+	noScratch(root);
 	await until("the blocked test process gone", () => {
 		try {
 			process.kill(Number(readFileSync(pid, "utf8")), 0);
@@ -288,6 +298,19 @@ test("a signal mid-run writes the file's bytes back and stops the running tests"
 			return true;
 		}
 	});
+});
+
+test("a test run's TMPDIR that cannot be removed is named on stderr; the run goes on, the file is back and the summary is printed", { skip: process.getuid?.() === 0 && "root removes anything" }, (t) => {
+	// The mutant's test closes the folder mutate makes each run's TMPDIR in, so that TMPDIR cannot leave it, and fails.
+	const parent = temporaryFolder();
+	t.after(() => chmodSync(parent, 0o755));
+	const closes = `${HEAD}import { chmodSync } from "node:fs";\ntest("closes", () => {\n\tchmodSync(${JSON.stringify(parent)}, 0o555);\n\tassert.fail("caught");\n});\n`;
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": closes });
+	const run = spawnSync(process.execPath, [MUTATE, "--max", "1"], { cwd: root, env: { ...process.env, TMPDIR: parent }, encoding: "utf8" });
+	assert.deepEqual([run.stdout, run.status], ["mutate: 1 mutants, 1 caught, 0 survived; 11 not run (--max 1)\n", 0], run.stderr);
+	assert.match(run.stderr, new RegExp(`^mutate: ${parent}/arthur-mutate-\\w{6} is left: EACCES`));
+	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
+	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
 });
 
 test("a tree with an uncommitted change to a tracked file, staged or not, is refused and left as it is", () => {

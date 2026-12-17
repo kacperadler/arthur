@@ -18,7 +18,7 @@ const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root
 const NOW = new Date("2026-10-16T12:00:00Z");
 
 // A repository `acme`, a home folder beside it, a runner on `agent` whose `jobs.keep` is `keep`, and the core's job commands
-// on a registry, as a channel routes them; the plugin `delivery` owns the read-only kind `review`.
+// on a registry, as a channel routes them, `stuck` the lines `/jobs` adds; the plugin `delivery` owns the read-only kind `review`.
 function setup(agent = fakeAgent({ steps: [{ message: "Done." }] }), keep: (job: unknown) => unknown = () => undefined) {
 	const folder = temporaryFolder();
 	const root = join(folder, "acme");
@@ -36,8 +36,9 @@ function setup(agent = fakeAgent({ steps: [{ message: "Done." }] }), keep: (job:
 	jobs.registerRole("delivery", { name: "reviewer", file: pathToFileURL(join(folder, "reviewer.md")), criteria: [] });
 	jobs.registerKind("delivery", { name: "review", readOnly: true, role: "reviewer" });
 	const commands = commandRegistry();
-	for (const command of jobCommands(() => home, () => jobs, () => (name, data) => void bus.emit("core", name, data))) commands.register("core", command);
-	return { root, home, jobs, commands };
+	const stuck: string[] = [];
+	for (const command of jobCommands(() => home, () => jobs, () => (name, data) => void bus.emit("core", name, data), () => () => stuck)) commands.register("core", command);
+	return { root, home, jobs, commands, stuck };
 }
 
 const field = (home: string, id: string, name: string) => readFileSync(join(home, "jobs", id, name), "utf8");
@@ -94,6 +95,31 @@ test("arthur jobs: every project's jobs grouped by state, newest first, one line
 	assert.equal(jobs.list("blocked", "shop"), "no blocked jobs of project shop");
 	rmSync(join(home, "jobs", "2026-10-16-worker-0000000f"), { recursive: true });
 	assert.equal(jobs.list("idle"), "no idle jobs");
+});
+
+// AR0799: the owner asks /jobs when Arthur is silent; what is stuck comes under the list, and the shell's arthur jobs stays the list alone.
+test("/jobs adds the plugins' stuck lines under the list, one each; none adds nothing; arthur jobs prints the list alone", async (t) => {
+	const { commands, stuck } = setup();
+	assert.equal(await commands.route("/jobs"), "no jobs");
+	stuck.push("2 messages from you not delivered since 14:21, cause: ENOSPC", "discord: messages.stuck failed: broken");
+	assert.equal(await commands.route("/jobs"), "no jobs\n\nStuck:\n- 2 messages from you not delivered since 14:21, cause: ENOSPC\n- discord: messages.stuck failed: broken");
+	const printed = t.mock.method(console, "log", () => {});
+	await commands.find("jobs")?.run({ args: [], project: undefined });
+	assert.deepEqual(printed.mock.calls.map((call) => call.arguments[0]), ["no jobs"]);
+});
+
+// The loaded plugins reach /jobs through the CLI's own load (cli.ts, core-commands.ts), as in arthur run.
+test("through the arthur binary, /jobs a plugin routes lists the stuck lines of every plugin's messages.stuck", () => {
+	const root = temporaryFolder();
+	writeFileSync(join(root, "doc.md"), "# arthur poll\n");
+	const plugin = `{ name: "orchestration", setup(host) {
+		host.provide("messages.stuck", () => ["1 message from you not delivered since 14:21"]);
+		host.commands.register({ name: "poll", doc: new URL("./doc.md", import.meta.url), run: async () => console.log(await host.commands.route("/jobs")) });
+	} }`;
+	writeFileSync(join(root, "arthur.config.ts"), `export default { core: { timeZone: "UTC" }, plugins: [${plugin}] };\n`);
+	const cli = join(import.meta.dirname, "..", "src", "cli.ts");
+	const ran = spawnSync(process.execPath, [cli, "poll"], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH ?? "", XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_JOB_SLICE: jobSlice.slice } });
+	assert.deepEqual([ran.stdout, ran.status], ["no jobs\n\nStuck:\n- 1 message from you not delivered since 14:21\n", 0], ran.stderr);
 });
 
 test("host.jobs.list(): every record in any state, newest spawn first, missing files empty; running() is the ids of those in a run", () => {
@@ -359,6 +385,47 @@ test("arthur prune keeps a job that has not ended and a record a plugin's jobs.k
 	await assert.rejects(jobs.prune([free.id, "deadbeef"]), { message: `deadbeef: no such job in ${join(home, "jobs")}` });
 	assert.deepEqual([existsSync(join(home, "jobs", free.id)), existsSync(free.worktree)], [true, true]);
 	assert.deepEqual(await jobs.prune([free.id]), [`${free.id}: worktree ${free.worktree} removed; branch arthur/${free.id} deleted; record deleted`]);
+});
+
+test("arthur prune removes an ended read-only kind's checkout with its changes and untracked files - none of it is work to keep - while a worker's dirty worktree stays; the planted config check still runs first for both", async () => {
+	const { root, home, jobs } = setup();
+	const review = await jobs.spawn({ task: "Review.", kind: "review" });
+	await finished(home, review.id);
+	const dirty = await worker(jobs, home);
+	// A reviewer's unrestored hand mutation and a scratch file, as a run stopped mid-mutation leaves them.
+	writeFileSync(join(review.worktree, "README.md"), "mutated\n");
+	writeFileSync(join(review.worktree, "scratch.txt"), "notes\n");
+	writeFileSync(join(dirty.worktree, "notes.txt"), "not committed\n");
+	// A planted key that may name a program keeps both whole, before any removal.
+	git(root, "config", "filter.x.clean", "cat");
+	const planted = await jobs.prune([review.id, dirty.id]);
+	for (const line of planted) assert.match(line, / kept its worktree, branch and record: git worktree: .* sets filter\.x\.clean/);
+	assert.deepEqual([existsSync(review.worktree), existsSync(dirty.worktree)], [true, true]);
+	git(root, "config", "--unset", "filter.x.clean");
+	assert.deepEqual(await jobs.prune([review.id, dirty.id]), [
+		`${review.id}: worktree ${review.worktree} removed; record deleted`,
+		`${dirty.id}: kept its worktree, branch and record: git worktree: fatal: '${dirty.worktree}' contains modified or untracked files, use --force to delete it`,
+	]);
+	assert.deepEqual(
+		[existsSync(review.worktree), existsSync(join(home, "jobs", review.id)), existsSync(join(dirty.worktree, "notes.txt")), existsSync(join(home, "jobs", dirty.id))],
+		[false, false, true, true],
+	);
+});
+
+test("a record edited to look read-only never forces the removal - Git's own answer decides - so a dirty worker stays with its branch emptied, its branch file deleted, its kind forged or its worktree detached by hand", async () => {
+	const { home, jobs } = setup();
+	const [emptied, deleted, forged, detached] = [await worker(jobs, home), await worker(jobs, home), await worker(jobs, home), await worker(jobs, home)];
+	for (const job of [emptied, deleted, forged, detached]) writeFileSync(join(job.worktree, "notes.txt"), "not committed\n");
+	writeFileSync(join(home, "jobs", emptied.id, "branch"), "");
+	rmSync(join(home, "jobs", deleted.id, "branch"));
+	writeFileSync(join(home, "jobs", forged.id, "kind"), "review");
+	// A worker's worktree someone detached by hand still keeps its record's branch, so it is not read-only either.
+	git(detached.worktree, "checkout", "--detach", "--quiet");
+	const lines = await jobs.prune([emptied.id, deleted.id, forged.id, detached.id]);
+	for (const [at, job] of [emptied, deleted, forged, detached].entries())
+		assert.equal(lines[at], `${job.id}: kept its worktree, branch and record: git worktree: fatal: '${job.worktree}' contains modified or untracked files, use --force to delete it`);
+	for (const job of [emptied, deleted, forged, detached])
+		assert.deepEqual([existsSync(join(job.worktree, "notes.txt")), existsSync(join(home, "jobs", job.id))], [true, true], job.id);
 });
 
 test("the runner's prune refuses an empty list and an empty id, and frees nothing: only \"all\" frees every finished job", async () => {

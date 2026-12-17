@@ -26,14 +26,15 @@ const PROJECTS = [
 
 // The plugin set up on a fake host against the fake at `url`; `run` runs `arthur meta` and returns its exit code and
 // what it printed, or rejects with its refusal.
-async function load(t: TestContext, url: string, { projects = PROJECTS as readonly unknown[], actor = undefined as unknown, env = ENV as Readonly<Record<string, string>> } = {}) {
+async function load(t: TestContext, url: string, { projects = PROJECTS as readonly unknown[], actor = undefined as unknown, env = ENV as Readonly<Record<string, string>>, sessions = undefined as readonly unknown[] | undefined } = {}) {
 	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: url });
 	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env });
 	fake.provide("projects", () => projects);
 	if (actor !== undefined) fake.provide("actor", () => actor);
+	if (sessions !== undefined) fake.provide("orchestration.sessions", () => sessions);
 	await fake.setup(plugin);
 	const command = fake.commands.find((each) => each.name === "meta");
-	return async (project: string | undefined, ...args: string[]) => {
+	const run = async (project: string | undefined, ...args: string[]) => {
 		const [logs, errors] = [[] as string[], [] as string[]];
 		const log = t.mock.method(console, "log", (text: string) => void logs.push(text));
 		const error = t.mock.method(console, "error", (text: string) => void errors.push(text));
@@ -45,6 +46,7 @@ async function load(t: TestContext, url: string, { projects = PROJECTS as readon
 			error.mock.restore();
 		}
 	};
+	return Object.assign(run, { command });
 }
 
 // A refusal: one line, never a token.
@@ -61,7 +63,7 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 test("status prints the token's health, the Page and the Instagram account with the posts left today; the token goes only in the header", async (t) => {
 	const graph = await fakeGraph(t, { quotaUsed: 2 });
 	const run = await load(t, graph.url);
-	const lines = [`instance (unnamed): token valid, expires never, permissions all 6`, `page: ${PAGE.name} (${PAGE.id})`, `instagram: @acmeshop (${IG}), posts left today: 98 of 100`];
+	const lines = [`instance (unnamed): token valid, expires never, permissions all 8`, `page: ${PAGE.name} (${PAGE.id})`, `instagram: @acmeshop (${IG}), posts left today: 98 of 100`];
 	assert.deepEqual(await run(undefined, "status"), { code: 0, out: lines.join("\n"), err: "" });
 	assert.deepEqual(graph.seen.map(({ path }) => path), ["/v27.0/debug_token", `/v27.0/${PAGE.id}`, `/v27.0/${IG}`, `/v27.0/${IG}/content_publishing_limit`]);
 	for (const { path, query, auth } of graph.seen) {
@@ -76,7 +78,7 @@ test("status says what the token lacks and when it ends, and that a project has 
 	const run = await load(t, graph.url);
 	const { out } = await run("site", "status");
 	assert.deepEqual(out.split("\n"), [
-		"instance (unnamed): token invalid (is_valid false), expires 2026-12-31, permissions missing instagram_content_publish, instagram_manage_contents",
+		"instance (unnamed): token invalid (is_valid false), expires 2026-12-31, permissions missing instagram_content_publish, instagram_manage_contents, read_insights, instagram_manage_insights",
 		`page: ${PAGE.name} (${PAGE.id})`,
 		"instagram: none in the project's piece; the Facebook Page alone",
 	]);
@@ -137,8 +139,8 @@ test("wrong usage prints the usage line and exits 2, before anything is asked of
 	for (const args of [[], ["draft"], ["draft", "x"], ["drafts", "3"], ["posts", "--network", "x"], ["posts", "--limit", "0"], ["posts", "--limit", "101"], ["posts", "--limit", "ten"], ["posts", "--limit"], ["posts", "--limit", "-1"], ["posts", "--limit", "5", "--limit", "5"], ["status", "--network", "facebook"], ["scheduled", "--limit", "5"], ["draft", "new", "--text-file", "f"], ["publish"], ["publish", "3", "5"], ["schedule", "3"], ["unschedule", "--decision", "AC-D1"], ["delete", "facebook"]])
 		assert.deepEqual(await run(undefined, ...args), { code: 2, out: "", err: USAGE }, args.join(" "));
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
-	// The usage names each verb and flag of entries 122 and 123, so a stale usage line fails here, not in a chat.
-	for (const named of ["status", "posts", "scheduled", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook <post id>", "--decision", "--networks", "--text-file", "--picture", "--project"]) assert.ok(USAGE.includes(named), named);
+	// The usage names each verb and flag of entries 122 to 126, so a stale usage line fails here, not in a chat.
+	for (const named of ["status", "posts", "scheduled", "stats", "ads status", "ads targeting interest|place <words>", "ads create <brief path>", "ads show <campaign>", "ads discard <campaign>", "ads start <campaign>", "drafts", "draft new", "draft edit", "draft show", "draft drop", "publish", "schedule <n> --at <time>", "unschedule", "delete facebook|instagram <post id>", "--decision", "--networks", "--text-file", "--picture", "--alt", "--project"]) assert.ok(USAGE.includes(named), named);
 });
 
 test("the coordinator and a project's own agent read it, a role agent too; another project's agent is refused before Meta is asked", async (t) => {
@@ -152,6 +154,32 @@ test("the coordinator and a project's own agent read it, a role agent too; anoth
 	assert.equal(await refusal(other("shop", "scheduled")), "the agent of project blog may not act on shop: a project's agent acts on its own project alone");
 	assert.equal(await refusal(other(undefined, "scheduled")), "the agent of project blog may not act on shop: a project's agent acts on its own project alone");
 	assert.deepEqual(graph.seen, [], "a refused call asks Meta nothing");
+});
+
+// AR0780: a project with its own agent (a `chat` in its `orchestration.project(...)`, so an `orchestration.sessions`
+// entry names it) has its Meta accounts used by that agent alone; the coordinator is refused before anything is asked.
+test("a project with its own agent is that agent's alone: the coordinator is refused for every verb before Meta is asked, the agents and the owner's shell still run it", async (t) => {
+	const graph = await fakeGraph(t, { scheduled: SCHEDULED });
+	const sessions = [
+		{ name: "coordinator", folder: "agents" },
+		{ name: "agent:shop", project: "shop", chat: { plugin: "telegram", place: "42" }, folder: "agents/shop" },
+	];
+	const coordinator = await load(t, graph.url, { actor: { actor: "coordinator", on: [] }, sessions });
+	const refused = "project shop has its own agent; only agent:shop runs arthur meta for it";
+	// A read, a draft verb and a write, with and without --project: the refusal comes before the verb acts.
+	assert.equal(await refusal(coordinator("shop", "scheduled")), refused);
+	assert.equal(await refusal(coordinator(undefined, "drafts")), refused);
+	assert.equal(await refusal(coordinator("shop", "publish", "1")), refused);
+	assert.deepEqual(graph.seen, [], "the fake Graph API saw no request");
+	// The project's own agent and its role agents still run every command for it; site, without an agent, stays the coordinator's.
+	for (const actor of ["agent:shop", "agent:shop/marketing"]) assert.equal((await (await load(t, graph.url, { actor: { actor, on: [] }, sessions }))("shop", "scheduled")).code, 0, actor);
+	assert.equal((await coordinator("site", "scheduled")).code, 0, "a project without its own agent stays the coordinator's");
+	assert.equal((await (await load(t, graph.url, { sessions }))("shop", "scheduled")).code, 0, "the owner's shell, outside every session");
+	// Another project's agent is still refused with its own line, the own-agent one never reached.
+	const other = await load(t, graph.url, { actor: { actor: "agent:blog", on: [] }, sessions });
+	assert.equal(await refusal(other("shop", "scheduled")), "the agent of project blog may not act on shop: a project's agent acts on its own project alone");
+	// A job never gets here: the CLI refuses a command registered without `inJob: true` before it runs (core's cli.ts).
+	assert.equal(coordinator.command?.inJob, undefined);
 });
 
 test("a project without the piece is refused, naming its file", async (t) => {
@@ -221,6 +249,10 @@ test("an empty error message falls back to the HTTP reason, only 200 to 299 read
 	// A wait that is no number, "19" as text too, is never printed as one.
 	graph.scripted.set("scheduled_posts", graphError(400, 4, "(#4) Limit reached", undefined, { "x-business-use-case-usage": JSON.stringify({ p: [{ estimated_time_to_regain_access: "19" }] }) }));
 	assert.match(await refusal(run(undefined, "scheduled")), /wait a few minutes, then try again/);
+	// Meta's text is cut so the line after the instance holds 300 characters at most.
+	graph.scripted.set("scheduled_posts", graphError(400, 1, "x".repeat(400)));
+	const cut = await refusal(run(undefined, "scheduled"));
+	assert.equal(cut, `instance (unnamed): ${`error 1 for the scheduled posts of shop: ${"x".repeat(400)}`.slice(0, 300)}`);
 	// A field Meta sends as a number prints as its digits, not unknown.
 	graph.scripted.set("scheduled_posts", { status: 200, body: { data: [{ id: 9, message: "x", scheduled_publish_time: 1798675200 }], paging: { cursors: { before: "b", after: "a" } } } });
 	assert.deepEqual(await run(undefined, "scheduled"), { code: 0, out: "facebook 9 2026-12-31T00:00:00.000Z x", err: "" });

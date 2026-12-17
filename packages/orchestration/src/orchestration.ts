@@ -22,6 +22,7 @@ import { plans } from "./plans.ts";
 import { type Chat, chatProblem, mainBots, oneAtATime, type Session, sessionFor, sessionList, sessionOf } from "./sessions.ts";
 import { silentMode } from "./silent.ts";
 import { spawnRules } from "./spawn-rules.ts";
+import { stuckLines, watchdog } from "./watchdog.ts";
 
 // The orchestration plugin (spec/roadmap.md, entry 23), required by the host: the coordinator's process, kept running by
 // `arthur run`; its inbox (entry 24, inbox.ts); its role and its context on every turn (entry 25, context.ts); `arthur attach`
@@ -34,7 +35,8 @@ import { spawnRules } from "./spawn-rules.ts";
 // and a project agent per project whose file holds `orchestration.project({ chat })`, its `arthur doctor` line that its chat's plugin sends and no other agent has its chat (entry 85, sessions.ts);
 // its chat's messages and its project's job ends and plugin messages in its inbox, and `arthur agent tell` (entry 86, inbox.ts, agent-command.ts);
 // role agents beside the lead, `orchestration.project({ chat, agents })`, each one more supervised omp in its own chat with the role `agent-<name>` (entry 116, sessions.ts);
-// and for the session plugin, the list of sessions and the restart of each by its name (entries 88 and 116).
+// and for the session plugin, the list of sessions and the restart of each by its name (entries 88 and 116); and the watchdog of
+// `arthur run`, with its lines of what is stuck for `/jobs` and `/restart` (AR0799, watchdog.ts).
 
 export type OrchestrationOptions = {
 	readonly enabled?: boolean;
@@ -59,6 +61,7 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 	let place: { readonly sessions: readonly Session[]; readonly agent: string; readonly host: Host } | undefined;
 	let supervisors: { stop(): Promise<void> }[] = [];
 	let messages: ReturnType<typeof inbox> | undefined;
+	let dog: ReturnType<typeof watchdog> | undefined;
 	let unsent: (() => void) | undefined;
 	return {
 		name: "orchestration",
@@ -90,6 +93,9 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			const sessions = sessionList(host, coordinator);
 			place = { sessions, agent, host };
 			messages = inbox(host, sessions);
+			// For the watchdog, the core's `/jobs` and session's `/restart`: what of the owner's messages and Arthur's replies is stuck.
+			host.provide("messages.stuck", stuckLines(host, sessions, messages));
+			dog = watchdog(host, sessions);
 			unsent = blockedNotice(host, sessions);
 			spawnRules(host, coordinator, sessions);
 			plans(host);
@@ -169,6 +175,7 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 		start() {
 			unsent?.();
 			messages?.start();
+			dog?.start();
 			if (place === undefined) return;
 			const { sessions, agent, host } = place;
 			const turns = oneAtATime();
@@ -178,6 +185,7 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			});
 		},
 		async stop() {
+			dog?.stop();
 			await Promise.all(supervisors.map((each) => each.stop()));
 			messages?.stop();
 		},

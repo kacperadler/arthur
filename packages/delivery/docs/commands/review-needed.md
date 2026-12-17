@@ -16,9 +16,10 @@ In this order; the first that holds decides:
 3. `review: changes <path>`: a file whose name starts with `.env` (`.env.example` too).
 4. `review: the diff mentions .env in <path>`: `.env` in a changed line of a file outside docs (`*.md`) and tests (a `test/` folder at any depth), where it is only text; `process.env`, `.envrc` and `.environment` are not `.env`.
 5. `review: changes a binary file <path>`: a file Git counts no lines of (`-` in `git diff --numstat`), whatever its size: a `.wasm` or `.node` addon, an executable, an archive, an image, a binary `*.md` too.
-6. `no review: <n> files, all docs (*.md)`: every changed file is Markdown.
-7. `review: <n> lines changed, over 30`: lines added and removed.
-8. With 30 lines or fewer, the job's checks (below) decide, for each script, `check` and `test`, that the tip's `package.json` declares: `no review: <n> lines changed; the job's checks: check pass, test pass 12/12` when the latest line of each on the tip's clean tree passes, else `review: ...` with the same list (`no test` for a script with no line). Without them it is `review`: `the project's package.json declares no check or test script` (none at the tip, or a broken one), `the job recorded no checks`, or, for a script whose lines all ran elsewhere, as its latest line says, `the job's checks ran on <commit>, not the tip` or `the job's checks ran on a dirty tree`. With neither a check nor a reviewer nothing would have verified the code.
+6. `review: <id> is a content ticket`: the job's ticket says `- Kind: content` under its Goal, read in the ticket's `ticket.md` in the main checkout (a missing or unreadable one means not content). A content ticket's branch is always reviewed, a posts-only, all-Markdown one too, against delivery's content rubric (`arthur review --help`, "A content ticket").
+7. `no review: <n> files, all docs (*.md)`: every changed file is Markdown.
+8. `review: <n> lines changed, over 30`: lines added and removed.
+9. With 30 lines or fewer, the job's checks (below) decide, for each script, `check` and `test`, that the tip's `package.json` declares: `no review: <n> lines changed; the job's checks: check pass, test pass 12/12` when the latest line of each on the tip's clean tree passes, else `review: ...` with the same list (`no test` for a script with no line). Without them it is `review`: `the project's package.json declares no check or test script` (none at the tip, or a broken one), `the job recorded no checks`, or, for a script whose lines all ran elsewhere, as its latest line says, `the job's checks ran on <commit>, not the tip` or `the job's checks ran on a dirty tree`. With neither a check nor a reviewer nothing would have verified the code.
 
 ## The always-review list
 

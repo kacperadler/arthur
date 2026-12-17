@@ -82,7 +82,7 @@ test("a config Git cannot read is refused with Git's own line", () => {
 });
 
 // AR0615, the finding of AR0396: `git -C other push --mirror` writes `refs/replace/<tip>` into the main checkout, which every worktree reads.
-test("a replacement a mirror push writes is read past once the check ran, which sets core.useReplaceRefs=false again wherever a job undid it", () => {
+test("a replacement a mirror push writes is read past once the check ran, which sets core.useReplaceRefs=false again wherever a job undid it", (t) => {
 	const m = repository();
 	git(m, "commit", "--quiet", "--allow-empty", "-m", "tip");
 	const [tip, other] = [git(m, "rev-parse", "HEAD"), join(temporaryFolder(), "other")];
@@ -121,8 +121,8 @@ test("a replacement a mirror push writes is read past once the check ran, which 
 	}
 	git(m, "config", "--worktree", "core.useReplaceRefs", "true");
 	chmodSync(join(m, ".git"), 0o555);
+	t.after(() => chmodSync(join(m, ".git"), 0o755));
 	const refusal = checkConfig(m);
-	chmodSync(join(m, ".git"), 0o755);
 	assert.deepEqual(refusal.pins, []);
 	assert.match(refusal.refusal, new RegExp(`^git config core\\.useReplaceRefs false in ${m}: error: could not lock config file .+: Permission denied$`));
 });

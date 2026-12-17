@@ -136,6 +136,32 @@ test("the table of branches: each decided by the first rule that holds", async (
 	}
 });
 
+test("a content ticket's branch is always reviewed, a posts-only or small one too; the earlier rules still answer first; a missing or unreadable ticket is not content", async (t) => {
+	const { root, fake, branch, decide, status } = await load(t);
+	const kind = (name: string) => writeFileSync(join(root, TICKET), `# AC0001\n\n## Goal\n\nThe posts.\n\n- Kind: ${name}\n\n## Done means\n`);
+	kind("content");
+	branch(both(edit("README.md", "# acme shop\n"), edit("docs/guide.md", "# The guide\n")));
+	assert.equal((await decide(undefined)).out, "review: AC0001 is a content ticket", "all docs");
+	branch(small);
+	assert.equal((await decide(PASSING)).out, "review: AC0001 is a content ticket", "a small change under 30 lines with passing checks");
+	branch((at) => rmSync(at("src/shop.ts")));
+	assert.equal((await decide(PASSING)).out, "review: deletes src/shop.ts", "a deleted file still answers first");
+	assert.equal(status(), "in-progress", "review moves nothing");
+	const today = "no review: 2 lines changed; the job's checks: check pass, test pass 3/3";
+	kind("feat");
+	branch(small);
+	assert.equal((await decide(PASSING)).out.split("\n")[0], today, "a feat ticket keeps today's answer");
+	fake.host.board.move("AC0001", "in-progress");
+	kind("content");
+	rmSync(join(root, TICKET));
+	branch(small);
+	assert.equal((await decide(PASSING)).out.split("\n")[0], today, "a missing ticket file is not content");
+	fake.host.board.move("AC0001", "in-progress");
+	mkdirSync(join(root, TICKET), { recursive: true });
+	branch(small);
+	assert.equal((await decide(PASSING)).out.split("\n")[0], today, "a folder named ticket.md is not content");
+});
+
 test("no review moves the ticket to done, keeps the answer and asks github.push to push the branch; review keeps it too and moves and pushes nothing; a branch with no commits is refused", async (t) => {
 	const { root, fake, job, branch, decide, status, git } = await load(t);
 	const name = job.branch ?? "";

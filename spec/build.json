@@ -5986,9 +5986,12 @@
   {
     "id": "AR0742",
     "title": "npm run mutate leaves test jobs' wrapper and agent processes running under /tmp/arthur-test-*",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0742-npm-run-mutate-leaves-test-jobs-wrapper-and-agent-processes-running-under-tmp/ticket.md",
-    "updated": "2026-11-25T12:39:04.978Z"
+    "updated": "2026-12-17T09:16:03.116Z",
+    "after": [
+      "AR0805"
+    ]
   },
   {
     "id": "AR0743",
@@ -6264,9 +6267,9 @@
   {
     "id": "AR0780",
     "title": "marketing-meta: a project with its own agent is run by that agent alone, the coordinator refused",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0780-marketing-meta-a-project-with-its-own-agent-is-run-by-that-agent-alone-the/ticket.md",
-    "updated": "2026-12-14T19:54:31.512Z",
+    "updated": "2026-12-14T20:02:46.869Z",
     "after": [
       "AR0778"
     ]
@@ -6281,9 +6284,9 @@
   {
     "id": "AR0782",
     "title": "marketing-meta: Instagram publish, schedule, unschedule and delete on the owner word (roadmap 124)",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0782-marketing-meta-instagram-publish-schedule-unschedule-and-delete-on-the-owner/ticket.md",
-    "updated": "2026-12-14T13:28:47.453Z",
+    "updated": "2026-12-17T03:32:41.296Z",
     "after": [
       "AR0784"
     ]
@@ -6291,9 +6294,9 @@
   {
     "id": "AR0783",
     "title": "marketing-meta: ads, the account, its token and the reads, and post stats (roadmap 125)",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0783-marketing-meta-ads-the-account-its-token-and-the-reads-and-post-stats-roadmap/ticket.md",
-    "updated": "2026-12-14T13:28:46.044Z",
+    "updated": "2026-12-15T04:40:24.620Z",
     "after": [
       "AR0785"
     ]
@@ -6301,9 +6304,9 @@
   {
     "id": "AR0784",
     "title": "marketing-meta: a campaign from a brief, created paused, shown, started on the owner word, and the cap (roadmap 126)",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0784-marketing-meta-a-campaign-from-a-brief-created-paused-shown-started-on-the-owner/ticket.md",
-    "updated": "2026-12-14T13:28:46.727Z",
+    "updated": "2026-12-16T20:02:06.195Z",
     "after": [
       "AR0783"
     ]
@@ -6311,9 +6314,9 @@
   {
     "id": "AR0785",
     "title": "marketing-meta writes: the unscheduled post id in the key, delete only on the project Page, the decision of the write project, and no grant answers an outside ask",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0785-marketing-meta-writes-the-unscheduled-post-id-in-the-key-delete-only-on-the/ticket.md",
-    "updated": "2026-12-14T18:30:55.068Z",
+    "updated": "2026-12-14T23:21:52.782Z",
     "after": [
       "AR0780"
     ]
@@ -6321,30 +6324,30 @@
   {
     "id": "AR0786",
     "title": "A spawn another plugin refuses after the budget check still spends the owner budget decision, so --budget 0 needs a new yes",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0786-a-spawn-another-plugin-refuses-after-the-budget-check-still-spends-the-owner/ticket.md",
-    "updated": "2026-12-14T18:31:08.211Z"
+    "updated": "2026-12-16T11:00:29.250Z"
   },
   {
     "id": "AR0787",
     "title": "A stopped review leaves its hand mutations in its checkout, so prune keeps the worktree",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0787-a-stopped-review-leaves-its-hand-mutations-in-its-checkout-so-prune-keeps-the/ticket.md",
-    "updated": "2026-12-14T19:33:22.753Z"
+    "updated": "2026-12-14T23:04:37.425Z"
   },
   {
     "id": "AR0788",
     "title": "A review of a large branch runs out of its fixed budget before its verdict",
     "status": "in-progress",
     "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
-    "updated": "2026-12-14T18:31:10.947Z"
+    "updated": "2026-12-17T16:19:24.707Z"
   },
   {
     "id": "AR0789",
     "title": "marketing-meta: a draft picture carries alt text, sent to Meta with the photo",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0789-marketing-meta-a-draft-picture-carries-alt-text-sent-to-meta-with-the-photo/ticket.md",
-    "updated": "2026-12-14T18:30:57.378Z",
+    "updated": "2026-12-15T02:41:33.924Z",
     "after": [
       "AR0785"
     ]
@@ -6352,22 +6355,145 @@
   {
     "id": "AR0790",
     "title": "A content review: social and marketing tickets are rated on copy, writing, picture, clarity and sounding human, and pass at 8 of 10",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0790-a-content-review-social-and-marketing-tickets-are-rated-on-copy-writing-picture/ticket.md",
-    "updated": "2026-12-14T19:48:12.141Z"
+    "updated": "2026-12-14T20:11:00.975Z"
   },
   {
     "id": "AR0791",
     "title": "Plan: marketing-meta posts videos, Facebook and Instagram Reels, and Stories, on the owner word",
-    "status": "planning",
+    "status": "merged",
     "path": "spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/ticket.md",
-    "updated": "2026-12-14T19:36:11.308Z"
+    "updated": "2026-12-16T09:41:08.371Z"
   },
   {
     "id": "AR0792",
     "title": "Role agents in one project: their processes, chats and prompts (roadmap 116)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
-    "updated": "2026-12-14T19:52:07.409Z"
+    "updated": "2026-12-17T16:20:02.390Z"
+  },
+  {
+    "id": "AR0793",
+    "title": "A content review: a ticket of Kind content gets the five scores in its review and its worker (roadmap 132)",
+    "status": "merged",
+    "path": "spec/features/AR0793-a-content-review-a-ticket-of-kind-content-gets-the-five-scores-in-its-review-and/ticket.md",
+    "updated": "2026-12-17T09:21:53.004Z"
+  },
+  {
+    "id": "AR0794",
+    "title": "marketing-meta: a scheduled Facebook post that went live is unscheduled by deleting it, and a deleted one leaves its draft stuck",
+    "status": "merged",
+    "path": "spec/features/AR0794-marketing-meta-a-scheduled-facebook-post-that-went-live-is-unscheduled-by/ticket.md",
+    "updated": "2026-12-16T09:51:54.290Z",
+    "after": [
+      "AR0789"
+    ]
+  },
+  {
+    "id": "AR0795",
+    "title": "marketing-meta: two draft new at once take the same number, so a draft is lost or takes the other picture",
+    "status": "merged",
+    "path": "spec/features/AR0795-marketing-meta-two-draft-new-at-once-take-the-same-number-so-a-draft-is-lost-or/ticket.md",
+    "updated": "2026-12-16T16:57:04.177Z",
+    "after": [
+      "AR0794"
+    ]
+  },
+  {
+    "id": "AR0796",
+    "title": "Prune keeps a read-only job checkout with changes on another machine",
+    "status": "merged",
+    "path": "spec/features/AR0796-prune-keeps-a-read-only-job-checkout-with-changes-on-another-machine/ticket.md",
+    "updated": "2026-12-16T19:53:29.712Z"
+  },
+  {
+    "id": "AR0797",
+    "title": "The vision marketing-meta row says drafts and the Facebook writes are still to come",
+    "status": "merged",
+    "path": "spec/features/AR0797-the-vision-marketing-meta-row-says-drafts-and-the-facebook-writes-are-still-to/ticket.md",
+    "updated": "2026-12-16T12:47:45.422Z",
+    "after": [
+      "AR0783"
+    ]
+  },
+  {
+    "id": "AR0798",
+    "title": "A mutated test run can fill the disk: a marketing-meta draft test made 1.7 million folders in its temporary folder, and nothing removes them",
+    "status": "merged",
+    "path": "spec/features/AR0798-a-mutated-test-run-can-fill-the-disk-a-marketing-meta-draft-test-made-1-7/ticket.md",
+    "updated": "2026-12-16T19:26:00.615Z"
+  },
+  {
+    "id": "AR0799",
+    "title": "Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner",
+    "status": "merged",
+    "path": "spec/features/AR0799-disk-and-inbox-watchdog-alerts-before-the-disk-or-its-inodes-fill-test-folders/ticket.md",
+    "updated": "2026-12-17T09:46:34.163Z"
+  },
+  {
+    "id": "AR0800",
+    "title": "marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad",
+    "status": "merged",
+    "path": "spec/features/AR0800-marketing-meta-ads-start-the-start-key-reads-only-the-first-25-ads-and-ad-sets/ticket.md",
+    "updated": "2026-12-17T06:44:24.782Z",
+    "after": [
+      "AR0784"
+    ]
+  },
+  {
+    "id": "AR0801",
+    "title": "A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag",
+    "status": "merged",
+    "path": "spec/features/AR0801-a-review-cannot-start-while-a-restart-is-due-the-guard-tells-it-to-pass-ignore/ticket.md",
+    "updated": "2026-12-16T23:05:22.583Z"
+  },
+  {
+    "id": "AR0802",
+    "title": "marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled",
+    "status": "merged",
+    "path": "spec/features/AR0802-marketing-meta-a-scheduled-facebook-photo-post-keeps-a-bare-id-so-unschedule/ticket.md",
+    "updated": "2026-12-17T14:52:09.628Z",
+    "after": [
+      "AR0782"
+    ]
+  },
+  {
+    "id": "AR0803",
+    "title": "The disk alert waits for disk.reclaim, which has no time limit and may take minutes",
+    "status": "merged",
+    "path": "spec/features/AR0803-the-disk-alert-waits-for-disk-reclaim-which-has-no-time-limit-and-may-take/ticket.md",
+    "updated": "2026-12-17T14:48:35.644Z"
+  },
+  {
+    "id": "AR0804",
+    "title": "mutate clears its scratch folder before it writes the mutated file back, so a kill during the clear leaves the mutant in the tree",
+    "status": "planned",
+    "path": "spec/features/AR0804-mutate-clears-its-scratch-folder-before-it-writes-the-mutated-file-back-so-a/ticket.md",
+    "updated": "2026-12-17T11:39:52.360Z",
+    "after": [
+      "AR0742"
+    ]
+  },
+  {
+    "id": "AR0805",
+    "title": "AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1",
+    "status": "in-progress",
+    "path": "spec/features/AR0805-ar0799-parts-1-2-and-4-onto-main-their-reviewed-branches-merged-together-with/ticket.md",
+    "updated": "2026-12-17T16:00:51.819Z"
+  },
+  {
+    "id": "AR0806",
+    "title": "Merging one worker branch of a ticket marks it merged, so the other worker branches of the same ticket can no longer be reviewed or merged",
+    "status": "planning",
+    "path": "spec/features/AR0806-merging-one-worker-branch-of-a-ticket-marks-it-merged-so-the-other-worker/ticket.md",
+    "updated": "2026-12-17T11:45:05.641Z"
+  },
+  {
+    "id": "AR0807",
+    "title": "A release commit that only bumps the version in package.json needs the owner take-main before the next merge",
+    "status": "in-progress",
+    "path": "spec/features/AR0807-a-release-commit-that-only-bumps-the-version-in-package-json-needs-the-owner/ticket.md",
+    "updated": "2026-12-17T15:37:12.400Z"
   }
 ]

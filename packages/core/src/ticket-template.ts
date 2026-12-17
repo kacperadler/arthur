@@ -31,7 +31,7 @@ export function ticketText(id: string, title: string, date: string): string {
 }
 
 // The kinds a ticket's `- Kind:` line under its Goal may name, as the template lists them.
-export const KINDS: readonly string[] = ["feat", "fix", "security", "perf", "refactor", "test", "docs", "build", "ci", "chore", "ux"];
+export const KINDS: readonly string[] = ["feat", "fix", "security", "perf", "refactor", "test", "docs", "build", "ci", "chore", "ux", "content"];
 
 // The `- Kind:` line under the ticket's `## Goal`, as written; undefined without one.
 export function ticketKind(text: string): string | undefined {

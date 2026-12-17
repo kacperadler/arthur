@@ -1,6 +1,9 @@
 # arthur review
 
-Usage: `arthur review <worker job> [--round <n>]`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; a review takes no option (delivery's `review.alwaysReview` is `arthur review-needed`'s, which says whether a branch needs a review at all).
+Usage: `arthur review <worker job> [--round <n>] [--ignore-restart]`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; a review takes no option (delivery's `review.alwaysReview` is `arthur review-needed`'s, which says whether a branch needs a review at all).
+
+- `--round <n>`: starts the round past the limit, on the owner's word only (below, "The limit").
+- `--ignore-restart`: a switch, no value, anywhere among the flags, as at `arthur spawn --help`: the `beforeSpawn` checks get it as `ignoreRestart: true`, so the session plugin's restart guard lets this review start while a restart is due (`refused by session: restart due: ...`; `packages/session/docs/session.md`, "The restart guard"). Every other check and refusal below still applies. The hand-back's next review (below) never takes it: it waits for the restart.
 
 Starts a review of an ended worker's branch at its tip and prints the review job's id, as `arthur spawn` does (warnings and the model's line on stderr). The worker job is its full id or the 8 hex digits that end it. The review is a job of the kind `review`:
 
@@ -23,6 +26,12 @@ Review the branch ... The range to judge is <base>..<commit> ... git show <HEAD>
 `<base>` is where the branch leaves the main checkout's HEAD (`git merge-base`). The range's diff is `git diff --text --no-ext-diff --no-textconv <base>..<commit>`, so a `.gitattributes` on the branch (`*.ts -diff`, `binary`, a `diff=<driver>`) cannot show a text file as `Binary files ... differ`, through an external diff or a textconv; the reviewer reads a file it still shows as binary on disk, or fails the review. The `Ticket:` line names the worker's one ticket, so placement (`jobs.place`, the machines plugin) reads that ticket's `requires` labels and a review of a ticket with `os=macos` runs on a macOS machine, as its worker did. `Ticket:` in the worker's message is written `Ticket\:`, so it names no second ticket.
 
 `arthur spawn --kind review '<task>'`, from the coordinator or a job, starts a review only when its task is byte for byte the one `arthur review` would write now: the worker its `Branch:` names exists, is a worker, has ended, and the branch's tip in the project's main checkout is its `Commit:` (the full sha), with that worker's one ticket and final message; and only in that worker's project, so a PASS's push names the project the branch is in (`--project` naming another is refused). Any other task is refused (below). Every refusal below holds for it too. The hand-back's next review is built the same way, so it starts.
+
+## A content ticket
+
+On a ticket that says `- Kind: content` under its Goal (its deliverable is posts, ads or other marketing copy; the Kind is read in the ticket's `ticket.md` in the main checkout, as the reviewer judges the ticket), the reviewer's prompt holds one more section: delivery's content rubric (`packages/delivery/roles/content-review.md`), then the project's own content rules from `<criteriaDir>/content.md` when that file exists (tone, language, words to avoid, hashtag and length rules), read as `review.md` is - never through a symlink, with the same spawn warning; missing or empty, the rubric alone. It is deliberately not in the reviewer role's criteria list, so a project without content work sees no missing-criteria warning on its code reviews. The same section goes into every worker's prompt on a content ticket, so pieces are written to the bar, not discovered against it.
+
+The rubric fixes the scores: each piece the range adds or changes is scored 1 to 10, whole numbers, on copy, writing, picture, clarity and sounding human; the final message holds, per piece, its score table, then every problem as a quote (`file:line`, the exact words), why it costs points, and a rewrite, a suggestion only (the review kind is read-only). The verdict stays this page's: `FAIL` when any score of any piece is under 8, or when the review criteria fail the range's code; `PASS` only at 8 or more on every score of every piece. A below-8 FAIL is handed back as any FAIL is (below), the findings - scores, quotes, rewrites - as the worker's instruction. A content ticket's branch always needs a review, a posts-only, all-Markdown one too (`arthur review-needed --help`, "The rules").
 
 ## The verdict
 

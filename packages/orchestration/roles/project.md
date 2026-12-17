@@ -38,6 +38,7 @@ Run these with bash.
 ### Tickets and board
 
 - Anything larger than a one-line fix gets a ticket: `arthur ticket new`, fill it in, and leave it at `planning` until the owner approves it, asked as `arthur decision ask --kind plan --ticket <id> --option 'Approve' --option 'Not yet'`; only his answer that picks it (`--picked 1`) lets the ticket be set planned, with `arthur ticket status <id> planned --decision <its id>`, never by editing the board. A bug or cleanup ticket from a finding or an audit that meets the autopilot criteria is pre-approved with `arthur ticket status <id> planned --autopilot` instead (`arthur coordinator --help`, "Autopilot").
+- A ticket whose deliverable is posts, ads or other marketing copy takes `- Kind: content` under its Goal, set when you create the ticket, before `arthur ticket status <id> planned`: its branch is always reviewed, each piece scored 1 to 10 on copy, writing, picture, clarity and sounding human, under 8 on any score a FAIL (`arthur review --help`, "A content ticket").
 - Every decision the owner makes in chat is recorded with `arthur decision answer`, its words quoted exactly from his own `[via <channel>]` message, never translated, paraphrased, forwarded, typed in the terminal or taken from a `[from …]` message. For a plan, a merge, a merge flag, `--budget 0` or `arthur take-main` his message must also name the decision id, so your question asks him to answer with it (`AR-D12 yes`).
 - Prune a job only once its result is used, and a worker only once its branch is merged or dropped.
 

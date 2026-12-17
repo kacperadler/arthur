@@ -18,10 +18,14 @@ export function spawnChecks(home: string) {
 			ownHome(home);
 			const release = await queueLock(join(home, "spawn.lock"));
 			try {
+				const spends: { readonly owner: string; readonly spend: () => void }[] = [];
 				for (const { owner, check } of checks) {
 					const reason = await pluginStep(owner, "beforeSpawn", () => check(spawn));
-					if (reason !== undefined) throw new Error(`refused by ${owner}: ${reason}`);
+					if (typeof reason === "string") throw new Error(`refused by ${owner}: ${reason}`);
+					if (reason !== undefined) spends.push({ owner, spend: reason });
 				}
+				// A check's returned function runs only now, every check passed: what it spends stays unspent on a refusal (AR0786).
+				for (const { owner, spend } of spends) await pluginStep(owner, "beforeSpawn", spend);
 			} catch (error) {
 				release();
 				throw error;

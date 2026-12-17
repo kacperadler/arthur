@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { fakeGraph, graphError, PAGE, TOKEN } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, CONTAINER, fakeGraph, graphError, IMAGES, MEDIA, PAGE, PHOTO, TOKEN } from "./fake-graph.ts";
 
 // The keys of each answer, recorded in marketing-meta-shapes.json from Meta's v27.0 documentation (its `sources`, each
 // read on its `recorded` day). The fake changes shape only through a reviewed change of that file.
@@ -24,32 +24,91 @@ const drift = (got: unknown, shape: unknown, at = ""): string[] => {
 
 test("every route of the fake Graph API answers with the fields Meta's v27.0 documentation shows, at every depth", async (t) => {
 	const posts = [{ id: `${PAGE.id}_1075688055814992`, created_time: "2026-12-10T18:00:00+0000", message: "Winter sale\nEverything on the shelf", permalink_url: "https://www.facebook.com/134895793791914/posts/1075688055814992" }];
-	const scheduled = [{ id: `${PAGE.id}_1075688055815000`, message: "New year post", scheduled_publish_time: 1798761600 }];
+	// Two, so the edge's first page at limit=1 is not its last and carries `paging.next`; a photo post holds its photo as an attachment.
+	const scheduled = [
+		{ id: `${PAGE.id}_1075688055815000`, message: "New year post", scheduled_publish_time: 1798761600, attachments: { data: [{ target: { id: PHOTO } }] } },
+		{ id: `${PAGE.id}_1075688055815001`, message: "Spring post", scheduled_publish_time: 1798848000, attachments: { data: [{ target: { id: "1063068125" } }] } },
+	];
 	const media = [{ id: "17895695668004550", caption: "Bronzed fonzes #sale", timestamp: "2026-12-09T22:36:43+0000", permalink: "https://www.instagram.com/p/CMebAChB/" }];
 	const full = await fakeGraph(t, { posts, scheduled, media });
+	// A scheduled photo as Meta answered it on a live Page (AR0802): the photo id alone.
+	const later = await fakeGraph(t, { bareSchedule: true });
 	const bad = await fakeGraph(t, { token: { is_valid: false, expires_at: 1765584000 } });
 	const bare = await fakeGraph(t, { page: { id: PAGE.id, name: PAGE.name } });
-	const get = async (base: string, path: string) => (await fetch(`${base}/${path}`, { headers: { Authorization: `Bearer ${TOKEN}` } })).json();
+	const unpaid = await fakeGraph(t, { account: { ...ACCOUNT, funding_source: undefined } });
+	const get = async (base: string, path: string, key = TOKEN) => (await fetch(`${base}/${path}`, { headers: { Authorization: `Bearer ${key}` } })).json();
 	const act = async (path: string, method: string, form?: FormData) => (await fetch(`${full.url}/${path}`, { method, body: form, headers: { Authorization: `Bearer ${TOKEN}` } })).json();
 	const photo = new FormData();
 	photo.set("message", "Winter sale");
 	photo.set("source", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }), "picture.jpg");
+	const timed = new FormData();
+	for (const [name, value] of photo) timed.set(name, value);
+	timed.set("published", "false");
+	timed.set("scheduled_publish_time", "1798761600");
 	const feed = new FormData();
 	feed.set("message", "Winter sale");
+	const idOf = (answer: unknown): string => (typeof answer === "object" && answer !== null && "id" in answer ? String(answer.id) : "");
+	// Entry 124's Instagram post, built as the plugin builds it: the container from the temporary photo's widest URL, then its publish.
+	const container = new FormData();
+	container.set("image_url", IMAGES[1]?.source ?? "");
+	container.set("caption", "Winter sale");
+	container.set("alt_text", "A red scarf on snow");
+	const publish = new FormData();
+	publish.set("creation_id", CONTAINER);
+	const post = async (path: string, fields: Readonly<Record<string, string>>) => {
+		const form = new FormData();
+		for (const [name, value] of Object.entries(fields)) form.set(name, value);
+		return (await fetch(`${full.url}/${path}`, { method: "POST", body: form, headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json();
+	};
+	// Entry 126's campaign, built as ads create does, so every write and read-back route answers and is recorded.
+	const campaign = await post(`${ACCOUNT.id}/campaigns`, { name: "spring", objective: "OUTCOME_TRAFFIC", special_ad_categories: "[]", status: "PAUSED", spend_cap: "60000" });
+	const adset = await post(`${ACCOUNT.id}/adsets`, { name: "warsaw", campaign_id: idOf(campaign), lifetime_budget: "50000", start_time: "2026-12-20T00:00:00Z", end_time: "2027-01-03T00:00:00Z", targeting: '{"age_min":25}', optimization_goal: "LANDING_PAGE_VIEWS", billing_event: "IMPRESSIONS", bid_strategy: "LOWEST_COST_WITHOUT_CAP", dsa_payor: "Acme sp. z o.o.", dsa_beneficiary: "Acme", status: "PAUSED" });
+	const image = await post(`${ACCOUNT.id}/adimages`, { bytes: Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString("base64") });
+	const creative = await post(`${ACCOUNT.id}/adcreatives`, { name: "a1", object_story_spec: JSON.stringify({ page_id: PAGE.id, link_data: { message: "x", link: "https://acme.example/", image_hash: "h" } }), url_tags: "utm_source=meta" });
+	const ad = await post(`${ACCOUNT.id}/ads`, { name: "a1", adset_id: idOf(adset), creative: JSON.stringify({ creative_id: idOf(creative) }), status: "PAUSED" });
+	// A second ad set and ad, so the edges' first page at limit=1 is not their last and carries `paging.next`.
+	const second = await post(`${ACCOUNT.id}/adsets`, { name: "krakow", campaign_id: idOf(campaign), daily_budget: "1000", status: "PAUSED" });
+	await post(`${ACCOUNT.id}/ads`, { name: "a2", adset_id: idOf(second), creative: JSON.stringify({ creative_id: idOf(creative) }), status: "PAUSED" });
 	const routes: [string, unknown][] = [
+		["instagram-container", await get(full.url, `${CONTAINER}?fields=status_code,status`)],
+		["instagram-container-create", await act(`${PAGE.instagram?.id}/media`, "POST", container)],
+		["instagram-media-publish", await act(`${PAGE.instagram?.id}/media_publish`, "POST", publish)],
+		["instagram-media-node", await get(full.url, `${MEDIA}?fields=owner,permalink`)],
+		["instagram-media-delete", await act(MEDIA, "DELETE")],
+		["photo-images", await get(full.url, `${PHOTO}?fields=images`)],
 		["content-publishing-limit", await get(full.url, `${PAGE.instagram?.id}/content_publishing_limit?fields=quota_usage,config`)],
+		["ad-account", await get(full.url, `${ACCOUNT.id}?fields=name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,balance,account_status`, ADS_TOKEN)],
+		["ad-account-no-payment", await get(unpaid.url, `${ACCOUNT.id}?fields=name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,balance,account_status`, ADS_TOKEN)],
 		["debug-token", await get(full.url, `debug_token?input_token=${TOKEN}`)],
+		["debug-token-ads", await get(full.url, `debug_token?input_token=${ADS_TOKEN}`, ADS_TOKEN)],
 		["debug-token-invalid", await get(bad.url, `debug_token?input_token=${TOKEN}`)],
 		["error", graphError(400, 190, "Error validating access token", 463).body],
 		["instagram-media", await get(full.url, `${PAGE.instagram?.id}/media?fields=id,caption,timestamp,permalink`)],
+		["instagram-media-insights", await get(full.url, `${media[0]?.id}/insights?metric=reach,views,likes,comments,shares,saved,total_interactions`)],
 		["instagram-user", await get(full.url, `${PAGE.instagram?.id}?fields=username`)],
 		["page", await get(full.url, `${PAGE.id}?fields=name,access_token,instagram_business_account`)],
 		["page-feed", await act(`${PAGE.id}/feed`, "POST", feed)],
 		["page-no-instagram", await get(bare.url, `${PAGE.id}?fields=name,access_token,instagram_business_account`)],
 		["page-photos", await act(`${PAGE.id}/photos`, "POST", photo)],
+		["page-photos-scheduled", await (await fetch(`${later.url}/${PAGE.id}/photos`, { method: "POST", body: timed, headers: { Authorization: `Bearer ${TOKEN}` } })).json()],
+		["page-post", await get(full.url, `${scheduled[0]?.id}?fields=id,attachments{target{id}}`)],
 		["page-post-delete", await act(posts[0]?.id ?? "", "DELETE")],
 		["page-published-posts", await get(full.url, `${PAGE.id}/published_posts?fields=id,created_time,message,permalink_url`)],
-		["page-scheduled-posts", await get(full.url, `${PAGE.id}/scheduled_posts?fields=id,message,scheduled_publish_time`)],
+		["page-scheduled-posts", await get(full.url, `${PAGE.id}/scheduled_posts?limit=1&fields=id,message,scheduled_publish_time,attachments{target{id}}`)],
+		["post-insights", await get(full.url, `${posts[0]?.id}/insights?metric=post_total_media_view_unique,post_media_view,post_reactions_by_type_total,post_clicks`)],
+		["targeting-interest", await get(full.url, "search?type=adinterest&q=yoga", ADS_TOKEN)],
+		["targeting-place", await get(full.url, "search?type=adgeolocation&q=warsaw", ADS_TOKEN)],
+		["ad-create", ad],
+		["adimage-create", image],
+		["adset-create", adset],
+		["campaign-adsets", await get(full.url, `${idOf(campaign)}/adsets?limit=1&fields=name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary`, ADS_TOKEN)],
+		["campaign-ads", await get(full.url, `${idOf(campaign)}/ads?limit=1&fields=name,status,adset_id,creative,preview_shareable_link`, ADS_TOKEN)],
+		["campaign-create", campaign],
+		["campaign-read", await get(full.url, `${idOf(campaign)}?fields=name,objective,status,special_ad_categories,spend_cap`, ADS_TOKEN)],
+		["creative-create", creative],
+		["creative-read", await get(full.url, `${idOf(creative)}?fields=name,object_story_spec,url_tags`, ADS_TOKEN)],
+		["object-update", await post(idOf(ad), { status: "ACTIVE" })],
+		["campaign-delete", await (await fetch(`${full.url}/${idOf(campaign)}`, { method: "DELETE", headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()],
 	];
 	assert.deepEqual(Object.keys(shapes).toSorted(), routes.map(([name]) => name).toSorted(), "every recorded route is answered, every answered route recorded");
 	assert.deepEqual(

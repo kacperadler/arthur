@@ -1,9 +1,9 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import type { Host, Plugin } from "@arthur/core/plugin";
 import { audit } from "./audit.ts";
-import { cleanup } from "./cleanup.ts";
+import { cleanup, reclaim } from "./cleanup.ts";
 import { ownHealth } from "./health-checks.ts";
 import { checkOptions, type ManageOptions } from "./manage-options.ts";
 import { pyramid } from "./pyramid.ts";
@@ -17,8 +17,8 @@ import { retro } from "./retro.ts";
 // problem the round before saw too is not sent again, across a restart too. The kind `audit`, and with `audit.at` its schedule
 // entry (audit.ts); the kind `retro`, `arthur retro-due`, `/retro`, and with `retro.at` its schedule entry (retro.ts); `arthur
 // repeats` and `/repeats` (repeats-command.ts); the kind `pyramid`, `arthur pyramid` and `/pyramid` (pyramid.ts). With
-// `prune.keepJobsDays`, the schedule plugin runs the daily cleanup (cleanup.ts); with the schedule plugin, the daily notice of a
-// new release (release-notice.ts). docs/manage.md.
+// `prune.keepJobsDays`, the schedule plugin runs the daily cleanup (cleanup.ts), and with or without it the provided name `disk.reclaim`
+// runs that cleanup's removal of temporary folders now; with the schedule plugin, the daily notice of a new release (release-notice.ts). docs/manage.md.
 
 export type { ManageOptions };
 
@@ -69,6 +69,7 @@ export function manage(options: ManageOptions = {}): Plugin {
 			every = minutes === undefined ? undefined : minutes * 60_000;
 			now = () => host.clock.now().getTime();
 			host.provide("health", () => ownHealth(host));
+			host.provide("disk.reclaim", () => reclaim(host, tmpdir(), userInfo().uid));
 			const keepDays = (host.options as ManageOptions).prune?.keepJobsDays;
 			if (keepDays !== undefined) {
 				const entry = { id: "prune", at: PRUNE_AT, option: "prune.keepJobsDays", run: () => cleanup(host, keepDays, tmpdir(), process.getuid?.() ?? -1) };

@@ -31,13 +31,13 @@ The projects, each with its folder and prefix, are the list the `projects` plugi
 
 The board as text, for `/board` (the orchestration plugin's, see `arthur board --help`) and for plugins as `host.board.full()` and its digest `host.board.digest()`: one line per ticket (id, status, Kind, title, and `after <ids>` while any ticket it waits for is not merged), the open tickets first in the order of the statuses above, then the merged ones newest first, then the dropped ones. The Kind is the one word of the `- Kind:` line under the ticket's `## Goal`, `-` when it has none, the line holds more than one word, or its `ticket.md` cannot be read. The digest keeps every open ticket and the 10 newest merged, and counts the rest in its last line: `+ <n> older merged, <m> dropped: the full board is /board all`. `host.board.full(project, kind)` lists only the tickets of that Kind, of every status, in the same order, `no ticket of kind <kind>` when there is none; a kind not in `host.board.kinds` is refused: `unknown kind <kind>; kinds: <the template's>`.
 
-The template's Kind line lists the kinds a ticket may have: `feat`, `fix`, `security`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `ux`, Conventional Commits types and two of Arthur's own, `security` and `ux`.
+The template's Kind line lists the kinds a ticket may have: `feat`, `fix`, `security`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `ux`, `content`, Conventional Commits types and three of Arthur's own, `security`, `ux` and `content`.
 
 Refused, one line each, with exit code 1:
 
 - A move the table does not allow: `<id>: <from> cannot move to <to>; from <from>: <allowed>`, so a merged or dropped ticket never moves again.
 - `planned` while the ticket's `ticket.md` still holds a guidance comment (`<!-- ... -->`) of the template; the message lists each one left.
-- `planned` while the `- Kind:` line under the ticket's `## Goal` names none of the template's kinds: `<id>: not planned: <path> names Kind "<kind>", none of the template's: feat, fix, security, perf, refactor, test, docs, build, ci, chore, ux`. A ticket without the line is not refused.
+- `planned` while the `- Kind:` line under the ticket's `## Goal` names none of the template's kinds: `<id>: not planned: <path> names Kind "<kind>", none of the template's: feat, fix, security, perf, refactor, test, docs, build, ci, chore, ux, content`. A ticket without the line is not refused.
 - A `ticket.md` that cannot be read when the ticket is moved to `planned`.
 - An `after` that names a ticket not on the same board, a dropped one, or leads back to the ticket through the afters on the board (a cycle, named as its chain, for example `DM0001 cannot wait for itself: DM0001 after DM0002 after DM0001`).
 - An unknown status; an id that is not on its project's board, or whose prefix no project has.

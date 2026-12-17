@@ -38,7 +38,8 @@ async function setup(t: TestContext) {
 		else process.env.ARTHUR_JOB = saved;
 	});
 	const fake = fakeHost({ name: "orchestration", root, timeZone: "UTC", now: new Date("2026-03-04T08:00:00Z") });
-	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
+	const projects = [{ name: "acme", path: root, prefix: "AC" }];
+	fake.provide("projects", () => projects);
 	await fake.setup(orchestration());
 	const printed: string[] = [];
 	t.mock.method(console, "log", (text: string) => void printed.push(text));
@@ -60,7 +61,7 @@ async function setup(t: TestContext) {
 		return id;
 	};
 	const used = (id: string) => (existsSync(join(fake.host.folder, "used", id)) ? readFileSync(join(fake.host.folder, "used", id), "utf8") : undefined);
-	return { fake, root, printed, decision, owners, used, call: (asked: object) => fake.host.call<string>("decision.owner", { what: "--unreviewed", kind: "merge", use: `merge ${JOB}`, ...asked }) };
+	return { fake, root, projects, printed, decision, owners, used, call: (asked: object) => fake.host.call<string>("decision.owner", { what: "--unreviewed", kind: "merge", use: `merge ${JOB}`, ...asked }) };
 }
 
 test("--unreviewed goes on only with the owner's merge decision of its ticket, else of its job; each refusal names why", async (t) => {
@@ -277,6 +278,48 @@ test("--budget 0 on a continue of a job of no ticket goes on only with the owner
 	await assert.rejects(go(mine), refused(`${mine} was used already (continue ${job.id}); ask the owner again`));
 });
 
+// AR0786: the mark waits until every plugin's check passed, so a spawn or continue another check refuses (the restart
+// guard, a cap) spends no budget decision: the same command with the same --decision starts the job once the refusal is gone.
+test("a --budget 0 spawn or continue another plugin's check refuses leaves the decision unused; the same decision then starts the job, once", async (t) => {
+	const { fake, owners, used } = await setup(t);
+	let held: string | undefined = "maxAgents 1 reached";
+	fake.beforeSpawn(() => held);
+	const one = await owners("budget", "--ticket", "AC0001");
+	const spawn = () => fake.host.jobs.spawn({ task: `Ticket: ${ONE}`, budgetUsd: 0, decision: one });
+	await assert.rejects(spawn(), { message: "refused by test: maxAgents 1 reached" });
+	assert.equal(used(one), undefined, "the refused spawn spent nothing");
+	held = undefined;
+	const worker = await spawn();
+	assert.deepEqual([worker.budgetUsd, used(one)], [0, "spawn"], "the spawn that starts spends it once");
+	await assert.rejects(spawn(), { message: `refused by orchestration: ${one} was used already (spawn); ask the owner again` });
+	const state = join(dirname(fake.host.folder), "jobs", worker.id, "state");
+	await until(`${worker.id} to end`, () => existsSync(state) && readFileSync(state, "utf8") === "ended");
+	const two = await owners("budget", "--ticket", "AC0001");
+	held = "restart due: AC0001";
+	const go = () => fake.host.jobs.continue(worker.id, "Go on.", 0, two);
+	await assert.rejects(go(), { message: "refused by test: restart due: AC0001" });
+	assert.equal(used(two), undefined, "the refused continue spent nothing");
+	held = undefined;
+	assert.equal(await go(), undefined);
+	assert.equal(used(two), `continue ${worker.id}`);
+});
+
+// The deferred mark still spends once: a mark that appeared between the checks and the start (another process took the
+// decision) refuses the spawn instead of counting it spent twice.
+test("a decision taken while the checks ran refuses the spawn at its start; nothing spends it twice", async (t) => {
+	const { fake, owners, used } = await setup(t);
+	const one = await owners("budget", "--ticket", "AC0001");
+	fake.beforeSpawn(() => {
+		mkdirSync(join(fake.host.folder, "used"), { recursive: true });
+		writeFileSync(join(fake.host.folder, "used", one), `merge ${JOB}`);
+		return undefined;
+	});
+	await assert.rejects(fake.host.jobs.spawn({ task: `Ticket: ${ONE}`, budgetUsd: 0, decision: one }), {
+		message: `plugin orchestration: beforeSpawn failed: ${one} was used already (merge ${JOB}); ask the owner again`,
+	});
+	assert.equal(used(one), `merge ${JOB}`, "the earlier use keeps the mark");
+});
+
 // Entry 123: a write to Meta goes out only on the owner's recorded `outside` answer whose key is among the ask's
 // `--what`, picking the approval, used once; a policy or recommendation answer, another kind, another key (an edited
 // draft, another project in the key) or a second use lets nothing through.
@@ -333,4 +376,26 @@ test("no class answers an outside question or is proposed for one; policy and re
 	const granted = await decision("ask", "--kind", "outside", "--question", "Go?", "--option", "Go", "--what", key);
 	await decision("answer", granted, "--decided", "Go", "by recommendation: G7");
 	assert.equal(call(granted), `${granted} was answered by recommendation (G7), the owner's grant, not by the owner`);
+});
+
+// AR0785: the decision must be in the decision log of the project the write is for: run as the coordinator, who may
+// act on every project's decisions, a yes recorded in another project's log whose --what names this project's key
+// lets nothing through.
+test("an outside write is refused when its decision is not in the log of the project the write is for", async (t) => {
+	const { fake, projects, owners, used } = await setup(t);
+	const shop = join(temporaryFolder(), "web-shop");
+	mkdirSync(join(shop, "spec"), { recursive: true });
+	projects.push({ name: "web-shop", path: shop, prefix: "SH" });
+	const key = "meta publish acme/3 3f9a0c1d2b4e";
+	const time = "2026-03-04T08:00:00+00:00";
+	writeFileSync(join(shop, "spec/decisions.jsonl"), `${[
+		{ record: "ask", id: "SH-D1", time, project: "web-shop", kind: "outside", question: "Publish acme/3?", options: ["Publish it", "Not yet"], what: [key] },
+		{ record: "answer", id: "SH-D1", time, decided: "Publish it", picked: 1, words: "SH-D1 tak", message: 1 },
+	].map((each) => JSON.stringify(each)).join("\n")}\n`);
+	const call = (id: string, project: string) => fake.host.call<string>("decision.owner", { id, what: key, kind: "outside", use: "meta publish acme/3", project });
+	assert.equal(call("SH-D1", "acme"), "SH-D1 is in web-shop's log, not project acme's: ask with --project acme");
+	assert.equal(used("SH-D1"), undefined, "a refusal uses no decision");
+	const own = await owners("outside", "--what", key);
+	assert.equal(call(own, "acme"), "", "a yes recorded in the write's own project's log passes");
+	assert.equal(used(own), "meta publish acme/3");
 });

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
 import { projectOf } from "./decision-commands.ts";
@@ -11,22 +11,29 @@ import { recommendedBy } from "./silent.ts";
 // which delivery asks of `decision.owner`; `arthur ticket status <id> planned`, which the core asks (AR0665); and `--budget 0` of `arthur spawn` or
 // `arthur continue` on a paid model, the `decision` the core hands `beforeSpawn`. docs/commands/decision.md, "What only the owner's decision lets through".
 
-// `what` the flag (`--` first) or the command, `kind` the question's kind, `use` what uses it; `ticket` the job's, `job` the job, none before a spawn.
-export type Use = { readonly id: string; readonly what: string; readonly kind: string; readonly ticket?: string; readonly job?: string; readonly use: string };
+// `what` the flag (`--` first) or the command, `kind` its kind, `use` what uses it; `ticket` the job's, `job` the job; `project` an outside write's (AR0785).
+export type Use = { readonly id: string; readonly what: string; readonly kind: string; readonly ticket?: string; readonly job?: string; readonly use: string; readonly project?: string };
 
 export function decisionUse(host: Host, sessions: readonly Session[]): void {
-	host.provide("decision.owner", (asked: Use) => refusal(host, sessions, asked));
+	host.provide("decision.owner", (asked: Use) => refusal(host, sessions, asked) || spend(host, asked));
 	host.jobs.beforeSpawn(({ decision, tickets, id }) => {
 		if (decision === undefined) return undefined;
 		const [ticket] = tickets.flatMap((path) => /(?:^|\/)spec\/features\/([A-Z]+\d{4,})-/.exec(path)?.[1] ?? []);
-		return refusal(host, sessions, { id: decision, what: "--budget 0", kind: "budget", ticket, job: id, use: id === undefined ? "spawn" : `continue ${id}` }) || undefined;
+		const asked = { id: decision, what: "--budget 0", kind: "budget", ticket, job: id, use: id === undefined ? "spawn" : `continue ${id}` };
+		const why = refusal(host, sessions, asked);
+		if (why !== "") return why;
+		// The mark waits until every check passed (the core's spawn-check.ts): a spawn or continue another check refuses spends nothing (AR0786).
+		return () => {
+			const taken = spend(host, asked);
+			if (taken !== "") throw new Error(taken);
+		};
 	});
 }
 
-// Why `asked` may not go on, "" when it may: its id names a question of its kind, of its ticket or job, that the owner answered himself, the later
-// answer counting, naming his message (AR0664) and, for a plan, merge or outside one, picking option 1, its approval (AR0677); for a merge flag or an
-// outside key, with `what` among its `--what` (AR0533, entry 123); no other use took it. A pass marks it used in `<folder>/used/<id>`; only the same merge, or move to planned, passes it again.
-function refusal(host: Host, sessions: readonly Session[], { id, what, kind, ticket, job, use }: Use): string {
+// Why `asked` may not go on, "" when it may: its id names a question of its kind, of its ticket or job, the owner answered himself (the later counts),
+// naming his message (AR0664), picking option 1 for a plan, merge or outside one (AR0677); a merge flag or outside key: `what` among its `--what` (AR0533,
+// entry 123) and the write's project's log (`project`, AR0785); unused, `spend` writing the mark (the same merge or move to planned passes it again).
+function refusal(host: Host, sessions: readonly Session[], { id, what, kind, ticket, job, use, project }: Use): string {
 	const outside = kind === "outside";
 	const [flag, approves] = [use.startsWith("merge ") && what.startsWith("--"), kind === "plan" || kind === "merge" || outside];
 	const of = `${approves ? " --option '<the approval>'" : ""}${ticket !== undefined ? ` --ticket ${ticket}` : job !== undefined ? ` --job ${job}` : ""}`;
@@ -37,6 +44,7 @@ function refusal(host: Host, sessions: readonly Session[], { id, what, kind, tic
 		const where = projectOf(host, upper, sessions);
 		found = decisions(readLog(where)).find((each) => each.ask.id === upper);
 		if (found === undefined) return `${upper} is not in the decision log of project ${where.name}`;
+		if (project !== undefined && where.name !== project) return `${upper} is in ${where.name}'s log, not project ${project}'s: ask with --project ${project}`;
 	} catch (error) {
 		return (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
 	}
@@ -58,12 +66,20 @@ function refusal(host: Host, sessions: readonly Session[], { id, what, kind, tic
 		return held + (outside ? `the draft, time or post changed since his yes; ask the owner again with --what '${what}'` : `ask the owner for ${what} with arthur decision ask --kind merge --what ${what}`);
 	}
 	const mark = join(host.folder, "used", upper);
+	const held = existsSync(mark) ? readFileSync(mark, "utf8") : undefined;
+	if (held !== undefined && !/^(merge|planned) /.test(use)) return `${upper} was used already (${held}); ask the owner again`;
+	return "";
+}
+
+// Marks `asked`'s decision used in `<folder>/used/<id>`, created whole or not at all; "" once it holds `use`, else why not.
+function spend(host: Host, { id, use }: Use): string {
+	const upper = id.toUpperCase();
 	mkdirSync(join(host.folder, "used"), { recursive: true });
 	try {
-		writeFileSync(mark, use, { flag: "wx" });
+		writeFileSync(join(host.folder, "used", upper), use, { flag: "wx" });
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-		const held = readFileSync(mark, "utf8");
+		const held = readFileSync(join(host.folder, "used", upper), "utf8");
 		if (!/^(merge|planned) /.test(use) || held !== use) return `${upper} was used already (${held}); ask the owner again`;
 	}
 	return "";

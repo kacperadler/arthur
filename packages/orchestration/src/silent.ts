@@ -4,7 +4,7 @@ import type { Host } from "@arthur/core/plugin";
 import { CLASS } from "./decision-classes.ts";
 import type { Answer, Ask } from "./decision-log.ts";
 import { type Session, sessionOf } from "./sessions.ts";
-import { ASK, DAY_MS, endOf, FILE, type Grant, holds, meanwhile, silentState, turnOff, when } from "./silent-end.ts";
+import { ASK, DAY_MS, endOf, FILE, type Grant, heldSince, holds, meanwhile, replies, silentState, turnOff, when } from "./silent-end.ts";
 
 // The silent mode (spec/roadmap.md, entry 47, AR0127): `arthur silent` and `/silent`, its state in `<folder>/silent.json`
 // (silent-end.ts, with its end), the reply it holds (inbox.ts, `held`), the notice it holds (`coordinator.silent`, which every
@@ -15,14 +15,13 @@ const USAGE = "usage: arthur silent [on '<the work; its stop condition>' [--unti
 const GRANT = "       /silent on <the work> [--until <HH:MM>] [--usage <percent>] [--tickets <id>,...] --recommend, the owner's grant, on his phone only";
 const BOUNDS = ["--until", "--usage", "--tickets"];
 
-// The answer an ask gets from the grant in force, none or one: an ask with `--recommend`, but a class's proposal or a plan,
-// budget (`--budget 0`) or merge question (`--unreviewed`, `--no-ci`, `arthur take-main`): the owner's own decision (AR-D603,
-// decision-use.ts); before the mode's end and `until`, the usage `models.usage` reads under `usage` percent, of one of `tickets`.
+// The answer an ask gets from the grant in force, none or one: an ask with `--recommend`, but never a class's proposal or a plan, budget, merge or outside
+// question, the owner's own (AR-D603, AR0785); before the mode's end and `until`, the usage `models.usage` reads under `usage` percent, of one of `tickets`.
 export function byRecommendation(host: Host, ask: Ask): Answer[] {
 	const state = silentState(host.folder);
 	const grant = typeof state === "object" && host.clock.now().getTime() < endOf(state) ? state.grant : undefined;
 	const decided = typeof ask.recommend === "number" ? ask.options[ask.recommend - 1] : ask.recommend;
-	if (grant === undefined || decided === undefined || [CLASS, "plan", "budget", "merge"].includes(ask.kind)) return [];
+	if (grant === undefined || decided === undefined || [CLASS, "plan", "budget", "merge", "outside"].includes(ask.kind)) return [];
 	if (grant.until !== undefined && !(host.clock.now().getTime() < Date.parse(grant.until))) return [];
 	if (grant.tickets !== undefined && !(ask.ticket !== undefined && grant.tickets.includes(ask.ticket))) return [];
 	const [used] = grant.usage === undefined ? [] : host.collect<unknown>("models.usage");
@@ -66,7 +65,7 @@ function grantOf(host: Host, bounds: Readonly<Record<string, string>>, end: Date
 // The grant in words, for `on`'s answer and the context.
 function granted(host: Host, grant: Grant): string {
 	const bounds = [...(grant.until === undefined ? [] : [`until ${when(host, grant.until)}`]), ...(grant.usage === undefined ? [] : [`while usage is under ${grant.usage}%`]), ...(grant.tickets === undefined ? [] : [`for ${grant.tickets.join(", ")}`])];
-	return `the owner's grant ${grant.id}: an arthur decision ask with --recommend is answered by its recommendation ${bounds.join(", ")}; never a plan question, a merge question, a budget question or a class's proposal`;
+	return `the owner's grant ${grant.id}: an arthur decision ask with --recommend is answered by its recommendation ${bounds.join(", ")}; never a plan question, a merge question, a budget question, an outside question or a class's proposal`;
 }
 
 // Whether the reply written to `<session>/outbox/<name>`, of a turn holding no owner message, is held: silent is on, and `arthur
@@ -84,10 +83,12 @@ export function silentMode(host: Host, sessions: readonly Session[]): void {
 	// `end` and `grant` are an `on`'s: when it ends on its own, 24 hours on without `--until`, and the grant it gives.
 	const answer = (verb: string, work: string, end?: Date, grant?: Omit<Grant, "id">): string | undefined => {
 		const state = silentState(folder);
+		// While on, `on` and `ask` say how many replies it held since it went on.
+		const holding = typeof state === "object" ? `; ${replies(heldSince(sessions, state.since))} since ${when(host, state.since)}` : "";
 		if (verb === "") return answer(state === undefined ? "on" : "off", "");
 		if (verb === "ask") {
 			if (state !== undefined) writeFileSync(join(sessionOf(sessions)?.folder ?? folder, ASK), String(Date.now()));
-			return state === undefined ? "silent: off" : "silent: on; the reply of this turn goes to the owner";
+			return state === undefined ? "silent: off" : `silent: on; the reply of this turn goes to the owner${holding}`;
 		}
 		if (verb === "on") {
 			// From off, each session's ask left behind goes; while on, since when and the event number stay, and the end is this `on`'s.
@@ -98,12 +99,12 @@ export function silentMode(host: Host, sessions: readonly Session[]): void {
 			const given = grant === undefined ? undefined : { id: `G${host.events.emit("silent-grant", { work, ...grant }).seq}`, ...grant };
 			writeFileSync(join(folder, `${FILE}.new`), `${JSON.stringify({ since: kept.since, seq: kept.seq, work, until, ...(given === undefined ? {} : { grant: given }) })}\n`);
 			renameSync(join(folder, `${FILE}.new`), join(folder, FILE));
-			return `silent: on until ${when(host, until)}${given === undefined ? "" : `; ${granted(host, given)}`}`;
+			return `silent: on until ${when(host, until)}${holding}${given === undefined ? "" : `; ${granted(host, given)}`}`;
 		}
 		if (verb !== "off") return undefined;
 		const was = turnOff(folder, sessions);
 		if (was === undefined) return "silent: off";
-		return `silent: off, ${was === "broken" ? `${join(folder, FILE)} did not parse, so what happened meanwhile is unknown` : meanwhile(host, was.seq)}`;
+		return `silent: off, ${was === "broken" ? `${join(folder, FILE)} did not parse, so what happened meanwhile is unknown` : meanwhile(host, was, sessions)}`;
 	};
 	host.commands.register({
 		name: "silent",

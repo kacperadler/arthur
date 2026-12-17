@@ -72,7 +72,7 @@ export function manage(options: ManageOptions = {}): Plugin {
 			host.provide("disk.reclaim", () => reclaim(host, tmpdir(), userInfo().uid));
 			const keepDays = (host.options as ManageOptions).prune?.keepJobsDays;
 			if (keepDays !== undefined) {
-				const entry = { id: "prune", at: PRUNE_AT, option: "prune.keepJobsDays", run: () => cleanup(host, keepDays, tmpdir(), userInfo().uid) };
+				const entry = { id: "prune", at: PRUNE_AT, option: "prune.keepJobsDays", run: () => cleanup(host, keepDays, tmpdir(), process.getuid?.() ?? -1) };
 				if (host.collect("schedule.register", host.name, [entry]).length === 0) throw new Error("prune.keepJobsDays needs the schedule plugin, which runs the daily prune; add schedule() to the config's plugins, or leave prune out");
 			}
 			// No option of its own: a core not at a release tag is not checked (release-notice.ts), and without the schedule nothing is.

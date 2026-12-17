@@ -1,5 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import type { Host, Plugin } from "@arthur/core/plugin";
 import { audit } from "./audit.ts";
@@ -69,10 +69,10 @@ export function manage(options: ManageOptions = {}): Plugin {
 			every = minutes === undefined ? undefined : minutes * 60_000;
 			now = () => host.clock.now().getTime();
 			host.provide("health", () => ownHealth(host));
-			host.provide("disk.reclaim", () => reclaim(host, tmpdir(), process.getuid?.() ?? -1));
+			host.provide("disk.reclaim", () => reclaim(host, tmpdir(), userInfo().uid));
 			const keepDays = (host.options as ManageOptions).prune?.keepJobsDays;
 			if (keepDays !== undefined) {
-				const entry = { id: "prune", at: PRUNE_AT, option: "prune.keepJobsDays", run: () => cleanup(host, keepDays, tmpdir(), process.getuid?.() ?? -1) };
+				const entry = { id: "prune", at: PRUNE_AT, option: "prune.keepJobsDays", run: () => cleanup(host, keepDays, tmpdir(), userInfo().uid) };
 				if (host.collect("schedule.register", host.name, [entry]).length === 0) throw new Error("prune.keepJobsDays needs the schedule plugin, which runs the daily prune; add schedule() to the config's plugins, or leave prune out");
 			}
 			// No option of its own: a core not at a release tag is not checked (release-notice.ts), and without the schedule nothing is.

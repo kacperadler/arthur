@@ -271,6 +271,41 @@ test("Discord unreachable: the slices wait in the outbox through a restart, then
 	assert.ok(back.errors[0]?.startsWith(`discord: ${join(down.folder, "outbox", "0-broken.json")} is not a slice { bot, text, place? }`));
 });
 
+// AR0799: the watchdog, /jobs and /restart ask what of Arthur's messages waits; only the watchdog's retry sends again, and only from arthur run.
+test("messages.stuck: the slices waiting over 5 minutes, since the oldest, with the failure said last; a retry flushes the outbox of a started plugin only", async (t) => {
+	const down = await load(t, { apiUrl: "http://127.0.0.1:9" });
+	const stuck = (asked?: unknown) => down.fake.collect<string[]>("messages.stuck", asked)[0];
+	assert.deepEqual(stuck(), [], "an outbox not made yet");
+	await down.plugin.start?.();
+	down.fake.emit("notice", { text: "First." });
+	const failed = await until("the failure said", () => down.errors.find((line) => line.includes(`POST /channels/${MAIN}/messages`)));
+	await down.plugin.stop?.();
+	const since = Number(down.queued()[0]?.split("-")[0]);
+	const time = down.fake.host.clock.local(new Date(since)).time;
+	const cause = failed.split("; the slice waits in ")[0];
+	down.fake.setNow(new Date(since + 300_000));
+	assert.deepEqual(stuck({}), [], "5 minutes are not over 5 minutes");
+	down.fake.setNow(new Date(since + 300_001));
+	assert.deepEqual(stuck({}), [`1 Discord message not sent since ${time}, cause: ${cause}`]);
+	const again = await load(t, { apiUrl: "http://127.0.0.1:9" }, { folder: down.folder });
+	again.fake.setNow(new Date(since + 300_001));
+	const fetches = t.mock.method(globalThis, "fetch");
+	const sends = () => fetches.mock.calls.filter((call) => String(call.arguments[0]).endsWith(`/channels/${MAIN}/messages`)).length;
+	assert.deepEqual(again.fake.collect<string[]>("messages.stuck", { retry: true })[0], [`1 Discord message not sent since ${time}`], "no failure said in this process yet");
+	await new Promise(setImmediate);
+	assert.equal(sends(), 0, "not started: a retry sends nothing");
+	await again.plugin.start?.();
+	await until("the start's send failed", () => again.errors.some((line) => line.includes(`POST /channels/${MAIN}/messages`)));
+	await new Promise(setImmediate);
+	const before = sends();
+	writeFileSync(join(down.folder, "outbox", `${String(since + 1).padStart(15, "0")}-0000000001-000000000001.json`), JSON.stringify({ bot: null, text: "Second." }));
+	assert.deepEqual(again.fake.collect<string[]>("messages.stuck", {})[0], [`2 Discord messages not sent since ${time}, cause: ${cause}`]);
+	await new Promise(setImmediate);
+	assert.equal(sends(), before, "without retry nothing is sent");
+	again.fake.collect("messages.stuck", { retry: true });
+	await until("the retry's send", () => sends() > before);
+});
+
 test("every bot hears its own server; a reply goes by each bot the messages it answers came through, the rest by the bot its instance names, else the unnamed one", async (t) => {
 	const api = await fakeDiscord(t);
 	const bots = [{ ...BOT_OPTIONS, name: "second", tokenEnv: "ARTHUR_DISCORD_SECOND_BOT_TOKEN" }, BOT_OPTIONS];

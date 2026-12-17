@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { takeLock } from "@arthur/core/lock";
@@ -44,9 +44,10 @@ export function enqueue(folder: string, bot: Bot, text: string, place: string | 
 	}
 }
 
-// The sender of one plugin: `flush` sends what the outbox holds, after the send under way; `idle` is the last one's end. A
-// slice names its bot; one no longer configured goes from `main`. `known` is a bot's text channels, undefined until the
-// gateway named them. `signal` cuts every wait short, a call under way excepted.
+// The sender of one plugin: `flush` sends what the outbox holds, after the send under way; `idle` is the last one's end;
+// `waiting` the slices queued, the time of the oldest and the failure said last, for `messages.stuck`. A slice names its bot;
+// one no longer configured goes from `main`. `known` is a bot's text channels, undefined until the gateway named them.
+// `signal` cuts every wait short, a call under way excepted.
 export function outbox(host: Host, bots: readonly Bot[], main: Bot, known: (bot: Bot) => ReadonlySet<string> | undefined, signal: AbortSignal) {
 	const folder = join(host.folder, "outbox");
 	// `sending` is the last drain, `scheduled` whether one more waits behind it. Discord's last 429 holds every call until
@@ -138,6 +139,10 @@ export function outbox(host: Host, bots: readonly Bot[], main: Bot, known: (bot:
 				.catch((error: Error) => console.error(`discord: the outbox ${folder}: ${error.message}`));
 		},
 		idle: () => sending,
+		waiting() {
+			const names = existsSync(folder) ? queued() : [];
+			return { count: names.length, since: Number(names[0]?.split("-")[0]), error: said };
+		},
 	};
 }
 

@@ -87,6 +87,33 @@ test("under the service, /restart with no restart due, or with restartGuard: fal
 	}
 });
 
+// AR0799: the owner's way out without SSH when the event stream or the inbox is stuck, the refusals of a running job kept.
+test("/restart while a plugin's messages.stuck names something ends arthur run under the service, naming the lines; outside it restarts only the coordinator; a project agent's ignores them", async (t) => {
+	for (const unit of [{ restart: "always", pid: process.pid }, { restart: "always", pid: process.pid + 1 }]) {
+		const box = await load(t, {}, "2026-10-18T12:00:00+02:00", checkout().code, ["shop"]);
+		service(t, unit);
+		box.fake.provide("messages.stuck", (asked: unknown) => (assert.deepEqual(asked, {}), ["3 messages from you not delivered since 14:21, cause: ENOSPC", 4]));
+		box.fake.provide("messages.stuck", () => {
+			throw new Error("outbox unreadable");
+		});
+		await box.start();
+		const stuck = "stuck: 3 messages from you not delivered since 14:21, cause: ENOSPC; test: messages.stuck failed: outbox unreadable";
+		const none = (who: string) => `no ${who} is running, so no handoff is asked; its next start goes on with --continue`;
+		assert.equal(await box.route("/restart", { channel: "test", place: "shop" }), none("project agent of shop"));
+		const job = box.job("2026-10-18-worker-0000000a");
+		assert.match(await box.route("/restart"), /^error: 1 job running: 0000000a/, "a running job still refuses");
+		job.end();
+		if (unit.pid === process.pid) {
+			assert.equal(await box.route("/restart"), `${none("coordinator")}; then arthur run ends, Arthur being stuck, and its service starts it again; ${stuck}`);
+			await until("arthur run ended", () => box.ended.length === 1);
+			assert.deepEqual(box.restarted, ["shop", "coordinator"]);
+		} else {
+			assert.equal(await box.route("/restart"), `${none("coordinator")}; arthur run runs without its service, so only the coordinator restarts; ${stuck}`);
+			assert.deepEqual([box.restarted, box.ended], [["shop", "coordinator"], []]);
+		}
+	}
+});
+
 test("under the service, a restart due is asked by arthur run itself once no job runs: the handoff first, then arthur run ends once, and Restarted. says so", async (t) => {
 	const arthur = checkout();
 	const box = await load(t, {}, "2026-10-18T12:00:00+02:00", arthur.code);

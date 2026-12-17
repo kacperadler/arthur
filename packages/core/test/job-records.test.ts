@@ -18,7 +18,7 @@ const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root
 const NOW = new Date("2026-10-16T12:00:00Z");
 
 // A repository `acme`, a home folder beside it, a runner on `agent` whose `jobs.keep` is `keep`, and the core's job commands
-// on a registry, as a channel routes them; the plugin `delivery` owns the read-only kind `review`.
+// on a registry, as a channel routes them, `stuck` the lines `/jobs` adds; the plugin `delivery` owns the read-only kind `review`.
 function setup(agent = fakeAgent({ steps: [{ message: "Done." }] }), keep: (job: unknown) => unknown = () => undefined) {
 	const folder = temporaryFolder();
 	const root = join(folder, "acme");
@@ -36,8 +36,9 @@ function setup(agent = fakeAgent({ steps: [{ message: "Done." }] }), keep: (job:
 	jobs.registerRole("delivery", { name: "reviewer", file: pathToFileURL(join(folder, "reviewer.md")), criteria: [] });
 	jobs.registerKind("delivery", { name: "review", readOnly: true, role: "reviewer" });
 	const commands = commandRegistry();
-	for (const command of jobCommands(() => home, () => jobs, () => (name, data) => void bus.emit("core", name, data))) commands.register("core", command);
-	return { root, home, jobs, commands };
+	const stuck: string[] = [];
+	for (const command of jobCommands(() => home, () => jobs, () => (name, data) => void bus.emit("core", name, data), () => () => stuck)) commands.register("core", command);
+	return { root, home, jobs, commands, stuck };
 }
 
 const field = (home: string, id: string, name: string) => readFileSync(join(home, "jobs", id, name), "utf8");
@@ -94,6 +95,17 @@ test("arthur jobs: every project's jobs grouped by state, newest first, one line
 	assert.equal(jobs.list("blocked", "shop"), "no blocked jobs of project shop");
 	rmSync(join(home, "jobs", "2026-10-16-worker-0000000f"), { recursive: true });
 	assert.equal(jobs.list("idle"), "no idle jobs");
+});
+
+// AR0799: the owner asks /jobs when Arthur is silent; what is stuck comes under the list, and the shell's arthur jobs stays the list alone.
+test("/jobs adds the plugins' stuck lines under the list, one each; none adds nothing; arthur jobs prints the list alone", async (t) => {
+	const { commands, stuck } = setup();
+	assert.equal(await commands.route("/jobs"), "no jobs");
+	stuck.push("2 messages from you not delivered since 14:21, cause: ENOSPC", "discord: messages.stuck failed: broken");
+	assert.equal(await commands.route("/jobs"), "no jobs\n\nStuck:\n- 2 messages from you not delivered since 14:21, cause: ENOSPC\n- discord: messages.stuck failed: broken");
+	const printed = t.mock.method(console, "log", () => {});
+	await commands.find("jobs")?.run({ args: [], project: undefined });
+	assert.deepEqual(printed.mock.calls.map((call) => call.arguments[0]), ["no jobs"]);
 });
 
 test("host.jobs.list(): every record in any state, newest spawn first, missing files empty; running() is the ids of those in a run", () => {

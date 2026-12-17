@@ -24,8 +24,10 @@ function bumped(before: string, after: string): boolean {
 	if (typeof old?.version !== "string" || typeof next?.version !== "string" || old.version === next.version) return false;
 	if (JSON.stringify({ ...old, version: next.version }) !== JSON.stringify(next)) return false;
 	const [was, is] = [JSON.stringify(old.version), JSON.stringify(next.version)];
-	for (let at = before.indexOf(was); at !== -1; at = before.indexOf(was, at + 1)) if (`${before.slice(0, at)}${is}${before.slice(at + was.length)}` === after) return true;
-	return false;
+	// Two literals of one string never overlap: each ends in its own closing quote.
+	let at = before.indexOf(was);
+	while (at !== -1 && `${before.slice(0, at)}${is}${before.slice(at + was.length)}` !== after) at = before.indexOf(was, at + was.length);
+	return at !== -1;
 }
 
 // Undefined for a text that is no JSON, as `cat-file` prints none for a file added, deleted or no blob (a submodule).

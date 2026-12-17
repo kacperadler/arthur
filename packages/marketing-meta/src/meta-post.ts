@@ -12,8 +12,8 @@ const photos = (post: unknown): string[] => {
 	return Array.isArray(data) ? data.map((each) => text(field(field(each, "target"), "id"))) : [];
 };
 
-// The scheduled post of the project's Page holding `photo`, undefined when none does (deleted, or published); only a post id
-// of the Page itself counts, so the delete it leads to stays on the Page (AR0785).
+// The scheduled post of the project's Page holding `photo`, undefined when the whole edge was read and none does (deleted, or published); a
+// read that cannot reach its end is refused, never taken for none. Only a post id of the Page itself counts, so its delete stays on it (AR0785).
 export async function scheduledPostOf(instance: Instance, piece: MetaPiece, project: string, photo: string): Promise<string | undefined> {
 	for (let page = 0, after = ""; page < PAGES; page++) {
 		const query = { fields: FIELDS, limit: "100", ...(after === "" ? {} : { after }) };
@@ -21,11 +21,12 @@ export async function scheduledPostOf(instance: Instance, piece: MetaPiece, proj
 		const data = field(answer, "data");
 		const id = text(field((Array.isArray(data) ? data : []).find((each) => photos(each).includes(photo)), "id"));
 		if (/^\d{1,30}$/.test(id.slice(piece.page.length + 1)) && id.startsWith(`${piece.page}_`)) return id;
+		if (field(field(answer, "paging"), "next") === undefined) return undefined;
 		const next = field(field(field(answer, "paging"), "cursors"), "after");
-		if (field(field(answer, "paging"), "next") === undefined || typeof next !== "string") return undefined;
+		if (typeof next !== "string") break;
 		after = next;
 	}
-	throw new Error(`instance ${instance.label}: project ${project}'s Page holds over ${PAGES * 100} scheduled posts, none read holds photo ${photo}: arthur meta scheduled shows them`);
+	throw new Error(`instance ${instance.label}: the scheduled posts of ${project} were not read to their end (over ${PAGES} pages, or a next page without its cursor), so photo ${photo} was not found: arthur meta scheduled shows them`);
 }
 
 // The photo ids the post `id` holds, read before it is deleted, so a draft that kept the bare photo id is found too.

@@ -476,7 +476,7 @@ test("a scheduled photo whose post is not found, is another Page's or cannot be 
 	assert.deepEqual(await schedule({ pages: () => ({ data: [holding(`${PAGE.id}_`, PHOTO)], paging: { cursors } }) }), kept([""]), "nothing after the underscore is no post id");
 	const longest = `${PAGE.id}_${"9".repeat(30)}`;
 	assert.deepEqual(await schedule({ pages: () => ({ data: [holding(longest, PHOTO)], paging: { cursors } }) }), [0, `facebook: scheduled ${longest} for 2026-12-20T17:00Z`, longest, [""]], "30 digits is");
-	assert.deepEqual(await schedule({ pages: () => ({ data: [], paging: { next: "https://graph.facebook.com/v27.0/next" } }) }), kept([""]), "a next page without its cursor ends the read");
+	assert.deepEqual(await schedule({ pages: () => ({ data: [], paging: { next: "https://graph.facebook.com/v27.0/next" } }) }), kept([""]), "a next page without its cursor: unread, the photo id kept");
 	const endless = () => ({ data: [holding(`${PAGE.id}_5`, "1063068125")], paging: { cursors, next: "https://graph.facebook.com/v27.0/next" } });
 	assert.deepEqual(await schedule({ pages: endless }), kept(["", ...Array<string>(9).fill("a")]), "ten pages, then it stops");
 	const next = { cursors: { before: "b", after: "P2" }, next: "https://graph.facebook.com/v27.0/next" };
@@ -514,11 +514,17 @@ test("unschedule of a draft that kept the bare photo id deletes the post holding
 		assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D3")), `draft shop/1's facebook id (${id}) is not on project shop's Page (${PAGE.id}_...); arthur meta scheduled shows what Facebook holds`);
 	}
 	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
-	// A Page holding more scheduled posts than the lookup reads: refused, the draft left scheduled.
-	graph.scripted.set("scheduled_posts", { pages: () => ({ data: [], paging: { cursors: { before: "b", after: "a" }, next: "https://graph.facebook.com/v27.0/next" } }) });
-	putFacebook(folder, "1", { state: "scheduled", id: "9".repeat(30), at: "2026-12-20T17:00Z" });
-	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D4")), `instance (unnamed): project shop's Page holds over 1000 scheduled posts, none read holds photo ${"9".repeat(30)}: arthur meta scheduled shows them`);
-	assert.equal(state("1")?.state, "scheduled");
+	// A lookup that cannot read the edge to its end (over 10 pages, or a next page without its cursor) proves nothing gone:
+	// refused, the draft left scheduled, nothing deleted.
+	const id = "9".repeat(30);
+	const unread = `instance (unnamed): the scheduled posts of shop were not read to their end (over 10 pages, or a next page without its cursor), so photo ${id} was not found: arthur meta scheduled shows them`;
+	for (const paging of [{ cursors: { before: "b", after: "a" }, next: "https://graph.facebook.com/v27.0/next" }, { next: "https://graph.facebook.com/v27.0/next" }]) {
+		graph.scripted.set("scheduled_posts", { pages: () => ({ data: [], paging }) });
+		putFacebook(folder, "1", { state: "scheduled", id, at: "2026-12-20T17:00Z" });
+		graph.seen.length = 0;
+		assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D4")), unread);
+		assert.deepEqual([state("1")?.state, graph.seen.filter((each) => each.method === "DELETE")], ["scheduled", []]);
+	}
 	// From the slot on, the refusal names the delete that works: the post id, which a bare photo id is not.
 	setNow(new Date("2026-12-20T17:00:00Z"));
 	putFacebook(folder, "1", { state: "scheduled", id: PHOTO, at: "2026-12-20T17:00Z" });

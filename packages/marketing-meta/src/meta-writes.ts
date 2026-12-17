@@ -8,9 +8,10 @@ import type { MetaPiece } from "./meta-page.ts";
 
 // `arthur meta publish|schedule|unschedule` (spec/roadmap.md, entries 123 and 124): the writes of a draft to Facebook and Instagram, each only on the
 // owner's recorded decision of kind `outside`, in this project's own decision log, whose key names this exact draft, content and time, an unschedule's
-// post id too (`decision.owner`, used once; AR0785); without `--decision` nothing is sent and the command prints the exact line to ask him. One yes sends
-// each network of the draft not yet published. A post Meta refuses is recorded `failed` with Meta's line; one Meta never answered `unknown`, and nothing
-// retries on its own. Instagram has no scheduling: its slot is kept in the draft and `arthur run` publishes it (instagram-slots.ts). docs/commands/meta.md.
+// post or kept photo id too (`decision.owner`, used once; AR0785, AR0802); without `--decision` nothing is sent and the command prints the exact line to
+// ask him. One yes sends each network of the draft not yet published. A post Meta refuses is recorded `failed` with Meta's line; one Meta never answered
+// `unknown`, and nothing retries on its own. Instagram has no scheduling: its slot is kept in the draft and `arthur run` publishes it
+// (instagram-slots.ts). docs/commands/meta.md.
 
 // Everything one write needs; `n` the draft's number.
 type Write = { readonly host: Host; readonly instance: Instance; readonly piece: MetaPiece; readonly project: string; readonly n: string; readonly draft: Draft; readonly picture: Buffer | undefined; readonly flags: ReadonlyMap<string, string> };

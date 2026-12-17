@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { type TestContext, test } from "node:test";
@@ -257,12 +257,14 @@ test("a df line that is no POSIX df -P line skips its filesystem for that kind, 
 	mkdirSync(srv);
 	fake.provide("resources.disk", () => [srv]);
 	const odd = `fuse.${"x".repeat(90)}`;
-	disks([home, "/dev/sda1", 50, 90, "/"], [srv, odd, 86, -2, "/srv"], [tmpdir(), "/dev/sda1", 50, 90, "/"]);
+	disks([home, "/dev/sda1", 50, 90, "/"], [tmpdir(), "/dev/sda1", 50, 90, "/"]);
+	// 86 GB used and 14 GB free exactly, so a KiB of 1023 bytes shows in the tenth; its file slots a line of dashes.
+	appendFileSync(table, `${srv}|${odd}|${86 * GB}|${14 * GB}|-|-|/srv\n`);
 	await watch.tick();
 	await watch.tick();
 	assert.deepEqual(
 		alerts.map((alert) => alert.split("\n")[0]),
-		["Disk filling: /srv has 86% of its space used, 13.9 GB free of 99.9 GB.", "Disk filling: / has 90% of its file slots used, 1000 file slots free of 10000 file slots."],
+		["Disk filling: /srv has 86% of its space used, 14 GB free of 100 GB.", "Disk filling: / has 90% of its file slots used, 1000 file slots free of 10000 file slots."],
 	);
 	assert.deepEqual(
 		lines().filter((line) => !line.startsWith("resources: Disk ")),

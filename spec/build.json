@@ -6464,5 +6464,15 @@
     "status": "planned",
     "path": "spec/features/AR0803-the-disk-alert-waits-for-disk-reclaim-which-has-no-time-limit-and-may-take/ticket.md",
     "updated": "2026-12-17T10:06:41.976Z"
+  },
+  {
+    "id": "AR0804",
+    "title": "mutate clears its scratch folder before it writes the mutated file back, so a kill during the clear leaves the mutant in the tree",
+    "status": "planning",
+    "path": "spec/features/AR0804-mutate-clears-its-scratch-folder-before-it-writes-the-mutated-file-back-so-a/ticket.md",
+    "updated": "2026-12-17T11:36:52.315Z",
+    "after": [
+      "AR0742"
+    ]
   }
 ]

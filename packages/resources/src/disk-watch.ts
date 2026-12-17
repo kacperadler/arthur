@@ -30,7 +30,8 @@ const stated = (use: Use) => `${use.mount} has ${percent(use)}% of its ${use.kin
 // The level a use stands at: 2 from 95%, 1 from 85%, 0 under 80%; from 80% to 85% the one it had.
 const levelOf = (used: number, had: number) => (used >= 95 ? 2 : used >= 85 ? Math.max(had, 1) : used < 80 ? 0 : had);
 
-// The use of each filesystem `paths` lie on, each once, both kinds; a filesystem with no file slots (btrfs) has space only.
+// The use of each filesystem `paths` lie on, each once, both kinds; a filesystem with no file slots (btrfs, `0` of `0`) has a
+// percent of them that is no number, which reaches no level.
 async function measure(host: Host, paths: readonly string[]): Promise<Use[]> {
 	const uses: Use[] = [];
 	for (const [kind, flag] of KINDS) {
@@ -44,7 +45,7 @@ async function measure(host: Host, paths: readonly string[]): Promise<Use[]> {
 			const [, filesystem, used, free, mount] = LINE.exec(line) ?? [];
 			if (mount === undefined) throw new Error(unread);
 			const scale = kind === "space" ? 1024 : 1;
-			if (!seen.has(`${filesystem} ${mount}`) && Number(used) + Number(free) > 0) uses.push({ mount, kind, used: Number(used) * scale, free: Number(free) * scale });
+			if (!seen.has(`${filesystem} ${mount}`)) uses.push({ mount, kind, used: Number(used) * scale, free: Number(free) * scale });
 			seen.add(`${filesystem} ${mount}`);
 		}
 	}

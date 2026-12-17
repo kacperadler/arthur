@@ -10,16 +10,20 @@ import { resources } from "../src/resources.ts";
 const NOW = new Date("2026-12-16T13:00:00Z");
 const HOUR = 3_600_000;
 const SLOTS = 10_000;
-const KIB = 1_000_000;
+// 100 GB in the KiB df answers.
+const KIB = 100 * 2 ** 20;
+const GB = 2 ** 20;
 
-// The fake `df` on PATH, for this file, each call noted in its log. `df -Pk <path>...` and `df -Pi <path>...` answer in
-// POSIX `df -P` output, GNU's headers, from `<table>`: one row `<path>|<filesystem>|<used KiB>|<free KiB>|<used slots>|<free
-// slots>|<mount point>` per path, a filesystem with no file slots `0` and `0`, which GNU df shows with a Use% of `-`; a path
-// without one is refused as df does. `<dir>/garbage` is printed instead when it exists, and `<dir>/fail` makes it fail with
-// that line. `du` is the system's, but in the test that puts its own on PATH.
+// The fake `df` and `du` on PATH, for this file, each df call noted in its log. `df -Pk <path>...` and `df -Pi <path>...`
+// answer in POSIX `df -P` output, GNU's headers, from `<table>`: one row `<path>|<filesystem>|<used KiB>|<free KiB>|<used
+// slots>|<free slots>|<mount point>` per path, a filesystem with no file slots `0` and `0`, which GNU df shows with a Use% of
+// `-`; a path without one is refused as df does. `<dir>/garbage` is printed instead when it exists, and `<dir>/fail` makes it
+// fail with that line. `du -s -k <path>...` and `du -s --inodes <path>...` answer as GNU du, `<size>\t<path>` a line, from
+// `<dir>/sizes`, rows `<path>|<KiB>|<file slots>`; a path without one is said on stderr and fails the exit code at the end,
+// the others answered; with `<dir>/slow`, it hangs.
 const bin = temporaryFolder();
 const dir = temporaryFolder();
-const [dfLog, table] = [join(bin, "df.log"), join(dir, "table")];
+const [dfLog, table, sizes] = [join(bin, "df.log"), join(dir, "table"), join(dir, "sizes")];
 writeFileSync(
 	join(bin, "df"),
 	`#!/bin/sh
@@ -39,6 +43,21 @@ done
 `,
 	{ mode: 0o755 },
 );
+writeFileSync(
+	join(bin, "du"),
+	`#!/bin/sh
+if [ -e '${dir}/slow' ]; then exec sleep 30; fi
+[ "$1" = -s ] || { echo "du: expected -s, got $1" >&2; exit 1; }
+case $2 in -k) column=2;; --inodes) column=3;; *) echo "du: unrecognized option '$2'" >&2; exit 1;; esac
+shift 2
+status=0
+for path do
+	awk -F'|' -v path="$path" -v column="$column" '$1 == path { printf "%d\\t%s\\n", $column, $1; found = 1 } END { exit !found }' '${sizes}' || { echo "du: cannot access '$path': No such file or directory" >&2; status=1; }
+done
+exit $status
+`,
+	{ mode: 0o755 },
+);
 process.env.PATH = [bin, process.env.PATH].join(delimiter);
 const dfCalls = () => (existsSync(dfLog) ? readFileSync(dfLog, "utf8").trim().split("\n") : []);
 
@@ -52,6 +71,12 @@ function disks(...rows: readonly Row[]): void {
 	};
 	writeFileSync(table, rows.map((row) => `${line(row)}\n`).join(""));
 	for (const file of ["garbage", "fail"]) rmSync(join(dir, file), { force: true });
+}
+
+// The fake du's sizes from now on, each a folder made for it: its path, its KiB, its file slots.
+function folders(...rows: readonly (readonly [path: string, kib: number, slots: number])[]): void {
+	for (const [path] of rows) mkdirSync(path, { recursive: true });
+	writeFileSync(sizes, rows.map((row) => `${row.join("|")}\n`).join(""));
 }
 
 // The watch on a fake host at NOW, with `channel.alert` and `disk.reclaim` provided by the test: each alert kept, each reclaim
@@ -72,24 +97,24 @@ function load(t: TestContext, duSeconds?: number) {
 	return { fake, home, alerts, state, lines, at, later, watch: diskWatch(fake.host, duSeconds) };
 }
 
-// A folder of `files` empty files, so `du --inodes` counts it `files + 1`.
-function folder(path: string, files: number): string {
-	mkdirSync(path, { recursive: true });
-	for (let index = 0; index < files; index++) writeFileSync(join(path, `f${index}`), "");
-	return path;
+// Folders `arthur-<name>` in the temporary folder, removed at the test's end.
+function temporary(t: TestContext, ...names: readonly string[]): string[] {
+	const paths = names.map((name) => join(tmpdir(), `arthur-${name}`));
+	t.after(() => paths.forEach((path) => rmSync(path, { recursive: true, force: true })));
+	return paths;
 }
 
 const ADVICE = "To free more: arthur prune --all (the ended jobs' worktrees and records), arthur docker sweep (Docker's leftovers).";
 
 test("file slots past 85%: one alert after disk.reclaim, naming what fills, the free, what was removed and freed, the largest; 95% again, back under 80% once, the same alert once an hour", async (t) => {
 	const { home, alerts, state, at, later, watch } = load(t);
-	const big = folder(join(tmpdir(), "arthur-test-big"), 60);
-	t.after(() => rmSync(big, { recursive: true }));
-	folder(join(home, "jobs", "2026-12-16-worker-1"), 2);
+	const [big] = temporary(t, "test-big");
+	folders([big ?? "", 1, 1_700_000], [join(home, "jobs"), 2, 2304]);
 	at(50, 84);
 	await watch.tick();
 	assert.deepEqual(alerts, [], "84%: nothing");
 	assert.equal(state.reclaims, 0, "no reclaim without an alert");
+	assert.equal(dfCalls().length, 2, "and no second df");
 	at(50, 86);
 	state.reclaimed = () => (at(50, 80), "removed 1 temporary folder");
 	await watch.tick();
@@ -98,7 +123,7 @@ test("file slots past 85%: one alert after disk.reclaim, naming what fills, the 
 		[
 			"Disk filling: / has 86% of its file slots used, 1400 file slots free of 10000 file slots.",
 			"Removed at once: removed 1 temporary folder; that freed 600 file slots, 80% used now.",
-			`Largest: ${big} 61 file slots, ${join(home, "jobs")} 4 file slots.`,
+			`Largest: ${big} 1700000 file slots, ${join(home, "jobs")} 2304 file slots.`,
 			ADVICE,
 		].join("\n"),
 	]);
@@ -133,30 +158,35 @@ test("file slots past 85%: one alert after disk.reclaim, naming what fills, the 
 	assert.equal(alerts.length, 4, "still at 86%: nothing");
 });
 
-test("space and file slots, each filesystem on its own: 85% exactly alerts and 84% not, a jump to 96% is one alert, a filesystem without file slots has space only; the consumers are the worktrees, the records and the resources.disk paths", async (t) => {
+test("space and file slots, each filesystem on its own: 85% exactly alerts and 84% not, a jump to 96% is one alert, a filesystem without file slots has space only; the five largest of the temporary folders, worktrees, records and resources.disk paths", async (t) => {
 	const { fake, home, alerts, lines, later, watch } = load(t);
-	const srv = folder(join(temporaryFolder(), "docker"), 1);
-	const project = folder(join(temporaryFolder(), "web-shop"), 0);
-	const worktrees = folder(join(project, "..", ".arthur-worktrees"), 3);
+	const [srv, project] = [join(temporaryFolder(), "docker"), join(temporaryFolder(), "web-shop")];
+	const [worktrees, jobs] = [join(project, "..", ".arthur-worktrees"), join(home, "jobs")];
+	const [a, b, c, d] = temporary(t, "test-a", "test-b", "test-c", "test-d") as [string, string, string, string];
+	folders([srv, 7 * GB, 70], [a, 6 * GB, 60], [b, 5 * GB, 50], [jobs, 4 * GB, 40], [worktrees, 3 * GB, 30], [c, 2 * GB, 20], [d, 1 * GB, 10], [project, 0, 0]);
 	fake.provide("resources.disk", () => [srv]);
 	fake.provide("projects", () => [{ name: "web-shop", path: project, prefix: "WS" }]);
 	const rows = (root: readonly [number, number], docker: number): Row[] => [[home, "/dev/sda1", ...root, "/"], [srv, "/dev/sdb1", docker, -1, "/srv"], [tmpdir(), "/dev/sda1", ...root, "/"]];
 	disks(...rows([84, 50], 85));
 	await watch.tick();
-	assert.equal(alerts.length, 1);
-	const [first = "", second = "", largest = ""] = alerts[0]?.split("\n") ?? [];
-	assert.equal(first, "Disk filling: /srv has 85% of its space used, 0.1 GB free of 0.9 GB.");
-	assert.equal(second, "Removed at once: removed 0 temporary folders; that freed 0 GB, 85% used now.");
-	for (const path of [srv, worktrees, join(home, "jobs")].filter((each) => existsSync(each))) assert.ok(largest.includes(`${path} `), `${path} in ${largest}`);
+	assert.deepEqual(alerts, [
+		[
+			"Disk filling: /srv has 85% of its space used, 15 GB free of 100 GB.",
+			"Removed at once: removed 0 temporary folders; that freed 0 GB, 85% used now.",
+			`Largest: ${srv} 7 GB, ${a} 6 GB, ${b} 5 GB, ${jobs} 4 GB, ${worktrees} 3 GB.`,
+			ADVICE,
+		].join("\n"),
+	]);
 	assert.deepEqual(dfCalls(), [`-Pk ${home} ${srv} ${tmpdir()}`, `-Pi ${home} ${srv} ${tmpdir()}`, `-Pk ${home} ${srv} ${tmpdir()}`, `-Pi ${home} ${srv} ${tmpdir()}`], "the home, each resources.disk path and the temporary folder, twice around the reclaim");
 	disks(...rows([85, 96], 85));
 	later(1);
 	await watch.tick();
 	assert.deepEqual(
 		alerts.slice(1).map((alert) => alert.split("\n")[0]),
-		["Disk filling: / has 85% of its space used, 0.1 GB free of 0.9 GB.", "Disk almost full: / has 96% of its file slots used, 400 file slots free of 10000 file slots."],
+		["Disk filling: / has 85% of its space used, 15 GB free of 100 GB.", "Disk almost full: / has 96% of its file slots used, 400 file slots free of 10000 file slots."],
 		"two kinds on one filesystem: one alert each, the jump to 96% only the 95% one",
 	);
+	assert.equal(alerts[2]?.split("\n")[2], `Largest: ${srv} 70 file slots, ${a} 60 file slots, ${b} 50 file slots, ${jobs} 40 file slots, ${worktrees} 30 file slots.`);
 	assert.deepEqual(lines().filter((line) => !line.startsWith("resources: Disk ")), []);
 });
 
@@ -166,7 +196,7 @@ test("df failing or answering what is no df -P output is said once until a watch
 	writeFileSync(join(dir, "fail"), "df: /: Input/output error\n");
 	await watch.tick();
 	await watch.tick();
-	writeFileSync(join(dir, "garbage"), "nothing here\nnor here\n");
+	writeFileSync(join(dir, "garbage"), `${"x".repeat(100)}\nnor here\n`);
 	await watch.tick();
 	writeFileSync(join(dir, "garbage"), "Filesystem Used\n/dev/sda1 1000 500 500 50% /\n");
 	await watch.tick();
@@ -176,7 +206,7 @@ test("df failing or answering what is no df -P output is said once until a watch
 	await watch.tick();
 	assert.deepEqual(lines(), [
 		"resources: disk watch: df -Pk failed: df: /: Input/output error",
-		'resources: disk watch: df -Pk answered "nothing here\\nnor here", not POSIX df -P output',
+		`resources: disk watch: df -Pk answered "${"x".repeat(80)}", not POSIX df -P output`,
 		'resources: disk watch: df -Pk answered "Filesystem Used\\n/dev/sda1 1000 500 500 50% /", not POSIX df -P output',
 		"resources: disk watch: df -Pk failed: df: /: Input/output error",
 	]);
@@ -198,7 +228,7 @@ test("df failing or answering what is no df -P output is said once until a watch
 	assert.deepEqual(
 		lines().slice(4).toSorted(),
 		[
-			"resources: Disk filling: / has 86% of its space used, 0.1 GB free of 0.9 GB.",
+			"resources: Disk filling: / has 86% of its space used, 14 GB free of 100 GB.",
 			"resources: channel.alert of test failed: Discord answered 500",
 			"resources: channel.alert of test failed: no main channel",
 			'resources: disk watch: resources.disk answered "docker", not an absolute path',
@@ -214,10 +244,10 @@ test("without disk.reclaim the alert says nothing was removed; a du cut after it
 	const alerts: string[] = [];
 	fake.provide("channel.alert", (text: string) => void alerts.push(text));
 	t.mock.method(console, "error", () => {});
-	writeFileSync(join(bin, "du"), "#!/bin/sh\nexec sleep 30\n", { mode: 0o755 });
-	t.after(() => rmSync(join(bin, "du")));
-	const big = folder(join(tmpdir(), "arthur-test-slow"), 1);
-	t.after(() => rmSync(big, { recursive: true }));
+	writeFileSync(join(dir, "slow"), "");
+	t.after(() => rmSync(join(dir, "slow")));
+	const [slow] = temporary(t, "test-slow");
+	folders([slow ?? "", 1, 1], [join(home, "jobs"), 1, 1]);
 	rmSync(dfLog, { force: true });
 	disks([home, "/dev/sda1", 50, 90, "/"], [tmpdir(), "/dev/sda1", 50, 90, "/"]);
 	const watch = diskWatch(fake.host, 1);
@@ -225,22 +255,35 @@ test("without disk.reclaim the alert says nothing was removed; a du cut after it
 	assert.equal(alerts.length, 1);
 	assert.deepEqual(alerts[0]?.split("\n").slice(1, 3), [
 		"Removed at once: nothing, no plugin provides disk.reclaim; that freed 0 file slots, 90% used now.",
-		`Largest: none found; not measured, du cut after 1 s: ${join(tmpdir(), "arthur-*")}${existsSync(join(home, "jobs")) ? `, ${join(home, "jobs")}` : ""}.`,
+		`Largest: none found; not measured, du cut after 1 s: ${join(tmpdir(), "arthur-*")}, ${join(home, "jobs")}.`,
 	]);
 	assert.equal(dfCalls().length, 4, "one watch: df twice around the reclaim, the second tick none");
 });
 
-test("arthur run's start watches the disk at once", async (t) => {
+test("arthur run's start watches the disk at once, then every 60 seconds, beside the 60-second check of local's room", async (t) => {
 	t.mock.method(console, "error", () => {});
 	const fake = fakeHost({ name: "resources", options: {}, now: NOW });
 	const home = fake.host.jobs.home("local");
 	const alerts: string[] = [];
 	fake.provide("channel.alert", (text: string) => void alerts.push(text));
+	rmSync(dfLog, { force: true });
 	disks([home, "/dev/sda1", 50, 88, "/"], [tmpdir(), "/dev/sda1", 50, 88, "/"]);
 	const plugin = resources({});
 	await fake.setup(plugin);
+	const timers = t.mock.method(globalThis, "setInterval");
 	await plugin.start?.();
-	await plugin.stop?.();
+	t.after(() => plugin.stop?.());
 	await until("the alert", () => alerts.length === 1);
 	assert.match(alerts[0] ?? "", /^Disk filling: \/ has 88% of its file slots used/);
+	const every = timers.mock.calls.map((call) => call.arguments[1]);
+	assert.deepEqual(every, [10_000, 60_000, 60_000], "the feature caps' sweep, local's room, the disk watch");
+	const sample = join(fake.host.folder, "machines", "local.json");
+	await until("local's first check", () => existsSync(sample));
+	fake.setNow(new Date(NOW.getTime() + 60_000));
+	const [, check, watch] = timers.mock.calls.map((call) => call.arguments[0] as () => void);
+	check?.();
+	await until("local checked again", () => JSON.parse(readFileSync(sample, "utf8")).at === "2026-12-16T13:01:00.000Z");
+	const watched = dfCalls().length;
+	watch?.();
+	await until("the disk watched again", () => dfCalls().length === watched + 2);
 });

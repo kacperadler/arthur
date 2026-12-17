@@ -6,11 +6,11 @@ import { adsView, call, field, type Instance, send, text } from "./graph-api.ts"
 import { adsOf, amount, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
 
-// `arthur meta ads create|show|discard|start` (spec/roadmap.md, entry 126): show reads every object back from Meta,
-// never from the brief, and prints the key, `meta ads start <project>/<campaign>` with a hash of what Meta holds;
-// start sends nothing without the owner's recorded `outside` decision for that exact key (`decision.owner`, used
-// once), refuses a hash that differs, and an account with neither a spending limit nor is_prepay_account true
-// (AR-D803: a prepaid account counts as limited by its balance); discard deletes only a campaign never started.
+// `arthur meta ads create|show|discard|start` (spec/roadmap.md, entry 126): show reads every object back from Meta and
+// prints the key, `meta ads start <project>/<campaign>` with a hash of what Meta holds; start refuses ad sets or ads
+// other than the record's, sends nothing without the owner's `outside` decision for that exact key (`decision.owner`,
+// used once), and refuses an account with neither a spending limit nor is_prepay_account true (AR-D803: a prepaid
+// account counts as limited by its balance); discard deletes only a campaign never started.
 
 type Done = { readonly code: number; readonly lines: readonly string[] };
 type Back = { readonly campaign: unknown; readonly sets: readonly unknown[]; readonly ads: readonly { readonly ad: unknown; readonly creative: unknown }[] };
@@ -32,6 +32,10 @@ export async function campaignCommand(host: Host, instance: Instance, piece: Met
 		const currency = text(field(await readAccount(instance, ads.account, project), "currency"));
 		return { code: 0, lines: [...shown(back, kept, project, name, currency), `key: ${key}`] };
 	}
+	// `start` turns on the record's ad sets and ads: exactly those must be the ones read back, shown and keyed.
+	const read = [...back.sets, ...back.ads.map(({ ad }) => ad)].map((each) => String(field(each, "id"))).toSorted();
+	if (JSON.stringify(read) !== JSON.stringify([...Object.values(kept.ids.adSets), ...Object.values(kept.ids.ads)].toSorted()))
+		throw new Error(`campaign ${project}/${name}: Meta holds other ad sets or ads than its record; arthur meta ads show ${name} prints them, or discard it`);
 	return start(host, instance, ads.account, project, name, kept, key, flags);
 }
 
@@ -44,28 +48,40 @@ async function discard(folder: string, instance: Instance, project: string, name
 	return { code: 0, lines: [`campaign ${project}/${name} discarded${kept.ids.campaign === undefined ? "" : ` and deleted on Meta (${kept.ids.campaign})`}`] };
 }
 
-const items = (answer: unknown): readonly unknown[] => (Array.isArray(field(answer, "data")) ? (field(answer, "data") as readonly unknown[]) : []);
+// Every item of a campaign's edge, 25 a page: `paging.next` is asked on the configured server by its `after` cursor, never at its URL (it may hold the token).
+// The record's `most` items fill `most + 1` pages at most (the last may come empty): a page past those is refused, so the read always ends.
+async function every(view: Instance, path: string, fields: string, what: string, most: number): Promise<readonly unknown[]> {
+	const list: unknown[] = [];
+	for (let page = 0, after = ""; page <= most; page++) {
+		const answer = await call(view, path, { fields, ...(after === "" ? {} : { after }) }, what, "ads_read");
+		list.push(...(Array.isArray(field(answer, "data")) ? (field(answer, "data") as readonly unknown[]) : []));
+		const next = field(field(field(answer, "paging"), "cursors"), "after");
+		if (field(field(answer, "paging"), "next") === undefined || typeof next !== "string") return list;
+		after = next;
+	}
+	throw new Error(`${what}: Meta named a page past ${most + 1}, more than the record's ${most} can fill; nothing is shown or sent`);
+}
 
 // Everything read back from Meta, never from the brief or the record: what the owner decides on is what Meta holds.
 async function readBack(view: Instance, kept: Kept, project: string, name: string): Promise<Back> {
 	const id = kept.ids.campaign ?? "";
 	const campaign = await call(view, id, { fields: "name,objective,status,special_ad_categories,spend_cap" }, `campaign ${project}/${name}`, "ads_read");
-	const sets = items(await call(view, `${id}/adsets`, { fields: "name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary" }, `the ad sets of ${project}/${name}`, "ads_read"));
+	const sets = await every(view, `${id}/adsets`, "name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary", `the ad sets of ${project}/${name}`, Object.keys(kept.ids.adSets).length);
 	const ads: { ad: unknown; creative: unknown }[] = [];
-	for (const ad of items(await call(view, `${id}/ads`, { fields: "name,status,adset_id,creative,preview_shareable_link" }, `the ads of ${project}/${name}`, "ads_read")))
+	for (const ad of await every(view, `${id}/ads`, "name,status,adset_id,creative,preview_shareable_link", `the ads of ${project}/${name}`, Object.keys(kept.ids.ads).length))
 		ads.push({ ad, creative: await call(view, text(field(field(ad, "creative"), "id")), { fields: "name,object_story_spec,url_tags" }, `the creative of ${text(field(ad, "name"))} in ${project}/${name}`, "ads_read") });
 	return { campaign, sets, ads };
 }
 
-// The key's hash covers what Meta holds (the AR0773 plan): the budgets, dates and targeting, the placements and
-// optimization, each creative's text, headline, link, url_tags, button and image hash, and the campaign's spend_cap.
-// A change on Meta between the show and the yes makes another key, which decision.owner refuses before any request.
+// The key's hash covers what Meta holds (the AR0773 plan, AR0800): the campaign's objective, special_ad_categories, status and
+// spend_cap; every ad set field read back but its id; each ad's name, status and ad set; each creative's text, headline, link,
+// url_tags, button and image hash. A change on Meta between the show and the yes makes another key, which decision.owner refuses.
 function hashOfBack({ campaign, sets, ads }: Back): string {
 	const one = (item: unknown, keys: readonly string[]) => keys.map((key) => JSON.stringify(field(item, key) ?? "")).join("|");
 	const lines = [
-		`spend_cap:${text(field(campaign, "spend_cap"))}`,
-		...sets.map((set) => `adset:${one(set, ["name", "daily_budget", "lifetime_budget", "start_time", "end_time", "targeting", "optimization_goal", "billing_event", "bid_strategy"])}`).toSorted(),
-		...ads.map(({ ad, creative }) => `ad:${one(ad, ["name"])}|${one(field(field(creative, "object_story_spec"), "link_data"), ["message", "name", "link", "image_hash", "call_to_action"])}|${one(creative, ["url_tags"])}`).toSorted(),
+		`campaign:${one(campaign, ["objective", "special_ad_categories", "status", "spend_cap"])}`,
+		...sets.map((set) => `adset:${one(set, ["name", "status", "daily_budget", "lifetime_budget", "start_time", "end_time", "targeting", "optimization_goal", "billing_event", "bid_strategy", "dsa_payor", "dsa_beneficiary"])}`).toSorted(),
+		...ads.map(({ ad, creative }) => `ad:${one(ad, ["name", "status", "adset_id"])}|${one(field(field(creative, "object_story_spec"), "link_data"), ["message", "name", "link", "image_hash", "call_to_action"])}|${one(creative, ["url_tags"])}`).toSorted(),
 	];
 	return createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 12);
 }

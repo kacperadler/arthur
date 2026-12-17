@@ -56,6 +56,9 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	const image = await post(`${ACCOUNT.id}/adimages`, { bytes: Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString("base64") });
 	const creative = await post(`${ACCOUNT.id}/adcreatives`, { name: "a1", object_story_spec: JSON.stringify({ page_id: PAGE.id, link_data: { message: "x", link: "https://acme.example/", image_hash: "h" } }), url_tags: "utm_source=meta" });
 	const ad = await post(`${ACCOUNT.id}/ads`, { name: "a1", adset_id: idOf(adset), creative: JSON.stringify({ creative_id: idOf(creative) }), status: "PAUSED" });
+	// A second ad set and ad, so the edges' first page at limit=1 is not their last and carries `paging.next`.
+	const second = await post(`${ACCOUNT.id}/adsets`, { name: "krakow", campaign_id: idOf(campaign), daily_budget: "1000", status: "PAUSED" });
+	await post(`${ACCOUNT.id}/ads`, { name: "a2", adset_id: idOf(second), creative: JSON.stringify({ creative_id: idOf(creative) }), status: "PAUSED" });
 	const routes: [string, unknown][] = [
 		["instagram-container", await get(full.url, `${CONTAINER}?fields=status_code,status`)],
 		["instagram-container-create", await act(`${PAGE.instagram?.id}/media`, "POST", container)],
@@ -86,8 +89,8 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 		["ad-create", ad],
 		["adimage-create", image],
 		["adset-create", adset],
-		["campaign-adsets", await get(full.url, `${idOf(campaign)}/adsets?fields=name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary`, ADS_TOKEN)],
-		["campaign-ads", await get(full.url, `${idOf(campaign)}/ads?fields=name,status,adset_id,creative,preview_shareable_link`, ADS_TOKEN)],
+		["campaign-adsets", await get(full.url, `${idOf(campaign)}/adsets?limit=1&fields=name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary`, ADS_TOKEN)],
+		["campaign-ads", await get(full.url, `${idOf(campaign)}/ads?limit=1&fields=name,status,adset_id,creative,preview_shareable_link`, ADS_TOKEN)],
 		["campaign-create", campaign],
 		["campaign-read", await get(full.url, `${idOf(campaign)}?fields=name,objective,status,special_ad_categories,spend_cap`, ADS_TOKEN)],
 		["creative-create", creative],

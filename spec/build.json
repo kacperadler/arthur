@@ -6371,7 +6371,7 @@
     "title": "Role agents in one project: their processes, chats and prompts (roadmap 116)",
     "status": "in-progress",
     "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
-    "updated": "2026-12-17T16:20:02.390Z"
+    "updated": "2026-12-17T17:42:09.788Z"
   },
   {
     "id": "AR0793",
@@ -6478,9 +6478,9 @@
   {
     "id": "AR0805",
     "title": "AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0805-ar0799-parts-1-2-and-4-onto-main-their-reviewed-branches-merged-together-with/ticket.md",
-    "updated": "2026-12-17T16:00:51.819Z"
+    "updated": "2026-12-17T17:46:31.200Z"
   },
   {
     "id": "AR0806",

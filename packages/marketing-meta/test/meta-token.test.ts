@@ -84,6 +84,22 @@ test("start() checks each token at once and notices what is wrong; stop() ends t
 	assert.deepEqual(quiet.fake.emitted, [], "a healthy token is no notice");
 });
 
+test("start() reads each token's health again once a day: not before 24 hours, at 24 hours", async (t) => {
+	const healthy = await fakeGraph(t);
+	const { plugin } = await loaded(t, healthy.url, {});
+	t.mock.timers.enable({ apis: ["setInterval"] });
+	// Each check calls fetch before its first await, so the count holds right after a tick.
+	const fetches = t.mock.method(globalThis, "fetch");
+	plugin.start?.();
+	assert.equal(fetches.mock.callCount(), 1, "the check at start");
+	t.mock.timers.tick(24 * 60 * 60 * 1000 - 1);
+	assert.equal(fetches.mock.callCount(), 1, "not again within the day");
+	t.mock.timers.tick(1);
+	assert.equal(fetches.mock.callCount(), 2, "again after a day");
+	plugin.stop?.();
+	await until("both checks answered", () => (healthy.seen.length === 2 ? true : undefined));
+});
+
 test("the doctor requirements check the token, its permissions, the Page and the Instagram account, each against Meta", async (t) => {
 	const graph = await fakeGraph(t);
 	const { fake } = await loaded(t, graph.url, marketingMeta.project({ page: PAGE.id, instagram: PAGE.instagram?.id ?? "" }));

@@ -1,6 +1,6 @@
 {
-	"how": "the keys of each answer at every depth; a list holds its first item's keys, any other value null. Each shape comes from the fields the plugin requests of the route, as the route's reference page documents them; the edges' envelope (data, paging.cursors.before/after, paging.next) is the cursor pagination of graph-api-results, post-insights' previous/next pair the platforminsights page's own sample. debug-token-invalid adds the documented error object a bad token carries; debug-token-ads is the same documented shape inspecting the system user's ads token; page-no-instagram is the Page answer when no Instagram account is linked, which simply lacks instagram_business_account; ad-account-no-payment is the account answer when no payment method is on file, which simply lacks funding_source; page-photos, page-feed and page-post-delete are the Return Type of each write (entry 123); targeting-interest's audience_size_lower_bound, audience_size_upper_bound and description come from the detailed-targeting page's response fields, which every targeting search answers with. Entry 126: campaign-create, adset-create, creative-create and ad-create are each POST edge's documented Return Type, Struct { id, success }; adimage-create is adimages' documented Map of the sent field name to the image's struct; object-update and campaign-delete are the update's and delete's Struct { success }; campaign-read, campaign-adsets, campaign-ads and creative-read hold the fields ads show requests, as their reference pages document them. The fake changes shape only through a reviewed change of this file.",
-	"recorded": "2026-12-13 (entry 122), 2026-12-14 (entry 123: page-feed, page-photos, page-post), 2026-12-14 (entry 125: ad-account, detailed-targeting, targeting-search, post-insights, instagram-media-insights) and 2026-12-15 (entry 126: ad-campaign-group, ad-campaign, ad-creative, ad-account-adcreatives, adgroup, ad-account-adimages, and the ad account's min_campaign_group_spend_cap and min_daily_budget): every source page below read on its day, Graph API v27.0",
+	"how": "the keys of each answer at every depth; a list holds its first item's keys, any other value null. Each shape comes from the fields the plugin requests of the route, as the route's reference page documents them; the edges' envelope (data, paging.cursors.before/after, paging.next) is the cursor pagination of graph-api-results, post-insights' previous/next pair the platforminsights page's own sample. debug-token-invalid adds the documented error object a bad token carries; debug-token-ads is the same documented shape inspecting the system user's ads token; page-no-instagram is the Page answer when no Instagram account is linked, which simply lacks instagram_business_account; ad-account-no-payment is the account answer when no payment method is on file, which simply lacks funding_source; page-photos, page-feed and page-post-delete are the Return Type of each write (entry 123); targeting-interest's audience_size_lower_bound, audience_size_upper_bound and description come from the detailed-targeting page's response fields, which every targeting search answers with. Entry 126: campaign-create, adset-create, creative-create and ad-create are each POST edge's documented Return Type, Struct { id, success }; adimage-create is adimages' documented Map of the sent field name to the image's struct; object-update and campaign-delete are the update's and delete's Struct { success }; campaign-read, campaign-adsets, campaign-ads and creative-read hold the fields ads show requests, as their reference pages document them. Entry 124: page-photos is also the answer to the temporary photo (published=false, temporary=true), the same Return Type; photo-images is the photo's images, each a platform-image-source; instagram-container-create and instagram-media-publish are the documented { id } (media_publish's config_issue and caption_add_on_attachment_status are omitted when there is nothing to report, so a plain publish lacks them); instagram-container holds the fields status_code and status the plugin reads; instagram-media-node the IG Media's owner and permalink; instagram-media-delete the delete's documented { success, deleted_id }. The fake changes shape only through a reviewed change of this file.",
+	"recorded": "2026-12-13 (entry 122), 2026-12-14 (entry 123: page-feed, page-photos, page-post), 2026-12-14 (entry 125: ad-account, detailed-targeting, targeting-search, post-insights, instagram-media-insights), 2026-12-15 (entry 126: ad-campaign-group, ad-campaign, ad-creative, ad-account-adcreatives, adgroup, ad-account-adimages, and the ad account's min_campaign_group_spend_cap and min_daily_budget) and 2026-12-16 (entry 124: page-photos, photo, platform-image-source, instagram-media-edge, instagram-container, instagram-media-publish, instagram-media): every source page below read on its day, Graph API v27.0",
 	"sources": {
 		"ad-account": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account",
 		"ad-account-adcreatives": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account/adcreatives",
@@ -14,15 +14,20 @@
 		"detailed-targeting": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/detailed-targeting",
 		"error": "https://developers.facebook.com/docs/graph-api/guides/error-handling/",
 		"graph-api-results": "https://developers.facebook.com/docs/graph-api/results",
+		"instagram-container": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-container",
 		"instagram-media": "https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media",
 		"instagram-media-edge": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
 		"instagram-media-insights": "https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights",
+		"instagram-media-publish": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media_publish",
 		"instagram-user": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user",
 		"page": "https://developers.facebook.com/docs/graph-api/reference/page/",
 		"page-feed": "https://developers.facebook.com/docs/graph-api/reference/page/feed/",
+		"page-photos": "https://developers.facebook.com/docs/graph-api/reference/page/photos/",
 		"page-post": "https://developers.facebook.com/docs/graph-api/reference/page-post/",
 		"page-published-posts": "https://developers.facebook.com/docs/graph-api/reference/page/published_posts/",
 		"page-scheduled-posts": "https://developers.facebook.com/docs/graph-api/reference/page/scheduled_posts/",
+		"photo": "https://developers.facebook.com/docs/graph-api/reference/photo/",
+		"platform-image-source": "https://developers.facebook.com/docs/graph-api/reference/platform-image-source/",
 		"post-insights": "https://developers.facebook.com/documentation/pages-api/platforminsights/page",
 		"rate-limiting": "https://developers.facebook.com/docs/graph-api/overview/rate-limiting/",
 		"targeting-search": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/targeting-search"
@@ -126,6 +131,8 @@
 		"error": {
 			"error": { "message": null, "type": null, "code": null, "error_subcode": null, "error_user_title": null, "error_user_msg": null, "fbtrace_id": null }
 		},
+		"instagram-container": { "status_code": null, "status": null, "id": null },
+		"instagram-container-create": { "id": null },
 		"instagram-media": {
 			"data": [{ "id": null, "caption": null, "timestamp": null, "permalink": null }],
 			"paging": { "cursors": { "before": null, "after": null }, "next": null }
@@ -133,12 +140,16 @@
 		"instagram-media-insights": {
 			"data": [{ "name": null, "period": null, "values": [{ "value": null }], "title": null, "description": null, "id": null }]
 		},
+		"instagram-media-delete": { "success": null, "deleted_id": null },
+		"instagram-media-node": { "owner": { "id": null }, "permalink": null, "id": null },
+		"instagram-media-publish": { "id": null },
 		"instagram-user": { "username": null, "id": null },
 		"page": { "name": null, "access_token": null, "instagram_business_account": { "id": null }, "id": null },
 		"page-feed": { "id": null },
 		"page-no-instagram": { "name": null, "access_token": null, "id": null },
 		"page-photos": { "id": null, "post_id": null },
 		"page-post-delete": { "success": null },
+		"photo-images": { "images": [{ "height": null, "source": null, "width": null }], "id": null },
 		"page-published-posts": {
 			"data": [{ "id": null, "created_time": null, "message": null, "permalink_url": null }],
 			"paging": { "cursors": { "before": null, "after": null }, "next": null }

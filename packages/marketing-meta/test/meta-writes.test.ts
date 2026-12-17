@@ -5,7 +5,7 @@ import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import type { Draft } from "../src/drafts.ts";
-import { fakeGraph, graphError, PAGE, TOKEN } from "./fake-graph.ts";
+import { fakeGraph, graphError, MEDIA, PAGE, TOKEN } from "./fake-graph.ts";
 
 // `arthur meta publish|schedule|unschedule|delete` on the fake host, against the fake Graph API (spec/roadmap.md,
 // entry 123): each write goes out only on the owner's recorded `outside` decision, asked of `decision.owner` with the
@@ -15,6 +15,8 @@ const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN };
 const IG = PAGE.instagram?.id ?? "";
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 8, 7]);
 const PROJECTS = [{ name: "shop", prefix: "SH", pieces: marketingMeta.project({ page: PAGE.id, instagram: IG }) }];
+// The fake's permalink of the published Instagram post.
+const LINK = `https://www.instagram.com/p/C${MEDIA.slice(-6)}/`;
 
 // The plugin on a fake host whose clock stands at 2026-12-14T12:00:00Z; `gate.why` is what the fake `decision.owner`
 // answers, `uses` what it was asked, `key(n)` the draft's key hash from draft show.
@@ -90,7 +92,7 @@ test("without --decision nothing is sent and the exact ask line prints; with one
 	assert.deepEqual([graph.seen, uses], [[], []], "nothing sent, no decision asked");
 	const sent = await run("publish", "1", "--decision", "SH-D12");
 	assert.deepEqual(uses, [{ id: "SH-D12", what: `meta publish shop/1 ${hash}`, kind: "outside", use: "meta publish shop/1", project: "shop" }]);
-	assert.deepEqual(sent, { code: 0, out: `facebook: published ${PAGE.id}_1063068124 https://www.facebook.com/${PAGE.id}_1063068124\ninstagram: stays a draft; its writes come with roadmap entry 124`, err: "" });
+	assert.deepEqual(sent, { code: 0, out: `facebook: published ${PAGE.id}_1063068124 https://www.facebook.com/${PAGE.id}_1063068124\ninstagram: published ${MEDIA} ${LINK}`, err: "" });
 	const [posted] = graph.seen;
 	// multipart/form-data normalizes a value's newlines to CRLF on the wire; Facebook renders them as line breaks.
 	assert.deepEqual([posted?.method, posted?.path, posted?.fields, posted?.files], ["POST", `/v27.0/${PAGE.id}/photos`, { message: "Winter sale\r\n#all" }, { source: JPEG }], "the picture travels as source, the text as message");
@@ -102,10 +104,10 @@ test("without --decision nothing is sent and the exact ask line prints; with one
 	assert.equal(await refusal(run("publish", "2", "--decision", "SH-D12")), gate.why);
 	assert.deepEqual(graph.seen, [], "a refused decision sends nothing");
 	gate.why = "";
-	assert.equal(await refusal(run("publish", "1", "--decision", "SH-D13")), `draft shop/1 is published on facebook (${PAGE.id}_1063068124): delete it, or make a new draft`);
+	assert.equal(await refusal(run("publish", "1", "--decision", "SH-D13")), `draft shop/1 is published on facebook (${PAGE.id}_1063068124) and instagram (${MEDIA}): delete it, or make a new draft`);
 });
 
-test("a text-only draft goes to the feed; a draft without facebook, a missing draft and a bad number are refused before anything is asked", async (t) => {
+test("a text-only draft goes to the feed; an Instagram draft without a picture, a missing draft and a bad number are refused before anything is asked", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, uses, file } = await load(t, graph.url);
 	await run("draft", "new", "--networks", "facebook", "--text-file", file("Plain words"));
@@ -117,7 +119,7 @@ test("a text-only draft goes to the feed; a draft without facebook, a missing dr
 	assert.deepEqual([posted?.method, posted?.path, posted?.fields, posted?.files], ["POST", `/v27.0/${PAGE.id}/feed`, { message: "Plain words" }, {}]);
 	graph.seen.length = 0;
 	uses.length = 0;
-	assert.equal(await refusal(run("publish", "2", "--decision", "SH-D2")), "draft shop/2 has no facebook network: Instagram's writes come with roadmap entry 124");
+	assert.equal(await refusal(run("publish", "2", "--decision", "SH-D2")), "draft shop/2 has no picture, which an Instagram post needs: arthur meta draft edit 2 --picture <jpeg>");
 	assert.equal(await refusal(run("publish", "9", "--decision", "SH-D2")), "draft shop/9 does not exist; arthur meta drafts lists them");
 	assert.equal(await refusal(run("publish", "x", "--decision", "SH-D2")), "x is not a draft number; arthur meta drafts lists them");
 	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
@@ -235,6 +237,8 @@ test("a schedule time in the past, under 10 minutes or over 30 days away, or in 
 	assert.equal(await wrong("2026-12-20T18:00:00"), "--at 2026-12-20T18:00:00: YYYY-MM-DDTHH:MM in UTC (the config's timeZone), or an ISO time with an offset");
 	assert.equal(await wrong("tomorrow"), "--at tomorrow: YYYY-MM-DDTHH:MM in UTC (the config's timeZone), or an ISO time with an offset");
 	assert.equal(await wrong("2026-02-30T10:00"), "--at 2026-02-30T10:00: YYYY-MM-DDTHH:MM in UTC (the config's timeZone), or an ISO time with an offset");
+	// Shaped as a wall time but no date at all: refused the same way, never a crash.
+	assert.equal(await wrong("2026-13-01T10:00"), "--at 2026-13-01T10:00: YYYY-MM-DDTHH:MM in UTC (the config's timeZone), or an ISO time with an offset");
 	assert.deepEqual([graph.seen, uses], [[], []], "refused before Meta and before the decision");
 	// An ISO time with an offset lands on the same minute; 12:10 exactly is 10 minutes ahead and passes.
 	assert.equal((await run("schedule", "1", "--at", "2026-12-14T13:10:00+01:00", "--decision", "SH-D2")).code, 0);
@@ -256,7 +260,7 @@ test("delete needs the owner's key of that network and post, deletes on Facebook
 	assert.deepEqual(gone, { code: 0, out: `facebook ${post} deleted`, err: "" });
 	assert.deepEqual(graph.seen.map((each) => [each.method, each.path]), [["DELETE", `/v27.0/${post}`]]);
 	assert.deepEqual(state("1"), { state: "draft" }, "the draft that published it starts over");
-	assert.equal(await refusal(run("delete", "instagram", post, "--decision", "SH-D9")), "instagram is not a network arthur meta deletes from: facebook (Instagram's writes come with roadmap entry 124)");
+	assert.equal(await refusal(run("delete", "x", post, "--decision", "SH-D9")), "x is not a network arthur meta deletes from: facebook or instagram");
 	assert.equal(await refusal(run("delete", "facebook", "../9", "--decision", "SH-D9")), "../9 is not a post id (<page id>_<post id>); arthur meta posts lists them");
 	assert.equal(await refusal(run("delete", "facebook", "1063068124", "--decision", "SH-D9")), "1063068124 is not a post id (<page id>_<post id>); arthur meta posts lists them");
 	gate.why = "SH-D9 was used already (meta delete shop/facebook/1); ask the owner again";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, TOKEN } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, CONTAINER, fakeGraph, graphError, IMAGES, MEDIA, PAGE, PHOTO, TOKEN } from "./fake-graph.ts";
 
 // The keys of each answer, recorded in marketing-meta-shapes.json from Meta's v27.0 documentation (its `sources`, each
 // read on its `recorded` day). The fake changes shape only through a reviewed change of that file.
@@ -38,6 +38,13 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	const feed = new FormData();
 	feed.set("message", "Winter sale");
 	const idOf = (answer: unknown): string => (typeof answer === "object" && answer !== null && "id" in answer ? String(answer.id) : "");
+	// Entry 124's Instagram post, built as the plugin builds it: the container from the temporary photo's widest URL, then its publish.
+	const container = new FormData();
+	container.set("image_url", IMAGES[1]?.source ?? "");
+	container.set("caption", "Winter sale");
+	container.set("alt_text", "A red scarf on snow");
+	const publish = new FormData();
+	publish.set("creation_id", CONTAINER);
 	const post = async (path: string, fields: Readonly<Record<string, string>>) => {
 		const form = new FormData();
 		for (const [name, value] of Object.entries(fields)) form.set(name, value);
@@ -50,6 +57,12 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	const creative = await post(`${ACCOUNT.id}/adcreatives`, { name: "a1", object_story_spec: JSON.stringify({ page_id: PAGE.id, link_data: { message: "x", link: "https://acme.example/", image_hash: "h" } }), url_tags: "utm_source=meta" });
 	const ad = await post(`${ACCOUNT.id}/ads`, { name: "a1", adset_id: idOf(adset), creative: JSON.stringify({ creative_id: idOf(creative) }), status: "PAUSED" });
 	const routes: [string, unknown][] = [
+		["instagram-container", await get(full.url, `${CONTAINER}?fields=status_code,status`)],
+		["instagram-container-create", await act(`${PAGE.instagram?.id}/media`, "POST", container)],
+		["instagram-media-publish", await act(`${PAGE.instagram?.id}/media_publish`, "POST", publish)],
+		["instagram-media-node", await get(full.url, `${MEDIA}?fields=owner,permalink`)],
+		["instagram-media-delete", await act(MEDIA, "DELETE")],
+		["photo-images", await get(full.url, `${PHOTO}?fields=images`)],
 		["content-publishing-limit", await get(full.url, `${PAGE.instagram?.id}/content_publishing_limit?fields=quota_usage,config`)],
 		["ad-account", await get(full.url, `${ACCOUNT.id}?fields=name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,balance,account_status`, ADS_TOKEN)],
 		["ad-account-no-payment", await get(unpaid.url, `${ACCOUNT.id}?fields=name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,balance,account_status`, ADS_TOKEN)],

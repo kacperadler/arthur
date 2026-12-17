@@ -41,3 +41,4 @@ Out:
 ## Decisions
 
 - 2026-12-17: Source: a project agent's report of its release commits refused by the stray check, confirmed by the coordinator in `merge-command.ts:124` and the decision log.
+- 2026-12-17: AR0807 approved: a main commit that changes only the version in package.json is not counted as code around arthur merge; budget $10.48; the owner: "AR-D861 1" (AR-D861)

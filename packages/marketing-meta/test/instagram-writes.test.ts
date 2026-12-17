@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
@@ -491,6 +493,34 @@ test("a slot left publishing by an Arthur that stopped mid-send becomes unknown;
 	assert.deepEqual(told().filter(([name]) => name === "notice"), [["notice", { text: said }]]);
 	assert.equal(instagram("2")?.state, "published");
 	assert.equal(paths(graph.seen).filter((each) => each === `POST ${IG}/media_publish`).length, 1, "draft 2 sent once");
+});
+
+// Another process (an `arthur meta unschedule` in a shell) holding the draft's lock: it takes the lock, says so, and while
+// the sweep waits for that lock, makes the slot a draft again; the sweep then finds no slot to send.
+const UNSCHEDULER = `
+import { readFileSync, writeFileSync } from "node:fs";
+import { withLock } from "@arthur/core/lock";
+const [lock, path, ready] = process.argv.slice(1);
+withLock(lock, () => {
+	writeFileSync(ready, "");
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+	writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), states: { instagram: { state: "draft" } } }));
+});`;
+
+test("a slot another process unschedules while the sweep waits for the draft's lock is left as that process wrote it", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, folder, sweep, setNow, told, instagram } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "instagram", "--text-file", file("Sale"), "--picture", file(JPEG));
+	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	graph.seen.length = 0;
+	const [at, ready] = [join(folder, "drafts", "shop", "1"), join(temporaryFolder(), "ready")];
+	const other = spawn(process.execPath, ["--input-type=module", "-e", UNSCHEDULER, join(at, "draft.lock"), join(at, "draft.json"), ready], { cwd: import.meta.dirname, stdio: "inherit" });
+	const exited = once(other, "exit");
+	await until("the other process holds the lock", () => existsSync(ready));
+	await sweep();
+	assert.deepEqual(await exited, [0, null]);
+	assert.deepEqual([instagram("1"), told(), graph.seen], [{ state: "draft" }, [], []], "nothing sent, nothing missed");
 });
 
 test("start() sweeps the slots at once and each minute, and stop() ends it", async (t) => {

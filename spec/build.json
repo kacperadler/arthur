@@ -6478,9 +6478,9 @@
   {
     "id": "AR0805",
     "title": "AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0805-ar0799-parts-1-2-and-4-onto-main-their-reviewed-branches-merged-together-with/ticket.md",
-    "updated": "2026-12-17T11:52:00.202Z"
+    "updated": "2026-12-17T15:13:23.928Z"
   },
   {
     "id": "AR0806",
@@ -6488,5 +6488,12 @@
     "status": "planning",
     "path": "spec/features/AR0806-merging-one-worker-branch-of-a-ticket-marks-it-merged-so-the-other-worker/ticket.md",
     "updated": "2026-12-17T11:45:05.641Z"
+  },
+  {
+    "id": "AR0807",
+    "title": "A release commit that only bumps the version in package.json needs the owner take-main before the next merge",
+    "status": "planning",
+    "path": "spec/features/AR0807-a-release-commit-that-only-bumps-the-version-in-package-json-needs-the-owner/ticket.md",
+    "updated": "2026-12-17T15:29:34.858Z"
   }
 ]

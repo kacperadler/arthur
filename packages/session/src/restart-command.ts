@@ -9,7 +9,8 @@ import { type Session, who } from "./sessions.ts";
 // `arthur restart [fresh]` and the phone command `/restart [fresh]`, answered without the model (spec/roadmap.md, entries 36 and
 // 88): `/restart` restarts the session of the project whose agent's chat it came from (the host's `project`), the coordinator's
 // for any other chat; `arthur restart` the session of the project it names (`--project`, a project agent's own by default), else
-// the coordinator's: docs/commands/restart.md.
+// the coordinator's; the coordinator's ends `arthur run` too while a restart is due or a plugin's `messages.stuck` says what is
+// stuck (AR0799): docs/commands/restart.md.
 export function registerRestart(host: Host, sessions: readonly Session[]): void {
 	const answer = (text: string, session: Session): { readonly code: number; readonly line: string } => {
 		const word = text.trim();
@@ -19,11 +20,13 @@ export function registerRestart(host: Host, sessions: readonly Session[]): void 
 		if (held !== "") return { code: 1, line: `error: ${held}` };
 		const pending = readRequest(session.folder);
 		if (pending !== undefined && pending.then !== "compact") return { code: 1, line: `error: a restart is already on its way, asked by ${{ "/restart": "/restart", due: "the restart guard" }[pending.slot] ?? `freshAt ${pending.slot}`}` };
-		// Only the coordinator's restart ends `arthur run` while a restart is due; a project agent's restarts that agent alone.
+		// Only the coordinator's restart ends `arthur run` while a restart is due or something is stuck; a project agent's restarts that agent alone.
 		const why = session.project === undefined ? due(host) : undefined;
-		const run = why !== undefined && servicePid(host.folder) !== undefined;
-		const also =
-			why === undefined ? "" : run ? `; then arthur run ends, a restart being due (${why}), and its service starts it again on the new code` : `; a restart is due (${why}), but arthur run runs without its service, so only the coordinator restarts and the restart stays due`;
+		const stuck = session.project !== undefined ? [] : host.collectEach<unknown>("messages.stuck", {}).flatMap((answer) => ("error" in answer ? [`${answer.plugin}: messages.stuck failed: ${answer.error.message}`] : Array.isArray(answer.value) ? answer.value.filter((line) => typeof line === "string") : []));
+		const run = (why !== undefined || stuck.length > 0) && servicePid(host.folder) !== undefined;
+		const ends = why === undefined ? "; then arthur run ends, Arthur being stuck, and its service starts it again" : `; then arthur run ends, a restart being due (${why}), and its service starts it again on the new code`;
+		const alone = why === undefined ? "; arthur run runs without its service, so only the coordinator restarts" : `; a restart is due (${why}), but arthur run runs without its service, so only the coordinator restarts and the restart stays due`;
+		const also = `${why === undefined && stuck.length === 0 ? "" : run ? ends : alone}${stuck.length === 0 ? "" : `; stuck: ${stuck.join("; ")}`}`;
 		const none = agentUp(session.folder) === undefined;
 		const line = none
 			? `no ${who(session)} is running, so no handoff is asked; its next start ${fresh ? "is a fresh conversation" : "goes on with --continue"}${also}`
@@ -49,7 +52,7 @@ export function registerRestart(host: Host, sessions: readonly Session[]): void 
 			return code;
 		},
 		phone: {
-			about: "Restart this chat's agent (the coordinator, or a project agent in its chat) after its handoff, and arthur run too while a restart is due; /restart fresh starts a new conversation; refused while a job or a merge runs",
+			about: "Restart this chat's agent (the coordinator, or a project agent in its chat) after its handoff, and arthur run too while a restart is due or something is stuck; /restart fresh starts a new conversation; refused while a job or a merge runs",
 			reply: (text, from) => answer(text, sessions.find((each) => each.project === from.project) ?? (sessions[0] as Session)).line,
 		},
 	});

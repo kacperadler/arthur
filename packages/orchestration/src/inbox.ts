@@ -28,15 +28,15 @@ const list = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []);
 // Every session's folder: the coordinator's, then each agent's under `agents/`, a removed agent's too.
 const folders = (home: string) => [home, ...list(join(home, "agents")).map((name) => join(home, "agents", name))];
 // Whether event file `name` is in one of `boxes` of any session's inbox, so a replayed event is never queued twice.
-const seen = (home: string, name: string, boxes: readonly string[]) => folders(home).some((each) => boxes.some((box) => existsSync(join(each, "inbox", box, name))));
+export const seen = (home: string, name: string, boxes: readonly string[]) => folders(home).some((each) => boxes.some((box) => existsSync(join(each, "inbox", box, name))));
 
-export function inbox(host: Host, sessions: readonly Box[]): { start(): void; stop(): void } {
+export function inbox(host: Host, sessions: readonly Box[]): { start(): void; stop(): void; take(event: Event): void; failure(): string } {
 	const { folder } = host;
 	const to = (data: Readonly<Record<string, unknown>>, main?: Readonly<Record<string, unknown>>) => sessionFor(sessions, data, main).folder;
 	const waiting = join(folder, "inbox", "received");
 	const next = () => (existsSync(waiting) ? readdirSync(waiting).filter((name) => /^\d+-\d+$/.test(name)).sort((a, b) => parseInt(a) - parseInt(b))[0] : undefined);
-	// `resolving` is the last pass over `received/`, `scheduled` whether one more waits behind it; passes run only once started.
-	let [resolving, scheduled, started] = [Promise.resolve(), false, false];
+	// `resolving`: the last pass over `received/`, run only once started; `scheduled`: one more waits behind it; `failure`: the last failed pass's error, or "".
+	let [resolving, scheduled, started, failure] = [Promise.resolve(), false, false, ""];
 	const resolve = () => {
 		if (scheduled || !started) return;
 		scheduled = true;
@@ -61,19 +61,22 @@ export function inbox(host: Host, sessions: readonly Box[]): { start(): void; st
 					queue(folder, to(message, mainBots(host)), { seq, time: new Date(ms).toISOString() }, { channel: message.channel, text: said });
 					rmSync(file);
 				}
+				failure = "";
 			})
-			.catch((error: Error) => console.error(`orchestration: resolving the messages in ${waiting}: ${error.message}`));
+			.catch((error: Error) => console.error(`orchestration: resolving the messages in ${waiting}: ${(failure = error.message)}`));
 	};
-	host.events.on("message-received", (event) => {
+	// An owner's message, and the watchdog's retry of one (watchdog.ts): one already in `received/` is written again, the same, and its pass asked again.
+	const take = (event: Event) => {
 		const message = received(event.data);
 		if (typeof message === "string") return console.error(`orchestration: message-received (event ${event.seq}) ignored: ${message}`);
 		const name = `${event.seq}-${Date.parse(event.time)}`;
-		if (seen(folder, name, ["received", "queued", "turn", "answered"])) return;
+		if (seen(folder, name, ["queued", "turn", "answered"])) return;
 		mkdirSync(waiting, { recursive: true });
 		writeFileSync(join(waiting, `.${name}`), JSON.stringify(message));
 		renameSync(join(waiting, `.${name}`), join(waiting, name));
 		resolve();
-	});
+	};
+	host.events.on("message-received", take);
 	host.events.on("coordinator-message", (event) => {
 		const data = (event.data ?? {}) as Readonly<Record<string, unknown>>;
 		if (text(data.text)) queue(folder, to({ project: data.project }), event, { plugin: event.plugin, text: data.text });
@@ -92,6 +95,8 @@ export function inbox(host: Host, sessions: readonly Box[]): { start(): void; st
 	let timer: NodeJS.Timeout | undefined;
 	const voice = voiceReplies(host);
 	return {
+		take,
+		failure: () => failure,
 		start() {
 			// A removed agent's messages not yet answered go to the coordinator's queue, and its replies and notices not yet sent
 			// (`.json` files, not its drafts nor `sent/` and `held/`) to the coordinator's outbox, its ask with them, so none is lost.

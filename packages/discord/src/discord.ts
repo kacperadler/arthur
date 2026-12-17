@@ -28,6 +28,8 @@ export type DiscordOptions = { readonly enabled?: boolean; readonly bots: readon
 const asRecord = (value: unknown) => (typeof value === "object" && value !== null ? value : {}) as Readonly<Record<string, unknown>>;
 // Discord's own REST API, version 10, when `apiUrl` is left out.
 export const API_URL = "https://discord.com/api/v10";
+// How long a slice waits in the outbox before `messages.stuck` names it.
+const STUCK_MS = 300_000;
 
 // `closeMs`: how long a close the gateway does not answer is waited for (gateway.ts), shorter in a test only.
 export function discord(options: DiscordOptions, closeMs?: number): Plugin {
@@ -99,6 +101,13 @@ export function discord(options: DiscordOptions, closeMs?: number): Plugin {
 				await Promise.all([box.idle(), fallback]);
 			};
 			host.provide("doctor", () => bots.flatMap((each) => requirements(each, () => menuCommands(host), join(host.folder, "commands.json"))));
+			// For orchestration's watchdog, `/jobs` and `/restart`: the slices waiting over 5 minutes, flushed again when the watchdog asks to `retry`.
+			host.provide("messages.stuck", ({ retry }: { readonly retry?: unknown } = {}) => {
+				const { count, since, error } = box.waiting();
+				if (count === 0 || host.clock.now().getTime() - since <= STUCK_MS) return [];
+				if (retry === true && ready) box.flush();
+				return [`${count} Discord ${count === 1 ? "message" : "messages"} not sent since ${host.clock.local(new Date(since)).time}${error === "" ? "" : `, cause: ${error}`}`];
+			});
 			host.provide("channel.send", (message: unknown) => outgoing(named(asRecord(message).instance), () => host.clock.isQuiet(), message));
 			// The main bot's name, none for the unnamed one: a project's chat that names no bot is its (orchestration's routing).
 			host.provide("channel.main", () => main.name);

@@ -174,6 +174,13 @@ test("messages.stuck: the messages the event log did not take, since the oldest,
 	await until("second told", () => api.took.length === 2);
 	const lines = [`2 Discord messages from you not saved since ${time}, cause: ${cause}`];
 	assert.deepEqual(stuck(), lines, "since the oldest");
+	// A slice waiting over 5 minutes as well: the unsaved messages' line first, then the outbox's.
+	const old = fake.host.clock.now().getTime() - 300_001;
+	const slice = join(folder, "outbox", `${String(old).padStart(15, "0")}-0000000001-000000000001.json`);
+	mkdirSync(join(folder, "outbox"), { recursive: true });
+	writeFileSync(slice, JSON.stringify({ bot: null, text: "Waiting." }));
+	assert.deepEqual(stuck({}), [...lines, `1 Discord message not sent since ${fake.host.clock.local(new Date(old)).time}`]);
+	rmSync(slice);
 	assert.deepEqual(stuck({ retry: true }), lines, "a retry that fails again keeps them");
 	// The log's folder gone: the retry fails another way, and that failure is the cause from then on.
 	rmSync(log);

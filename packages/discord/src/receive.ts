@@ -71,7 +71,7 @@ export function receiver(host: Host, bot: Bot, send: Send, named: () => void, si
 			console.error(`discord bot ${bot.label}: message ${id} is not kept as heard in ${file}: ${(error as Error).message}; a restart may read it again`);
 		}
 	};
-	// The messages the event log did not take, oldest first, each with when it failed: each goes again, in order, before the next,
+	// The messages the event log did not take, oldest first, each with when it first failed: each goes again, in order, before the next,
 	// and is heard once it went; `cause` is why the last try failed.
 	const unsaved: { readonly id: string; readonly channel: string; readonly at: number; readonly data: Readonly<Record<string, unknown>> }[] = [];
 	let cause = "";

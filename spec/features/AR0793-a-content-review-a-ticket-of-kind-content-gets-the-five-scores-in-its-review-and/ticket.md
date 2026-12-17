@@ -39,3 +39,4 @@ Out:
 - 2026-12-16: AR0793 total budget raised to $32: it fixes the npm run check failure, runs the checks and goes to review; the owner: "AR-D847 1, AR-D845 1, AR-D841 1, AR-D840 1, AR-D839 1, AR-D842 1" (AR-D839)
 - 2026-12-16: AR0793 total budget raised to $40: it commits its extra test, runs check, test and mutate on its tip and goes to review; the owner: "AR-D851 1" (AR-D851)
 - 2026-12-16: delivery's line budget in test/structure.test.ts goes from 2511 to 2558 (+47, within the Done means' "about +60"); recorded by the coordinator from the worker's report. After the merge the coordinator adds `content` to the Kind line of spec/features/_template/ticket.md (F1), which a worker branch cannot change.
+- 2026-12-17: Merge AR0793: content tickets get the five-score review and are always reviewed; the owner: "AR-D853 1, AR-D854 1, AR-D855 1, AR-D856 1, AR-D857 1" (AR-D853)

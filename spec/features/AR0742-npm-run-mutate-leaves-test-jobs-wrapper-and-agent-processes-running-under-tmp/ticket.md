@@ -34,4 +34,4 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-17: AR0742 approved: mutate kills the test jobs it started; budget $10.48; the owner: "AR-D853 1, AR-D854 1, AR-D855 1, AR-D856 1, AR-D857 1" (AR-D856)

@@ -8,7 +8,7 @@ A finding ends in one of three statuses: `fixed` (the branch fixed it; name the 
 
 ## F1. Short title
 
-- Kind: feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux
+- Kind: feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux | content
 - Budget: <USD> (optional)
 - Found by: <job id> (worker | review | coordinator), YYYY-MM-DD
 - Where: `path/to/file.ts:42`

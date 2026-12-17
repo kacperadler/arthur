@@ -44,5 +44,6 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
 - 2026-12-16: Source: a finding of a project agent, confirmed by the coordinator in meta-writes.ts.
+- 2026-12-17: AR0802 approved: unschedule of a scheduled Facebook photo post, draft reset after delete, stuck draft reset; the owner: "AR-D853 1, AR-D854 1, AR-D855 1, AR-D856 1, AR-D857 1" (AR-D854)
+- 2026-12-17: Run the AR0802 worker with no budget limit (--budget 0); the owner: "AR-D853 1, AR-D854 1, AR-D855 1, AR-D856 1, AR-D857 1" (AR-D855)

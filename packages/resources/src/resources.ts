@@ -1,4 +1,5 @@
 import type { Plugin } from "@arthur/core/plugin";
+import { diskWatch, WATCH_SECONDS } from "./disk-watch.ts";
 import type { FeatureCaps } from "./feature-caps.ts";
 import { featureGuard } from "./feature-guard.ts";
 import type { Said } from "./machine-free.ts";
@@ -9,7 +10,8 @@ import { CHECK_SECONDS, type KeepFree, roomGuard } from "./room.ts";
 // which the core sets on the job's scope inside the joint slice of `core.jobs.cpu` and `core.jobs.memory`; the caps of all
 // jobs of one ticket together, `perFeature` and a ticket's own `caps`; and how many jobs each machine has room for, from its
 // free CPU and memory less `keepFree` and the jobs' `perJob` reservations, none under its disk floor (room.ts), each listed
-// machine's read at each round of the `machines` plugin (`machines.round`): docs/resources.md.
+// machine's read at each round of the `machines` plugin (`machines.round`); and the disk watch of this machine's space and file
+// slots, told to the owner (disk-watch.ts): docs/resources.md.
 
 export type Caps = { readonly cpu?: number; readonly memory?: string };
 export type ResourcesOptions = { readonly enabled?: boolean; readonly perJob?: Caps; readonly perFeature?: FeatureCaps; readonly keepFree?: KeepFree };
@@ -20,6 +22,7 @@ const SWEEP_SECONDS = 10;
 export function resources(options: ResourcesOptions): Plugin {
 	let sweep = async () => {};
 	let check = async () => {};
+	let watch = async () => {};
 	let timers: NodeJS.Timeout[] = [];
 	return {
 		name: "resources",
@@ -42,6 +45,7 @@ export function resources(options: ResourcesOptions): Plugin {
 			host.jobs.beforeSpawn(room.check);
 			sweep = () => guard.sweep().catch((error: Error) => console.error(`resources: the sweep of the feature caps failed: ${error.message}`));
 			check = () => room.checkLocal().then(() => {}, failed);
+			watch = diskWatch(host).tick;
 			host.commands.register({
 				name: "resources",
 				doc: new URL("../docs/commands/resources.md", import.meta.url),
@@ -61,7 +65,9 @@ export function resources(options: ResourcesOptions): Plugin {
 		start() {
 			void sweep();
 			void check();
-			timers = [setInterval(() => void sweep(), SWEEP_SECONDS * 1000), setInterval(() => void check(), CHECK_SECONDS * 1000)];
+			void watch();
+			const every = (run: () => Promise<void>, seconds: number) => setInterval(() => void run(), seconds * 1000);
+			timers = [every(sweep, SWEEP_SECONDS), every(check, CHECK_SECONDS), every(watch, WATCH_SECONDS)];
 		},
 		stop() {
 			for (const timer of timers) clearInterval(timer);

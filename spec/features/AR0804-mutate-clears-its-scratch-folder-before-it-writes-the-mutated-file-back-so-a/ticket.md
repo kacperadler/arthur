@@ -35,4 +35,4 @@ Out:
 
 ## Decisions
 
-- 2026-12-17: Source: finding F2 of AR0798, its rest named by AR0799's review-2 and its worker; filed by the coordinator.
+- 2026-12-17: Source: F2 of AR0798; its rest named by AR0799's review-2 and its worker; filed by the coordinator.

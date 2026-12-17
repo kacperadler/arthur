@@ -22,6 +22,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0801 A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag (a1f5c58d)
 - AR0802 marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled (e20782d5)
 - AR0803 The disk alert waits for disk.reclaim, which has no time limit and may take minutes (6b04eb33)
+- AR0804 mutate clears its scratch folder before it writes the mutated file back, so a kill during the clear leaves the mutant in the tree (578bf9e7)
 
 ### 2026-12-16
 

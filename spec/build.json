@@ -6468,9 +6468,9 @@
   {
     "id": "AR0804",
     "title": "mutate clears its scratch folder before it writes the mutated file back, so a kill during the clear leaves the mutant in the tree",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0804-mutate-clears-its-scratch-folder-before-it-writes-the-mutated-file-back-so-a/ticket.md",
-    "updated": "2026-12-17T22:21:56.691Z",
+    "updated": "2026-12-17T22:30:51.626Z",
     "after": [
       "AR0742"
     ]

@@ -40,4 +40,4 @@ Out:
 
 - 2026-12-16: AR0800 approved: ads start rereads the whole campaign, refuses on a changed id list, and its key covers the objective, statuses and ad sets; the owner: "AR-D849 1, AR-D850 1" (AR-D849)
 - 2026-12-16: Run the AR0800 worker with no budget limit (--budget 0); the owner: "AR-D849 1, AR-D850 1" (AR-D850)
-- 2026-12-16: marketing-meta's line budget in test/structure.test.ts goes from 1665 to 1681 (+16) for the paged read-back, the id check and the wider key; recorded by the coordinator from the worker's report.
+- 2026-12-16: marketing-meta's line budget in test/structure.test.ts goes up by 16 for the paged read-back, the id check and the wider key: 1665 to 1681 on the branch, 1935 to 1951 after merging main with AR0782; recorded by the coordinator from the worker's report.

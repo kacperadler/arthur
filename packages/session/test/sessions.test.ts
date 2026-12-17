@@ -156,6 +156,10 @@ test("a role agent's session: its folder is agents/<project>+<agent>; /restart i
 	assert.deepEqual(box.restarted, ["agent:shop/marketing"], "the lead and the coordinator stay");
 	assert.equal(await box.route("/restart", { channel: "test", place: "shop" }), none("project agent of shop"));
 	assert.deepEqual(box.restarted, ["agent:shop/marketing", "agent:shop"]);
+	// A chat that names no bot is its channel's main one: /restart sent through the named main bot still finds the agent.
+	box.fake.provide("channel.main", () => "first");
+	assert.equal(await box.route("/restart", { channel: "test", place: "shop/marketing", instance: "first" }), none("role agent shop/marketing"));
+	assert.equal(box.restarted.at(-1), "agent:shop/marketing", "the main bot's name stands in for the chat's missing instance");
 	// `arthur restart` in an agent's own shell restarts that session, a role agent's its own, never its lead's; `--project`
 	// naming another project wins (acme has no agent, so the coordinator's).
 	t.after(() => delete process.env.ARTHUR_ORCHESTRATION_SESSION);

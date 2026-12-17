@@ -126,6 +126,11 @@ test("a message the event log cannot take (ENOSPC) is told at once where it came
 	assert.deepEqual(queued(), [], "told without an outbox file");
 	assert.deepEqual(errors, [first, second].map((each) => `discord bot (unnamed): message ${each.id} is not saved: ENOSPC: no space left on device, write; it goes with the owner's next message`));
 	assert.deepEqual(JSON.parse(readFileSync(join(folder, "seen.json"), "utf8"))[""], { [MAIN]: before.id }, "neither counts as heard yet");
+	// A line Discord refuses is said on stderr; the message still waits.
+	api.fail(`POST /channels/${MAIN}/messages`, 403, { message: "Missing Permissions", code: 50013 });
+	const untold = api.message({ content: "Untold." });
+	await until("the failed line said", () => errors.length === 4);
+	assert.equal(errors[3], `discord bot (unnamed): POST /channels/${MAIN}/messages: 403: Missing Permissions; the owner was not told that message ${untold.id} is not saved`);
 	// A new session reads them again from Discord: they wait already, so neither is taken twice.
 	api.history = [first, second];
 	api.drop(4009);
@@ -134,14 +139,15 @@ test("a message the event log cannot take (ENOSPC) is told at once where it came
 	rmSync(log);
 	renameSync(`${log}.aside`, log);
 	const third = api.message({ content: "Third." });
-	await until("all three", () => received().length === 4);
+	await until("all four", () => received().length === 5);
 	assert.deepEqual(received().slice(1), [
 		{ channel: "discord", parts: said("First.") },
 		{ channel: "discord", parts: said("Second."), place: PROJECT },
+		{ channel: "discord", parts: said("Untold.") },
 		{ channel: "discord", parts: said("Third.") },
 	]);
 	await plugin.stop?.();
-	assert.deepEqual(received().length, 4, "nothing taken twice");
+	assert.deepEqual(received().length, 5, "nothing taken twice");
 	assert.equal(api.took.length, 2, "nothing told twice");
 	assert.deepEqual(JSON.parse(readFileSync(join(folder, "seen.json"), "utf8"))[""], { [MAIN]: third.id, [PROJECT]: second.id });
 });

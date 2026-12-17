@@ -5986,9 +5986,9 @@
   {
     "id": "AR0742",
     "title": "npm run mutate leaves test jobs' wrapper and agent processes running under /tmp/arthur-test-*",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0742-npm-run-mutate-leaves-test-jobs-wrapper-and-agent-processes-running-under-tmp/ticket.md",
-    "updated": "2026-12-17T20:12:36.031Z",
+    "updated": "2026-12-17T22:04:08.008Z",
     "after": [
       "AR0805"
     ]

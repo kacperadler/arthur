@@ -16,6 +16,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0742 npm run mutate leaves test jobs' wrapper and agent processes running under /tmp/arthur-test-* (600af50a)
 - AR0800 marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad (d07b0496)
 - AR0801 A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag (a1f5c58d)
 - AR0802 marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled (e20782d5)

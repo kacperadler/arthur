@@ -152,6 +152,43 @@ test("a message the event log cannot take (ENOSPC) is told at once where it came
 	assert.deepEqual(JSON.parse(readFileSync(join(folder, "seen.json"), "utf8"))[""], { [MAIN]: third.id, [PROJECT]: second.id });
 });
 
+// AR0805: the watchdog's retry gives the event log a message it did not take, without waiting for the owner's next message.
+test("messages.stuck: the messages the event log did not take, since the oldest, with the last failure; a retry gives them to it again, in order, once", async (t) => {
+	const api = await fakeDiscord(t);
+	const { fake, plugin, received, folder } = await load(t, { apiUrl: api.url });
+	const stuck = (asked?: unknown) => fake.collect<string[]>("messages.stuck", asked)[0];
+	await plugin.start?.();
+	await until("identified", () => api.sent(2).length === 1);
+	const log = join(folder, "..", "events.jsonl");
+	api.message({ content: "Before." });
+	await until("heard", () => received().length === 1);
+	renameSync(log, `${log}.aside`);
+	symlinkSync("/dev/full", log);
+	const time = fake.host.clock.local(fake.host.clock.now()).time;
+	api.message({ content: "First." });
+	await until("first told", () => api.took.length === 1);
+	fake.setNow(new Date(fake.host.clock.now().getTime() + 3_600_000));
+	const second = api.message({ content: "Second.", channel_id: PROJECT });
+	await until("second told", () => api.took.length === 2);
+	const cause = "ENOSPC: no space left on device, write";
+	const lines = [`2 Discord messages from you not saved since ${time}, cause: ${cause}`];
+	assert.deepEqual(stuck(), lines, "since the oldest");
+	assert.deepEqual(stuck({ retry: true }), lines, "a retry that fails again keeps them");
+	rmSync(log);
+	renameSync(`${log}.aside`, log);
+	assert.deepEqual(stuck({}), lines, "without retry nothing goes");
+	assert.equal(received().length, 1);
+	assert.deepEqual(stuck({ retry: true }), [], "the retry took both");
+	assert.deepEqual(received().slice(1), [
+		{ channel: "discord", parts: said("First.") },
+		{ channel: "discord", parts: said("Second."), place: PROJECT },
+	]);
+	assert.deepEqual(stuck({ retry: true }), []);
+	assert.equal(received().length, 3, "nothing taken twice");
+	assert.equal(JSON.parse(readFileSync(join(folder, "seen.json"), "utf8"))[""][PROJECT], second.id, "heard once it went");
+	await plugin.stop?.();
+});
+
 test("a reply or notice the outbox cannot take goes to Discord directly, whole and in order, with one line on stderr", async (t) => {
 	const api = await fakeDiscord(t);
 	const { fake, plugin, errors, folder, queued } = await load(t, { apiUrl: api.url });

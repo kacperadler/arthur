@@ -17,13 +17,14 @@ import { type Bot, rest } from "./rest.ts";
 // `[forwarded from <author>]` and never a command. An edit is no new message, so it is never heard. Each GUILD_CREATE (a new
 // session) also reads what the owner wrote in each text channel since the last message heard there, at most 10 minutes back,
 // kept in `<folder>/seen.json`, so what he wrote while Arthur was away comes once: docs/discord.md. A message the event log cannot
-// take (a full disk) waits here and goes before the next one, and the owner is told at once over REST. Each READY sets the bot's `/`
-// menu (menu.ts); a command picked there, an INTERACTION_CREATE, is answered beside the messages, never behind them (interaction.ts).
+// take (a full disk) waits here and goes before the next one, or at `messages.stuck`'s retry, and the owner is told at once over
+// REST. Each READY sets the bot's `/` menu (menu.ts); a command picked there, an INTERACTION_CREATE, is answered beside the
+// messages, never behind them (interaction.ts).
 
 export type Send = (bot: Bot, text: string, place: string | undefined) => void;
 // What a bot hears: `known` its server's text channels, undefined until GUILD_CREATE named them; `on` takes each dispatch;
-// `idle` is the end of the messages, the menu and the picked commands in hand.
-export type Ear = { known(): ReadonlySet<string> | undefined; on(type: string, data: Readonly<Record<string, unknown>>): void; idle(): Promise<void> };
+// `idle` is the end of the messages, the menu and the picked commands in hand; `stuck` its `messages.stuck` lines.
+export type Ear = { known(): ReadonlySet<string> | undefined; on(type: string, data: Readonly<Record<string, unknown>>): void; idle(): Promise<void>; stuck(retry: boolean): string[] };
 type Message = Readonly<Record<string, unknown>> & { readonly id?: unknown; readonly channel_id?: unknown; readonly content?: unknown };
 
 const OLDEST_MS = 600_000;
@@ -70,8 +71,10 @@ export function receiver(host: Host, bot: Bot, send: Send, named: () => void, si
 			console.error(`discord bot ${bot.label}: message ${id} is not kept as heard in ${file}: ${(error as Error).message}; a restart may read it again`);
 		}
 	};
-	// The messages the event log did not take, oldest first: each goes again, in order, before the next, and is heard once it went.
-	const unsaved: { readonly id: string; readonly channel: string; readonly data: Readonly<Record<string, unknown>> }[] = [];
+	// The messages the event log did not take, oldest first, each with when it failed: each goes again, in order, before the next,
+	// and is heard once it went; `cause` is why the last try failed.
+	const unsaved: { readonly id: string; readonly channel: string; readonly at: number; readonly data: Readonly<Record<string, unknown>> }[] = [];
+	let cause = "";
 	const emit = () => {
 		for (let next = unsaved[0]; next !== undefined; next = unsaved[0]) {
 			host.events.emit("message-received", next.data);
@@ -104,11 +107,11 @@ export function receiver(host: Host, bot: Bot, send: Send, named: () => void, si
 		if (nothing || sources.some((each) => list(each.sticker_items).length > 0)) send(bot, OTHER, place);
 		if (nothing) return;
 		const text = forward ? [`[forwarded from ${origin(sources.slice(1))}]`, ...texts].join(" ") : texts.join(" ");
-		unsaved.push({ id: String(message.id), channel, data: { ...from, parts: [...files, ...(text === "" ? [] : [{ kind: "text", text, mime: "text/plain" }])] } });
+		unsaved.push({ id: String(message.id), channel, at: host.clock.now().getTime(), data: { ...from, parts: [...files, ...(text === "" ? [] : [{ kind: "text", text, mime: "text/plain" }])] } });
 		try {
 			emit();
 		} catch (error) {
-			const why = (error as Error).message;
+			const why = (cause = (error as Error).message);
 			console.error(`discord bot ${bot.label}: message ${String(message.id)} is not saved: ${why}; it goes with the owner's next message`);
 			const told = direct(host, bot, `Arthur could not save your message: ${why}; it goes to the coordinator with your next message`, place ?? bot.channel);
 			track(told.catch((failed: Error) => console.error(`${failed.message}; the owner was not told that message ${String(message.id)} is not saved`)));
@@ -156,6 +159,18 @@ export function receiver(host: Host, bot: Bot, send: Send, named: () => void, si
 		idle: async () => {
 			await chain;
 			await Promise.all(pending);
+		},
+		// The messages waiting for the event log, since the oldest, with the last failure; given to it again first when `retry`.
+		stuck(retry: boolean) {
+			if (retry)
+				try {
+					emit();
+				} catch (error) {
+					cause = (error as Error).message;
+				}
+			const [first, count] = [unsaved[0], unsaved.length];
+			if (first === undefined) return [];
+			return [`${count} Discord ${count === 1 ? "message" : "messages"} from you not saved since ${host.clock.local(new Date(first.at)).time}, cause: ${cause}`];
 		},
 	};
 }

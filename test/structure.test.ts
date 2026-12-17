@@ -13,7 +13,7 @@ const BUDGETS = {
 
 	"commit-rules": 184,
 
-	core: 7713,
+	core: 7716,
 
 	"core/testing": 461,
 
@@ -21,7 +21,7 @@ const BUDGETS = {
 
 	develop: 769,
 
-	discord: 1047,
+	discord: 1081,
 
 	docker: 745,
 

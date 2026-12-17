@@ -101,12 +101,14 @@ export function discord(options: DiscordOptions, closeMs?: number): Plugin {
 				await Promise.all([box.idle(), fallback]);
 			};
 			host.provide("doctor", () => bots.flatMap((each) => requirements(each, () => menuCommands(host), join(host.folder, "commands.json"))));
-			// For orchestration's watchdog, `/jobs` and `/restart`: the slices waiting over 5 minutes, flushed again when the watchdog asks to `retry`.
+			// For orchestration's watchdog, `/jobs` and `/restart`: each bot's messages the event log did not take, and the slices waiting
+			// over 5 minutes; both tried again when the watchdog asks to `retry`, the slices only by a started plugin.
 			host.provide("messages.stuck", ({ retry }: { readonly retry?: unknown } = {}) => {
+				const lines = [...ears.values()].flatMap((each) => each.stuck(retry === true));
 				const { count, since, error } = box.waiting();
-				if (count === 0 || host.clock.now().getTime() - since <= STUCK_MS) return [];
+				if (count === 0 || host.clock.now().getTime() - since <= STUCK_MS) return lines;
 				if (retry === true && ready) box.flush();
-				return [`${count} Discord ${count === 1 ? "message" : "messages"} not sent since ${host.clock.local(new Date(since)).time}${error === "" ? "" : `, cause: ${error}`}`];
+				return [...lines, `${count} Discord ${count === 1 ? "message" : "messages"} not sent since ${host.clock.local(new Date(since)).time}${error === "" ? "" : `, cause: ${error}`}`];
 			});
 			host.provide("channel.send", (message: unknown) => outgoing(named(asRecord(message).instance), () => host.clock.isQuiet(), message));
 			// The main bot's name, none for the unnamed one: a project's chat that names no bot is its (orchestration's routing).

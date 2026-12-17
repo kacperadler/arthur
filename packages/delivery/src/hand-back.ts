@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
-import { reviewTask, untested, worker } from "./review-command.ts";
+import { type BudgetScale, reviewBudget } from "./review-budget.ts";
+import { branchOf, reviewTask, untested, worker } from "./review-command.ts";
 import { failsSincePass, LIMIT, type Review, type Verdict } from "./review-records.ts";
 
 // The hand-back after a FAIL review (spec/roadmap.md, entry 55), in `arthur run` alone, so one process acts: the FAIL filed, its
@@ -28,7 +29,7 @@ const ID = /^[\w-]+$/;
 export const CANCELLED = "arthur stopall cancelled delivery's hand-back";
 export const endHandBack = (host: Host, id: string) => ID.test(id) && rmSync(join(host.folder, "hand-backs", `${id}.json`), { force: true }); // A ticket's prune ends its job's hand-back (AR0555).
 
-export function handBack(host: Host): HandBack {
+export function handBack(host: Host, scale: BudgetScale): HandBack {
 	const folder = join(host.folder, "hand-backs");
 	const path = (id: string) => join(folder, `${id}.json`);
 	const read = (id: string): Pending | undefined => {
@@ -84,7 +85,9 @@ export function handBack(host: Host): HandBack {
 			else await step(record, async () => {
 				const job = worker(host, record.worker);
 				const { task, commit } = reviewTask(host, job, undefined);
-				return (await host.jobs.spawn({ task, kind: "review", project: job.project, fetch: commit })).id;
+				// The same budget arthur review would give the branch's diff now (AR0788).
+				const { budgetUsd } = reviewBudget(branchOf(host, job), host.jobs.defaultBudgetUsd, scale);
+				return (await host.jobs.spawn({ task, kind: "review", project: job.project, fetch: commit, budgetUsd })).id;
 			}, "reviewing");
 		}
 	};

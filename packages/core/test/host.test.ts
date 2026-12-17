@@ -357,6 +357,13 @@ test("ARTHUR_JOB_SLICE names the jobs' slice, Arthur's own when unset or empty; 
 	assert.deepEqual(ran, []);
 });
 
+test("host.jobs.defaultBudgetUsd is the core's jobs.budgetUsd after the config, the budget a spawn gets when neither it nor its kind names one (AR0788)", async () => {
+	let seen: number | undefined;
+	const loaded = config([fake([], "orchestration", { setup: (host) => void (seen = host.jobs.defaultBudgetUsd) })]);
+	await loadPlugins({ ...loaded, core: { ...loaded.core, jobs: { ...loaded.core.jobs, budgetUsd: 3.5 } } });
+	assert.equal(seen, 3.5);
+});
+
 test("a spawn during the load refuses it, from any plugin's host, and creates nothing; after the load a spawn goes to the runner", async () => {
 	const root = join(temporaryFolder(), "acme");
 	mkdirSync(root);

@@ -21,7 +21,7 @@ export const TIMEOUT_RULE = "\n- Run each check (the project's tests, its type c
 // with `start` started as `arthur run` starts it, so it hands a FAIL back. `worker(task, file)` runs a worker on AC0001 and
 // commits a file on its branch (`<job>.ts` by default), as a worker would; `review(message, ...args)` runs `arthur review` with
 // the fake agent playing a reviewer whose final message is `message`; `setAutoMerge` sets acme's piece, `delivery.project({ autoMerge })`.
-export async function load(t: TestContext, { start = false } = {}) {
+export async function load(t: TestContext, { start = false, options }: { start?: boolean; options?: { review?: { budgetUsdPer1000Lines?: number; budgetUsdCap?: number } } } = {}) {
 	const root = join(temporaryFolder(), "acme");
 	for (const [path, json] of [[TICKET, '{ "id": "AC0001", "requires": { "os": "macos" } }'], [OTHER, '{ "id": "AC0002" }']] as const) {
 		mkdirSync(join(root, dirname(path)), { recursive: true });
@@ -61,7 +61,7 @@ export async function load(t: TestContext, { start = false } = {}) {
 	const fake = fakeHost({ name: "delivery", root });
 	let autoMerge: boolean | undefined;
 	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC", pieces: autoMerge === undefined ? {} : delivery.project({ autoMerge }) }, { name: "beta", path: other, prefix: "BE", pieces: {} }]);
-	const plugin = delivery();
+	const plugin = delivery(options);
 	await fake.setup(plugin);
 	if (start) await plugin.start?.();
 	const home = dirname(fake.host.folder);
@@ -78,7 +78,7 @@ export async function load(t: TestContext, { start = false } = {}) {
 		writeFileSync(join(job.worktree, path), "export const shop = 1;\n");
 		git(job.worktree, "add", path);
 		git(job.worktree, "commit", "--quiet", "-m", "shop");
-		return { id: job.id, branch: job.branch ?? "", commit: git(root, "rev-parse", job.branch ?? "") };
+		return { id: job.id, branch: job.branch ?? "", commit: git(root, "rev-parse", job.branch ?? ""), worktree: job.worktree };
 	};
 	const [command] = fake.commands;
 	// `arthur review` as the CLI runs it: a throw is `arthur review: <message>` and exit code 1.

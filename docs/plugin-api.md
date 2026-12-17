@@ -69,6 +69,7 @@ What `setup` gets, one host per plugin. `@arthur/core/testing`'s `fakeHost` give
 | `jobs.machines()` | The names of the registered machines. |
 | `jobs.home(machine)` | Arthur's home folder on a registered machine, the core's own on `local`; refused for a name no plugin registers (above, "Changes since entry 51"). |
 | `jobs.slice` | The name of the jobs' systemd slice without `.slice`: `arthur-jobs`, or the one `ARTHUR_JOB_SLICE` names (`arthur spawn --help`); the test kit's own (`jobSlice`) under `fakeHost`, which the kit also sets as `ARTHUR_JOB_SLICE` (above, "Changes since entry 51"). |
+| `jobs.defaultBudgetUsd` | The core's `jobs.budgetUsd` after the config: the budget a spawn gets when neither it nor its kind names one (below, "Changes since entry 51"). |
 | `jobs.spawn(request)` | A job from a `SpawnRequest`; resolves to `Started` once its wrapper started. |
 | `jobs.continue(id, instruction, budgetUsd?)` | `arthur continue` of an ended job with a branch, `budgetUsd` replacing its budget, through every `beforeSpawn` and `prepare` as at the CLI; resolves to why its wrapper did not start, undefined once it started (above, "Changes since entry 51"). |
 | `jobs.block(id, reason, stop?)` | Holds a job in a run `blocked` on `dependency: <reason>` until its run ends; with `stop`, on `user: <reason>`, and stops the run, resolving once it is over. Refused for an empty reason and a job not in a run. |
@@ -147,6 +148,7 @@ Each decided in the ticket that made it.
 - AR0799 (its approved plan, T1; the owner approved it on 2026-12-16, AR-D848): the provided name `channel.alert`, by discord, for the disk watch and the watchdog of the same plan: a text sent at once to the owner's main channel, with no outbox file and no event, which silent mode never holds; a promise that rejects with why it was not sent. No host member changed.
 - AR0799 (its approved plan, T2; the owner approved it on 2026-12-16, AR-D848): the provided name `disk.reclaim`, by manage, for any plugin that must free disk space now: `()` to one line, `removed <n> temporary folders of Arthur's from <folder>`, after manage's daily removal of Arthur's temporary folders ran at once, with `prune.keepJobsDays` or without it (docs/manage.md in its package, "The daily prune"). No host member changed.
 - AR0799 (its approved plan, T4; the owner approved it on 2026-12-16, AR-D848): the provided name `messages.stuck`, by orchestration and discord, which the core (`/jobs`), session (`/restart`) and orchestration's watchdog ask with `collectEach`: lines of what of the owner's messages and Arthur's replies is stuck. No host member changed.
+- AR0788 (its Done means: a review's budget is the core default for a small diff and grows with the branch's diff): `jobs.defaultBudgetUsd`, the core's `jobs.budgetUsd` after the config, which no member gave a plugin: a plugin that grows a budget from the default needs the floor it grows from. Delivery's `arthur review` and the hand-back's next review spawn with a budget grown from it by the branch's changed lines (`arthur review --help`, "The budget").
 
 ### Project pieces
 

@@ -23,6 +23,8 @@ export type Jobs = RoleReads & {
 	machines(): string[];
 	home(machine: string): string;
 	readonly slice: string;
+	// The core's `jobs.budgetUsd` after the config: the budget a spawn gets when neither it nor its kind names one (docs/commands/spawn.md). Delivery grows a review's from it (AR0788).
+	readonly defaultBudgetUsd: number;
 	spawn(request: SpawnRequest): Promise<Started>;
 	// `arthur continue` of an ended job with a branch, `budgetUsd` replacing its budget, `decision` as its `--decision` (AR0355); resolves to why its wrapper did not start (job-control.ts).
 	continue(id: string, instruction: string, budgetUsd?: number, decision?: string): Promise<string | undefined>;

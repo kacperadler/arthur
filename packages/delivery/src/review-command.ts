@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Command, Host, JobRecord } from "@arthur/core/plugin";
+import { budgetLine, type BudgetScale, reviewBudget } from "./review-budget.ts";
 import { failsSincePass, LIMIT, noReview } from "./review-records.ts";
 
 // `arthur review <worker job> [--round <n>] [--ignore-restart]` (spec/roadmap.md, entry 52): a review of a worker's branch at its tip, its task built
@@ -11,7 +12,7 @@ import { failsSincePass, LIMIT, noReview } from "./review-records.ts";
 const USAGE = "usage: arthur review <worker job> [--round <n>] [--ignore-restart]";
 export const FEATURE = /(?:^|\/)(spec\/features\/[A-Z]+\d{4,}-[^/]+)\//;
 
-export function reviewCommand(host: Host, procedure: URL): Command {
+export function reviewCommand(host: Host, procedure: URL, scale: BudgetScale): Command {
 	return {
 		name: "review",
 		doc: new URL("../docs/commands/review.md", import.meta.url),
@@ -22,13 +23,15 @@ export function reviewCommand(host: Host, procedure: URL): Command {
 				return 2;
 			}
 			const job = worker(host, parsed.job);
-			const answer = noReview(host, job.id, branchOf(host, job).commit);
+			const at = branchOf(host, job);
+			const answer = noReview(host, job.id, at.commit);
 			if (answer !== undefined) throw new Error(`arthur review-needed answered "${answer}" for ${job.branch}'s tip: it merges without a review; no review starts`);
 			const { task, commit } = reviewTask(host, job, parsed.round);
+			const { budgetUsd, lines } = reviewBudget(at, host.jobs.defaultBudgetUsd, scale);
 			let started;
 			try {
 				// The tip goes to the review's machine with its base, so the review checks it out there wherever the worker ran.
-				started = await host.jobs.spawn({ task, kind: "review", project: job.project, fetch: commit, ignoreRestart: args.includes("--ignore-restart") });
+				started = await host.jobs.spawn({ task, kind: "review", project: job.project, fetch: commit, budgetUsd, ignoreRestart: args.includes("--ignore-restart") });
 			} catch (error) {
 				console.error(`arthur review: ${error instanceof Error ? error.message : String(error)}`);
 				if (parsed.round === undefined && failsSincePass(host, job.branch).length >= LIMIT) console.error(`\n${readFileSync(procedure, "utf8").trim()}`);
@@ -36,6 +39,8 @@ export function reviewCommand(host: Host, procedure: URL): Command {
 			}
 			for (const warning of started.warnings) console.error(`warning: ${warning}`);
 			if (started.modelWhy !== undefined) console.error(`model: ${started.modelWhy}`);
+			// The budget it gave and why (AR0788): the record's, so a free model's 0 is told as it is.
+			console.error(budgetLine(started.budgetUsd, lines));
 			console.log(started.id);
 			if (started.failed === undefined) return;
 			console.error(`failed: ${started.failed}`);

@@ -13,11 +13,11 @@ const BUDGETS = {
 
 	"commit-rules": 184,
 
-	core: 7716,
+	core: 7721,
 
 	"core/testing": 461,
 
-	delivery: 2558,
+	delivery: 2610,
 
 	develop: 769,
 

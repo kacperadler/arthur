@@ -5986,9 +5986,12 @@
   {
     "id": "AR0742",
     "title": "npm run mutate leaves test jobs' wrapper and agent processes running under /tmp/arthur-test-*",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0742-npm-run-mutate-leaves-test-jobs-wrapper-and-agent-processes-running-under-tmp/ticket.md",
-    "updated": "2026-11-25T12:39:04.978Z"
+    "updated": "2026-12-17T09:16:03.116Z",
+    "after": [
+      "AR0799"
+    ]
   },
   {
     "id": "AR0743",
@@ -6448,9 +6451,9 @@
   {
     "id": "AR0802",
     "title": "marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0802-marketing-meta-a-scheduled-facebook-photo-post-keeps-a-bare-id-so-unschedule/ticket.md",
-    "updated": "2026-12-16T21:40:51.957Z",
+    "updated": "2026-12-17T09:16:02.422Z",
     "after": [
       "AR0782"
     ]

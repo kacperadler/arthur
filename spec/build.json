@@ -6369,9 +6369,9 @@
   {
     "id": "AR0792",
     "title": "Role agents in one project: their processes, chats and prompts (roadmap 116)",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
-    "updated": "2026-12-17T20:12:24.677Z"
+    "updated": "2026-12-17T20:35:07.041Z"
   },
   {
     "id": "AR0793",
@@ -6492,8 +6492,8 @@
   {
     "id": "AR0807",
     "title": "A release commit that only bumps the version in package.json needs the owner take-main before the next merge",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0807-a-release-commit-that-only-bumps-the-version-in-package-json-needs-the-owner/ticket.md",
-    "updated": "2026-12-17T20:13:27.843Z"
+    "updated": "2026-12-17T20:21:27.528Z"
   }
 ]

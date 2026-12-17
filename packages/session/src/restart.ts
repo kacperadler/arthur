@@ -39,7 +39,7 @@ export function busy(host: Host, named = true, project?: string): string {
 
 export function restart(host: Host, session: Session, fresh: boolean, written: boolean, run = false): void {
 	put(join(session.folder, RESTARTED), JSON.stringify({ fresh, written, before: agentUp(session.folder) ?? 0, run }));
-	host.call("coordinator.restart", { fresh, ...(session.project === undefined ? {} : { project: session.project }) });
+	host.call("coordinator.restart", { fresh, session: session.name });
 }
 
 // While the guard is on, why a restart of `arthur run` is due: the commits that changed its code, or why its note is broken.

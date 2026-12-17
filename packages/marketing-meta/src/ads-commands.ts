@@ -48,28 +48,27 @@ async function discard(folder: string, instance: Instance, project: string, name
 	return { code: 0, lines: [`campaign ${project}/${name} discarded${kept.ids.campaign === undefined ? "" : ` and deleted on Meta (${kept.ids.campaign})`}`] };
 }
 
-const items = (answer: unknown): readonly unknown[] => (Array.isArray(field(answer, "data")) ? (field(answer, "data") as readonly unknown[]) : []);
-
-// Every item of a campaign's edge: Meta answers 25 a page; a `paging.next` is asked on the configured server with the page's
-// `after` cursor, never at its URL, which may hold the token; a cursor Meta repeats ends the read, which cannot loop forever.
-async function every(view: Instance, path: string, fields: string, what: string): Promise<readonly unknown[]> {
+// Every item of a campaign's edge, 25 a page: `paging.next` is asked on the configured server by its `after` cursor, never at its URL (it may hold the token).
+// The record's `most` items fill `most + 1` pages at most (the last may come empty): a page past those is refused, so the read always ends.
+async function every(view: Instance, path: string, fields: string, what: string, most: number): Promise<readonly unknown[]> {
 	const list: unknown[] = [];
-	for (let after = ""; ; ) {
+	for (let page = 0, after = ""; page <= most; page++) {
 		const answer = await call(view, path, { fields, ...(after === "" ? {} : { after }) }, what, "ads_read");
-		list.push(...items(answer));
+		list.push(...(Array.isArray(field(answer, "data")) ? (field(answer, "data") as readonly unknown[]) : []));
 		const next = field(field(field(answer, "paging"), "cursors"), "after");
-		if (field(field(answer, "paging"), "next") === undefined || typeof next !== "string" || next === after) return list;
+		if (field(field(answer, "paging"), "next") === undefined || typeof next !== "string") return list;
 		after = next;
 	}
+	throw new Error(`${what}: Meta named a page past ${most + 1}, more than the record's ${most} can fill; nothing is shown or sent`);
 }
 
 // Everything read back from Meta, never from the brief or the record: what the owner decides on is what Meta holds.
 async function readBack(view: Instance, kept: Kept, project: string, name: string): Promise<Back> {
 	const id = kept.ids.campaign ?? "";
 	const campaign = await call(view, id, { fields: "name,objective,status,special_ad_categories,spend_cap" }, `campaign ${project}/${name}`, "ads_read");
-	const sets = await every(view, `${id}/adsets`, "name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary", `the ad sets of ${project}/${name}`);
+	const sets = await every(view, `${id}/adsets`, "name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary", `the ad sets of ${project}/${name}`, Object.keys(kept.ids.adSets).length);
 	const ads: { ad: unknown; creative: unknown }[] = [];
-	for (const ad of await every(view, `${id}/ads`, "name,status,adset_id,creative,preview_shareable_link", `the ads of ${project}/${name}`))
+	for (const ad of await every(view, `${id}/ads`, "name,status,adset_id,creative,preview_shareable_link", `the ads of ${project}/${name}`, Object.keys(kept.ids.ads).length))
 		ads.push({ ad, creative: await call(view, text(field(field(ad, "creative"), "id")), { fields: "name,object_story_spec,url_tags" }, `the creative of ${text(field(ad, "name"))} in ${project}/${name}`, "ads_read") });
 	return { campaign, sets, ads };
 }

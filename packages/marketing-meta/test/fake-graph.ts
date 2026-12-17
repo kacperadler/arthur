@@ -26,8 +26,14 @@ export type FakeAccount = { readonly id: string; readonly name: string; readonly
 // debug_token's answer, where a test turns the token bad: is_valid, when it ends (0: never) and what it may do.
 export type FakeToken = { readonly is_valid?: boolean; readonly expires_at?: number; readonly scopes?: readonly string[] };
 // What a route answers in place of its own: a status, body and headers, a redirect to `location`, text that is not
-// JSON, or `hang`: never an answer, so the client's own timeout is the only end.
-export type Scripted = { readonly status: number; readonly body: unknown; readonly headers?: Readonly<Record<string, string>> } | { readonly redirect: string } | "not-json" | "hang";
+// JSON, `hang`: never an answer, so the client's own timeout is the only end, or `pages`: a 200 body made from each
+// request's query, as a server whose paging changes from one request to the next.
+export type Scripted =
+	| { readonly status: number; readonly body: unknown; readonly headers?: Readonly<Record<string, string>> }
+	| { readonly redirect: string }
+	| { readonly pages: (query: Readonly<Record<string, string>>) => unknown }
+	| "not-json"
+	| "hang";
 // A request: its path without the query, the query itself, the Authorization header it came with and, for a POST,
 // its form's text fields and file parts (the picture's bytes).
 export type Seen = { readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; readonly auth: string | undefined; readonly fields?: Readonly<Record<string, string>>; readonly files?: Readonly<Record<string, Buffer>> };
@@ -231,6 +237,7 @@ export async function fakeGraph(
 			const script = scripted.get(name);
 			if (script === "not-json") return answer(200, "<html>not json</html>");
 			if (script === "hang") return;
+			if (script !== undefined && "pages" in script) return answer(200, script.pages(query));
 			if (script !== undefined && "redirect" in script) {
 				response.writeHead(302, { Location: script.redirect });
 				return response.end();

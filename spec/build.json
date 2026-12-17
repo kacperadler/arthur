@@ -6451,9 +6451,9 @@
   {
     "id": "AR0802",
     "title": "marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0802-marketing-meta-a-scheduled-facebook-photo-post-keeps-a-bare-id-so-unschedule/ticket.md",
-    "updated": "2026-12-17T14:40:20.863Z",
+    "updated": "2026-12-17T14:52:09.628Z",
     "after": [
       "AR0782"
     ]

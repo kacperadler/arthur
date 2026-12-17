@@ -9,6 +9,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0782 marketing-meta: Instagram publish, schedule, unschedule and delete on the owner word (roadmap 124) (7faad1ab)
+- AR0792 Role agents in one project: their processes, chats and prompts (roadmap 116) (3daead8c)
 - AR0793 A content review: a ticket of Kind content gets the five scores in its review and its worker (roadmap 132) (a0338c3d)
 - AR0799 Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner (d093063c)
 - AR0805 AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1 (ab981c9c)

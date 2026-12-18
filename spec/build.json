@@ -6537,5 +6537,12 @@
     "status": "planning",
     "path": "spec/features/AR0813-a-campaign-from-a-brief-fails-at-its-first-call-meta-requires-is-adset-budget/ticket.md",
     "updated": "2026-12-18T10:38:58.691Z"
+  },
+  {
+    "id": "AR0814",
+    "title": "A project agent ran as the coordinator from 17.12 21:37 to 18.12 11:46, after its session restarted with the coordinator conversation",
+    "status": "planning",
+    "path": "spec/features/AR0814-a-project-agent-ran-as-the-coordinator-from-17-12-21-37-to-18-12-11-46-after-its/ticket.md",
+    "updated": "2026-12-18T11:06:19.066Z"
   }
 ]

@@ -212,7 +212,14 @@ test("a branch that conflicts with main is refused before any job, its spawned t
 	git(root, "add", `${job.id}.ts`);
 	git(root, "commit", "--quiet", "-m", "main adds the same file");
 	const count = jobs();
+	// Main's tip replaced (refs/replace) by a child of the branch's, and core.useReplaceRefs turned on, as a program a job runs could (AR0384, AR0500):
+	// read through it, the branch would add nothing to HEAD.
+	const head = git(root, "rev-parse", "HEAD");
+	git(root, "config", "core.useReplaceRefs", "true");
+	git(root, "replace", head, git(root, "commit-tree", "HEAD^{tree}", "-p", job.commit, "-m", "fake main"));
 	assert.deepEqual(await review("PASS", job.id), { id: "", code: 1, err: `arthur review: ${job.branch} conflicts with main in ${job.id}.ts; merge main into it first` });
+	git(root, "replace", "-d", head);
+	git(root, "config", "core.useReplaceRefs", "false");
 	await assert.rejects(fake.host.jobs.spawn({ task, kind: "review" }), { message: "refused by delivery: a review's task is what arthur review writes; spawn it with arthur review <worker job>" });
 	assert.equal(jobs(), count, "no record for a refused review");
 	git(job.worktree, "merge", "--quiet", "--strategy-option=ours", "main");

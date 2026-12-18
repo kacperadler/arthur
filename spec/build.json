@@ -6520,9 +6520,9 @@
   {
     "id": "AR0811",
     "title": "A spawn that fails after its checks still uses up the owner budget decision",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0811-a-spawn-that-fails-after-its-checks-still-uses-up-the-owner-budget-decision/ticket.md",
-    "updated": "2026-12-18T13:54:25.270Z"
+    "updated": "2026-12-18T15:43:40.224Z"
   },
   {
     "id": "AR0812",
@@ -6555,9 +6555,9 @@
   {
     "id": "AR0816",
     "title": "reels-editor T1: listen.transcribe gives each word its time, for captions that follow the voice",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0816-reels-editor-t1-listen-transcribe-gives-each-word-its-time-for-captions-that/ticket.md",
-    "updated": "2026-12-18T14:29:02.101Z"
+    "updated": "2026-12-18T15:51:39.901Z"
   },
   {
     "id": "AR0817",
@@ -6602,9 +6602,9 @@
   {
     "id": "AR0821",
     "title": "AR0810 ticket 2: each mutate test run in its own nested Landlock domain, so a mutant can signal only its own run",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0821-ar0810-ticket-2-each-mutate-test-run-in-its-own-nested-landlock-domain-so-a/ticket.md",
-    "updated": "2026-12-18T15:28:15.135Z"
+    "updated": "2026-12-18T15:40:25.203Z"
   },
   {
     "id": "AR0822",

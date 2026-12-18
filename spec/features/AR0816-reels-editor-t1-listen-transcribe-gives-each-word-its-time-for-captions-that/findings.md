@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/test/spawn.test.ts:236`
 - What: `npm test` on fd3fd622 failed this one test (2197 tests, 2130 passed, 1 failed, 66 skipped) with only `Error: exit 1` from line 236; the same file run alone right after passed 17 of 17, and the next full `npm test` passed it. The branch touches neither the core nor this file. The rejection keeps the child's exit code and drops its stderr, so the line `arthur spawn` printed (a lock, a Git refusal, a timeout under load) is lost and the cause cannot be told from the run.
 - Suggestion: collect the child's stderr in `once` and put it in the error, `exit ${code}: ${err}`, so the next failure names its cause; a fix of the race itself waits for that line. Nothing else in the test changes.
-- Status: open
+- Status: deferred (client summary)

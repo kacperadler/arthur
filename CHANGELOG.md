@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-18
 
+#### Added
+
+- AR0816 reels-editor T1: listen.transcribe gives each word its time, for captions that follow the voice (8d9f3175)
+
 #### Fixed
 
 - AR0807 A release commit that only bumps the version in package.json needs the owner take-main before the next merge (552de163)

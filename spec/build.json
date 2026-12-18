@@ -6520,9 +6520,9 @@
   {
     "id": "AR0811",
     "title": "A spawn that fails after its checks still uses up the owner budget decision",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0811-a-spawn-that-fails-after-its-checks-still-uses-up-the-owner-budget-decision/ticket.md",
-    "updated": "2026-12-18T13:45:56.959Z"
+    "updated": "2026-12-18T13:54:25.270Z"
   },
   {
     "id": "AR0812",

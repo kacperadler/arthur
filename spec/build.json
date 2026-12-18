@@ -6515,14 +6515,14 @@
     "title": "Plan: a job can signal any process of the user, and a mutant once killed every one of them",
     "status": "in-progress",
     "path": "spec/features/AR0810-plan-a-job-can-signal-any-process-of-the-user-and-a-mutant-once-killed-every-one/ticket.md",
-    "updated": "2026-12-18T11:27:47.031Z"
+    "updated": "2026-12-18T13:53:00.087Z"
   },
   {
     "id": "AR0811",
     "title": "A spawn that fails after its checks still uses up the owner budget decision",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0811-a-spawn-that-fails-after-its-checks-still-uses-up-the-owner-budget-decision/ticket.md",
-    "updated": "2026-12-18T10:52:23.005Z"
+    "updated": "2026-12-18T13:45:56.959Z"
   },
   {
     "id": "AR0812",

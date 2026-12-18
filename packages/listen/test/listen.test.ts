@@ -115,7 +115,7 @@ test("options: the defaults hold with none given; each wrong one is refused nami
 	const paths = (options: Readonly<Record<string, unknown>>) => checkOptions(options).map((problem) => `${problem.path}: ${problem.problem}`);
 	for (const key of ["threads", "timeoutSeconds", "maxSeconds"])
 		for (const value of [0, -1, 1.5, "4"]) assert.deepEqual(paths({ [key]: value }), [`${key}: expected a positive whole number, got ${typeof value === "string" ? `"${value}"` : value}`]);
-	for (const value of ["PL", "p", "pols", "polish", "", 2]) assert.equal(paths({ language: value }).length, 1, String(value));
+	for (const value of ["PL", "p", "pols", "polish", "", 2, ["pl"]]) assert.equal(paths({ language: value }).length, 1, String(value));
 	for (const value of ["models/ggml-medium.bin", "medium.bin", "../medium", "", 1]) assert.equal(paths({ model: value }).length, 1, String(value));
 	assert.deepEqual(paths({ nope: 1 }), ["nope: unknown option; options: model, threads, language, timeoutSeconds, maxSeconds"]);
 });
@@ -288,6 +288,7 @@ test("listen.transcribe: a wrong second argument is refused naming it, before an
 		[{ words: null }, "words: expected true or false, got null"],
 		[{ language: "PL" }, 'language: expected a language code of two or three lower-case letters, or auto, got "PL"'],
 		[{ language: "polish" }, 'language: expected a language code of two or three lower-case letters, or auto, got "polish"'],
+		[{ language: ["pl"] }, "language: expected a language code of two or three lower-case letters, or auto, got a list"],
 		[{ words: true, language: 2 }, "language: expected a language code of two or three lower-case letters, or auto, got 2"],
 	];
 	for (const [ask, message] of rows) await assert.rejects(onPath(dir, () => fake.call<Promise<unknown>>("listen.transcribe", path, ask)), { message: `listen.transcribe: ${message}` });

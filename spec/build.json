@@ -6492,9 +6492,9 @@
   {
     "id": "AR0807",
     "title": "A release commit that only bumps the version in package.json needs the owner take-main before the next merge",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0807-a-release-commit-that-only-bumps-the-version-in-package-json-needs-the-owner/ticket.md",
-    "updated": "2026-12-17T20:21:27.528Z"
+    "updated": "2026-12-18T02:29:02.295Z"
   },
   {
     "id": "AR0808",

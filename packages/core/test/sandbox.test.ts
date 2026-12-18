@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir, tmpdir, userInfo } from "node:os";
@@ -9,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { clock } from "../src/clock.ts";
 import { readEvents } from "../src/event-log.ts";
 import { eventBus } from "../src/events.ts";
-import { hidden, misplaced, sandboxed, stepSandbox, writable } from "../src/job-sandbox.ts";
+import { hidden, misplaced, noSandbox, sandboxed, stepSandbox, writable } from "../src/job-sandbox.ts";
 import { guardedPlaces } from "../src/job-place.ts";
 import { jobRunner } from "../src/jobs.ts";
 import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
@@ -139,6 +140,62 @@ test("in the sandbox a Unix socket is refused, a server's that listens as well; 
 
 test("in the sandbox omp's session lock binds its Unix datagram socket; a Unix stream or seqpacket socket is still refused", { skip: locked }, () => {
 	assert.deepEqual(inside([], `python3 '${lock}' inside-${process.pid} && echo locked; ${sockets}`).out.split("\n"), ["locked", "stream refused", "seqpacket refused", ""]);
+});
+
+test("in the sandbox a TCP server listens on a port of its own and takes a connection, so a job's tests still run their own servers", { skip: bare }, () => {
+	const script = `node -e 'const net = require("net"); const server = net.createServer((socket) => socket.end()).on("error", (error) => { console.log(error.code); process.exit(0); }).listen(0, "127.0.0.1", () => net.connect(server.address().port, "127.0.0.1").on("connect", () => { console.log("connected"); process.exit(0); }))'`;
+	assert.equal(inside([], script).out, "connected\n");
+});
+
+// This host's Landlock ABI, 0 for none (AR0810), and why its sandbox scopes no signal: no sandbox, or a kernel below ABI 6, Linux 6.12.
+const abi = process.platform === "linux" ? Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout) : 0;
+const unscoped = bare ?? (abi >= 6 ? undefined : `Landlock ABI ${abi} has no signal scoping`);
+
+// `bare` skips the tests above where the ruleset is refused; on a kernel with Landlock that refusal is a failure.
+test("on a kernel with Landlock the sandbox sets up", { skip: abi >= 1 ? undefined : "no Landlock here" }, () => {
+	assert.equal(noSandbox([], "sh"), undefined);
+});
+
+test("in a job's sandbox and a merge step's, a signal to a process outside, the one that started it included, is refused, and it keeps running; its own child takes one (AR0810)", { skip: unscoped }, async (t) => {
+	const outside = spawn("sleep", ["60"], { stdio: "ignore" });
+	t.after(() => outside.kill("SIGKILL"));
+	const script = `kill -0 ${outside.pid} 2>&1; kill -TERM ${outside.pid} 2>&1; kill -0 $PPID 2>&1; sleep 60 & kill -TERM $! && wait $!; echo "own child: $?"`;
+	const step = stepSandbox(temporaryFolder(), join(temporaryFolder(), "cache"), { envFile: "/nowhere/env", home: "/nowhere/home", config: "/nowhere/arthur.config.ts" }, () => {});
+	const refused = "sh: 1: kill: Operation not permitted";
+	for (const out of [inside([], script).out, spawnSync(...step(script), { encoding: "utf8" }).stdout]) assert.deepEqual(out.split("\n").filter(Boolean), [refused, refused, refused, "own child: 143"]);
+	assert.equal(spawnSync("sh", ["-c", `kill -0 ${outside.pid} && kill -0 $PPID && echo sent`], { encoding: "utf8" }).stdout, "sent\n", "outside the sandbox both take one");
+	const ended = once(outside, "exit");
+	outside.kill("SIGKILL");
+	assert.deepEqual(await ended, [null, "SIGKILL"], "the refused SIGTERM never reached it");
+});
+
+// The real python3, which a test's shim runs and a script in the sandbox calls by its path, past the shim first on PATH.
+const PYTHON = unscoped === undefined ? spawnSync("sh", ["-c", 'readlink -f "$(command -v python3)"'], { encoding: "utf8" }).stdout.trim() : "";
+
+test("the scope follows the kernel's Landlock ABI: below 6 a job's sandbox sets up and scopes nothing, as before, so a signal and a datagram to an abstract socket reach outside; from 6 the signal is refused (AR0810)", { skip: unscoped }, async (t) => {
+	const outside = spawn("sleep", ["60"], { stdio: "ignore" });
+	t.after(() => outside.kill("SIGKILL"));
+	const name = `arthur-test-abi-${process.pid}`;
+	const receiver = spawn(PYTHON, ["-I", "-c", `import socket\ns = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)\ns.bind("\\0${name}")\nprint("bound", flush=True)\ns.settimeout(20)\nprint(s.recv(9).decode())`]);
+	t.after(() => receiver.kill("SIGKILL"));
+	let heard = "";
+	receiver.stdout.on("data", (chunk) => (heard += chunk));
+	await until("the receiver bound", () => heard === "bound\n");
+	// python3 as the sandbox sees a kernel of ABI `fake`: the real one, its script reading `fake` where it asks the kernel; a script without that read fails.
+	const bin = temporaryFolder();
+	const path = process.env.PATH;
+	t.after(() => (process.env.PATH = path));
+	process.env.PATH = [bin, path].join(delimiter);
+	const read = "abi = libc.syscall(*wide(444, 0, 0, 1))";
+	const fakeAbi = (fake: number) => writeFileSync(join(bin, "python3"), `#!${PYTHON} -I\nimport os, sys\nargs = sys.argv[1:]\nif ${JSON.stringify(read)} not in args[2]: sys.exit("python3 shim: no ABI read")\nargs[2] = args[2].replace(${JSON.stringify(read)}, "abi = ${fake}")\nos.execv(sys.executable, [sys.executable, *args])\n`, { mode: 0o755 });
+	const kill = `kill -0 ${outside.pid} 2>/dev/null && echo signalled || echo "signal refused"`;
+	const send = `${PYTHON} -c 'import socket; socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto(b"sent", "\\0${name}")' 2>/dev/null && echo sent || echo "send refused"`;
+	fakeAbi(5);
+	assert.equal(noSandbox([], "sh"), undefined, "an ABI 5 kernel takes the ruleset");
+	assert.equal(inside(["/dev"], `${kill}; ${send}`).out, "signalled\nsent\n");
+	await until("the datagram", () => heard === "bound\nsent\n");
+	fakeAbi(6);
+	assert.equal(inside(["/dev"], kill).out, "signal refused\n");
 });
 
 test("python3 loads no module of the agent's folder before the sandbox is set", { skip: bare }, () => {

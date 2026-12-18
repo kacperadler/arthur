@@ -628,9 +628,12 @@ test("a continue refused while the job's new wrapper starts says why, though the
 	assert.deepEqual(data, { id: job.id, kind: "worker", project: "acme", state: "ended", reason: "finished" });
 });
 
-test("a continue waits for a wrapper of the job that wrote no pid yet and refuses to start a second one beside it", { timeout: 30_000 }, async (t) => {
+// AR0811: the check's returned function (orchestration's budget decision mark) runs after the wait, so a refused continue spends nothing.
+test("a continue waits for a wrapper of the job that wrote no pid yet and refuses to start a second one beside it, spending nothing", { timeout: 30_000 }, async (t) => {
 	const { agent, resumed } = resuming({ steps: [{ message: "First." }] }, { steps: [{ message: "Second." }] });
 	const { home, jobs } = setup(agent);
+	const spent: string[] = [];
+	jobs.beforeSpawn("orchestration", (spawn) => (spawn.id === undefined ? undefined : () => void spent.push(spawn.id!)));
 	const job = await jobs.spawn({ task: "Go." });
 	await ended(home, job.id);
 	// As a continue killed while its new wrapper started leaves the record once the job ended: no `pid`, the wrapper running.
@@ -644,13 +647,13 @@ test("a continue waits for a wrapper of the job that wrote no pid yet and refuse
 	const before = record(home, job.id);
 	await assert.rejects(jobs.continue(job.id, "Two."), { message: `${job.id}: its wrapper ${starting.pid} still runs ${GRACE_SECONDS} seconds on; a second one is not started beside it` });
 	assert.deepEqual(record(home, job.id), before, "a refused continue writes nothing and frees the record");
-	assert.equal(starts(resumed).length, 0);
+	assert.deepEqual([starts(resumed).length, spent], [0, []], "no run started, nothing spent");
 	starting.kill();
 	await until("the wrapper gone", () => starting.exitCode !== null || starting.signalCode !== null);
 	assert.equal(await jobs.continue(job.id, "Two."), undefined);
 	const [, second] = await ended(home, job.id, 2);
 	assert.deepEqual(second, { id: job.id, kind: "worker", project: "acme", state: "ended", reason: "finished" });
-	assert.equal(starts(resumed).length, 1);
+	assert.deepEqual([starts(resumed).length, spent], [1, [job.id]]);
 });
 
 for (const scoped of [true, false])

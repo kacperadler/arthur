@@ -6612,5 +6612,12 @@
     "status": "planning",
     "path": "spec/features/AR0822-a-machine-whose-kernel-leaves-its-jobs-signals-unscoped-says-so-nowhere-on-the/ticket.md",
     "updated": "2026-12-18T14:35:46.950Z"
+  },
+  {
+    "id": "AR0823",
+    "title": "A mutate scope script that fails other than by its exit 125 counts every mutant as caught",
+    "status": "planning",
+    "path": "spec/features/AR0823-a-mutate-scope-script-that-fails-other-than-by-its-exit-125-counts-every-mutant/ticket.md",
+    "updated": "2026-12-18T22:28:04.985Z"
   }
 ]

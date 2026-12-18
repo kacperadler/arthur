@@ -55,7 +55,7 @@ No new permission: `instagram_content_publish` and `instagram_manage_contents`, 
 
 ## The owner's ads setup, once (entry 125)
 
-Nothing here creates an ad or spends; `arthur meta ads status` and `arthur meta ads targeting` only read. The campaign commands come with entry 126 (its smoke run below); each ad's stats, changes and the judging come with entries 127 to 129.
+Nothing here creates an ad or spends; `arthur meta ads status` and `arthur meta ads targeting` only read. The campaign commands came with entry 126 (its smoke run below); each ad's stats, changes and the judging come with entries 127 to 129.
 
 1. **Ad account.** Have an ad account in the Business portfolio, in PLN (or EUR, USD, GBP: the plugin's currency table), with a payment method added in Billing; Meta's API cannot add one, and without one "it will still be possible to create ads but these ads will get no delivery" ([ad account](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account)).
 2. **Account spending limit.** Set one in Billing (Meta's `spend_cap`: "When the amount is reached, all delivery stops"); the plugin never writes it, and Meta stops at it even when Arthur is down. A prepaid account that Meta gives no spending limit counts as limited by its balance (`is_prepay_account`, AR-D803): `ads status` shows it as prepaid with the balance.

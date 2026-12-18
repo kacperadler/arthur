@@ -9,17 +9,33 @@ import { basename, dirname, join, resolve } from "node:path";
 // file and runs its tests: its same-name test, then the tests that import it, then the rest of its package's `test/`, each
 // only while the last passed. A mutant all of them pass survives and is named; a caught one is not. The file's bytes, kept in
 // memory, are written back after each mutant, at exit and on SIGINT, SIGTERM or SIGHUP; a tree with an uncommitted change to a
-// tracked file is refused, so `git checkout -- .` undoes even a SIGKILL. Each test run has a TMPDIR of its own, removed after it
-// with its closed folders opened first and the processes its tests left there killed, so a run killed for time leaves no file
-// (AR0798) and no process (AR0742); one that cannot be removed is named on stderr and the run goes on (AR0799). A run its
-// deadline cut goes on where it stopped when run again on the same commit and --max, and its summary counts every call. Exit 0
-// with no survivor, 1 with one, 2 when refused.
+// tracked file is refused, so `git checkout -- .` undoes even a SIGKILL. Each test run starts in a Landlock domain of its own
+// that scopes signals (ABI 6, Linux 6.12; AR0821), so a mutant reaches only its own run's processes, never mutate, the job,
+// Arthur or another process of the user. Each test run has a TMPDIR of its own, removed after it with its closed folders opened
+// first and the processes its tests left there killed, so a run killed for time leaves no file (AR0798) and no process
+// (AR0742); one that cannot be removed is named on stderr and the run goes on (AR0799). A run its deadline cut goes on where it
+// stopped when run again on the same commit and --max, and its summary counts every call. Exit 0 with no survivor, 1 with one,
+// 2 when refused.
 
 type Mutant = { readonly file: string; readonly line: number; readonly what: string; readonly text: string };
 // A test run of one mutant that lasts longer is killed, its process group with it, and counts as caught: a mutant that hangs;
 // one the run's deadline kills first counts as not run.
 const RUN_MS = 600_000;
 const KIT = import.meta.resolve("@arthur/core/testing");
+// Execs its arguments, on Landlock ABI 6 or later in a domain of their own nested in this one's, which scopes only signals: no
+// process in it signals one outside, while mutate's own signals reach in. The ctypes lines of the core's job sandbox (it cannot
+// be imported by path); exit 125 when the kernel refuses the domain, so a run never goes on unscoped nor counts as caught.
+const SCOPE = `import ctypes, os, struct, sys
+libc = ctypes.CDLL(None, use_errno=True)
+libc.syscall.restype = libc.prctl.restype = ctypes.c_long
+wide = lambda *args: [ctypes.c_long(arg) if isinstance(arg, int) else arg for arg in args]
+abi = libc.syscall(*wide(444, 0, 0, 1))
+if abi >= 6:
+	attr = bytes(16) + struct.pack("=Q", 1 << 1)
+	ruleset = libc.syscall(*wide(444, attr, len(attr), 0))
+	if libc.prctl(*wide(38, 1, 0, 0, 0)) != 0 or libc.syscall(*wide(446, ruleset, 0)) != 0: sys.exit(125)
+os.execv(sys.argv[1], sys.argv[1:])
+`;
 const FLIPS: Readonly<Record<string, string>> = { "===": "!==", "!==": "===", "<": "<=", "<=": "<", ">": ">=", ">=": ">" };
 // Where an operand of `&&` or `||` ends, at its depth: another operator of lower or equal precedence, an assignment or `return`.
 const STOP = /&&|\|\||\?\?|=>|\?(?![.?])|[:,;]|(?<![=!<>])=(?![=>])|\breturn\b/y;
@@ -247,17 +263,18 @@ function tiers(file: string): string[][] {
 	return [same, importers, tests.filter((test) => !same.includes(test) && !importers.includes(test))].filter((tier) => tier.length > 0);
 }
 
-// Whether node --test passes on `tests` with the core's test kit, in a process group of its own, killed as the run ends; never
-// as the child of a node --test that runs this (NODE_TEST_CONTEXT), which would report to it and exit 0. Undefined when it
-// does not finish before `end` (spawn's timeout 0 would be none, so an `end` passed starts nothing). Its TMPDIR, where the kit
-// makes its folders, goes when it ends: a killed run's kit removes none of its own.
+// Whether node --test passes on `tests` with the core's test kit, on Linux through SCOPE, in a process group of its own, killed
+// as the run ends; never as the child of a node --test that runs this (NODE_TEST_CONTEXT), which would report to it and exit 0.
+// Undefined when it does not finish before `end` (spawn's timeout 0 would be none, so an `end` passed starts nothing). Its
+// TMPDIR, where the kit makes its folders, goes when it ends: a killed run's kit removes none of its own.
 function passes(tests: readonly string[], end: number): Promise<boolean | undefined> {
 	const left = end - Date.now();
 	if (left <= 0) return Promise.resolve(undefined);
 	const folder = mkdtempSync(join(tmpdir(), "arthur-mutate-"));
 	scratch = folder;
 	const env = { ...process.env, NODE_TEST_CONTEXT: undefined, TMPDIR: folder };
-	const child = spawn(process.execPath, ["--import", KIT, "--test", ...tests], { cwd: root, env, detached: true, stdio: "ignore", timeout: Math.min(RUN_MS, left), killSignal: "SIGKILL" });
+	const [command = "", ...args] = [...(process.platform === "linux" ? ["python3", "-I", "-c", SCOPE] : []), process.execPath, "--import", KIT, "--test", ...tests];
+	const child = spawn(command, args, { cwd: root, env, detached: true, stdio: "ignore", timeout: Math.min(RUN_MS, left), killSignal: "SIGKILL" });
 	const { promise, resolve: done, reject } = Promise.withResolvers<boolean | undefined>();
 	running = child.pid;
 	child.on("error", reject);
@@ -265,6 +282,7 @@ function passes(tests: readonly string[], end: number): Promise<boolean | undefi
 		stopGroup(running);
 		running = undefined;
 		clear(folder);
+		if (code === 125) refuse("refused: the kernel refused a test run's Landlock signal scope (python3 exited 125); run mutate where arthur doctor says core signals: ok");
 		done(code === 0 ? true : signal === "SIGKILL" && left < RUN_MS ? undefined : false);
 	});
 	return promise;
@@ -294,7 +312,7 @@ function clear(folder: string | undefined): void {
 // group (a test job's detached wrapper, its agent), which the kit of a SIGKILLed test process never stops (AR0742). The match
 // and the kill share one line and the match has no negation, so no one-line or one-operand change makes it signal any other
 // process: a mutant of an earlier form, `if (pid === process.pid || !(match)) continue;` without its second operand, killed
-// every process of the user.
+// every process of the user. A mutant of it that still would signals only inside its own test run's Landlock domain (AR0821).
 function stopLeft(folder: string): void {
 	for (const pid of existsSync("/proc") ? readdirSync("/proc").map(Number) : [])
 		try {

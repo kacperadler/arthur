@@ -169,6 +169,35 @@ test("in a job's sandbox and a merge step's, a signal to a process outside, the 
 	assert.deepEqual(await ended, [null, "SIGKILL"], "the refused SIGTERM never reached it");
 });
 
+// The real python3, which a test's shim runs and a script in the sandbox calls by its path, past the shim first on PATH.
+const PYTHON = unscoped === undefined ? spawnSync("sh", ["-c", 'readlink -f "$(command -v python3)"'], { encoding: "utf8" }).stdout.trim() : "";
+
+test("the scope follows the kernel's Landlock ABI: below 6 a job's sandbox sets up and scopes nothing, as before, so a signal and a datagram to an abstract socket reach outside; from 6 the signal is refused (AR0810)", { skip: unscoped }, async (t) => {
+	const outside = spawn("sleep", ["60"], { stdio: "ignore" });
+	t.after(() => outside.kill("SIGKILL"));
+	const name = `arthur-test-abi-${process.pid}`;
+	const receiver = spawn(PYTHON, ["-I", "-c", `import socket\ns = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)\ns.bind("\\0${name}")\nprint("bound", flush=True)\ns.settimeout(20)\nprint(s.recv(9).decode())`]);
+	t.after(() => receiver.kill("SIGKILL"));
+	let heard = "";
+	receiver.stdout.on("data", (chunk) => (heard += chunk));
+	await until("the receiver bound", () => heard === "bound\n");
+	// python3 as the sandbox sees a kernel of ABI `fake`: the real one, its script reading `fake` where it asks the kernel; a script without that read fails.
+	const bin = temporaryFolder();
+	const path = process.env.PATH;
+	t.after(() => (process.env.PATH = path));
+	process.env.PATH = [bin, path].join(delimiter);
+	const read = "abi = libc.syscall(*wide(444, 0, 0, 1))";
+	const fakeAbi = (fake: number) => writeFileSync(join(bin, "python3"), `#!${PYTHON} -I\nimport os, sys\nargs = sys.argv[1:]\nif ${JSON.stringify(read)} not in args[2]: sys.exit("python3 shim: no ABI read")\nargs[2] = args[2].replace(${JSON.stringify(read)}, "abi = ${fake}")\nos.execv(sys.executable, [sys.executable, *args])\n`, { mode: 0o755 });
+	const kill = `kill -0 ${outside.pid} 2>/dev/null && echo signalled || echo "signal refused"`;
+	const send = `${PYTHON} -c 'import socket; socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto(b"sent", "\\0${name}")' 2>/dev/null && echo sent || echo "send refused"`;
+	fakeAbi(5);
+	assert.equal(noSandbox([], "sh"), undefined, "an ABI 5 kernel takes the ruleset");
+	assert.equal(inside(["/dev"], `${kill}; ${send}`).out, "signalled\nsent\n");
+	await until("the datagram", () => heard === "bound\nsent\n");
+	fakeAbi(6);
+	assert.equal(inside(["/dev"], kill).out, "signal refused\n");
+});
+
 test("python3 loads no module of the agent's folder before the sandbox is set", { skip: bare }, () => {
 	const folder = temporaryFolder();
 	writeFileSync(join(folder, "ctypes.py"), `open(${JSON.stringify(join(folder, "loaded"))}, "w").close()\nraise SystemExit(0)\n`);

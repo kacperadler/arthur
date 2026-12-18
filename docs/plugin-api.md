@@ -209,7 +209,7 @@ Emitted by the core, named `core` unless said otherwise; `data` holds the fields
 | `notice` | `text` | Something the owner must know: a machine running jobs without a systemd scope, a critical requirement missing at `arthur run`. |
 | `doctor` | `lines` | The requirements missing at `arthur run`'s start, none critical. |
 | `command-ran` | `command`, `args`, `project?`, `code` | A command run from a shell, the coordinator's included, after it returned; never inside a job, nor when `arthur.config.ts` did not load. `args` are its first `loggedWords` words when the command sets it, else all. Logged only: `arthur run` delivers it, the next start that of `run` itself. |
-| `phone-command` | `channel`, `place?`, `instance?`, `text` | A channel handed `/name text` to `commands.route`, named by that channel; never inside a job. |
+| `phone-command` | `channel`, `place?`, `instance?`, `text` | A channel handed `/name text` to `commands.route`, named by that channel; never inside a job. A command whose event cannot be logged (a full disk) still runs and answers, with one line on stderr naming it and the error. |
 | `run-started` | `pid`, `plugins` | `arthur run` started every plugin. |
 
 The events plugins share, which channels and the coordinator keep (`arthur send --help`, "Channels"; `@arthur/core/parts`):

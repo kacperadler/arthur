@@ -47,3 +47,4 @@ Out:
 - 2026-12-18: Source: audit spec/quality/2026-12-18.md
 - 2026-12-18: Source: F2 of AR0799
 - 2026-12-18: Pre-approved by policy: fix from audit spec/quality/2026-12-18.md, 3 Scope files, budget $3 of the $3 cap
+- 2026-12-18: Line budget raised for AR0808: core 7721 -> 7722 (+1, the try/catch around the phone-command emit); measured by test/structure.ts.

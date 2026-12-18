@@ -229,7 +229,7 @@ sudo systemctl daemon-reload
 - `systemctl show "user@$(id -u)" -p Restart` prints `Restart=always`;
 - `journalctl --user -u arthur -n 20` shows `arthur run: pid <pid> started <plugins>`.
 
-## 10. CPU and memory for the jobs
+## 10. CPU, memory and signals for the jobs
 
 Each job runs under the same manager in a scope of its own, `arthur-job-<id>.scope` (`arthur-job-<id>.<ms>.scope` for a run `arthur continue` started), inside `arthur-jobs.slice`, whose limits are `core.jobs.cpu` and `core.jobs.memory`, so all jobs together cannot starve the coordinator. A job's install runs in its scope, and each check of `arthur merge` on main in a scope of its own in the same slice (`arthur merge --help`). Whatever a job or a check leaves running is killed when it ends. The manager holds jobs to those limits only when the system delegates the CPU and memory controllers to it, as systemd 255 of Ubuntu 24.04 does by default. When the check below misses either, delegate them, then reboot so the manager starts with them:
 
@@ -245,6 +245,15 @@ sudo systemctl daemon-reload
 ```sh
 cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers"
 ```
+
+A job's sandbox keeps its signals inside it only on Linux 6.12 or later (Landlock ABI 6): there no process of a job can kill `arthur run`, the coordinator or another job (`arthur spawn --help`, "The sandbox"). Ubuntu 24.04 boots 6.8; install its newer kernel, then reboot, which ends every running job (the old kernel stays in GRUB's "Advanced options"). Below 6.12 jobs still start, their signals not held:
+
+```sh
+sudo apt install linux-generic-hwe-24.04
+sudo reboot
+```
+
+**Check:** `arthur doctor` prints `core signals: ok`.
 
 ## 11. Other machines (optional): Tailscale
 
@@ -316,7 +325,7 @@ The last step of the install, and the first thing to run after an update or a re
 arthur doctor
 ```
 
-It checks by code, without the model, what Arthur and the enabled plugins need: git, Node 24, `omp`, a writable home, the CPU and memory controllers delegated (step 10), the env file outside the config's folder and every project's checkout (step 6), no model provider's key in Arthur's environment, `tmux`, the service enabled with `Restart=always` and linger on (step 9), SSH to each machine, each project's `about` and board (step 7), and git's identity in each project's checkout for a merge commit. It prints one line per requirement, `ok` or `missing: <reason>; without it: <what does not work>; fix: <fix>`. It exits 1 when something critical is missing (git, Node 24, `omp`, a writable home, `tmux`), which also refuses the start of `arthur run`. Run each fix and `arthur doctor` again until no line says `missing`. At every start the same check runs first, and the start notice begins with what is still missing, each line once a day unless it changes.
+It checks by code, without the model, what Arthur and the enabled plugins need: git, Node 24, `omp`, a writable home, the CPU and memory controllers delegated and a kernel that keeps a job's signals inside its sandbox (step 10), the env file outside the config's folder and every project's checkout (step 6), no model provider's key in Arthur's environment, `tmux`, the service enabled with `Restart=always` and linger on (step 9), SSH to each machine, each project's `about` and board (step 7), and git's identity in each project's checkout for a merge commit. It prints one line per requirement, `ok` or `missing: <reason>; without it: <what does not work>; fix: <fix>`. It exits 1 when something critical is missing (git, Node 24, `omp`, a writable home, `tmux`), which also refuses the start of `arthur run`. Run each fix and `arthur doctor` again until no line says `missing`. At every start the same check runs first, and the start notice begins with what is still missing, each line once a day unless it changes.
 
 **Check:** no line of `arthur doctor` says `missing`, and it exits 0.
 

@@ -26,13 +26,14 @@ export const table = { buildCache: { about: "The cap of the build cache", check:
 
 // A config folder, `config` as its arthur.config.ts when given (HOME its home), `env` as its env file in its own `xdg` folder; the packages installed
 // under node_modules/@arthur, each with its options file or none; and a bin first on PATH with each fake tool, systemctl
-// answering as a user manager with the controllers delegated, and omp.
+// answering as a user manager with the controllers delegated, python3 as a kernel with Landlock's signal scope (ABI 6), and omp.
 function project({ config, env, packages = {} }: { readonly config?: string; readonly env?: string; readonly packages?: Readonly<Record<string, string | undefined>> }) {
 	const [folder, xdg] = [temporaryFolder(), temporaryFolder()];
 	const bin = join(folder, "bin");
 	mkdirSync(bin);
 	const tool = (name: string, script: string) => writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
 	tool("systemctl", `[ "$*" = "--user show-environment" ] && { echo HOME=/home/arthur; exit 0; }\n[ "$*" = "show user@${process.getuid?.()}.service -p DelegateControllers --value" ] && { echo 'cpu memory pids'; exit 0; }\nexit 1`);
+	tool("python3", "echo 6");
 	tool("omp", "echo omp/18.3.0");
 	tool("tmux", "echo tmux 3.4");
 	tool("ffmpeg", "echo 'ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers'");
@@ -98,7 +99,7 @@ test("arthur setup: the tools, the config, the requirements, what can still go i
 		"voice | off (enabled: false)",
 		`ARTHUR_TELEGRAM_BOT_TOKEN is set in the shell only; the arthur service does not see it, put it in ${join(xdg, "arthur", ".env")}`,
 	]);
-	assert.deepEqual(section(run.stdout, "Requirements").slice(9), [
+	assert.deepEqual(section(run.stdout, "Requirements").slice(10), [
 		"orchestration tmux: ok",
 		"telegram ffmpeg: missing: not found; without it: no ffmpeg; fix: fix ffmpeg",
 		"telegram bot: missing: unreachable; without it: no bot; fix: fix bot",
@@ -141,7 +142,7 @@ test("a missing variable is a step that refuses the start; each enabled plugin's
 		`${join(xdg, "arthur", ".env")}: ARTHUR_OTHER is set on lines 2, 3; the last wins`,
 		`ARTHUR_TELEGRAM_BOT_TOKEN is set in the shell only; the arthur service does not see it, put it in ${join(xdg, "arthur", ".env")}`,
 	]);
-	assert.deepEqual(section(run.stdout, "Requirements").slice(9), [
+	assert.deepEqual(section(run.stdout, "Requirements").slice(10), [
 		"orchestration tmux: ok",
 		"telegram ffmpeg: missing: not found; without it: no ffmpeg; fix: fix ffmpeg",
 		"the requirements a plugin checks in its setup are not checked until what Config refuses is fixed",

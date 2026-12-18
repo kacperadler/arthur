@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir, tmpdir, userInfo } from "node:os";
@@ -139,6 +140,23 @@ test("in the sandbox a Unix socket is refused, a server's that listens as well; 
 
 test("in the sandbox omp's session lock binds its Unix datagram socket; a Unix stream or seqpacket socket is still refused", { skip: locked }, () => {
 	assert.deepEqual(inside([], `python3 '${lock}' inside-${process.pid} && echo locked; ${sockets}`).out.split("\n"), ["locked", "stream refused", "seqpacket refused", ""]);
+});
+
+// Why this host's sandbox scopes no signal: no sandbox, or a kernel below Landlock ABI 6, Linux 6.12 (AR0810).
+const abi = Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout);
+const unscoped = bare ?? (abi >= 6 ? undefined : `Landlock ABI ${abi} has no signal scoping`);
+
+test("in a job's sandbox and a merge step's, a signal to a process outside, the one that started it included, is refused, and it keeps running; its own child takes one (AR0810)", { skip: unscoped }, async (t) => {
+	const outside = spawn("sleep", ["60"], { stdio: "ignore" });
+	t.after(() => outside.kill("SIGKILL"));
+	const script = `kill -0 ${outside.pid} 2>&1; kill -TERM ${outside.pid} 2>&1; kill -0 $PPID 2>&1; sleep 60 & kill -TERM $! && wait $!; echo "own child: $?"`;
+	const step = stepSandbox(temporaryFolder(), join(temporaryFolder(), "cache"), { envFile: "/nowhere/env", home: "/nowhere/home", config: "/nowhere/arthur.config.ts" }, () => {});
+	const refused = "sh: 1: kill: Operation not permitted";
+	for (const out of [inside([], script).out, spawnSync(...step(script), { encoding: "utf8" }).stdout]) assert.deepEqual(out.split("\n").filter(Boolean), [refused, refused, refused, "own child: 143"]);
+	assert.equal(spawnSync("sh", ["-c", `kill -0 ${outside.pid} && kill -0 $PPID && echo sent`], { encoding: "utf8" }).stdout, "sent\n", "outside the sandbox both take one");
+	const ended = once(outside, "exit");
+	outside.kill("SIGKILL");
+	assert.deepEqual(await ended, [null, "SIGKILL"], "the refused SIGTERM never reached it");
 });
 
 test("python3 loads no module of the agent's folder before the sandbox is set", { skip: bare }, () => {

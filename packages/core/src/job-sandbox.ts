@@ -15,7 +15,8 @@ import type { Job } from "./jobs.ts";
 // the next part (a symlink, an entry that does not open, a part made later and a folder at or beneath a hidden path get none),
 // and a hidden path written `+<path>` is one shown, read beneath a hidden folder (not through a symlink as its last part),
 // a seccomp filter that refuses io_uring (whose sockets seccomp does not see) and a new Unix socket but a datagram one (omp's
-// session lock), so no local daemon runs a command outside it, and `no_new_privs`; then it execs the agent. Its refusal ends stderr.
+// session lock), so no local daemon runs a command outside it, `no_new_privs`, and on Landlock ABI 6 (Linux 6.12) on a signal scope
+// (AR0810): its processes signal none outside it, `arthur run`, the coordinator, another job; then it execs the agent. Its refusal ends stderr.
 const SCRIPT = `import ctypes, os, platform, stat, struct, sys
 libc = ctypes.CDLL(None, use_errno=True)
 libc.syscall.restype = libc.prctl.restype = ctypes.c_long
@@ -28,8 +29,8 @@ abi = libc.syscall(*wide(444, 0, 0, 1))
 if abi < 1: fail("Landlock")
 files = 1 << 1 | (1 << 14 if abi >= 3 else 0)
 dirs = files | sum(1 << bit for bit in range(4, 13)) | (1 << 13 if abi >= 2 else 0)
-handled = ctypes.c_uint64(dirs | (1 << 2 if hidden else 0))
-ruleset = libc.syscall(*wide(444, ctypes.byref(handled), 8, 0))
+attr = ctypes.create_string_buffer(struct.pack("=QQQ", dirs | (1 << 2 if hidden else 0), 0, 2 if abi >= 6 else 0))
+ruleset = libc.syscall(*wide(444, attr, 24, 0))
 if ruleset < 0: fail("Landlock")
 rule = ctypes.create_string_buffer(12)
 grant = lambda fd, mask: struct.pack_into("=Qi", rule, 0, mask, fd) or libc.syscall(*wide(445, ruleset, 1, rule, 0))

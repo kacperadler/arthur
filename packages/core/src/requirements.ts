@@ -9,8 +9,9 @@ import type { Requirement } from "./plugin.ts";
 // The core's own requirements for `arthur doctor` (spec/roadmap.md, entry 80): git, Node 24 or newer, the agent binary, a
 // writable home and the env file ignored by the Git checkout it lies in (AR0343), each critical; the CPU and memory controllers
 // delegated to the user manager (entry 13), the env file outside the config's folder and every project's checkout (AR0339), the
-// job sandbox, without which a job fails unless `core.jobs.unsandboxed` is on, and each model provider's key omp reads set in Arthur's
-// environment, which a job's launch keeps (job-scope.ts drops only `ARTHUR_` ones; AR0439), not critical. docs/commands/doctor.md.
+// job sandbox, without which a job fails unless `core.jobs.unsandboxed` is on, its signal scope (Landlock ABI 6; AR0810), and each
+// model provider's key omp reads set in Arthur's environment, which a job's launch keeps (job-scope.ts drops only `ARTHUR_` ones;
+// AR0439), not critical. docs/commands/doctor.md.
 
 const PROVIDER_KEYS = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "AZURE_OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY", "OPENROUTER_API_KEY", "MISTRAL_API_KEY", "GROQ_API_KEY", "DEEPSEEK_API_KEY", "CEREBRAS_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "PERPLEXITY_API_KEY", "MOONSHOT_API_KEY", "ZAI_API_KEY", "MINIMAX_API_KEY", "OLLAMA_API_KEY", "LM_STUDIO_API_KEY"];
 
@@ -117,6 +118,17 @@ export function coreRequirements({ home, envFile, agent: { command: agent }, job
 			check: () => { const why = noSandbox([], "sh"); return why === undefined ? "ok" : unsandboxed ? `ok (no sandbox: ${why}; core.jobs.unsandboxed is on, so a job writes wherever ${user} can)` : `missing: no sandbox: ${why}`; },
 			costs: "every job fails at its start, failed: no sandbox",
 			fix: "run Arthur on Linux 5.13 or later with python3 (docs/deploy.md), or set core.jobs.unsandboxed: true in arthur.config.ts to run jobs without one, with the writes of your user",
+		},
+		{
+			// Where the sandbox does not stand, its own line says what a job runs with.
+			name: "signals",
+			check: async () => {
+				if (noSandbox([], "sh") !== undefined) return "ok (no sandbox here, as core sandbox says)";
+				const abi = Number((await ran("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"])).stdout);
+				return abi >= 6 ? "ok" : `missing: Landlock ABI ${abi} has no signal scoping (Linux 6.12), so a job's process can signal every process of ${user}`;
+			},
+			costs: "a process of a job (its agent's command, a test, a mutant) can kill arthur run, the coordinator and every other job",
+			fix: "on Ubuntu 24.04: sudo apt install linux-generic-hwe-24.04, then reboot (docs/setup.md, step 10)",
 		},
 		// Named, never its value.
 		...PROVIDER_KEYS.filter((key) => (env[key] ?? "") !== "").map((key) => ({

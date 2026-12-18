@@ -11,7 +11,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `spec/vision.md:78`
 - What: the marketing-meta row says "Instagram's writes come with roadmap 124"; this branch builds them. The vision is the owner's, so the worker left it.
 - Suggestion: the owner rewrites the row so publish, schedule, unschedule and delete cover Facebook and Instagram (roadmap 123 and 124).
-- Status: deferred (client summary)
+- Status: ticket AR0812
 
 ## F2. Meta's media_publish page names 50 posts in 24 hours; the roadmap and the status doc say 100
 
@@ -38,7 +38,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `README.md:49`, `arthur.config.example.ts:320`
 - What: the marketing-meta line says "ads with 125 to 129" and the config comment "the ads reads ... come with roadmap 125"; 125 (the ads reads and post stats) and 126 (campaigns from a brief) are merged.
 - Suggestion: say the ads reads, stats and campaigns are built, and only each ad's stats, changes and the money watch come with 127 to 129.
-- Status: deferred (client summary)
+- Status: ticket AR0812
 
 ## F5. if two `arthur run` processes sweep at once, one marks the other's live `publishing` slot `unknown` and tells the owner "Arthur stopped while it was publishing it"
 

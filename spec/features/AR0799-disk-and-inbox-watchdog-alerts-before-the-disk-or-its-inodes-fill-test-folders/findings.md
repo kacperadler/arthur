@@ -19,7 +19,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/plugin-host.ts:110`
 - What: `host.commands.route` emits `phone-command` before it runs the command, and that emit throws when the log cannot be appended (ENOSPC on `events.jsonl`). The command never runs, and the only trace is a stderr line, `discord bot <name>: message <id> is not read: ENOSPC: no space left on device, write`; since discord marks a command heard before it runs, it is not read again either. On 2026-12-16 the log could still be appended (only inodes were full), so `/restart` and `/silent` ran; with a disk full by bytes, the owner's phone commands, his way to look without SSH, would all fail with no answer. Reproduced with a throwaway test on the discord fake host: `/jobs` sent while `events.jsonl` is a symlink to `/dev/full` ran 0 times, Discord took 0 messages, and that stderr line was the only output.
 - Suggestion: in `route`, a `phone-command` that cannot be logged is one stderr line and the command still runs (its reply then goes over the channel's own fallback, as discord's does since T1); or the channel tells the owner that the command did not run. Telegram's same path stays as the plan leaves Telegram.
-- Status: open
+- Status: ticket AR0808
 
 ## F3. A handler that throws a value with no prototype makes `emit` throw and skips the handlers after it
 

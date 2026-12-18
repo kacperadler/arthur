@@ -11,7 +11,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/resources/docs/resources.md:74`
 - What: "Each alert goes through `collect("channel.alert", text)`", while `packages/resources/src/disk-watch.ts:106` calls `host.collectEach<unknown>("channel.alert", text)` and names the failing plugin in its stderr line (`resources: channel.alert of <plugin> failed: <error>`), which `collect` could not do. Part 3 of AR0799 merged it this way; this branch touches neither file.
 - Suggestion: say `collectEach("channel.alert", text)` in that line; nothing else changes.
-- Status: deferred (client summary)
+- Status: ticket AR0812
 
 ## F2. AR0799's two open findings from part 1 land under a ticket that is already merged
 

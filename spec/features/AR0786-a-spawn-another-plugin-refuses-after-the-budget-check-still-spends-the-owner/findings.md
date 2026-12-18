@@ -18,4 +18,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Found by: 2026-12-16-review-86f1cead (review), 2026-12-16
 - Where: `packages/core/src/spawn-check.ts:28`
 - What: The worker says so in the final message; it is outside the ticket's Done means.
-- Status: deferred (client summary)
+- Status: ticket AR0811

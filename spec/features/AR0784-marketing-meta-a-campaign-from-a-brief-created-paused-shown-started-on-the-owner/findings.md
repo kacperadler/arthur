@@ -12,4 +12,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: the marketing-meta row says "the campaigns later (126 to 129)"; this branch builds 126 (create, show, discard, start on the owner's word), so only 127 to 129 are still later. The vision is the owner's file, so the worker left it.
 - Suggestion: say the campaigns from a brief are in (roadmap 126) and the ads' stats, changes and judging come later (127 to 129).
 - Budget: 0.1
-- Status: deferred (client summary)
+- Status: ticket AR0812

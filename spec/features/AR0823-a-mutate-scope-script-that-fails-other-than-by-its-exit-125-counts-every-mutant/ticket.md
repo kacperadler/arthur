@@ -37,4 +37,4 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-18: Source: F1 of AR0821

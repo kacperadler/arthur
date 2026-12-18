@@ -105,15 +105,10 @@ export function pluginHost(
 		collectEach: <T>(name: string, ...args: readonly unknown[]) => names.collectEach(name, args) as Answer<T>[],
 		commands: {
 			register: (command) => commands.register(own.name, command),
-			// A channel's `/name text` is logged first, so its reply's events come after it (none in a job); the command gets its chat's project (`chat.project`).
-			// A log that cannot be written (a full disk) stops no command: the owner still gets its answer (AR0808).
+			// A channel's `/name text` is logged first, before its reply's events (none in a job), and runs if the log fails (a full disk); it gets its `chat.project`.
 			route: (text, from = {}) => {
-				if (own.job === undefined)
-					try {
-						bus.emit(own.name, "phone-command", { ...from, channel: from.channel ?? own.name, text });
-					} catch (error) {
-						console.error(`${own.name}: ${text.split(/\s/, 1)[0]} runs, but its phone-command is not logged: ${(error as Error).message}`);
-					}
+				try { if (own.job === undefined) bus.emit(own.name, "phone-command", { ...from, channel: from.channel ?? own.name, text }); } catch (error) {
+					console.error(`${own.name}: ${text.split(/\s/, 1)[0]} runs, but its phone-command is not logged: ${(error as Error).message}`); }
 				const { project: _, ...where } = from, [project] = names.collect("chat.project", [where]);
 				return commands.route(text, typeof project === "string" ? { ...where, project } : where);
 			},

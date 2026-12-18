@@ -18,6 +18,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0810 Plan: a job can signal any process of the user, and a mutant once killed every one of them (97678a0a)
 - AR0811 A spawn that fails after its checks still uses up the owner budget decision (99fb6ea8)
 - AR0813 A campaign from a brief fails at its first call: Meta requires is_adset_budget_sharing_enabled since v24, and the error hides Meta own reason (f85995a3)
+- AR0821 AR0810 ticket 2: each mutate test run in its own nested Landlock domain, so a mutant can signal only its own run (a0068229)
 
 #### Changed
 

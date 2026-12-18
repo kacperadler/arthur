@@ -108,7 +108,7 @@ export function pluginHost(
 			// A channel's `/name text` is logged first, before its reply's events (none in a job), and runs if the log fails (a full disk); it gets its `chat.project`.
 			route: (text, from = {}) => {
 				try { if (own.job === undefined) bus.emit(own.name, "phone-command", { ...from, channel: from.channel ?? own.name, text }); } catch (error) {
-					console.error(`${own.name}: ${text.split(/\s/, 1)[0]} runs, but its phone-command is not logged: ${(error as Error).message}`); }
+					console.error(`${own.name}: ${text.split(/\s/)[0]} runs, but its phone-command is not logged: ${(error as Error).message}`); }
 				const { project: _, ...where } = from, [project] = names.collect("chat.project", [where]);
 				return commands.route(text, typeof project === "string" ? { ...where, project } : where);
 			},

@@ -6506,9 +6506,9 @@
   {
     "id": "AR0809",
     "title": "A review starts on a branch that conflicts with main, and is paid only to FAIL for it",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0809-a-review-starts-on-a-branch-that-conflicts-with-main-and-is-paid-only-to-fail/ticket.md",
-    "updated": "2026-12-18T10:52:39.791Z"
+    "updated": "2026-12-18T11:33:32.650Z"
   },
   {
     "id": "AR0810",
@@ -6534,9 +6534,9 @@
   {
     "id": "AR0813",
     "title": "A campaign from a brief fails at its first call: Meta requires is_adset_budget_sharing_enabled since v24, and the error hides Meta own reason",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0813-a-campaign-from-a-brief-fails-at-its-first-call-meta-requires-is-adset-budget/ticket.md",
-    "updated": "2026-12-18T11:29:39.822Z"
+    "updated": "2026-12-18T11:29:44.899Z"
   },
   {
     "id": "AR0814",

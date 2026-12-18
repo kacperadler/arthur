@@ -36,6 +36,13 @@ Without the plugin enabled, a voice part reaches the coordinator as `[voice note
 
 `host.call("listen.transcribe", path)` answers a promise of `{ seconds, text, segments }` for the file at `path` (relative to the folder Arthur runs in), each segment `{ start, end, text }` with its start and end in seconds from the start of the file; `text` is `""` and `segments` empty when there is no speech. It goes through the same queue, options and checks as a part, and rejects with an error for each refusal above: `<path>: not transcribed: <why>` (a missing file is `no file <path>`), or `<path>: audio of <seconds> s is over maxSeconds <maxSeconds>; not transcribed`. Another plugin (video, AR0551) reaches it only through the host.
 
+An optional second argument, `{ words?, language? }` (AR0816), changes that one call:
+
+- `words: true`: whisper-cli runs with `-ml 1 -sow`, so each segment is one word with its own start and end, for captions that follow the voice; `text` is still the words joined by spaces. `false` or left out: the segments as whisper gives them.
+- `language`: the language spoken in this file, in place of the `language` option, checked as that option is; it reaches whisper-cli's `-l`.
+
+A call without it runs whisper-cli exactly as before. Anything else is refused before the file joins the queue, naming what is wrong: `listen.transcribe: expected { words?, language? } as the second argument, got <value>`, `listen.transcribe: unknown key <key> in the second argument; keys: words, language`, `listen.transcribe: words: expected true or false, got <value>`, or `listen.transcribe: language: expected a language code of two or three lower-case letters, or auto, got <value>`.
+
 ## `arthur doctor`
 
 Three requirements, none critical, each costing `voice notes and audio files reach the coordinator as paths, and arthur transcribe refuses`:

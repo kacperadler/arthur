@@ -16,15 +16,13 @@ export const DEFAULTS: ListenOptions = { model: "medium", threads: 4, language: 
 
 const whole: Check = (value) => (Number.isInteger(value) && (value as number) >= 1 ? undefined : "a positive whole number");
 const model: Check = (value) => (typeof value === "string" && (/^\/.*\.bin$/.test(value) || (/^[a-z0-9][a-z0-9._-]*$/.test(value) && !value.endsWith(".bin"))) ? undefined : "a whisper.cpp model name such as medium, or the absolute path of a .bin file");
+// The option's check, and `listen.transcribe`'s for a call's own language.
+export const language: Check = (value) => (typeof value === "string" && (/^[a-z]{2,3}$/.test(value) || value === "auto") ? undefined : "a language code of two or three lower-case letters, or auto");
 
 export const table: OptionTable = {
 	model: { about: "The whisper.cpp model: a name, the file .arthur/listen/models/ggml-<model>.bin, or the absolute path of a .bin file", default: DEFAULTS.model, check: model },
 	threads: { about: "The CPU threads whisper-cli uses", default: String(DEFAULTS.threads), check: whole },
-	language: {
-		about: "The language spoken: a code of two or three lower-case letters, or auto for whisper's own detection",
-		default: DEFAULTS.language,
-		check: (value) => (typeof value === "string" && (/^[a-z]{2,3}$/.test(value) || value === "auto") ? undefined : "a language code of two or three lower-case letters, or auto"),
-	},
+	language: { about: "The language spoken: a code of two or three lower-case letters, or auto for whisper's own detection", default: DEFAULTS.language, check: language },
 	timeoutSeconds: { about: "Seconds ffmpeg or whisper-cli may run on one file before it is killed and the file is not transcribed", default: String(DEFAULTS.timeoutSeconds), check: whole },
 	maxSeconds: { about: "The longest file transcribed, in seconds; a longer one is not", default: String(DEFAULTS.maxSeconds), check: whole },
 };

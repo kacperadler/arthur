@@ -18,7 +18,8 @@ import { checkOptions } from "../src/listen-options.ts";
 type Note = { readonly seconds: number; readonly segments?: readonly (readonly [number, number, string])[]; readonly ffmpeg?: string; readonly whisper?: string; readonly hang?: "ffmpeg" | "whisper"; readonly delayMs?: number };
 
 // ffmpeg: `-i <note>`, the WAV last; writes a 16 kHz mono WAV of the note's length, the note in a chunk of its own before the
-// data, as real ffmpeg writes a LIST chunk. whisper-cli: `-f <wav>`; prints each segment as whisper-cli does. Both log to calls.jsonl.
+// data, as real ffmpeg writes a LIST chunk. whisper-cli: `-f <wav>`; prints each segment as whisper-cli does, with `-ml 1 -sow`
+// a segment per word, each word an even share of its segment's time. Both log to calls.jsonl.
 const FAKE = (tool: string) => `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2), log = (phase) => fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: ${JSON.stringify(tool)}, phase, args }) + "\\n");
@@ -45,7 +46,10 @@ if (${JSON.stringify(tool)} === "ffmpeg") {
 	else if (note.whisper) { process.stderr.write("whisper_init_from_file_with_params_no_state: failed to open model\\n"); fail(note.whisper, 3); }
 	// A delay before the answer, so a second run started too early would show in calls.jsonl.
 	else setTimeout(() => {
-		process.stdout.write("\\n" + (note.segments ?? []).map(([s, e, t]) => "[" + at(s) + " --> " + at(e) + "]   " + t + "\\n").join(""));
+		const split = args.includes("-sow") && args[args.indexOf("-ml") + 1] === "1";
+		const words = ([s, e, t]) => t.trim().split(/\\s+/).map((word, i, all) => [s + ((e - s) * i) / all.length, s + ((e - s) * (i + 1)) / all.length, " " + word]);
+		const segments = (note.segments ?? []).flatMap((segment) => (split ? words(segment) : [segment]));
+		process.stdout.write("\\n" + segments.map(([s, e, t]) => "[" + at(s) + " --> " + at(e) + "]   " + t + "\\n").join(""));
 		log("end");
 	}, note.delayMs ?? 0);
 }
@@ -244,6 +248,63 @@ test("listen.transcribe: through the host, a file's transcript and its segments 
 	await assert.rejects(transcribe("/no/such.ogg"), { message: "/no/such.ogg: not transcribed: no file /no/such.ogg" });
 	await assert.rejects(transcribe(""), { message: 'listen.transcribe: expected a file\'s path, got ""' });
 	await assert.rejects(transcribe(path, temporaryFolder()), { message: `${path}: not transcribed: whisper-cli missing; see arthur doctor` });
+});
+
+test("listen.transcribe with { words: true }: whisper-cli runs with -ml 1 -sow and each word is a segment; language reaches -l", async () => {
+	const { note, dir, fake, calls } = await load();
+	const transcribe = (...args: unknown[]) => onPath(dir, () => fake.call<Promise<{ segments: unknown[] }>>("listen.transcribe", ...args));
+	const whisper = () => calls().filter((call) => call.tool === "whisper-cli" && call.phase === "start").map((call) => call.args.slice(0, -1));
+	const model = join(fake.host.folder, "models", "ggml-medium.bin");
+	const path = note(HELLO);
+	const words = [["Hello", 0, 0.75], ["there.", 0.75, 1.5], ["How", 1.5, 2], ["are", 2, 2.5], ["you?", 2.5, 3]].map(([text, start, end]) => ({ start, end, text }));
+	assert.deepEqual(await transcribe(path, { words: true }), { seconds: 3, text: "Hello there. How are you?", segments: words });
+	assert.equal((await transcribe(path)).segments.length, 2, "no second argument: a segment as whisper gives it");
+	assert.equal((await transcribe(path, { words: false })).segments.length, 2);
+	await transcribe(path, {});
+	await transcribe(path, { language: "en", words: true });
+	await transcribe(path, { language: "auto" });
+	const base = ["-m", model, "-t", "4", "-l", "pl"];
+	assert.deepEqual(whisper(), [
+		[...base, "-ml", "1", "-sow", "-np", "-f"],
+		[...base, "-np", "-f"],
+		[...base, "-np", "-f"],
+		[...base, "-np", "-f"],
+		[...base.slice(0, -1), "en", "-ml", "1", "-sow", "-np", "-f"],
+		[...base.slice(0, -1), "auto", "-np", "-f"],
+	]);
+});
+
+test("listen.transcribe: a wrong second argument is refused naming it, before anything runs", async () => {
+	const { note, dir, fake, calls } = await load();
+	const path = note(HELLO);
+	const rows: [unknown, string][] = [
+		["yes", 'expected { words?, language? } as the second argument, got "yes"'],
+		[1, "expected { words?, language? } as the second argument, got 1"],
+		[null, "expected { words?, language? } as the second argument, got null"],
+		[[true], "expected { words?, language? } as the second argument, got a list"],
+		[{ word: true }, "unknown key word in the second argument; keys: words, language"],
+		[{ words: "true" }, 'words: expected true or false, got "true"'],
+		[{ words: 1 }, "words: expected true or false, got 1"],
+		[{ words: null }, "words: expected true or false, got null"],
+		[{ language: "PL" }, 'language: expected a language code of two or three lower-case letters, or auto, got "PL"'],
+		[{ language: "polish" }, 'language: expected a language code of two or three lower-case letters, or auto, got "polish"'],
+		[{ words: true, language: 2 }, "language: expected a language code of two or three lower-case letters, or auto, got 2"],
+	];
+	for (const [ask, message] of rows) await assert.rejects(onPath(dir, () => fake.call<Promise<unknown>>("listen.transcribe", path, ask)), { message: `listen.transcribe: ${message}` });
+	assert.deepEqual(calls(), []);
+});
+
+test("listen.transcribe: calls at once, with words and without, run one after the other in order, each with its own argv", async () => {
+	const { note, dir, fake, calls } = await load();
+	const [first, second] = [note({ ...HELLO, delayMs: 300 }), note(HELLO)];
+	const call = (path: string, ask?: unknown) => fake.call<Promise<{ segments: unknown[] }>>("listen.transcribe", path, ask);
+	const [one, two] = await onPath(dir, () => Promise.all([call(first, { words: true }), call(second)]));
+	assert.deepEqual([one.segments.length, two.segments.length], [5, 2]);
+	const whisper = calls().filter((each) => each.tool === "whisper-cli");
+	assert.deepEqual(whisper.map((each) => each.phase), ["start", "end", "start", "end"], "never two at once");
+	assert.deepEqual(whisper.filter((each) => each.phase === "start").map((each) => each.args.includes("-sow")), [true, false]);
+	const ffmpeg = calls().filter((each) => each.tool === "ffmpeg" && each.phase === "start").map((each) => each.args[each.args.indexOf("-i") + 1]);
+	assert.deepEqual(ffmpeg, [first, second]);
 });
 
 // `arthur transcribe` of a plugin loaded by `load`, run with its fakes on PATH: its exit code, then each line it printed, `! ` before stderr's.

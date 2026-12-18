@@ -13,7 +13,9 @@ export type Segment = { readonly start: number; readonly end: number; readonly t
 export type Transcript = { readonly seconds: number; readonly text: string; readonly segments: readonly Segment[] };
 // Why the file was not transcribed, with its length when known; `over` when it is longer than `maxSeconds`.
 export type Untranscribed = { readonly why: string; readonly seconds?: number; readonly over?: true };
-export type Transcribe = (path: string, seconds?: number) => Promise<Transcript | Untranscribed>;
+// One call's own choices (AR0816): `words`, one segment per word (whisper-cli's `-ml 1 -sow`); `language` in place of the option.
+export type Ask = { readonly words?: boolean; readonly language?: string };
+export type Transcribe = (path: string, seconds?: number, ask?: Ask) => Promise<Transcript | Untranscribed>;
 
 // whisper-cli's line of one segment: `[00:00:01.000 --> 00:00:03.500]   text`.
 const SEGMENT = /^\[(\d+):(\d\d):(\d\d\.\d+) --> (\d+):(\d\d):(\d\d\.\d+)\]\s*(.*)$/;
@@ -46,7 +48,7 @@ function segments(stdout: string): Segment[] {
 export function transcriber(host: Pick<Host, "folder" | "jobs">, options: ListenOptions): Transcribe {
 	const { folder } = host;
 	const why = (tool: string, ran: { readonly code: number | null; readonly stderr: string }) => lastLine(ran.stderr) || `${tool} exited with code ${ran.code ?? "on a signal"}`;
-	const one = async (path: string, given?: number): Promise<Transcript | Untranscribed> => {
+	const one = async (path: string, given?: number, ask: Ask = {}): Promise<Transcript | Untranscribed> => {
 		const known = given === undefined ? undefined : Math.round(given);
 		const absent = missing(options, folder);
 		if (absent !== undefined) return { why: absent, seconds: known };
@@ -58,7 +60,8 @@ export function transcriber(host: Pick<Host, "folder" | "jobs">, options: Listen
 			if (ffmpeg.code !== 0) return { why: why("ffmpeg", ffmpeg), seconds: known };
 			const seconds = known ?? Math.round(wavSeconds(wav));
 			if (seconds > options.maxSeconds) return { why: "over maxSeconds", seconds, over: true };
-			const argv = ["whisper-cli", "-m", modelFile(options.model, folder), "-t", String(options.threads), "-l", options.language, "-np", "-f", wav];
+			const words = ask.words === true ? ["-ml", "1", "-sow"] : [];
+			const argv = ["whisper-cli", "-m", modelFile(options.model, folder), "-t", String(options.threads), "-l", ask.language ?? options.language, ...words, "-np", "-f", wav];
 			const whisper = await host.jobs.run("local", argv, options.timeoutSeconds);
 			if (whisper.code !== 0) return { why: why("whisper-cli", whisper), seconds };
 			const found = segments(whisper.stdout);
@@ -69,8 +72,8 @@ export function transcriber(host: Pick<Host, "folder" | "jobs">, options: Listen
 	};
 	// The queue: each file starts once the one before it ended, whatever that one answered.
 	let last: Promise<unknown> = Promise.resolve();
-	return (path, seconds) => {
-		const run = last.then(() => one(path, seconds));
+	return (path, seconds, ask) => {
+		const run = last.then(() => one(path, seconds, ask));
 		last = run.catch(() => {});
 		return run;
 	};

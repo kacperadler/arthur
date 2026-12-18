@@ -218,6 +218,26 @@ test("merge.check is asked first: a branch one answer refuses, or several, is re
 	assert.deepEqual(await decide(PASSING), { code: undefined, out: "no review: 1 file, all docs (*.md)\nAC0001 moves to done.\ngithub: pushed", err: "" });
 });
 
+test("a branch that conflicts with main is refused before merge.check and every rule, nothing kept or moved; merged with main, the rules decide", async (t) => {
+	const { root, fake, git, job, branch, decide, status } = await load(t);
+	const asked: unknown[] = [];
+	fake.provide("merge.check", (each: unknown) => void asked.push(each));
+	const docs = both(edit("README.md", "# acme shop\n"), edit("docs/guide.md", "# The guide\n"));
+	writeFileSync(join(root, "README.md"), "# acme store\n");
+	writeFileSync(join(root, "docs/guide.md"), "# Guide, main's\n");
+	git(root, "commit", "--quiet", "--all", "-m", "main moves on");
+	branch(docs);
+	const refusal = `arthur review-needed: ${job.branch} conflicts with main in README.md, docs/guide.md; merge main into it first`;
+	assert.deepEqual(await decide(PASSING), { code: 1, out: "", err: refusal }, "all docs with passing checks, else no review");
+	assert.deepEqual([asked, status(), existsSync(join(fake.host.folder, "review-needed", `${job.id}.json`))], [[], "in-progress", false]);
+	branch(small);
+	assert.equal((await decide()).out, "review: 2 lines changed; the job recorded no checks", "main moved on elsewhere: no conflict");
+	branch(docs);
+	git(job.worktree, "merge", "--quiet", "--strategy-option=ours", "main");
+	assert.equal((await decide(PASSING)).out.split("\n")[0], "no review: 2 files, all docs (*.md)");
+	assert.equal(asked.length, 2);
+});
+
 test("the always-review list: review.alwaysReview replaces the default, and delivery.alwaysReview answers the paths on it", async (t) => {
 	const { fake, branch, decide } = await load(t, { review: { alwaysReview: ["docs/**"] } });
 	branch(edit("docs/guide.md", "# The guide\n"));

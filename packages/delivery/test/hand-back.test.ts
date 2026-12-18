@@ -372,6 +372,30 @@ test("a review starts only on a tip whose check, test and mutate passed there: a
 	assert.match(reviewTask(fake.host, workerOf(fake.host, job.id), undefined).task, new RegExp(`^Ticket: ${TICKET}\nBranch: ${job.branch}\nCommit: ${third}\n`));
 });
 
+test("a hand-back whose worker's tip conflicts with main starts no review: the worker is continued once to merge main, and its next end starts the review", async (t) => {
+	const { root, fake, git, worker, review, home, ended, field, step, agent } = await load(t, { start: true });
+	const job = await worker();
+	const first = await review("Missing test.\n\nFAIL", job.id);
+	await until("the worker continued", () => step(job.id) === "continued");
+	await until("the continued run's end", () => fake.host.jobs.result(job.id).startsWith("Missing test."));
+	writeFileSync(join(root, `${job.id}.ts`), "export const store = 1;\n");
+	git(root, "add", `${job.id}.ts`);
+	git(root, "commit", "--quiet", "-m", "main adds the same file");
+	agent({ steps: [{ message: "Merged." }] });
+	await ended(job.id);
+	const conflict = `${job.branch} conflicts with main in ${job.id}.ts; merge main into it first`;
+	await until("the worker continued to merge main", () => field(job.id, "continue") === `Arthur starts no review yet: ${conflict}. ${RUN_CHECKS}` && step(job.id) === "continued");
+	assert.deepEqual(reviews(fake), [first.id], "no review of a tip that conflicts with main");
+	await until("the run that merges main ended", () => fake.host.jobs.result(job.id) === "Merged.");
+	git(job.worktree, "merge", "--quiet", "--strategy-option=ours", "main");
+	agent({ steps: [{ message: "Missing test.\n\nFAIL" }] });
+	await ended(job.id);
+	await until("the next review", () => step(job.id) === "reviewing");
+	const [next = ""] = reviews(fake).filter((id) => id !== first.id);
+	assert.equal(readFileSync(join(home, "jobs", next, "task"), "utf8").split("\n\n")[0], `Ticket: ${TICKET}\nBranch: ${job.branch}\nCommit: ${git(root, "rev-parse", job.branch)}`);
+	assert.deepEqual(told(fake), []);
+});
+
 test("a hand-back whose worker's tip cannot be read for its next review stops and tells the coordinator once", async (t) => {
 	const { fake, worker, review, ended, step, home } = await load(t, { start: true });
 	const job = await worker();

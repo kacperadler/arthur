@@ -6506,9 +6506,9 @@
   {
     "id": "AR0809",
     "title": "A review starts on a branch that conflicts with main, and is paid only to FAIL for it",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0809-a-review-starts-on-a-branch-that-conflicts-with-main-and-is-paid-only-to-fail/ticket.md",
-    "updated": "2026-12-18T07:23:49.079Z"
+    "updated": "2026-12-18T10:46:27.906Z"
   },
   {
     "id": "AR0810",
@@ -6522,7 +6522,7 @@
     "title": "A spawn that fails after its checks still uses up the owner budget decision",
     "status": "in-progress",
     "path": "spec/features/AR0811-a-spawn-that-fails-after-its-checks-still-uses-up-the-owner-budget-decision/ticket.md",
-    "updated": "2026-12-18T07:23:49.804Z"
+    "updated": "2026-12-18T10:52:23.005Z"
   },
   {
     "id": "AR0812",

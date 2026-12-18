@@ -3,7 +3,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { temporaryFolder, until } from "@arthur/core/testing";
 
@@ -379,4 +379,68 @@ test("a tree with an uncommitted change to a tracked file, staged or not, is ref
 		assert.equal(readFileSync(file, "utf8"), `${LIMIT}// unsaved\n`);
 	}
 	assert.equal(existsSync(join(root, "far.ran")), false);
+});
+
+// This host's Landlock ABI, 0 off Linux, and why a test run's signal scope cannot be tried here: below ABI 6, Linux 6.12 (AR0821).
+const abi = process.platform === "linux" ? Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout) : 0;
+const unscoped = abi >= 6 ? undefined : `Landlock ABI ${abi} has no signal scoping`;
+// The real python3, which a test's shim runs past the shim first on PATH.
+const PYTHON = unscoped === undefined ? spawnSync("sh", ["-c", 'readlink -f "$(command -v python3)"'], { encoding: "utf8" }).stdout.trim() : "";
+const REFUSED = "/bin/sh: 1: kill: Operation not permitted\n";
+
+// A same-name test that sends SIGTERM to `pid`, a process outside its test run, notes in `signal.log` what kill said, a line,
+// and passes only when the signal went.
+function signals(pid: number): string {
+	return `${HEAD}import { execSync } from "node:child_process";\ntest("signals outside", () => {\n\tconst said = execSync("kill -TERM ${pid} 2>&1 && echo signalled || true", { encoding: "utf8" }).trim();\n\tappendFileSync(new URL("../../../signal.log", import.meta.url), \`\${said}\\n\`);\n\tassert.equal(said, "signalled");\n});\n`;
+}
+
+// python3 first on PATH for the rest of the test: the real one, with `from` in the script it runs replaced by `to`; a script
+// without `from` fails, so no test run starts.
+function shim(t: TestContext): (from: string, to: string) => void {
+	const bin = temporaryFolder();
+	const path = process.env.PATH;
+	t.after(() => void (process.env.PATH = path));
+	process.env.PATH = [bin, path].join(delimiter);
+	return (from, to) => writeFileSync(join(bin, "python3"), `#!${PYTHON} -I\nimport os, sys\nargs = sys.argv[1:]\nif ${JSON.stringify(from)} not in args[2]: sys.exit("python3 shim: no " + ${JSON.stringify(from)})\nargs[2] = args[2].replace(${JSON.stringify(from)}, ${JSON.stringify(to)})\nos.execv(sys.executable, [sys.executable, *args])\n`, { mode: 0o755 });
+}
+
+test("each test run has a Landlock domain of its own: a mutant's test that signals a process outside it gets Operation not permitted and is caught; that process runs on", { skip: unscoped }, (t) => {
+	const outside = outsider(t);
+	// A ctypes.py in the checkout, which python3 -I never loads, would end the scope's script before node runs, as a pass.
+	const root = repo({ ...TESTS, "ctypes.py": "raise SystemExit(0)\n", "packages/a/test/limit.test.ts": signals(outside) });
+	const run = mutate(root, "--max", "2");
+	assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 2 mutants, 2 caught, 0 survived; 10 not run (--max 2)\n", "", 0]);
+	assert.equal(readFileSync(join(root, "signal.log"), "utf8"), REFUSED.repeat(2));
+	assert.equal(runs(outside), true);
+	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
+});
+
+test("the scope follows the kernel's Landlock ABI: from 6 a test run's signal outside is refused; below 6 the run starts unscoped, as before, and it goes", { skip: unscoped }, async (t) => {
+	const outside = outsider(t);
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": signals(outside) });
+	const python = shim(t);
+	const read = "abi = libc.syscall(*wide(444, 0, 0, 1))";
+	python(read, "abi = 6");
+	assert.equal(mutate(root, "--max", "1").stdout, "mutate: 1 mutants, 1 caught, 0 survived; 11 not run (--max 1)\n");
+	assert.equal(readFileSync(join(root, "signal.log"), "utf8"), REFUSED);
+	assert.equal(runs(outside), true);
+	python(read, "abi = 5");
+	assert.equal(mutate(root, "--max", "1").status, 0);
+	assert.equal(readFileSync(join(root, "signal.log"), "utf8").split("\n")[1], "signalled");
+	await until("the outside process ended by the unscoped run's SIGTERM", () => !runs(outside));
+});
+
+test("a signal scope the kernel refuses ends mutate refused before any test runs unscoped; the file is back and the run's TMPDIR gone", { skip: unscoped }, (t) => {
+	const outside = outsider(t);
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": signals(outside) });
+	// Scope bit 9, which no Landlock ABI knows: the kernel refuses the ruleset, so the domain cannot be set.
+	shim(t)("1 << 1", "1 << 9");
+	const run = mutate(root);
+	const why = "mutate: refused: the kernel refused a test run's Landlock signal scope (python3 exited 125); run mutate where arthur doctor says core signals: ok\n";
+	assert.deepEqual([run.stdout, run.stderr, run.status], ["", why, 2]);
+	assert.equal(existsSync(join(root, "signal.log")), false, "no test ran");
+	assert.equal(runs(outside), true);
+	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
+	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+	assert.deepEqual(readdirSync(tmpdir()).filter((name) => name.startsWith("arthur-mutate-")), []);
 });

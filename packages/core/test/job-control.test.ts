@@ -783,6 +783,26 @@ test("a continue hands the checks its decision on a paid model only: none once i
 	assert.deepEqual(seen, [undefined, "AC-D1", undefined]);
 });
 
+// AR0811: a check's returned function (orchestration's budget decision mark) runs once the job is `working` again, so a
+// continue that fails after its checks spends nothing.
+test("a continue that fails after its checks leaves a check's returned function unrun; one that starts runs it once the job is working", async () => {
+	const { agent, resumed } = resuming({ steps: [{ message: "First." }] }, { steps: [{ message: "Second." }] });
+	const { home, jobs } = setup(agent);
+	const spent: (string | undefined)[] = [];
+	jobs.beforeSpawn("orchestration", (spawn) => (spawn.id === undefined ? undefined : () => void spent.push(field(home, spawn.id!, "state"))));
+	jobs.prepare("docker", (_job, _env, continued) => {
+		if (continued && !existsSync(join(home, "docker"))) throw new Error("docker not found");
+	});
+	const job = await jobs.spawn({ task: "Go." });
+	await ended(home, job.id);
+	await assert.rejects(jobs.continue(job.id, "Go on."), { message: "plugin docker: prepare failed: docker not found" });
+	assert.deepEqual([spent, field(home, job.id, "state"), starts(resumed).length], [[], "ended", 0]);
+	writeFileSync(join(home, "docker"), "");
+	assert.equal(await jobs.continue(job.id, "Go on."), undefined);
+	await ended(home, job.id, 2);
+	assert.deepEqual([spent, starts(resumed).length], [["working"], 1]);
+});
+
 test("a continued worker moves its ticket from review back to in-progress with one ticket-moved; at in-progress nothing is written", async () => {
 	const { agent } = resuming({ steps: [{ message: "First." }] }, { steps: [{ message: "Again." }] });
 	const { root, home, jobs, bus } = setup(agent);

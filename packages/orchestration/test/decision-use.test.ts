@@ -315,9 +315,9 @@ test("a decision taken while the checks ran refuses the spawn at its start; noth
 		return undefined;
 	});
 	await assert.rejects(fake.host.jobs.spawn({ task: `Ticket: ${ONE}`, budgetUsd: 0, decision: one }), {
-		message: `plugin orchestration: beforeSpawn failed: ${one} was used already (merge ${JOB}); ask the owner again`,
+		message: `plugin orchestration: beforeSpawn failed: ${one} was used already (merge ${JOB}); ask the owner again; the job's worktree and record were removed`,
 	});
-	assert.equal(used(one), `merge ${JOB}`, "the earlier use keeps the mark");
+	assert.deepEqual([used(one), fake.host.jobs.list()], [`merge ${JOB}`, []], "the earlier use keeps the mark; the record the spawn wrote is gone");
 });
 
 // Entry 123: a write to Meta goes out only on the owner's recorded `outside` answer whose key is among the ask's

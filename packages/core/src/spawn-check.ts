@@ -12,25 +12,23 @@ export function spawnChecks(home: string) {
 		add: (owner: string, check: SpawnCheck) => void checks.push({ owner, check }),
 		// The checks run under `<home>/spawn.lock`, taken in turn by every spawn and continue of every process; a refusal
 		// releases it, a pass resolves to its release, which the caller calls once the job counts as running (its record, or
-		// its `working` state again). So a check that counts running jobs (orchestration's `maxAgents`) counts every job that
-		// passed before it, even one whose worktree is still being made.
-		async pass(spawn: Spawn): Promise<() => void> {
+		// its `working` state again), and to `spend`, the checks' returned functions, which it runs just before (AR0811). So a
+		// check that counts running jobs (orchestration's `maxAgents`) counts every job that passed before it, even one whose worktree is still being made.
+		async pass(spawn: Spawn): Promise<{ readonly release: () => void; readonly spend: () => Promise<void> }> {
 			ownHome(home);
 			const release = await queueLock(join(home, "spawn.lock"));
+			const spends: { readonly owner: string; readonly spend: () => void }[] = [];
 			try {
-				const spends: { readonly owner: string; readonly spend: () => void }[] = [];
 				for (const { owner, check } of checks) {
 					const reason = await pluginStep(owner, "beforeSpawn", () => check(spawn));
 					if (typeof reason === "string") throw new Error(`refused by ${owner}: ${reason}`);
 					if (reason !== undefined) spends.push({ owner, spend: reason });
 				}
-				// A check's returned function runs only now, every check passed: what it spends stays unspent on a refusal (AR0786).
-				for (const { owner, spend } of spends) await pluginStep(owner, "beforeSpawn", spend);
 			} catch (error) {
 				release();
 				throw error;
 			}
-			return release;
+			return { release, spend: async () => { for (const { owner, spend } of spends) await pluginStep(owner, "beforeSpawn", spend); } };
 		},
 	};
 }

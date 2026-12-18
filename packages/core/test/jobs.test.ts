@@ -159,13 +159,13 @@ test("a beforeSpawn reason, or a check that throws, refuses with the plugin's na
 	assert.equal(seen.length, 3);
 });
 
-// AR0786: a check's returned function (orchestration marks a budget decision used with one) runs once every check passed,
-// never when a later check refuses or throws, so a refused spawn spends nothing.
-test("a check's returned function runs only when every check passed; a later refusal or throw leaves it unrun", async () => {
+// AR0786: a check's returned function (orchestration marks a budget decision used with one) runs once every check passed
+// and the record exists (AR0811), never when a later check refuses or throws, so a refused spawn spends nothing.
+test("a check's returned function runs only when every check passed, once the record exists; a later refusal leaves it unrun", async () => {
 	const { root, home } = repository();
 	const jobs = runner(home, root);
 	const spent: string[] = [];
-	jobs.beforeSpawn("orchestration", (spawn) => (spawn.task.includes("spend") ? () => void spent.push(spawn.task) : undefined));
+	jobs.beforeSpawn("orchestration", (spawn) => (spawn.task.includes("spend") ? () => void spent.push(`${spawn.task}: ${readdirSync(join(home, "jobs")).length} record`) : undefined));
 	jobs.beforeSpawn("session", (spawn) => (spawn.task.includes("stale") ? "restart due: abc1234" : undefined));
 	jobs.beforeSpawn("resources", (spawn) => {
 		if (spawn.task.includes("lost")) return () => { throw new Error("mark lost"); };
@@ -173,12 +173,27 @@ test("a check's returned function runs only when every check passed; a later ref
 	});
 	await assert.rejects(jobs.spawn({ task: "spend on stale code" }), { message: "refused by session: restart due: abc1234" });
 	assert.deepEqual(spent, [], "a refusal after the pass leaves it unrun");
-	await assert.rejects(jobs.spawn({ task: "spend what is lost" }), { message: "plugin resources: beforeSpawn failed: mark lost" });
-	assert.deepEqual(spent, ["spend what is lost"], "a function that throws refuses the spawn after the ones before it ran");
+	await assert.rejects(jobs.spawn({ task: "spend what is lost" }), { message: "plugin resources: beforeSpawn failed: mark lost; the job's worktree and record were removed" });
+	assert.deepEqual(spent, ["spend what is lost: 1 record"], "a function that throws fails the spawn after the ones before it ran");
 	nothingMade(root, home);
 	const job = await jobs.spawn({ task: "spend now" });
-	assert.deepEqual(spent, ["spend what is lost", "spend now"]);
+	assert.deepEqual(spent, ["spend what is lost: 1 record", "spend now: 1 record"]);
 	assert.equal(readFileSync(join(home, "jobs", job.id, "task"), "utf8"), "spend now", "the lock the throw released lets the next spawn go on");
+});
+
+// AR0811: a spawn that fails after its checks, its worktree refused by the repository's config, spends nothing.
+test("a spawn whose worktree Git config refuses leaves a check's returned function unrun; the same spawn spends it once it starts", async () => {
+	const { root, home } = repository();
+	const jobs = runner(home, root);
+	const spent: string[] = [];
+	jobs.beforeSpawn("orchestration", (spawn) => () => void spent.push(spawn.task));
+	git(root, "config", "filter.x.smudge", "cat");
+	await assert.rejects(jobs.spawn({ task: "Go." }), { message: /^no worktree: .* sets filter\.x\.smudge/ });
+	assert.deepEqual(spent, []);
+	nothingMade(root, home);
+	git(root, "config", "--unset", "filter.x.smudge");
+	await jobs.spawn({ task: "Go." });
+	assert.deepEqual(spent, ["Go."]);
 });
 
 test("two spawns at once take turns from their checks to their record, so a check counting jobs sees the first; a refusal frees the turn", async () => {

@@ -71,7 +71,7 @@ const STEPS: Readonly<Record<string, (home: string, args: readonly string[]) => 
 	// (JSON of what `jobs.limits` answered), replace the record's; prints why the wrapper did not start, as `launch`. `root` as `add` has it.
 	async continue(home, [id = "", agent = "", slice = "", caps = "{}", budget]) {
 		const { instruction, env } = JSON.parse(readFileSync(0, "utf8")) as { readonly instruction: string; readonly env?: unknown };
-		const steps = { check: async () => ({ release: () => {}, caps: await jobCaps([JSON.parse(caps)]) }), prepare: async () => jobEnv("core", env), root: (project: string) => join(home, "repos", `${project}.git`) };
+		const steps = { check: async () => ({ release: () => {}, spend: async () => {}, caps: await jobCaps([JSON.parse(caps)]) }), prepare: async () => jobEnv("core", env), root: (project: string) => join(home, "repos", `${project}.git`) };
 		const failed = await continueJob(home, id, instruction, budget === undefined ? undefined : Number(budget), agent, { slice, ...machineLimit() }, eventBus(home), (why) => console.log(`${UNCAPPED}${why}`), steps);
 		if (failed !== undefined) console.log(failed);
 	},

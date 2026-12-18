@@ -42,7 +42,7 @@ export type SpawnRequest = {
 	readonly fetch?: string;
 };
 
-// A spawn as `beforeSpawn` checks it: `tickets` holds every `Ticket:` file the task names, as written; `quick` is omp's `--smol`; `ignoreRestart` its `--ignore-restart` (session's restart guard); `modelWhy` why its model was picked (job-model.ts), `free` whether it costs nothing, its budget then 0; `decision` the request's, on a paid model only; `id` a continue's job. A check's reason refuses it; undefined lets it go on; a returned function lets it go on too and runs once every check passed, still under the spawn lock, so what it spends (orchestration's budget decision) stays unspent when a later check refuses (AR0786).
+// A spawn as `beforeSpawn` checks it: `tickets` holds every `Ticket:` file the task names, as written; `quick` is omp's `--smol`; `ignoreRestart` its `--ignore-restart` (session's restart guard); `modelWhy` why its model was picked (job-model.ts), `free` whether it costs nothing, its budget then 0; `decision` the request's, on a paid model only; `id` a continue's job. A check's reason refuses it; undefined lets it go on, as does a returned function, run under the spawn lock once the job exists (its record written, or `working` again): its spend (a budget decision) stays unspent when the spawn is refused or fails before (AR0811).
 export type Spawn = {
 	readonly task: string;
 	readonly kind: string;
@@ -113,7 +113,7 @@ export function jobRunner(home: string, folder: string, envFile: string, limits:
 		defaultBudgetUsd: limits.budgetUsd,
 		roles: (project) => describeRoles(roles, kinds.all(), where(project), collect),
 		continue: (id, instruction, budgetUsd, ignoreRestart = false, decision) =>
-			continueJob(home, id, instruction, budgetUsd, agent, limits, bus, (why) => sayUncapped(home, LOCAL, why, bus), { check: async (job) => ({ mcp: kinds.get(job.kind) && (await roleModel(collect, kinds.get(job.kind)!.role)).mcp, caps: await jobCaps(collect("jobs.limits", [{ ...job, ignoreRestart }])), release: await checks.pass({ ...job, ignoreRestart, ...(job.free || decision === undefined ? {} : { decision }) }) }), prepare: (job) => prepared({ ...job, ignoreRestart }, true), root: (project) => where(project).root, config: { folder, envFile } }, machines.of(id)),
+			continueJob(home, id, instruction, budgetUsd, agent, limits, bus, (why) => sayUncapped(home, LOCAL, why, bus), { check: async (job) => ({ mcp: kinds.get(job.kind) && (await roleModel(collect, kinds.get(job.kind)!.role)).mcp, caps: await jobCaps(collect("jobs.limits", [{ ...job, ignoreRestart }])), ...(await checks.pass({ ...job, ignoreRestart, ...(job.free || decision === undefined ? {} : { decision }) })) }), prepare: (job) => prepared({ ...job, ignoreRestart }, true), root: (project) => where(project).root, config: { folder, envFile } }, machines.of(id)),
 		file: (board, id, job) => fileJob(home, board, (name) => kinds.get(name)?.file, id, job),
 		async spawn(request) {
 			const name = request.kind ?? "worker";
@@ -138,7 +138,7 @@ export function jobRunner(home: string, folder: string, envFile: string, limits:
 			const picked = await pickModel(collect, wanted, machine.name);
 			const spawn: Spawn = { ...asked, ...picked, budgetUsd: picked.free ? 0 : budgetUsd, machine: machine.name, ignoreRestart: request.ignoreRestart === true, ...(picked.free || request.decision === undefined ? {} : { decision: request.decision }) };
 			const caps = await jobCaps(collect("jobs.limits", [spawn]));
-			const release = await checks.pass(spawn);
+			const { release, spend } = await checks.pass(spawn);
 			try {
 				// The project's repository on another machine, where every step after this one runs over SSH; undefined on `local`.
 				const there = machine.name === LOCAL ? undefined : await reach(machine, project, root, commit, fetch);
@@ -153,6 +153,7 @@ export function jobRunner(home: string, folder: string, envFile: string, limits:
 					if (there !== undefined) await addThere(machine, { job: { ...job, root: there }, prompt: named, kind: own, idleMinutes: limits.idleMinutes, unsandboxed: limits.unsandboxed, since: since.toISOString() });
 					added = true;
 					writeRecord(home, job, named, own, limits.idleMinutes, limits.unsandboxed, since, checkouts(collect("projects", [])), there === undefined ? preset.mcp : undefined);
+					await spend();
 					release();
 					env = await prepared(job, false);
 				} catch (error) {

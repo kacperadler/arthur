@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { clock } from "../src/clock.ts";
 import { readEvents } from "../src/event-log.ts";
 import { eventBus } from "../src/events.ts";
-import { hidden, misplaced, sandboxed, stepSandbox, writable } from "../src/job-sandbox.ts";
+import { hidden, misplaced, noSandbox, sandboxed, stepSandbox, writable } from "../src/job-sandbox.ts";
 import { guardedPlaces } from "../src/job-place.ts";
 import { jobRunner } from "../src/jobs.ts";
 import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
@@ -147,9 +147,14 @@ test("in the sandbox a TCP server listens on a port of its own and takes a conne
 	assert.equal(inside([], script).out, "connected\n");
 });
 
-// Why this host's sandbox scopes no signal: no sandbox, or a kernel below Landlock ABI 6, Linux 6.12 (AR0810).
-const abi = Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout);
+// This host's Landlock ABI, 0 for none (AR0810), and why its sandbox scopes no signal: no sandbox, or a kernel below ABI 6, Linux 6.12.
+const abi = process.platform === "linux" ? Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout) : 0;
 const unscoped = bare ?? (abi >= 6 ? undefined : `Landlock ABI ${abi} has no signal scoping`);
+
+// `bare` skips the tests above where the ruleset is refused; on a kernel with Landlock that refusal is a failure.
+test("on a kernel with Landlock the sandbox sets up", { skip: abi >= 1 ? undefined : "no Landlock here" }, () => {
+	assert.equal(noSandbox([], "sh"), undefined);
+});
 
 test("in a job's sandbox and a merge step's, a signal to a process outside, the one that started it included, is refused, and it keeps running; its own child takes one (AR0810)", { skip: unscoped }, async (t) => {
 	const outside = spawn("sleep", ["60"], { stdio: "ignore" });

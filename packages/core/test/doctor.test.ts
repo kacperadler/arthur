@@ -69,7 +69,7 @@ const SANDBOX_FIX = "without it: every job fails at its start, failed: no sandbo
 // This host's sandbox line for a config with core.jobs.unsandboxed on, as the CLI tests' configs are: `ok`, with why where the sandbox does not set up.
 const sandbox = noSandbox([], "sh");
 // And its signals line: `ok` with the Landlock ABI from 6 on (AR0810), read here as the doctor reads it; with no sandbox a pointer to that line.
-const abi = Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout);
+const abi = process.platform === "linux" ? Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout) : 0;
 const SIGNALS_FIX = `without it: a process of a job (its agent's command, a test, a mutant) can kill arthur run, the coordinator and every other job; fix: on Ubuntu 24.04: sudo apt install linux-generic-hwe-24.04, then reboot (docs/setup.md, step 10)`;
 const signals = sandbox !== undefined ? "ok (no sandbox here, as core sandbox says)" : abi >= 6 ? `ok (Landlock ABI ${abi})` : `missing: Landlock ABI ${abi} has no signal scoping (Linux 6.12), so a job's process can signal every process of ${USER}; ${SIGNALS_FIX}`;
 const CORE = ["core git: ok", "core node: ok", "core omp: ok", "core home: ok", "core controllers: ok", "core env: ok", "core env ignored: ok", sandbox === undefined ? "core sandbox: ok" : `core sandbox: ok (no sandbox: ${sandbox}; core.jobs.unsandboxed is on, so a job writes wherever ${USER} can)`, `core signals: ${signals}`];
@@ -192,6 +192,16 @@ test("the signal scope: ok from Landlock ABI 6 on; below it a miss, not critical
 	const five = await at(5);
 	assert.deepEqual([five?.text, five?.missing, five?.critical], [`core signals: missing: Landlock ABI 5 has no signal scoping (Linux 6.12), so a job's process can signal every process of ${USER}; ${SIGNALS_FIX}`, true, false]);
 	assert.deepEqual([(await at(6))?.text, (await at(8))?.text], ["core signals: ok (Landlock ABI 6)", "core signals: ok (Landlock ABI 8)"]);
+});
+
+test("the signal probe loads no module of the folder arthur doctor runs in, which a job may write (AR0810)", async (t) => {
+	const folder = temporaryFolder();
+	writeFileSync(join(folder, "ctypes.py"), `open(${JSON.stringify(join(folder, "loaded"))}, "w").close()\nraise SystemExit(0)\n`);
+	const cwd = process.cwd();
+	t.after(() => process.chdir(cwd));
+	process.chdir(folder);
+	const [line] = await doctor(coreRequirements({ home: temporaryFolder(), envFile: "/elsewhere/.env", agent: { command: "omp" }, jobs: { unsandboxed: false } }, () => []).filter((requirement) => requirement.name === "signals"), []);
+	assert.deepEqual([line?.text, existsSync(join(folder, "loaded"))], [`core signals: ${signals}`, false]);
 });
 
 test("the env file inside the config's folder or a project's checkout is a miss, not critical, naming that folder; outside every one it is ok", async () => {

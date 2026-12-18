@@ -6544,5 +6544,12 @@
     "status": "planning",
     "path": "spec/features/AR0814-a-project-agent-ran-as-the-coordinator-from-17-12-21-37-to-18-12-11-46-after-its/ticket.md",
     "updated": "2026-12-18T11:06:19.066Z"
+  },
+  {
+    "id": "AR0815",
+    "title": "Plan: a reels-editor plugin that makes short vertical videos from a script, with captions, voice and sound, previewed before the render",
+    "status": "planning",
+    "path": "spec/features/AR0815-plan-a-reels-editor-plugin-that-makes-short-vertical-videos-from-a-script-with/ticket.md",
+    "updated": "2026-12-18T11:38:43.732Z"
   }
 ]

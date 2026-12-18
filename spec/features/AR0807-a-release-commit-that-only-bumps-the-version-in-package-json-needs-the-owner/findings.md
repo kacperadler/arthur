@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/delivery/src/strays.ts:15`
 - What: the release-commit exemption reads each changed `package.json` with `git cat-file blob` and compares texts, never the file's mode. A commit on main that bumps the version and also makes `package.json` a symlink whose target text is the bumped JSON, or bumps it and changes its mode (`chmod +x`), passes as no stray code: `arthur merge` goes on without the owner's take-main. Reproduce: in a repository with `package.json` at `"version": "1.0.0"`, commit its bumped text with `git update-index --chmod=+x package.json`; `codeCommits` leaves that commit out. A mode change alone, with no bump, is still code (merge-main.test.ts).
 - Suggestion: read the changed paths with `git diff-tree -r -z --no-renames` (raw, not `--name-only`) and exempt a `package.json` only when its old and new modes are both `100644`; a test row each for the symlink and the mode change beside a bump. Out: any other check of the file's content.
-- Status: open
+- Status: deferred (client summary)

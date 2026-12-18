@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0807 A release commit that only bumps the version in package.json needs the owner take-main before the next merge (552de163)
 - AR0808 A phone command does not run when the event log cannot be written, and the owner gets no answer (5c4b0028)
 
 ### 2026-12-17

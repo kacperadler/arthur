@@ -28,8 +28,9 @@ export function reviewNeededCommand(host: Host, held: (path: string) => boolean)
 				return 2;
 			}
 			const job = worker(host, name);
-			const { folder: feature, root, commit: tip, base } = branchOf(host, job);
-			// The merge's own checks first (AR0570): no review is paid for a branch the merge would refuse.
+			const { folder: feature, root, commit: tip, base, conflicts } = branchOf(host, job);
+			if (conflicts !== undefined) throw new Error(conflicts);
+			// Then the merge's own checks (AR0570): no review is paid for a branch the merge would refuse.
 			const refusals = host.collect("merge.check", job).filter((answer) => typeof answer === "string" && answer !== "");
 			if (refusals.length > 0) throw new Error(`refused by merge.check: ${refusals.join("; ")}; no review until the branch passes it`);
 			const ticket = basename(feature).split("-")[0] ?? "";

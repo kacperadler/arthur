@@ -83,8 +83,8 @@ export function worker(host: Host, name: string): JobRecord {
 // the limit), then the range to judge and the worker's final message, whose own `Ticket:` words are escaped so the core and
 // placement read the review's ticket alone; the hand-back's next review is built the same way.
 export function reviewTask(host: Host, job: JobRecord, round: number | undefined): { readonly task: string; readonly commit: string } {
-	const { folder, commit, base, head, git } = branchOf(host, job);
-	const [gap, range] = [untested(host, job, { git, commit }), `${base}..${commit}`];
+	const { folder, commit, base, head, git, conflicts } = branchOf(host, job);
+	const [gap, range] = [untested(host, job, { git, commit, conflicts }), `${base}..${commit}`];
 	if (gap !== undefined) throw new Error(gap);
 	const result = host.jobs.result(job.id).trim().replaceAll(/\bTicket:/g, "Ticket\\:");
 	const task = [
@@ -95,21 +95,26 @@ export function reviewTask(host: Host, job: JobRecord, round: number | undefined
 	return { task, commit };
 }
 
-// What a review and `arthur review-needed` judge of an ended worker: its one ticket's folder, its project's main checkout, its
-// branch's tip there, HEAD, where the branch leaves HEAD, and Git there; refused for a branch that adds nothing to HEAD.
-export function branchOf(host: Host, job: JobRecord): { readonly folder: string; readonly root: string; readonly commit: string; readonly head: string; readonly base: string; readonly git: (...args: string[]) => string } {
+// What a review and `arthur review-needed` judge of an ended worker: its one ticket's folder, its project's main checkout, its branch's tip
+// there, HEAD, where the branch leaves HEAD, Git there, and how the tip conflicts with HEAD; refused for a branch that adds nothing to HEAD.
+export function branchOf(host: Host, job: JobRecord): { readonly folder: string; readonly root: string; readonly commit: string; readonly head: string; readonly base: string; readonly git: (...args: string[]) => string; readonly conflicts: string | undefined } {
 	const folders = [...new Set(job.tickets.flatMap((path) => FEATURE.exec(path)?.[1] ?? []))];
 	const [folder] = folders;
 	if (folder === undefined || folders.length > 1) throw new Error(`${job.id}'s task names ${folders.length === 0 ? "no ticket" : `${folders.length} tickets (${folders.join(", ")})`}; a review is of one ticket's branch`);
 	const root = host.board.projects().find((project) => project.name === job.project)?.path;
 	if (root === undefined) throw new Error(`${job.id}'s project ${job.project} is not in the project list`);
 	// No hook or fsmonitor the main checkout's config names runs, nor a replacement (refs/replace): a program a job runs may have set them (AR0330, AR0384).
-	const git = (...args: string[]) => spawnSync("git", ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", root, ...args], { encoding: "utf8" }).stdout.trim();
+	const run = (...args: string[]) => spawnSync("git", ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", root, ...args], { encoding: "utf8" });
+	const git = (...args: string[]) => run(...args).stdout.trim();
 	const commit = git("rev-parse", "--verify", "--quiet", `${job.branch}^{commit}`);
 	if (commit === "") throw new Error(`${job.branch} is not in ${root}: pruned, or not brought back from its machine`);
 	const [head, base] = [git("rev-parse", "HEAD"), git("merge-base", "HEAD", commit)];
 	if (base === commit) throw new Error(`${job.branch} at ${commit.slice(0, 7)} adds nothing to HEAD (${head.slice(0, 7)}): nothing to review`);
-	return { folder, root, commit, head, base, git };
+	// Exit 1 is a conflict; the files are the lines after the tree's, up to the blank line before Git's messages.
+	const merged = run("merge-tree", "--write-tree", "--name-only", "HEAD", commit);
+	const files = merged.stdout.split("\n\n")[0]?.split("\n").slice(1).join(", ");
+	const conflicts = merged.status === 1 ? `${job.branch} conflicts with main in ${files}; merge main into it first` : undefined;
+	return { folder, root, commit, head, base, git, conflicts };
 }
 
 // The job's checks for its tip (docs/commands/review-needed.md, "The job's checks"): for each of `check`, `test` and `mutate`
@@ -126,9 +131,10 @@ export function tipChecks(git: (...words: string[]) => string, tip: string, chec
 	return scripts.map((script) => [script, recorded.findLast((words) => words[0] === script && words.at(-2) === tip && words.at(-1) === "clean") ?? recorded.findLast(([name]) => name === script)]);
 }
 
-// Why no review of the worker's tip starts yet (AR0580), or undefined: each script of `tipChecks` on the tip's clean tree, `check` and
-// `test` passing, `mutate` with its counts, not capped below min(100, all its mutants) (AR0637, AR0696), with any survivors (the worker names them).
-export function untested(host: Host, job: JobRecord, { git, commit: tip }: { readonly git: (...words: string[]) => string; readonly commit: string } = branchOf(host, job)): string | undefined {
+// Why no review of the worker's tip starts yet, or undefined: its conflict with HEAD (AR0809), then each script of `tipChecks` on its clean tree (AR0580),
+// `check` and `test` passing, `mutate` with its counts, not capped below min(100, all its mutants) (AR0637, AR0696), any survivors named by the worker.
+export function untested(host: Host, job: JobRecord, { git, commit: tip, conflicts }: { readonly git: (...words: string[]) => string; readonly commit: string; readonly conflicts?: string } = branchOf(host, job)): string | undefined {
+	if (conflicts !== undefined) return conflicts;
 	const file = join(host.folder, job.id, "checks");
 	const latest = job.machine === "local" ? tipChecks(git, tip, existsSync(file) ? readFileSync(file, "utf8") : "") : [];
 	const gaps = latest.flatMap(([script, words]) => {

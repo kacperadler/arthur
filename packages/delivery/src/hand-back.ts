@@ -79,7 +79,7 @@ export function handBack(host: Host, scale: BudgetScale): HandBack {
 		for (const record of names.sort().flatMap((name) => read(name.slice(0, -".json".length)) ?? [])) {
 			if (record.step === "continue") await step(record, () => resume(host, record), "continued");
 			if (record.step !== "review") continue;
-			// A tip without its checks passed (AR0580), once a round: an error reading it is `reviewTask`'s, below, which throws it again.
+			// A tip that conflicts with main (AR0809) or lacks its checks (AR0580), once a round: an error reading it is `reviewTask`'s, below, which throws it again.
 			const gap = record.missed === true ? undefined : await Promise.try(() => untested(host, worker(host, record.worker))).catch(() => undefined);
 			if (gap !== undefined) await step({ ...record, missed: true }, () => resume(host, record, `Arthur starts no review yet: ${gap}. Commit your work, then run the project's check, test and mutate scripts (npm run check, npm test, npm run mutate) on the committed tip, change nothing after them, name each mutant that survives in your final message, and end: Arthur reviews the branch when you end.`), "continued");
 			else await step(record, async () => {

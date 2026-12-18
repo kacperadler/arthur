@@ -45,7 +45,7 @@ async function writeReel(host: Reels, options: ReelOptions, name: string, file: 
 	try {
 		old = before ? readSpec(folder, name) : undefined;
 	} catch {
-		old = undefined;
+		// A broken spec.json is replaced whole, and the voice made from it goes with it.
 	}
 	mkdirSync(folder, { recursive: true });
 	// Every copy is made and checked under a temporary name before the first is kept: a refused spec leaves the reel as it was.
@@ -69,7 +69,7 @@ async function writeReel(host: Reels, options: ReelOptions, name: string, file: 
 	const copies = new Map(media.map((each) => [each.path, keepCopy(folder, each.path, each.temporary)]));
 	const kept = mapMedia(spec, (path) => copies.get(path) ?? path);
 	writeSpec(folder, kept);
-	const same = old !== undefined && voicePart(old) === voicePart(kept);
+	const same = voicePart(old) === voicePart(kept);
 	const made = VOICE_FILES.filter((each) => existsSync(join(folder, each)));
 	for (const each of readdirSync(folder)) {
 		if ((COPY.test(each) && ![...copies.values()].includes(each)) || (!same && VOICE_FILES.includes(each))) rmSync(join(folder, each), { force: true });

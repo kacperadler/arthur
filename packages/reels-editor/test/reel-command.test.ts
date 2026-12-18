@@ -25,6 +25,7 @@ const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2), input = args.at(-1);
 fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "ffprobe", args, bytes: fs.existsSync(input) ? fs.readFileSync(input, "utf8") : null }) + "\\n");
 const fail = (why) => { process.stdout.write("{\\n\\n}\\n"); process.stderr.write(input + ": " + why + "\\n"); process.exit(1); };
+if (args.slice(0, -1).join(" ") !== "-v error -show_entries stream=codec_type -of json") { process.stderr.write("Unrecognized option\\n"); process.exit(8); }
 if (!fs.existsSync(input)) fail("No such file or directory");
 let media;
 try { media = JSON.parse(fs.readFileSync(input, "utf8")); } catch { fail("Invalid data found when processing input"); }
@@ -81,21 +82,22 @@ const refused = (...lines: string[]): Out => ({ code: 1, out: "", err: lines.map
 
 test("spec creates a reel: each media file copied under a temporary name, checked there by ffprobe under nice, kept under its hash", async (t) => {
 	const { reel, write, spec, file, calls, files, folder, media } = await load(t);
-	const music = file(".m4a", ["audio"]);
+	const music = file(".ac9", ["audio"]);
 	const given = { ...spec, voice: { file: media.voice, text: "Cześć." }, music };
 	const result = await reel("spec", "launch", write(given));
 	assert.deepEqual(result, { code: 0, out: `reel launch created: ${join(folder, "launch", "spec.json")}, 2 scenes`, err: "" });
 	const kept = JSON.parse(readFileSync(join(folder, "launch", "spec.json"), "utf8"));
 	const copies = [kept.voice.file, kept.scenes[0].picture, kept.scenes[1].clip, kept.music];
-	for (const copy of copies) assert.match(copy, /^[0-9a-f]{12}\.(wav|jpg|mp4|m4a)$/);
+	for (const copy of copies) assert.match(copy, /^[0-9a-f]{12}\.(wav|jpg|mp4|ac9)$/);
 	assert.deepEqual(kept, { ...given, voice: { file: copies[0], text: "Cześć." }, scenes: [{ ...spec.scenes[0], picture: copies[1] }, { clip: copies[2] }], music: copies[3] });
 	assert.deepEqual(copies.map((copy) => readFileSync(join(folder, "launch", copy), "utf8")), [media.voice, media.picture, media.clip, music].map((path) => readFileSync(path, "utf8")));
 	const probed = calls().filter((call) => call.tool === "ffprobe");
 	assert.deepEqual(calls().filter((call) => call.tool === "nice").map((call) => call.args.slice(0, 3)), probed.map(() => ["-n", "10", "ffprobe"]));
-	assert.deepEqual(probed.map((call) => [dirname(call.args.at(-1) ?? ""), /^\.copy-\d\.\d+\.(wav|jpg|mp4|m4a)$/.test(basename(call.args.at(-1) ?? ""))]), probed.map(() => [join(folder, "launch"), true]), "the copy is checked, not the original");
+	assert.deepEqual(probed.map((call) => [dirname(call.args.at(-1) ?? ""), /^\.copy-\d\.\d+\.(wav|jpg|mp4|ac9)$/.test(basename(call.args.at(-1) ?? ""))]), probed.map(() => [join(folder, "launch"), true]), "the copy is checked, not the original");
 	assert.deepEqual(Object.keys(files()), ["launch/spec.json", ...copies.map((copy) => `launch/${copy}`)].sort(), "no temporary file left");
 	await reel("spec", "launch", write(given));
 	assert.deepEqual(Object.keys(files()).length, 5, "the same media again: the same copies");
+	assert.equal((await reel("show", "launch")).code, 0, "a copy's extension with any digit reads back");
 });
 
 test("every refusal of the spec is a line naming the key, the spec checked whole before ffprobe runs or a file is written", async (t) => {
@@ -129,6 +131,7 @@ test("every refusal of the spec is a line naming the key, the spec checked whole
 		[{ ...spec, scenes: [{ ...picture, seconds: 45 }, { clip: media.clip, seconds: 45.5 }] }, "scenes: their seconds add up to 90.5, over maxSeconds 90"],
 		[scene({ title: " " }), 'scenes[0].title: expected one line of text, got " "'],
 		[scene({ title: "One\nTwo" }), 'scenes[0].title: expected one line of text, got "One\\nTwo"'],
+		[scene({ title: "One\u0085Two" }), 'scenes[0].title: expected one line of text, got "One\u0085Two"'],
 		[{ ...spec, accent: "#FFCC0" }, 'accent: expected a colour #RRGGBB, got "#FFCC0"'],
 		[{ ...spec, accent: "FFCC00" }, 'accent: expected a colour #RRGGBB, got "FFCC00"'],
 		[{ ...spec, accent: "#GGCC00" }, 'accent: expected a colour #RRGGBB, got "#GGCC00"'],
@@ -158,6 +161,7 @@ test("the limits hold at their edges: 1 and 20 scenes, seconds just over 0 and a
 	const accepted = [
 		{ ...spec, scenes: [{ clip: media.clip }] },
 		{ ...spec, scenes: Array.from({ length: 20 }, () => ({ picture: media.picture, seconds: 4.5 })) },
+		{ ...spec, scenes: [{ picture: media.picture, seconds: 45 }, { clip: media.clip }, { picture: media.picture, seconds: 45 }] },
 		{ ...spec, scenes: [{ picture: media.picture, seconds: 0.001 }] },
 		{ ...spec, speed: 0.5, accent: "#ffcc00", language: "en", captions: "none" },
 		{ ...spec, speed: 2 },
@@ -195,9 +199,12 @@ test("replacing a reel keeps the voice only when its part is unchanged; a refuse
 	const before = files();
 	assert.equal((await reel("spec", "launch", write({ ...scenes, scenes: [{ picture: file(".jpg", "broken") }] }))).code, 1);
 	assert.deepEqual(files(), before, "a refused replacement changes nothing");
+	let current: Readonly<Record<string, unknown>> = scenes;
+	// One change at a time, each from the spec just written.
 	for (const [change, name] of [[{ speed: 1.1 }, "speed"], [{ language: "en" }, "language"], [{ voice: { text: "Inny tekst." } }, "text"], [{ voice: { file: media.voice } }, "file"]] as const) {
 		made();
-		const result = await reel("spec", "launch", write({ ...scenes, ...change }));
+		current = { ...current, ...change };
+		const result = await reel("spec", "launch", write(current));
 		assert.equal(result.out, `reel launch replaced: ${spec2}, 1 scene; its voice part changed: voice.wav and words.json removed`, name);
 		assert.deepEqual(["voice.wav", "words.json"].map((each) => existsSync(join(folder, "launch", each))), [false, false], name);
 	}
@@ -247,7 +254,8 @@ test("list, show and drop; a hand-broken spec.json is one line naming it; a name
 		assert.deepEqual(await reel("spec", bad, write(spec)), name(bad), `spec ${bad}`);
 	}
 	assert.deepEqual(await reel("spec", "x".repeat(64), write(spec)).then((result) => result.code), 0, "64 characters");
-	assert.deepEqual(readdirSync(folder).sort(), ["half", "reel.lock", "teaser", "x".repeat(64)].filter((name) => existsSync(join(folder, name))), "nothing written outside a reel's own folder");
+	assert.deepEqual(await reel("spec", "2026-q1", write(spec)).then((result) => result.code), 0, "a digit first");
+	assert.deepEqual(readdirSync(folder).sort(), ["2026-q1", "half", "reel.lock", "teaser", "x".repeat(64)].filter((name) => existsSync(join(folder, name))), "nothing written outside a reel's own folder");
 	assert.deepEqual(readdirSync(dirname(folder)).filter((name) => name.includes("teaser") || name === "b"), [], "a name that climbs out wrote nothing beside the plugin's folder");
 });
 

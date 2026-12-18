@@ -13,8 +13,8 @@ async function output(argv: readonly string[]): Promise<{ readonly out: string }
 	try {
 		return { out: (await promisify(execFile)(argv[0] ?? "", argv.slice(1), { encoding: "utf8", timeout: 10_000 })).stdout };
 	} catch (error) {
-		const { code, stderr = "", message } = error as NodeJS.ErrnoException & { readonly stderr?: string };
-		return { why: code === "ENOENT" ? `${argv[0]} not found on PATH` : `${argv.join(" ")}: ${stderr.trim().split("\n").at(-1) || message}` };
+		const { code, stderr = "" } = error as NodeJS.ErrnoException & { readonly stderr?: string };
+		return { why: code === "ENOENT" ? `${argv[0]} not found on PATH` : `${argv.join(" ")}: ${stderr.trim().split("\n").at(-1) || `exited with code ${code ?? "on a signal"}`}` };
 	}
 }
 

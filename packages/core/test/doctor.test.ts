@@ -68,10 +68,10 @@ function project(home?: string) {
 const SANDBOX_FIX = "without it: every job fails at its start, failed: no sandbox; fix: run Arthur on Linux 5.13 or later with python3 (docs/deploy.md), or set core.jobs.unsandboxed: true in arthur.config.ts to run jobs without one, with the writes of your user";
 // This host's sandbox line for a config with core.jobs.unsandboxed on, as the CLI tests' configs are: `ok`, with why where the sandbox does not set up.
 const sandbox = noSandbox([], "sh");
-// And its signals line: `ok` on Landlock ABI 6 or later (AR0810), with no sandbox a pointer to that line.
+// And its signals line: `ok` with the Landlock ABI from 6 on (AR0810), read here as the doctor reads it; with no sandbox a pointer to that line.
 const abi = Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout);
 const SIGNALS_FIX = `without it: a process of a job (its agent's command, a test, a mutant) can kill arthur run, the coordinator and every other job; fix: on Ubuntu 24.04: sudo apt install linux-generic-hwe-24.04, then reboot (docs/setup.md, step 10)`;
-const signals = sandbox !== undefined ? "ok (no sandbox here, as core sandbox says)" : abi >= 6 ? "ok" : `missing: Landlock ABI ${abi} has no signal scoping (Linux 6.12), so a job's process can signal every process of ${USER}; ${SIGNALS_FIX}`;
+const signals = sandbox !== undefined ? "ok (no sandbox here, as core sandbox says)" : abi >= 6 ? `ok (Landlock ABI ${abi})` : `missing: Landlock ABI ${abi} has no signal scoping (Linux 6.12), so a job's process can signal every process of ${USER}; ${SIGNALS_FIX}`;
 const CORE = ["core git: ok", "core node: ok", "core omp: ok", "core home: ok", "core controllers: ok", "core env: ok", "core env ignored: ok", sandbox === undefined ? "core sandbox: ok" : `core sandbox: ok (no sandbox: ${sandbox}; core.jobs.unsandboxed is on, so a job writes wherever ${USER} can)`, `core signals: ${signals}`];
 const REST = [
 	"orchestration tmux: ok",
@@ -191,7 +191,7 @@ test("the signal scope: ok from Landlock ABI 6 on; below it a miss, not critical
 	const at = async (abi: number) => (writeFileSync(join(bin, "python3"), `#!/bin/sh\necho ${abi}\n`, { mode: 0o755 }), (await doctor(signals, []))[0]);
 	const five = await at(5);
 	assert.deepEqual([five?.text, five?.missing, five?.critical], [`core signals: missing: Landlock ABI 5 has no signal scoping (Linux 6.12), so a job's process can signal every process of ${USER}; ${SIGNALS_FIX}`, true, false]);
-	assert.deepEqual([(await at(6))?.text, (await at(8))?.text], ["core signals: ok", "core signals: ok"]);
+	assert.deepEqual([(await at(6))?.text, (await at(8))?.text], ["core signals: ok (Landlock ABI 6)", "core signals: ok (Landlock ABI 8)"]);
 });
 
 test("the env file inside the config's folder or a project's checkout is a miss, not critical, naming that folder; outside every one it is ok", async () => {

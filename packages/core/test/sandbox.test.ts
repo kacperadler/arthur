@@ -142,6 +142,11 @@ test("in the sandbox omp's session lock binds its Unix datagram socket; a Unix s
 	assert.deepEqual(inside([], `python3 '${lock}' inside-${process.pid} && echo locked; ${sockets}`).out.split("\n"), ["locked", "stream refused", "seqpacket refused", ""]);
 });
 
+test("in the sandbox a TCP server listens on a port of its own and takes a connection, so a job's tests still run their own servers", { skip: bare }, () => {
+	const script = `node -e 'const net = require("net"); const server = net.createServer((socket) => socket.end()).on("error", (error) => { console.log(error.code); process.exit(0); }).listen(0, "127.0.0.1", () => net.connect(server.address().port, "127.0.0.1").on("connect", () => { console.log("connected"); process.exit(0); }))'`;
+	assert.equal(inside([], script).out, "connected\n");
+});
+
 // Why this host's sandbox scopes no signal: no sandbox, or a kernel below Landlock ABI 6, Linux 6.12 (AR0810).
 const abi = Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout);
 const unscoped = bare ?? (abi >= 6 ? undefined : `Landlock ABI ${abi} has no signal scoping`);

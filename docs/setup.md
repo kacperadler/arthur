@@ -253,7 +253,7 @@ sudo apt install linux-generic-hwe-24.04
 sudo reboot
 ```
 
-**Check:** `arthur doctor` prints `core signals: ok`.
+**Check:** `arthur doctor` prints `core signals: ok (Landlock ABI <n>)`, `<n>` 6 or more.
 
 ## 11. Other machines (optional): Tailscale
 

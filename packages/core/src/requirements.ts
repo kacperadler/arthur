@@ -120,12 +120,11 @@ export function coreRequirements({ home, envFile, agent: { command: agent }, job
 			fix: "run Arthur on Linux 5.13 or later with python3 (docs/deploy.md), or set core.jobs.unsandboxed: true in arthur.config.ts to run jobs without one, with the writes of your user",
 		},
 		{
-			// Where the sandbox does not stand, its own line says what a job runs with.
 			name: "signals",
 			check: async () => {
 				if (noSandbox([], "sh") !== undefined) return "ok (no sandbox here, as core sandbox says)";
 				const abi = Number((await ran("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"])).stdout);
-				return abi >= 6 ? "ok" : `missing: Landlock ABI ${abi} has no signal scoping (Linux 6.12), so a job's process can signal every process of ${user}`;
+				return abi >= 6 ? `ok (Landlock ABI ${abi})` : `missing: Landlock ABI ${abi} has no signal scoping (Linux 6.12), so a job's process can signal every process of ${user}`;
 			},
 			costs: "a process of a job (its agent's command, a test, a mutant) can kill arthur run, the coordinator and every other job",
 			fix: "on Ubuntu 24.04: sudo apt install linux-generic-hwe-24.04, then reboot (docs/setup.md, step 10)",

@@ -97,8 +97,8 @@ async function request(instance: Instance, method: string, path: string, query: 
 	const [message, code, subcode] = [field(error, "message"), field(error, "code"), field(error, "error_subcode")];
 	const said = typeof message === "string" && message.trim() !== "" ? message : response.statusText || "no reason given";
 	// The reason a human can act on (AR0813): `error_user_msg`, after `error_user_title` when Meta sends one too.
-	const [title, detail] = [field(error, "error_user_title"), field(error, "error_user_msg")].map((value) => (typeof value === "string" && value.trim() !== "" ? value : ""));
-	const reason = detail === "" ? said : [said, title, detail].filter((part) => part !== "").join(": ");
+	const [title, detail] = ["error_user_title", "error_user_msg"].map((key) => field(error, key)).map((value) => (typeof value === "string" ? value.trim() : ""));
+	const reason = [said, ...(detail === "" ? [] : [title, detail])].filter((part) => part !== "").join(": ");
 	const verb = method === "GET" ? "read" : "write";
 	const [name, renew] = instance.word === "ads" ? ["ads token", ADS_RENEWAL] : ["Page token", RENEWAL];
 	if (code === 190) throw fail(`the ${name} in ${tokenEnv} was refused (error 190${typeof subcode === "number" ? `/${subcode}` : ""}) for ${what}: ${said}; ${renew}`);

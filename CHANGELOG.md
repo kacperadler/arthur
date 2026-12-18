@@ -11,6 +11,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0807 A release commit that only bumps the version in package.json needs the owner take-main before the next merge (552de163)
 - AR0808 A phone command does not run when the event log cannot be written, and the owner gets no answer (5c4b0028)
 - AR0809 A review starts on a branch that conflicts with main, and is paid only to FAIL for it (b8f797a8)
+- AR0810 Plan: a job can signal any process of the user, and a mutant once killed every one of them (97678a0a)
 - AR0813 A campaign from a brief fails at its first call: Meta requires is_adset_budget_sharing_enabled since v24, and the error hides Meta own reason (f85995a3)
 
 #### Changed

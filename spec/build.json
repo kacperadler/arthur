@@ -6513,9 +6513,9 @@
   {
     "id": "AR0810",
     "title": "Plan: a job can signal any process of the user, and a mutant once killed every one of them",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0810-plan-a-job-can-signal-any-process-of-the-user-and-a-mutant-once-killed-every-one/ticket.md",
-    "updated": "2026-12-18T14:27:28.385Z"
+    "updated": "2026-12-18T14:35:07.099Z"
   },
   {
     "id": "AR0811",
@@ -6555,9 +6555,9 @@
   {
     "id": "AR0816",
     "title": "reels-editor T1: listen.transcribe gives each word its time, for captions that follow the voice",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0816-reels-editor-t1-listen-transcribe-gives-each-word-its-time-for-captions-that/ticket.md",
-    "updated": "2026-12-18T14:28:49.669Z"
+    "updated": "2026-12-18T14:29:02.101Z"
   },
   {
     "id": "AR0817",

@@ -6506,9 +6506,9 @@
   {
     "id": "AR0809",
     "title": "A review starts on a branch that conflicts with main, and is paid only to FAIL for it",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0809-a-review-starts-on-a-branch-that-conflicts-with-main-and-is-paid-only-to-fail/ticket.md",
-    "updated": "2026-12-18T10:46:27.906Z"
+    "updated": "2026-12-18T10:52:39.791Z"
   },
   {
     "id": "AR0810",

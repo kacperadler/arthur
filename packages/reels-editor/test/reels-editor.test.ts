@@ -13,7 +13,8 @@ import { checkOptions, reelOptions, reelsEditor } from "../src/reels-editor.ts";
 test("options: the defaults hold with none given, 1 is the least; each other value is refused at load, naming it", async () => {
 	const check = (options: Readonly<Record<string, unknown>>) => checkOptions(options).map((problem) => `${problem.path}: ${problem.problem}`);
 	assert.deepEqual(reelOptions({}), { font: "Montserrat", maxSeconds: 90, timeoutSeconds: 600 }, "the defaults docs/reels-editor.md gives");
-	assert.deepEqual(check({ font: "9Dumb Sans-Condensed 2", maxSeconds: 1, timeoutSeconds: 1 }), []);
+	assert.deepEqual(check({ font: "9Dumb", maxSeconds: 1, timeoutSeconds: 1 }), []);
+	assert.deepEqual(check({ font: "Open Sans-Condensed 9" }), []);
 	for (const key of ["maxSeconds", "timeoutSeconds"])
 		for (const value of [0, -1, 1.5, "5", null]) assert.deepEqual(check({ [key]: value }), [`${key}: expected a positive whole number, got ${typeof value === "string" ? `"${value}"` : value}`]);
 	for (const value of ["", " Montserrat", "Mont,serrat", "Mont\\serrat", "Mont{serrat}", "Montserrat\n", 7])
@@ -76,7 +77,7 @@ test("doctor: ffmpeg (ffmpeg, ffprobe and the ass filter) and font (fc-list : fa
 	assert.deepEqual(await doctor(tools({ ...ok, ffmpeg: { out: FILTERS(false) } })), [ffmpeg("missing: ffmpeg has no ass filter: it was built without libass"), font("ok")]);
 	assert.deepEqual((await doctor(tools({ ffmpeg: ok.ffmpeg, "fc-list": ok["fc-list"] })))[0], ffmpeg("missing: ffprobe not found on PATH"));
 	assert.deepEqual((await doctor(tools({})))[0], ffmpeg("missing: ffmpeg not found on PATH; ffprobe not found on PATH"));
-	assert.deepEqual((await doctor(tools({ ...ok, ffmpeg: { out: "", code: 1, err: "ffmpeg: error while loading shared libraries: libass.so.9\n" } })))[0], ffmpeg("missing: ffmpeg -hide_banner -filters: ffmpeg: error while loading shared libraries: libass.so.9"));
+	assert.deepEqual((await doctor(tools({ ...ok, ffmpeg: { out: "", code: 1, err: "ffmpeg version 6.1.1\nffmpeg: error while loading shared libraries: libass.so.9\n" } })))[0], ffmpeg("missing: ffmpeg -hide_banner -filters: ffmpeg: error while loading shared libraries: libass.so.9"), "the last line it printed");
 	assert.deepEqual((await doctor(tools({ ...ok, ffprobe: { out: "", code: 3 } })))[0], ffmpeg("missing: ffprobe -version: exited with code 3"), "a failure that prints nothing");
 	assert.deepEqual((await doctor(tools({ ...ok, "fc-list": { out: FAMILIES.replace("Montserrat,", "Montserrat Alternates,") } })))[1], font("missing: fc-list : family lists no Montserrat"), "a family is matched whole");
 	assert.deepEqual((await doctor(tools({ ...ok, "fc-list": { out: "" } })))[1], font("missing: fc-list : family lists no Montserrat"));

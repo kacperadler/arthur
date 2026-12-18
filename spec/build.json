@@ -6602,9 +6602,9 @@
   {
     "id": "AR0821",
     "title": "AR0810 ticket 2: each mutate test run in its own nested Landlock domain, so a mutant can signal only its own run",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0821-ar0810-ticket-2-each-mutate-test-run-in-its-own-nested-landlock-domain-so-a/ticket.md",
-    "updated": "2026-12-18T14:35:46.361Z"
+    "updated": "2026-12-18T15:28:15.135Z"
   },
   {
     "id": "AR0822",

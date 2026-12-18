@@ -37,3 +37,4 @@ Out:
 ## Decisions
 
 - 2026-12-18: Source: ticket 2 of the AR0810 plan (plan.md at 81ea8ffb), approved by the owner (AR-D867).
+- 2026-12-18: Ticket approved by the owner: AR0821, ticket 2 of the AR0810 plan (each mutate test run in its own nested signal scope), budget $8.73; the owner: "AR-D878: approve" (AR-D878)

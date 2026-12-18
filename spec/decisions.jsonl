@@ -1749,3 +1749,4 @@
 {"record":"answer","id":"AR-D870","time":"2026-12-18T12:29:22+01:00","decided":"Merge AR0809 into main","picked":1,"words":"AR-D870 1","message":52982}
 {"record":"answer","id":"AR-D869","time":"2026-12-18T12:29:30+01:00","decided":"AR0813 approved, budget $10.48","picked":1,"words":"AR-D869 1","message":52984}
 {"record":"ask","id":"AR-D871","time":"2026-12-18T13:12:38+01:00","project":"arthur","kind":"question","question":"Start the review of the ads fix now, past the pending restart (--ignore-restart), or wait until the two other running jobs end and Arthur restarts?","options":["Review it now with --ignore-restart","Wait for the restart"],"recommend":1,"ticket":"AR0813"}
+{"record":"answer","id":"AR-D871","time":"2026-12-18T13:30:28+01:00","decided":"Review the AR0813 ads fix now, past the pending restart, with --ignore-restart","picked":1,"words":"AR-D871 1","message":53050}

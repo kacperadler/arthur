@@ -6499,9 +6499,9 @@
   {
     "id": "AR0808",
     "title": "A phone command does not run when the event log cannot be written, and the owner gets no answer",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0808-a-phone-command-does-not-run-when-the-event-log-cannot-be-written-and-the-owner/ticket.md",
-    "updated": "2026-12-18T01:17:06.961Z"
+    "updated": "2026-12-18T01:17:37.578Z"
   },
   {
     "id": "AR0809",

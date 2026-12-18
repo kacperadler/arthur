@@ -62,11 +62,29 @@ export const PLACES = [{ key: "2430536", name: "Warsaw", type: "city", country_c
 // One insights metric as Meta answers it (the Page platforminsights guide and the IG media insights reference).
 const entry = (node: string, name: string, value: unknown) => ({ name, period: "lifetime", values: [{ value }], title: `Lifetime ${name}`, description: `Lifetime: ${name} of the post.`, id: `${node}/insights/${name}/lifetime` });
 
-// Meta's error body, as https://developers.facebook.com/docs/graph-api/guides/error-handling/ shows it.
-export const graphError = (status: number, code: number, message: string, subcode?: number, headers?: Readonly<Record<string, string>>) => ({
+// Meta's error body, as https://developers.facebook.com/docs/graph-api/guides/error-handling/ shows it; `user` holds
+// the `error_user_title` and `error_user_msg` Meta sends when it has a reason for a human, `{}` for an error without them.
+export const graphError = (status: number, code: number, message: string, subcode?: number, headers?: Readonly<Record<string, string>>, user: { readonly title?: string; readonly msg?: string } = { title: "A title", msg: "A message" }) => ({
 	status,
 	headers,
-	body: { error: { message, type: "OAuthException", code, ...(subcode === undefined ? {} : { error_subcode: subcode }), error_user_title: "A title", error_user_msg: "A message", fbtrace_id: "EJplcsCHuLu" } },
+	body: {
+		error: {
+			message,
+			type: "OAuthException",
+			code,
+			...(subcode === undefined ? {} : { error_subcode: subcode }),
+			...(user.title === undefined ? {} : { error_user_title: user.title }),
+			...(user.msg === undefined ? {} : { error_user_msg: user.msg }),
+			fbtrace_id: "EJplcsCHuLu",
+		},
+	},
+});
+
+// Meta's refusal, since v24.0, of a campaign without is_adset_budget_sharing_enabled whose budgets are its ad sets'
+// (https://developers.facebook.com/documentation/ads-commerce/marketing-api/marketing-api-changelog/version24.0): error 100/4834011.
+export const SHARING_REFUSED = graphError(400, 100, "Invalid parameter", 4834011, undefined, {
+	title: "Must specify True or False in is_adset_budget_sharing_enabled field",
+	msg: "You must specify True or False in is_adset_budget_sharing_enabled field if you are not using campaign budget.",
 });
 
 // The BUC rate-limit header a throttled answer carries (https://developers.facebook.com/docs/graph-api/overview/rate-limiting/).
@@ -100,7 +118,8 @@ export async function fakeGraph(
 	const minted = () => `12021000000000${String(++counter).padStart(4, "0")}`;
 	// How many times the container was read: the index into `statuses`.
 	let reads = 0;
-	const routes = (path: string, method: string, query: Readonly<Record<string, string>>, fields: Readonly<Record<string, string>>): [string, unknown] | undefined => {
+	// A route's name and body, and its status when it is not 200 (a refusal Meta makes on its own).
+	const routes = (path: string, method: string, query: Readonly<Record<string, string>>, fields: Readonly<Record<string, string>>): [string, unknown, number?] | undefined => {
 		const paging = (list: readonly unknown[], edge: string) => ({ cursors: CURSORS, ...(list.length === 0 ? {} : { next: `${url}/${edge}?limit=25&after=${CURSORS.after}&access_token=${key}` }) });
 		// A campaign's edge a page at a time, as Meta's cursor pagination does (graph-api-results): `limit` items, 25 when
 		// not asked, from the one after the `after` cursor; `next` only while items remain, and it carries the token.
@@ -193,6 +212,8 @@ export async function fakeGraph(
 		if (method === "DELETE" && (mine || others.includes(path))) return ["media-delete", { success: true, deleted_id: path }];
 		// Entry 126's Marketing API: every Return Type as the reference pages show it (test/marketing-meta-shapes.json).
 		if (method === "POST" && path === `${account.id}/campaigns`) {
+			const shared = fields.is_adset_budget_sharing_enabled;
+			if (fields.daily_budget === undefined && fields.lifetime_budget === undefined && shared !== "true" && shared !== "false") return ["campaign-create", SHARING_REFUSED.body, SHARING_REFUSED.status];
 			const row = { ...fields, id: minted() };
 			made.campaigns.push(row);
 			return ["campaign-create", { id: row.id, success: true }];
@@ -273,7 +294,7 @@ export async function fakeGraph(
 			if (asked.searchParams.has("access_token")) return answer(500, { fake: "the token came in the URL; it goes in the Authorization header alone" });
 			const route = routes(asked.pathname.replace(/^\/v27\.0\//, ""), method, query, form?.fields ?? {});
 			if (route === undefined) return answer(404, graphError(404, 803, `(#803) Some of the aliases you requested do not exist: ${asked.pathname}`).body);
-			const [name, body] = route;
+			const [name, body, status = 200] = route;
 			const script = scripted.get(name);
 			if (script === "not-json") return answer(200, "<html>not json</html>");
 			if (script === "hang") return;
@@ -287,7 +308,7 @@ export async function fakeGraph(
 			const wants = ads.includes(name) ? adsKey : key;
 			if (auth !== `Bearer ${wants}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
 			if (name === "debug_token" && query.input_token !== key) return answer(400, graphError(400, 100, "Invalid parameter").body);
-			return answer(200, body);
+			return answer(status, body);
 		});
 	});
 	server.listen(0, "127.0.0.1");

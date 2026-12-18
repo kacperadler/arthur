@@ -155,7 +155,7 @@ test("a post Meta refuses (100, 324, 368) is recorded failed with Meta's line; o
 	const { run, file, state } = await load(t, graph.url);
 	await run("draft", "new", "--networks", "facebook", "--text-file", file("Hopeful"), "--picture", file(JPEG));
 	for (const [code, line] of [[100, "Invalid parameter"], [324, "Missing or invalid image file"], [368, "The action attempted has been deemed abusive or is otherwise disallowed"]] as const) {
-		graph.scripted.set("photos", graphError(400, code, line));
+		graph.scripted.set("photos", graphError(400, code, line, undefined, undefined, {}));
 		const said = await refusal(run("publish", "1", "--decision", "SH-D1"));
 		assert.equal(said, `instance (unnamed): error ${code} for the photo post of shop/1: ${line}; facebook recorded failed on draft shop/1: it goes out again only on a new yes`);
 		assert.deepEqual(state("1"), { state: "failed", line: `instance (unnamed): error ${code} for the photo post of shop/1: ${line}` }, String(code));
@@ -542,7 +542,7 @@ test("unschedule of a post Meta answers does not exist frees the draft with no w
 	const post = `${PAGE.id}_1075688055816001`;
 	const said = `Unsupported get request. Object with ID '${post}' does not exist, cannot be loaded due to missing permissions, or does not support this operation`;
 	for (const [code, subcode] of [[100, undefined], [1, 33]] as const) {
-		graph.scripted.set("post", graphError(400, code, said, subcode));
+		graph.scripted.set("post", graphError(400, code, said, subcode, undefined, {}));
 		graph.seen.length = 0;
 		assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D2")), `instance (unnamed): error ${code} for the scheduled post ${post} of shop: ${said}`);
 		assert.deepEqual([graph.seen.map((each) => each.method), state("1")?.state], [["GET"], "scheduled"], `${code}/${subcode}: not proof the post is gone`);

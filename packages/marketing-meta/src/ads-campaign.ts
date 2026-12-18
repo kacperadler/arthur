@@ -93,7 +93,10 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 	keep();
 	const made = async (edge: string, form: Readonly<Record<string, string | Buffer>>, what: string) => text(field(await send(view, "POST", `${ads.account}/${edge}`, form, what, "ads_management"), "id"));
 	if (kept.ids.campaign === undefined) {
-		kept.ids.campaign = await made("campaigns", { name: brief.name, objective: brief.objective, special_ad_categories: JSON.stringify(brief.special), status: "PAUSED", spend_cap: minor(ads.capPerCampaign) }, `the campaign ${project}/${brief.name}`);
+		// Since v24 Meta requires is_adset_budget_sharing_enabled when the budgets are the ad sets' (AR0813); false: each
+		// ad set spends exactly its brief's budget, never up to 20% of another's.
+		const form = { name: brief.name, objective: brief.objective, special_ad_categories: JSON.stringify(brief.special), status: "PAUSED", spend_cap: minor(ads.capPerCampaign), is_adset_budget_sharing_enabled: "false" };
+		kept.ids.campaign = await made("campaigns", form, `the campaign ${project}/${brief.name}`);
 		keep();
 	}
 	for (const set of brief.adSets.filter((set) => kept.ids.adSets[set.name] === undefined)) {

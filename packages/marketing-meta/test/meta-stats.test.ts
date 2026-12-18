@@ -95,7 +95,7 @@ test("a post with no data yet is all zeros, never a crash: Meta answers an empty
 test("a deprecated metric gets Meta's invalid-metric error in one line, and a Page token without the insights permissions names each", async (t) => {
 	const graph = await fakeGraph(t, { posts: POSTS, media: MEDIA });
 	const run = await load(t, graph.url);
-	graph.scripted.set("post-insights", graphError(400, 100, "(#100) The value must be a valid insights metric"));
+	graph.scripted.set("post-insights", graphError(400, 100, "(#100) The value must be a valid insights metric", undefined, undefined, {}));
 	assert.equal(await refusal(run("shop", "stats", "--network", "facebook")), `instance (unnamed): error 100 for the stats of shop's post ${PAGE.id}_2: (#100) The value must be a valid insights metric`);
 	graph.scripted.delete("post-insights");
 	graph.scripted.set("post-insights", graphError(403, 200, "(#200) Requires read_insights"));

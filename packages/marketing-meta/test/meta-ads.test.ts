@@ -136,7 +136,7 @@ test("an ads token without ads_read names the permission, error 270 names the de
 	graph.scripted.set("ad-account", graphError(401, 190, "Error validating access token: The session is invalid.", 463));
 	assert.equal(await refusal(run("shop", "ads", "status")), `instance (unnamed): the ads token in ARTHUR_MARKETING_META_ADS_TOKEN was refused (error 190/463) for the ad account of shop: Error validating access token: The session is invalid.; ${RENEW}`);
 	// Error 199 is below the permission range: the generic line, never "may not read".
-	graph.scripted.set("ad-account", graphError(400, 199, "an odd code"));
+	graph.scripted.set("ad-account", graphError(400, 199, "an odd code", undefined, undefined, {}));
 	assert.equal(await refusal(run("shop", "ads", "status")), "instance (unnamed): error 199 for the ad account of shop: an odd code");
 });
 

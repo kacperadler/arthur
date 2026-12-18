@@ -47,3 +47,4 @@ Out:
 
 - 2026-12-18: Source: audit spec/quality/2026-12-18.md
 - 2026-12-18: AR0809 approved, budget $10.48; the owner: "AR-D863: approve" (AR-D863)
+- 2026-12-18: Line budget raise: delivery 2651 -> 2658 (+7) in `test/structure.test.ts`, for the conflict check before a review.

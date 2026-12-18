@@ -41,4 +41,4 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-18: AR0813 approved, budget $10.48; the owner: "AR-D869 1" (AR-D869)

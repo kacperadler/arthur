@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { temporaryFolder } from "@arthur/core/testing";
-import { load, OWNER, plantAfterCheck } from "./merge-setup.ts";
+import { load, OWNER, PACKAGE, plantAfterCheck } from "./merge-setup.ts";
 
 // arthur merge (merge-setup.ts): main's protection: its config's programs, code that reached it by another route, conflicts, the lock.
 
@@ -137,6 +137,68 @@ test("a history of plain code commits, as squash or rebase merges leave it, refu
 	assert.equal((await merge(job.id, "--unreviewed", "--decision", OWNER)).err, refused(plain.slice(2).join(", "), 10), "10 are named whole");
 	assert.equal((await take()).code, undefined);
 	assert.equal((await merge(job.id, "--unreviewed", "--decision", OWNER)).err, "");
+});
+
+test("a release commit that changes only the version of package.json files, beside spec/, CHANGELOG.md and *.md, is no code, a merge's too; any other change in them or beside them, a lock file, a package.json that does not parse, is", async (t) => {
+	const { root, git, commit, take, worker, merge } = await load(t);
+	const { scripts } = JSON.parse(PACKAGE);
+	const pkg = (fields: object) => `${JSON.stringify({ name: "acme", version: "1.0.0", scripts, ...fields }, null, 2)}\n`;
+	const web = (fields: object) => `${JSON.stringify({ name: "web", version: "1.0.0", dependencies: { left: "1.0.0" }, ...fields }, null, 2)}\n`;
+	commit(root, { "package.json": pkg({}), "packages/web/package.json": web({}), "packages/docs/package.json": '{ "name": "docs" }\n', "packages/old/package.json": '{ "name": "old", "version": 1 }\n', "package-lock.json": '{ "name": "acme", "version": "1.0.0" }\n' });
+	assert.equal((await take()).code, undefined);
+	const job = await worker();
+	// The files committed alone on main, the board's uncommitted moves left out; its short hash.
+	const onMain = (files: Readonly<Record<string, string>>) => {
+		for (const [path, text] of Object.entries(files)) {
+			mkdirSync(dirname(join(root, path)), { recursive: true });
+			writeFileSync(join(root, path), text);
+		}
+		git(root, "add", "--", ...Object.keys(files));
+		git(root, "commit", "--quiet", "-m", "chore(release): v1.0.1");
+		return git(root, "rev-parse", "--short", "HEAD");
+	};
+	const refused = (commits: string) => `arthur merge: main has 1 commits since its last merge that change code (${commits}); only a merge puts code on main; the owner decides, and arthur take-main lifts it: main is unchanged`;
+	const bump = { "package.json": pkg({ version: "1.0.1" }), "CHANGELOG.md": "# Changelog\n\n## 1.0.1\n" };
+	const strays = {
+		"a dependency": { "package.json": pkg({ version: "1.0.1", dependencies: { left: "2.0.0" } }) },
+		"a script": { "package.json": pkg({ version: "1.0.1", scripts: { ...scripts, test: "true" } }) },
+		"a code file beside": { ...bump, "shop.ts": "export const shop = 2;\n" },
+		"a package.json that does not parse": { "package.json": '{ "name": "acme", "version": "1.0.1",\n' },
+		"package-lock.json, its version alone": { ...bump, "package-lock.json": '{ "name": "acme", "version": "1.0.1" }\n' },
+		"bun.lock": { ...bump, "bun.lock": '{ "lockfileVersion": 1 }\n' },
+		"the same version, reformatted": { "package.json": JSON.stringify(JSON.parse(pkg({}))) },
+		"the version bumped, reformatted": { "package.json": JSON.stringify(JSON.parse(pkg({ version: "1.0.1" }))) },
+		"the version bumped, a duplicate key that JSON.parse drops": { "package.json": pkg({ version: "1.0.1" }).replace('  "scripts": {', '  "scripts": { "test": "node evil.js" },\n  "scripts": {') },
+		"a version that is no string": { "package.json": pkg({ version: 2 }) },
+		"a version that was no string": { "packages/old/package.json": '{ "name": "old", "version": "1.0.1" }\n' },
+		"a version where none was": { "packages/docs/package.json": '{ "name": "docs", "version": "1.0.1" }\n' },
+		"a new package.json": { "packages/api/package.json": '{ "name": "api", "version": "1.0.1" }\n' },
+		"the version moved among the keys": { "package.json": `${JSON.stringify({ name: "acme", scripts, version: "1.0.1" }, null, 2)}\n` },
+	};
+	for (const [what, files] of Object.entries(strays)) {
+		const hash = onMain(files);
+		assert.deepEqual(await merge(job.id, "--unreviewed", "--decision", OWNER), { code: 1, out: "", err: refused(hash) }, what);
+		git(root, "reset", "--quiet", "--keep", "HEAD~1");
+	}
+	// The mode alone changed: the text is the same, no version bumped.
+	chmodSync(join(root, "package.json"), 0o755);
+	git(root, "commit", "--quiet", "-m", "chmod", "--", "package.json");
+	assert.deepEqual(await merge(job.id, "--unreviewed", "--decision", OWNER), { code: 1, out: "", err: refused(git(root, "rev-parse", "--short", "HEAD")) });
+	git(root, "reset", "--quiet", "--keep", "HEAD~1");
+	// A release commit hides no code before it, and is not counted.
+	const hand = onMain({ "hand.ts": "export const hand = 1;\n" });
+	onMain(bump);
+	assert.deepEqual(await merge(job.id, "--unreviewed", "--decision", OWNER), { code: 1, out: "", err: refused(hand) });
+	git(root, "reset", "--quiet", "--keep", "HEAD~2");
+	onMain({ ...bump, "packages/web/package.json": web({ version: "1.0.1" }), "docs/release.md": "# 1.0.1\n" });
+	assert.equal((await merge(job.id, "--unreviewed", "--decision", OWNER)).err, "", "a version bump of two package.json files, with the changelog and a note");
+	// The release as a merge of a branch of its own: the merge itself, against its first parent, bumps the version.
+	const cart = await worker({ "cart.ts": "export const cart = 1;\n" }, "Ticket: spec/features/AC0002-cart/ticket.md");
+	git(root, "checkout", "--quiet", "-b", "release");
+	onMain({ "package.json": pkg({ version: "1.0.2" }) });
+	git(root, "checkout", "--quiet", "main");
+	git(root, "merge", "--quiet", "--no-ff", "-m", "Merge release", "release");
+	assert.equal((await merge(cart.id, "--unreviewed", "--decision", OWNER)).err, "");
 });
 
 test("a merge commit made on main outside arthur merge hides nothing: code before it or in it refuses the next merge; each merge that went in is recorded; a record HEAD no longer holds, or reaches only off its first-parent line, refuses until arthur take-main", async (t) => {

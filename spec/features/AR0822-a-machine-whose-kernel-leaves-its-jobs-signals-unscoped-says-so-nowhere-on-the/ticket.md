@@ -37,3 +37,4 @@ Out:
 ## Decisions
 
 - 2026-12-18: Source: F1 of AR0810
+- 2026-12-18: Not yet: AR0822 stays in planning while this server is the only machine; the owner: "AR-D879: 2" (AR-D879)

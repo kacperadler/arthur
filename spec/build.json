@@ -6551,5 +6551,52 @@
     "status": "planned",
     "path": "spec/features/AR0815-plan-a-reels-editor-plugin-that-makes-short-vertical-videos-from-a-script-with/ticket.md",
     "updated": "2026-12-18T14:07:06.968Z"
+  },
+  {
+    "id": "AR0816",
+    "title": "reels-editor T1: listen.transcribe gives each word its time, for captions that follow the voice",
+    "status": "planning",
+    "path": "spec/features/AR0816-reels-editor-t1-listen-transcribe-gives-each-word-its-time-for-captions-that/ticket.md",
+    "updated": "2026-12-18T14:07:24.316Z"
+  },
+  {
+    "id": "AR0817",
+    "title": "reels-editor T2: the reels-editor plugin, its reel spec checked whole, and its doctor lines",
+    "status": "planning",
+    "path": "spec/features/AR0817-reels-editor-t2-the-reels-editor-plugin-its-reel-spec-checked-whole-and-its/ticket.md",
+    "updated": "2026-12-18T14:07:25.074Z",
+    "after": [
+      "AR0816"
+    ]
+  },
+  {
+    "id": "AR0818",
+    "title": "reels-editor T3: arthur reel voice makes the voice and aligns the script words to it",
+    "status": "planning",
+    "path": "spec/features/AR0818-reels-editor-t3-arthur-reel-voice-makes-the-voice-and-aligns-the-script-words-to/ticket.md",
+    "updated": "2026-12-18T14:07:25.828Z",
+    "after": [
+      "AR0817"
+    ]
+  },
+  {
+    "id": "AR0819",
+    "title": "reels-editor T4: arthur reel sheet makes the karaoke captions and the key-frame sheet the owner sees first",
+    "status": "planning",
+    "path": "spec/features/AR0819-reels-editor-t4-arthur-reel-sheet-makes-the-karaoke-captions-and-the-key-frame/ticket.md",
+    "updated": "2026-12-18T14:07:26.492Z",
+    "after": [
+      "AR0818"
+    ]
+  },
+  {
+    "id": "AR0820",
+    "title": "reels-editor T5: arthur reel render makes the MP4 only for the sheet the owner saw, and the docs",
+    "status": "planning",
+    "path": "spec/features/AR0820-reels-editor-t5-arthur-reel-render-makes-the-mp4-only-for-the-sheet-the-owner/ticket.md",
+    "updated": "2026-12-18T14:07:27.110Z",
+    "after": [
+      "AR0819"
+    ]
   }
 ]

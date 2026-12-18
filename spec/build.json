@@ -6564,7 +6564,7 @@
     "title": "reels-editor T2: the reels-editor plugin, its reel spec checked whole, and its doctor lines",
     "status": "in-progress",
     "path": "spec/features/AR0817-reels-editor-t2-the-reels-editor-plugin-its-reel-spec-checked-whole-and-its/ticket.md",
-    "updated": "2026-12-18T21:48:45.551Z",
+    "updated": "2026-12-18T22:35:18.268Z",
     "after": [
       "AR0816"
     ]
@@ -6616,8 +6616,8 @@
   {
     "id": "AR0823",
     "title": "A mutate scope script that fails other than by its exit 125 counts every mutant as caught",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0823-a-mutate-scope-script-that-fails-other-than-by-its-exit-125-counts-every-mutant/ticket.md",
-    "updated": "2026-12-18T22:28:31.163Z"
+    "updated": "2026-12-18T22:28:39.967Z"
   }
 ]

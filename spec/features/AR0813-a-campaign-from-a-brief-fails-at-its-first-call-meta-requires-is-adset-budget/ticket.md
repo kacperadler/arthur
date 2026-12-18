@@ -42,3 +42,4 @@ Out:
 ## Decisions
 
 - 2026-12-18: AR0813 approved, budget $10.48; the owner: "AR-D869 1" (AR-D869)
+- 2026-12-18: Line budget: marketing-meta's line budget rises by 4, from 2014 to 2018, for the campaign field and Meta's reason in the refusal line; the package was at its budget before this branch.

@@ -628,9 +628,12 @@ test("a continue refused while the job's new wrapper starts says why, though the
 	assert.deepEqual(data, { id: job.id, kind: "worker", project: "acme", state: "ended", reason: "finished" });
 });
 
-test("a continue waits for a wrapper of the job that wrote no pid yet and refuses to start a second one beside it", { timeout: 30_000 }, async (t) => {
+// AR0811: the check's returned function (orchestration's budget decision mark) runs after the wait, so a refused continue spends nothing.
+test("a continue waits for a wrapper of the job that wrote no pid yet and refuses to start a second one beside it, spending nothing", { timeout: 30_000 }, async (t) => {
 	const { agent, resumed } = resuming({ steps: [{ message: "First." }] }, { steps: [{ message: "Second." }] });
 	const { home, jobs } = setup(agent);
+	const spent: string[] = [];
+	jobs.beforeSpawn("orchestration", (spawn) => (spawn.id === undefined ? undefined : () => void spent.push(spawn.id!)));
 	const job = await jobs.spawn({ task: "Go." });
 	await ended(home, job.id);
 	// As a continue killed while its new wrapper started leaves the record once the job ended: no `pid`, the wrapper running.
@@ -644,13 +647,13 @@ test("a continue waits for a wrapper of the job that wrote no pid yet and refuse
 	const before = record(home, job.id);
 	await assert.rejects(jobs.continue(job.id, "Two."), { message: `${job.id}: its wrapper ${starting.pid} still runs ${GRACE_SECONDS} seconds on; a second one is not started beside it` });
 	assert.deepEqual(record(home, job.id), before, "a refused continue writes nothing and frees the record");
-	assert.equal(starts(resumed).length, 0);
+	assert.deepEqual([starts(resumed).length, spent], [0, []], "no run started, nothing spent");
 	starting.kill();
 	await until("the wrapper gone", () => starting.exitCode !== null || starting.signalCode !== null);
 	assert.equal(await jobs.continue(job.id, "Two."), undefined);
 	const [, second] = await ended(home, job.id, 2);
 	assert.deepEqual(second, { id: job.id, kind: "worker", project: "acme", state: "ended", reason: "finished" });
-	assert.equal(starts(resumed).length, 1);
+	assert.deepEqual([starts(resumed).length, spent], [1, [job.id]]);
 });
 
 for (const scoped of [true, false])
@@ -781,6 +784,38 @@ test("a continue hands the checks its decision on a paid model only: none once i
 	writeFileSync(join(home, "jobs", job.id, "free"), "true");
 	await assert.rejects(jobs.continue(job.id, "Go on.", 0, false, "AC-D1"), { message: "refused by orchestration: held" });
 	assert.deepEqual(seen, [undefined, "AC-D1", undefined]);
+});
+
+// AR0811: a check's returned function (orchestration's budget decision mark) runs after every step that may refuse a
+// continue, before anything starts or is written: a continue that fails after its checks spends nothing, and one whose
+// returned function throws leaves the record as it was, with no run started.
+test("a continue's returned function runs after its prepares, before anything is written: a failed continue spends nothing, a throw from it starts nothing", async () => {
+	const { agent, resumed } = resuming({ steps: [{ message: "First." }] }, { steps: [{ message: "Second." }] });
+	const { home, jobs } = setup(agent);
+	const spent: string[] = [];
+	jobs.beforeSpawn("orchestration", (spawn) => {
+		if (spawn.id === undefined) return undefined;
+		return () => {
+			if (existsSync(join(home, "used"))) throw new Error("used already");
+			spent.push(`${field(home, spawn.id!, "state")} ${field(home, spawn.id!, "continue") ?? "(no continue)"} ${field(home, spawn.id!, "budget")}`);
+		};
+	});
+	jobs.prepare("docker", (_job, _env, continued) => {
+		if (continued && !existsSync(join(home, "docker"))) throw new Error("docker not found");
+	});
+	const job = await jobs.spawn({ task: "Go." });
+	await ended(home, job.id);
+	const before = record(home, job.id);
+	await assert.rejects(jobs.continue(job.id, "Go on.", 3), { message: "plugin docker: prepare failed: docker not found" });
+	assert.deepEqual([spent, record(home, job.id), starts(resumed).length], [[], before, 0]);
+	writeFileSync(join(home, "docker"), "");
+	writeFileSync(join(home, "used"), "");
+	await assert.rejects(jobs.continue(job.id, "Go on.", 3), { message: "plugin orchestration: beforeSpawn failed: used already" });
+	assert.deepEqual([spent, record(home, job.id), starts(resumed).length], [[], before, 0], "the record as it was, no run started");
+	rmSync(join(home, "used"));
+	assert.equal(await jobs.continue(job.id, "Go on.", 3), undefined);
+	await ended(home, job.id, 2);
+	assert.deepEqual([spent, starts(resumed).length], [["ended (no continue) 2"], 1]);
 });
 
 test("a continued worker moves its ticket from review back to in-progress with one ticket-moved; at in-progress nothing is written", async () => {

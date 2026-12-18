@@ -22,7 +22,7 @@ export function decisionUse(host: Host, sessions: readonly Session[]): void {
 		const asked = { id: decision, what: "--budget 0", kind: "budget", ticket, job: id, use: id === undefined ? "spawn" : `continue ${id}` };
 		const why = refusal(host, sessions, asked);
 		if (why !== "") return why;
-		// The mark waits until every check passed (the core's spawn-check.ts): a spawn or continue another check refuses spends nothing (AR0786).
+		// The mark waits until nothing of the core may refuse the job (spawn-check.ts): a spawn or continue failed before spends nothing (AR0786, AR0811).
 		return () => {
 			const taken = spend(host, asked);
 			if (taken !== "") throw new Error(taken);

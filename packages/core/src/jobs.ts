@@ -42,7 +42,7 @@ export type SpawnRequest = {
 	readonly fetch?: string;
 };
 
-// A spawn as `beforeSpawn` checks it: `tickets` holds every `Ticket:` file the task names, as written; `quick` is omp's `--smol`; `ignoreRestart` its `--ignore-restart` (session's restart guard); `modelWhy` why its model was picked (job-model.ts), `free` whether it costs nothing, its budget then 0; `decision` the request's, on a paid model only; `id` a continue's job. A check's reason refuses it; undefined lets it go on, as does a returned function, run under the spawn lock once the job exists (its record written, or `working` again): its spend (a budget decision) stays unspent when the spawn is refused or fails before (AR0811).
+// A spawn as `beforeSpawn` checks it: `tickets` holds every `Ticket:` file the task names, as written; `quick` is omp's `--smol`; `ignoreRestart` its `--ignore-restart` (session's restart guard); `modelWhy` why its model was picked (job-model.ts), `free` whether it costs nothing, its budget then 0; `decision` the request's, on a paid model only; `id` a continue's job. A check's reason refuses it; undefined lets it go on, as does a returned function, its spend (a budget decision), run once nothing here may refuse: a spawn's prepares ran, a continue's not yet started (AR0811).
 export type Spawn = {
 	readonly task: string;
 	readonly kind: string;
@@ -153,9 +153,9 @@ export function jobRunner(home: string, folder: string, envFile: string, limits:
 					if (there !== undefined) await addThere(machine, { job: { ...job, root: there }, prompt: named, kind: own, idleMinutes: limits.idleMinutes, unsandboxed: limits.unsandboxed, since: since.toISOString() });
 					added = true;
 					writeRecord(home, job, named, own, limits.idleMinutes, limits.unsandboxed, since, checkouts(collect("projects", [])), there === undefined ? preset.mcp : undefined);
-					await spend();
 					release();
 					env = await prepared(job, false);
+					await spend();
 				} catch (error) {
 					if (there === undefined) removeWorktree(root, job.worktree, job.branch);
 					else if (added) await removeThere(machine, job.id);

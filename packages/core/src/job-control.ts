@@ -89,8 +89,8 @@ export function steerJob(home: string, id: string, text: string): string {
 // `arthur continue` (docs/commands/continue.md): returns why the wrapper did not start, or undefined. Its lock `continuing` is
 // taken before the state is read and released here only when the continue fails; else the new wrapper removes it. A job on
 // another machine (`there`) is checked here, then continued there by `arthur remote-job continue`, which refuses it as here.
-// `check` runs the `beforeSpawn` checks and holds the spawn lock (spawn-check.ts) until the job is `working` again, then runs
-// `spend` (AR0811), and answers the caps in force now (`jobs.limits`), which replace the record's before the launch, and the role's MCP servers (`writeMcp`);
+// `check` runs the `beforeSpawn` checks, holding the spawn lock (spawn-check.ts) until the job is `working` again, and answers the caps in force now
+// (`jobs.limits`), which replace the record's at the launch, and the role's MCP servers (`writeMcp`); its `spend` runs before anything starts or is written;
 // `prepare` runs the prepares told it is a continue, their variables going to the wrapper here, else on the stdin of `remote-job
 // continue` as at a spawn, never into the record; `uncapped` hears why a job with caps runs bare here (job-scope.ts). The record's `continue`, what omp gets, has a word joiner before each `@` omp would read a file for, as `task` (job-record.ts).
 // `root` names a project's checkout now, against which the record's place is checked, as its job writes it (`misplaced`, AR0597).
@@ -125,6 +125,7 @@ export async function continueJob(home: string, id: string, instruction: string,
 			if (running.length === 0) break;
 			if (Date.now() > end) throw new Error(`${id}: its wrapper ${running.join(", ")} still runs ${GRACE_SECONDS} seconds on; a second one is not started beside it`);
 		}
+		await passed.spend();
 		const startedThere = there && launched(home, there, await sshAsync(there, ["arthur", "remote-job", "continue", there.home, id, agent, slice.slice, JSON.stringify(passed.caps), ...budget], JSON.stringify({ instruction: instruction.trim(), env })), bus);
 		if (budgetUsd !== undefined) write(folder, "budget", String(budgetUsd));
 		for (const [name, text] of Object.entries(capFields(passed.caps))) write(folder, name, text);
@@ -135,7 +136,6 @@ export async function continueJob(home: string, id: string, instruction: string,
 			appendFileSync(join(folder, "log"), `[arthur ${new Date().toISOString()}] arthur continue: ${instruction.trim().split("\n")[0]}\n`);
 		}
 		moveJob(home, id, bus, () => ["working", ""]);
-		await passed.spend();
 		release();
 		bus.emit("core", "job-started", { id, kind, project, root: job.root, branch, worktree, tickets, machine });
 		failed = there === undefined ? await launch(home, job, agent, slice, bus, uncapped, env, steps.config) : startedThere;

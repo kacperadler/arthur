@@ -12,7 +12,7 @@ export function spawnChecks(home: string) {
 		add: (owner: string, check: SpawnCheck) => void checks.push({ owner, check }),
 		// The checks run under `<home>/spawn.lock`, taken in turn by every spawn and continue of every process; a refusal
 		// releases it, a pass resolves to its release, which the caller calls once the job counts as running (its record, or
-		// its `working` state again), and to `spend`, the checks' returned functions, which it runs just before (AR0811). So a
+		// its `working` state again), and to `spend`, the checks' returned functions, which it runs once nothing may refuse (AR0811). So a
 		// check that counts running jobs (orchestration's `maxAgents`) counts every job that passed before it, even one whose worktree is still being made.
 		async pass(spawn: Spawn): Promise<{ readonly release: () => void; readonly spend: () => Promise<void> }> {
 			ownHome(home);

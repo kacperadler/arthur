@@ -181,19 +181,27 @@ test("a check's returned function runs only when every check passed, once the re
 	assert.equal(readFileSync(join(home, "jobs", job.id, "task"), "utf8"), "spend now", "the lock the throw released lets the next spawn go on");
 });
 
-// AR0811: a spawn that fails after its checks, its worktree refused by the repository's config, spends nothing.
-test("a spawn whose worktree Git config refuses leaves a check's returned function unrun; the same spawn spends it once it starts", async () => {
+// AR0811: a spawn that fails after its checks, its worktree refused by the repository's config or a prepare that throws,
+// spends nothing; one that starts spends after its prepares ran.
+test("a spawn whose worktree Git config refuses, or whose prepare throws, leaves a check's returned function unrun; one that starts runs it after its prepares", async () => {
 	const { root, home } = repository();
 	const jobs = runner(home, root);
-	const spent: string[] = [];
-	jobs.beforeSpawn("orchestration", (spawn) => () => void spent.push(spawn.task));
+	const seen: string[] = [];
+	jobs.beforeSpawn("orchestration", (spawn) => () => void seen.push(`spent ${spawn.task}`));
+	jobs.prepare("docker", (job) => {
+		seen.push(`prepared ${job.task}`);
+		if (job.task.includes("docker")) throw new Error("docker not found");
+	});
 	git(root, "config", "filter.x.smudge", "cat");
 	await assert.rejects(jobs.spawn({ task: "Go." }), { message: /^no worktree: .* sets filter\.x\.smudge/ });
-	assert.deepEqual(spent, []);
+	assert.deepEqual(seen, []);
 	nothingMade(root, home);
 	git(root, "config", "--unset", "filter.x.smudge");
+	await assert.rejects(jobs.spawn({ task: "Use docker." }), { message: "plugin docker: prepare failed: docker not found; the job's worktree and record were removed" });
+	assert.deepEqual(seen, ["prepared Use docker."]);
+	nothingMade(root, home);
 	await jobs.spawn({ task: "Go." });
-	assert.deepEqual(spent, ["Go."]);
+	assert.deepEqual(seen, ["prepared Use docker.", "prepared Go.", "spent Go."]);
 });
 
 test("two spawns at once take turns from their checks to their record, so a check counting jobs sees the first; a refusal frees the turn", async () => {

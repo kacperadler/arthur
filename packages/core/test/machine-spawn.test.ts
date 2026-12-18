@@ -146,6 +146,21 @@ test("a prepare's variables reach the agent there through the launch's stdin, an
 	assert.deepEqual([secret(join(there, "jobs", job.id)), secret(join(home, "jobs", job.id)), calls().filter((call) => call.includes("remote-s3cr3t"))], [[], [], []]);
 });
 
+// AR0811: a continue's returned function runs before `arthur remote-job continue`, so one that throws starts nothing there.
+test("a continue on another machine whose check's returned function throws starts nothing there and writes nothing here", async () => {
+	const agent = fakeAgent({ steps: [{ message: "Done." }] });
+	const { home, there, jobs } = setup({ agent });
+	jobs.beforeSpawn("orchestration", (spawn) => (spawn.id === undefined ? undefined : () => { throw new Error("used already"); }));
+	const job = await jobs.spawn({ task: "Go.", machine: "gpu" });
+	await endedThere(there, job.id);
+	await jobs.sweep();
+	const [record, before] = [() => readdirSync(join(home, "jobs", job.id)).map((name) => [name, read(home, job.id, name)]), calls().length];
+	const kept = record();
+	await assert.rejects(jobs.continue(job.id, "Go on.", 3), { message: "plugin orchestration: beforeSpawn failed: used already" });
+	assert.deepEqual([record(), calls().slice(before).filter((call) => call.includes("remote-job continue")), read(there, job.id, "state")], [kept, [], "ended"]);
+	assert.equal(readFileSync(join(dirname(agent), "starts.jsonl"), "utf8").trim().split("\n").length, 1, "no second run there");
+});
+
 test("a job on another machine without the sandbox fails there unless core.jobs.unsandboxed is on here; then it runs there bare", async () => {
 	for (const unsandboxed of [false, true]) {
 		const { machine, there, jobs } = setup({ agent: fakeAgent({ steps: [{ message: "Done." }] }), unsandboxed });

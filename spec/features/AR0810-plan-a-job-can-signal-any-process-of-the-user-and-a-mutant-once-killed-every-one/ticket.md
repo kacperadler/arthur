@@ -42,3 +42,5 @@ Out:
 
 - 2026-12-18: Source: audit spec/quality/2026-12-18.md
 - 2026-12-18: Source: F1 of AR0742
+- 2026-12-18: Plan of AR0810 approved: Landlock signal scoping, after the owner kernel install and reboot; the owner: "AR-D867: approve" (AR-D867)
+- 2026-12-18: Plan approved by the owner: plan.md at 81ea8ffb; the owner: "AR-D867: approve" (AR-D867)

@@ -6506,29 +6506,29 @@
   {
     "id": "AR0809",
     "title": "A review starts on a branch that conflicts with main, and is paid only to FAIL for it",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0809-a-review-starts-on-a-branch-that-conflicts-with-main-and-is-paid-only-to-fail/ticket.md",
-    "updated": "2026-12-18T01:16:23.879Z"
+    "updated": "2026-12-18T07:19:14.820Z"
   },
   {
     "id": "AR0810",
     "title": "Plan: a job can signal any process of the user, and a mutant once killed every one of them",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0810-plan-a-job-can-signal-any-process-of-the-user-and-a-mutant-once-killed-every-one/ticket.md",
-    "updated": "2026-12-18T01:16:24.031Z"
+    "updated": "2026-12-18T07:19:15.371Z"
   },
   {
     "id": "AR0811",
     "title": "A spawn that fails after its checks still uses up the owner budget decision",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0811-a-spawn-that-fails-after-its-checks-still-uses-up-the-owner-budget-decision/ticket.md",
-    "updated": "2026-12-18T01:16:24.206Z"
+    "updated": "2026-12-18T07:19:15.002Z"
   },
   {
     "id": "AR0812",
     "title": "The vision, README, example config and two plugin docs still describe built work as still to come",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0812-the-vision-readme-example-config-and-two-plugin-docs-still-describe-built-work/ticket.md",
-    "updated": "2026-12-18T01:16:24.375Z"
+    "updated": "2026-12-18T07:19:15.189Z"
   }
 ]

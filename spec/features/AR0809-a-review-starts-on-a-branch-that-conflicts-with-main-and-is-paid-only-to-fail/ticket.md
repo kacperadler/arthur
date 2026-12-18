@@ -46,3 +46,4 @@ Out:
 ## Decisions
 
 - 2026-12-18: Source: audit spec/quality/2026-12-18.md
+- 2026-12-18: AR0809 approved, budget $10.48; the owner: "AR-D863: approve" (AR-D863)

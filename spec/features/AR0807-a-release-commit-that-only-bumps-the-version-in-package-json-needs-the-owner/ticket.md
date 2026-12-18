@@ -44,3 +44,4 @@ Out:
 - 2026-12-17: AR0807 approved: a main commit that changes only the version in package.json is not counted as code around arthur merge; budget $10.48; the owner: "AR-D861 1" (AR-D861)
 - 2026-12-17: Line budget raise: delivery 2558 -> 2592 (+34) in `test/structure.test.ts`, for the new `strays.ts`; `merge-command.ts` stays yellow (217 -> 218 counted lines, one import).
 - 2026-12-18: Line budgets as merged with main after AR0788: delivery main 2610 -> 2651 (+41 for strays.ts, the release-commit exemption and its checks); core main 7721 -> 7721 (no change).
+- 2026-12-18: Merge AR0807; the owner: "AR-D868: merge" (AR-D868)

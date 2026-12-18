@@ -89,5 +89,5 @@ function server(env: Readonly<Record<string, string>>, { name, tokenEnv, adsToke
 }
 
 // A project file's piece: `marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914", ads? })`;
-// `ads` comes with entry 125: { account: "act_<id>", capPerCampaign, payor, beneficiary, outcomes? }.
+// `ads` came with entry 125: { account: "act_<id>", capPerCampaign, payor, beneficiary, outcomes? }.
 marketingMeta.project = (piece: MetaPiece) => ({ "marketing-meta": piece });

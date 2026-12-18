@@ -38,3 +38,4 @@ Out:
 ## Decisions
 
 - 2026-12-18: Source: F1 of AR0821
+- 2026-12-18: Pre-approved by policy: fix from F1 of AR0821, 3 Scope files, budget $3 of the $3 cap

@@ -344,6 +344,8 @@ test("a signal writes the file back before it clears the test run's TMPDIR, so a
 	const file = join(root, "packages/a/src/limit.ts");
 	const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: temporaryFolder() };
 	const child = spawn(process.execPath, [MUTATE], { cwd: root, env, stdio: "ignore" });
+	// A mutant whose test runs end at once would else clear on through the hanging `chmod`, keeping this test's file alive 600 s a mutant.
+	t.after(() => child.kill("SIGKILL"));
 	const exited = once(child, "exit");
 	await until("the first mutant written and its test running", () => existsSync(join(root, "blocked.pid")) && readFileSync(file, "utf8") === "export const unit = 1;\n");
 	child.kill("SIGTERM");

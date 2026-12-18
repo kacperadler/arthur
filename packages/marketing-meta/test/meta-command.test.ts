@@ -241,10 +241,10 @@ test("a redirect is never followed and an answer that is not JSON is refused, ea
 test("an empty error message falls back to the HTTP reason, only 200 to 299 read as a permission, a strange wait stays a few minutes, a numeric field still prints", async (t) => {
 	const graph = await fakeGraph(t);
 	const run = await load(t, graph.url);
-	graph.scripted.set("scheduled_posts", graphError(400, 1, ""));
+	graph.scripted.set("scheduled_posts", graphError(400, 1, "", undefined, undefined, {}));
 	assert.match(await refusal(run(undefined, "scheduled")), /^instance \(unnamed\): error 1 for the scheduled posts of shop: Bad Request$/);
 	// Error 300 is no permission code: the line stays the plain one.
-	graph.scripted.set("scheduled_posts", graphError(400, 300, "(#300) Not a permission error"));
+	graph.scripted.set("scheduled_posts", graphError(400, 300, "(#300) Not a permission error", undefined, undefined, {}));
 	assert.match(await refusal(run(undefined, "scheduled")), /^instance \(unnamed\): error 300 for the scheduled posts of shop: \(#300\) Not a permission error$/);
 	// A wait that is no number, "19" as text too, is never printed as one.
 	graph.scripted.set("scheduled_posts", graphError(400, 4, "(#4) Limit reached", undefined, { "x-business-use-case-usage": JSON.stringify({ p: [{ estimated_time_to_regain_access: "19" }] }) }));

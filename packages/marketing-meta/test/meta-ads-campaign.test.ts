@@ -4,8 +4,9 @@ import { basename, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import type { Kept } from "../src/ads-campaign.ts";
+import { ADS_RENEWAL } from "../src/graph-api.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, TOKEN } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, SHARING_REFUSED, TOKEN } from "./fake-graph.ts";
 
 // `arthur meta ads create|show|discard|start` on the fake host, against the fake Marketing API answering in the
 // shape Meta's v27.0 documentation shows (spec/roadmap.md, entry 126): every object created PAUSED with the
@@ -109,7 +110,11 @@ test("ads create checks the brief and the money, then creates the campaign, ad s
 	for (const { path, auth } of graph.seen) assert.equal(auth, `Bearer ${ADS_TOKEN}`, path);
 	assert.match(graph.seen[0]?.query.fields ?? "", /min_campaign_group_spend_cap,min_daily_budget/, "the account read asks for the two minimums the money checks use");
 	const kept = record();
-	assert.deepEqual(posts[0]?.fields, { name: "spring", objective: "OUTCOME_TRAFFIC", special_ad_categories: "[]", status: "PAUSED", spend_cap: "60000" }, "the campaign is PAUSED and carries the cap in minor units");
+	assert.deepEqual(
+		posts[0]?.fields,
+		{ name: "spring", objective: "OUTCOME_TRAFFIC", special_ad_categories: "[]", status: "PAUSED", spend_cap: "60000", is_adset_budget_sharing_enabled: "false" },
+		"the campaign is PAUSED, carries the cap in minor units, and keeps each ad set to its own budget (AR0813)",
+	);
 	const warsaw = posts[1]?.fields ?? {};
 	assert.deepEqual(
 		[warsaw.name, warsaw.campaign_id, warsaw.lifetime_budget, warsaw.daily_budget, warsaw.start_time, warsaw.end_time, warsaw.optimization_goal, warsaw.billing_event, warsaw.bid_strategy, warsaw.dsa_payor, warsaw.dsa_beneficiary, warsaw.status],
@@ -144,6 +149,28 @@ test("ads create checks the brief and the money, then creates the campaign, ad s
 	graph.seen.length = 0;
 	assert.deepEqual(await run("ads", "create", PATH), { code: 0, out: "campaign shop/spring is created already, every object paused; arthur meta ads show spring prints it", err: "" });
 	assert.deepEqual(graph.seen, [], "nothing is asked of Meta again");
+});
+
+test("a refusal Meta gives a reason for names error_user_title and error_user_msg after its message; one without them, and the token, permission, 270 and throttle lines, read as before (AR0813)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, record } = await load(t, graph.url);
+	const line = (said: string) => `instance (unnamed): error 100 for the campaign shop/spring: ${said}`;
+	const cases = [
+		[SHARING_REFUSED, line("Invalid parameter: Must specify True or False in is_adset_budget_sharing_enabled field: You must specify True or False in is_adset_budget_sharing_enabled field if you are not using campaign budget.")],
+		[graphError(400, 100, "Invalid parameter", 4834011, undefined, { msg: "Set the field." }), line("Invalid parameter: Set the field.")],
+		[graphError(400, 100, "Invalid parameter", 4834011, undefined, {}), line("Invalid parameter")],
+		[graphError(400, 100, "Invalid parameter", 4834011, undefined, { title: "A title" }), line("Invalid parameter")],
+		[graphError(400, 100, "Invalid parameter", 4834011, undefined, { title: "A title", msg: " " }), line("Invalid parameter")],
+		[graphError(401, 190, "Session has expired", 463), `instance (unnamed): the ads token in ARTHUR_MARKETING_META_ADS_TOKEN was refused (error 190/463) for the campaign shop/spring: Session has expired; ${ADS_RENEWAL}`],
+		[graphError(403, 200, "Permissions error"), `instance (unnamed): may not write the campaign shop/spring (error 200): Permissions error; the token lacks ads_management; ${ADS_RENEWAL} with it`],
+		[graphError(400, 613, "Too many calls"), "instance (unnamed): rate limited (error 613) for the campaign shop/spring: wait a few minutes, then try again: Too many calls"],
+		[graphError(400, 270, "Requires admin"), "instance (unnamed): may not write the campaign shop/spring (error 270): Requires admin; the app has development access and the ads token's user is not admin of both the app and the ad account: assign the system user to both, or switch to your own token (the ads setup of packages/marketing-meta/docs/marketing-meta.md)"],
+	] as const;
+	for (const [answer, said] of cases) {
+		graph.scripted.set("campaign-create", answer);
+		assert.equal(await refusal(run("ads", "create", PATH)), said);
+	}
+	assert.equal(record().ids.campaign, undefined, "a refused campaign keeps no id");
 });
 
 test("every broken brief is one line naming what is wrong, before any request", async (t) => {

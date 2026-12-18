@@ -93,7 +93,8 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 	keep();
 	const made = async (edge: string, form: Readonly<Record<string, string | Buffer>>, what: string) => text(field(await send(view, "POST", `${ads.account}/${edge}`, form, what, "ads_management"), "id"));
 	if (kept.ids.campaign === undefined) {
-		kept.ids.campaign = await made("campaigns", { name: brief.name, objective: brief.objective, special_ad_categories: JSON.stringify(brief.special), status: "PAUSED", spend_cap: minor(ads.capPerCampaign) }, `the campaign ${project}/${brief.name}`);
+		// Meta requires it since v24 when the budgets are the ad sets' (AR0813); false: each spends exactly its own budget.
+		kept.ids.campaign = await made("campaigns", { name: brief.name, objective: brief.objective, special_ad_categories: JSON.stringify(brief.special), status: "PAUSED", spend_cap: minor(ads.capPerCampaign), is_adset_budget_sharing_enabled: "false" }, `the campaign ${project}/${brief.name}`);
 		keep();
 	}
 	for (const set of brief.adSets.filter((set) => kept.ids.adSets[set.name] === undefined)) {

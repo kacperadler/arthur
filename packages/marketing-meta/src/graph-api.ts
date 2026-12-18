@@ -91,11 +91,14 @@ async function request(instance: Instance, method: string, path: string, query: 
 		throw fail(`the answer for ${what} is not JSON`, "unanswered");
 	}
 	if (response.ok) return answer;
-	// Meta's error body: { error: { message, type, code, error_subcode, fbtrace_id } }
+	// Meta's error body: { error: { message, type, code, error_subcode, error_user_title, error_user_msg, fbtrace_id } }
 	// (https://developers.facebook.com/docs/graph-api/guides/error-handling/).
 	const error = field(answer, "error");
 	const [message, code, subcode] = [field(error, "message"), field(error, "code"), field(error, "error_subcode")];
 	const said = typeof message === "string" && message.trim() !== "" ? message : response.statusText || "no reason given";
+	// The reason a human can act on (AR0813): `error_user_msg`, after `error_user_title` when Meta sends one too.
+	const [title, detail] = ["error_user_title", "error_user_msg"].map((key) => field(error, key)).map((value) => (typeof value === "string" ? value.trim() : ""));
+	const reason = [said, ...(detail === "" ? [] : [title, detail])].filter((part) => part !== "").join(": ");
 	const verb = method === "GET" ? "read" : "write";
 	const [name, renew] = instance.word === "ads" ? ["ads token", ADS_RENEWAL] : ["Page token", RENEWAL];
 	if (code === 190) throw fail(`the ${name} in ${tokenEnv} was refused (error 190${typeof subcode === "number" ? `/${subcode}` : ""}) for ${what}: ${said}; ${renew}`);
@@ -106,7 +109,7 @@ async function request(instance: Instance, method: string, path: string, query: 
 	if (code === 10 || (typeof code === "number" && code >= 200 && code <= 299))
 		throw fail(`may not ${verb} ${what} (error ${code}): ${said}; the token lacks ${permission ?? "a permission"}${instance.word === "ads" ? `; ${ADS_RENEWAL} with it` : `: grant it in Graph API Explorer, then ${RENEWAL}`}`);
 	// Meta's GraphMethodException for an id that does not exist (100/33): unschedule's post deleted meanwhile (AR0802).
-	throw fail(`error ${typeof code === "number" ? code : response.status} for ${what}: ${said}`, code === 100 && subcode === 33 ? "missing" : undefined);
+	throw fail(`error ${typeof code === "number" ? code : response.status} for ${what}: ${reason}`, code === 100 && subcode === 33 ? "missing" : undefined);
 }
 
 // The wait a throttled answer names: `estimated_time_to_regain_access`, minutes, anywhere in the

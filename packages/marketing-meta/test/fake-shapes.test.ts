@@ -61,7 +61,7 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 		return (await fetch(`${full.url}/${path}`, { method: "POST", body: form, headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json();
 	};
 	// Entry 126's campaign, built as ads create does, so every write and read-back route answers and is recorded.
-	const campaign = await post(`${ACCOUNT.id}/campaigns`, { name: "spring", objective: "OUTCOME_TRAFFIC", special_ad_categories: "[]", status: "PAUSED", spend_cap: "60000" });
+	const campaign = await post(`${ACCOUNT.id}/campaigns`, { name: "spring", objective: "OUTCOME_TRAFFIC", special_ad_categories: "[]", status: "PAUSED", spend_cap: "60000", is_adset_budget_sharing_enabled: "false" });
 	const adset = await post(`${ACCOUNT.id}/adsets`, { name: "warsaw", campaign_id: idOf(campaign), lifetime_budget: "50000", start_time: "2026-12-20T00:00:00Z", end_time: "2027-01-03T00:00:00Z", targeting: '{"age_min":25}', optimization_goal: "LANDING_PAGE_VIEWS", billing_event: "IMPRESSIONS", bid_strategy: "LOWEST_COST_WITHOUT_CAP", dsa_payor: "Acme sp. z o.o.", dsa_beneficiary: "Acme", status: "PAUSED" });
 	const image = await post(`${ACCOUNT.id}/adimages`, { bytes: Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString("base64") });
 	const creative = await post(`${ACCOUNT.id}/adcreatives`, { name: "a1", object_story_spec: JSON.stringify({ page_id: PAGE.id, link_data: { message: "x", link: "https://acme.example/", image_hash: "h" } }), url_tags: "utm_source=meta" });

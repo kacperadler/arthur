@@ -208,7 +208,7 @@ test("Facebook published but Instagram refused: each network keeps its state, an
 	const graph = await fakeGraph(t);
 	const { run, file, instagram, facebook } = await load(t, graph.url);
 	await run("draft", "new", "--networks", "facebook,instagram", "--text-file", file("Sale"), "--picture", file(JPEG));
-	graph.scripted.set("container-create", graphError(400, 9004, "The media could not be fetched from this uri"));
+	graph.scripted.set("container-create", graphError(400, 9004, "The media could not be fetched from this uri", undefined, undefined, {}));
 	const line = "instance (unnamed): error 9004 for the Instagram container of shop/1: The media could not be fetched from this uri";
 	assert.deepEqual(await run("publish", "1", "--decision", "SH-D1"), {
 		code: 1,

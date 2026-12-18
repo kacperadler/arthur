@@ -6506,9 +6506,9 @@
   {
     "id": "AR0809",
     "title": "A review starts on a branch that conflicts with main, and is paid only to FAIL for it",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0809-a-review-starts-on-a-branch-that-conflicts-with-main-and-is-paid-only-to-fail/ticket.md",
-    "updated": "2026-12-18T07:19:14.820Z"
+    "updated": "2026-12-18T07:23:49.079Z"
   },
   {
     "id": "AR0810",
@@ -6520,15 +6520,15 @@
   {
     "id": "AR0811",
     "title": "A spawn that fails after its checks still uses up the owner budget decision",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0811-a-spawn-that-fails-after-its-checks-still-uses-up-the-owner-budget-decision/ticket.md",
-    "updated": "2026-12-18T07:19:15.002Z"
+    "updated": "2026-12-18T07:23:49.804Z"
   },
   {
     "id": "AR0812",
     "title": "The vision, README, example config and two plugin docs still describe built work as still to come",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0812-the-vision-readme-example-config-and-two-plugin-docs-still-describe-built-work/ticket.md",
-    "updated": "2026-12-18T07:19:15.189Z"
+    "updated": "2026-12-18T07:38:11.319Z"
   }
 ]

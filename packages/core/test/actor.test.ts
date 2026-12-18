@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -69,11 +69,14 @@ function config(plugins: readonly unknown[]): LoadedConfig {
 	return { path: join(folder, "arthur.config.ts"), core, plugins };
 }
 
-// `orchestration` answers `/ping` with an event of its own, `telegram` is the channel that hands the command over.
-async function load(job?: string): Promise<{ readonly channel: Host; readonly home: string }> {
+// `orchestration` answers `/ping` with an event of its own (none when `ponged` is false), `telegram` is the channel that hands the command over.
+async function load(job?: string, ponged = true): Promise<{ readonly channel: Host; readonly home: string }> {
 	let channel: Host | undefined;
 	const doc = new URL("../docs/commands/version.md", import.meta.url);
-	const ping = { name: "orchestration", setup: (host: Host) => host.commands.register({ name: "ping", doc, run: () => 0, phone: { about: "Ping.", reply: () => (host.events.emit("ponged", null), "pong") } }) };
+	const ping = {
+		name: "orchestration",
+		setup: (host: Host) => host.commands.register({ name: "ping", doc, run: () => 0, phone: { about: "Ping.", reply: () => (ponged && host.events.emit("ponged", null), "pong") } }),
+	};
 	const loaded = config([ping, { name: "telegram", setup: (host: Host) => void (channel = host) }]);
 	await loadPlugins(loaded, {}, undefined, job);
 	return { channel: channel as Host, home: loaded.core.home };
@@ -92,6 +95,24 @@ test("a /command a channel hands over is logged as phone-command, the owner on t
 			["telegram", { actor: "user:telegram" }, "phone-command", { channel: "telegram", text: "/nothing" }],
 		],
 	);
+});
+
+test("a /command whose phone-command cannot be logged (ENOSPC) still answers, with one line on stderr naming it and the error", async (t) => {
+	const warned = t.mock.method(console, "error", () => {});
+	const { channel, home } = await load(undefined, false);
+	const log = join(home, "events.jsonl");
+	rmSync(log, { force: true });
+	symlinkSync("/dev/full", log);
+	assert.equal(await channel.commands.route("/ping now\nsecond line", { channel: "telegram", place: "12" }), "pong");
+	assert.deepEqual(
+		warned.mock.calls.map((call) => call.arguments[0]),
+		["telegram: /ping runs, but its phone-command is not logged: ENOSPC: no space left on device, write"],
+	);
+	// Once the log can be written again, the next command is logged and warns of nothing.
+	rmSync(log);
+	assert.equal(await channel.commands.route("/ping", { channel: "telegram" }), "pong");
+	assert.equal(warned.mock.callCount(), 1);
+	assert.deepEqual(readEvents(home, 1).map(({ name, data }) => [name, data]), [["phone-command", { channel: "telegram", text: "/ping" }]]);
 });
 
 test("inside a job a routed command logs no phone-command, and every event is stamped the job's", async () => {

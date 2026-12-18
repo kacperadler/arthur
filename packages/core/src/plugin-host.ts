@@ -106,8 +106,14 @@ export function pluginHost(
 		commands: {
 			register: (command) => commands.register(own.name, command),
 			// A channel's `/name text` is logged first, so its reply's events come after it (none in a job); the command gets its chat's project (`chat.project`).
+			// A log that cannot be written (a full disk) stops no command: the owner still gets its answer (AR0808).
 			route: (text, from = {}) => {
-				if (own.job === undefined) bus.emit(own.name, "phone-command", { ...from, channel: from.channel ?? own.name, text });
+				if (own.job === undefined)
+					try {
+						bus.emit(own.name, "phone-command", { ...from, channel: from.channel ?? own.name, text });
+					} catch (error) {
+						console.error(`${own.name}: ${text.split(/\s/, 1)[0]} runs, but its phone-command is not logged: ${(error as Error).message}`);
+					}
 				const { project: _, ...where } = from, [project] = names.collect("chat.project", [where]);
 				return commands.route(text, typeof project === "string" ? { ...where, project } : where);
 			},

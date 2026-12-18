@@ -6534,9 +6534,9 @@
   {
     "id": "AR0813",
     "title": "A campaign from a brief fails at its first call: Meta requires is_adset_budget_sharing_enabled since v24, and the error hides Meta own reason",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0813-a-campaign-from-a-brief-fails-at-its-first-call-meta-requires-is-adset-budget/ticket.md",
-    "updated": "2026-12-18T11:29:44.899Z"
+    "updated": "2026-12-18T12:40:29.835Z"
   },
   {
     "id": "AR0814",

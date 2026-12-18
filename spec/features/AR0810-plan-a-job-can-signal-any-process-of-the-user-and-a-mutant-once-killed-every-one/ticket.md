@@ -44,3 +44,4 @@ Out:
 - 2026-12-18: Source: F1 of AR0742
 - 2026-12-18: Plan of AR0810 approved: Landlock signal scoping, after the owner kernel install and reboot; the owner: "AR-D867: approve" (AR-D867)
 - 2026-12-18: Plan approved by the owner: plan.md at 81ea8ffb; the owner: "AR-D867: approve" (AR-D867)
+- 2026-12-18: Line budget: the core's line budget rises by 14, from 7722 to 7736, for the `core signals` doctor requirement and the signal scope in the sandbox (ticket 1 of the plan).

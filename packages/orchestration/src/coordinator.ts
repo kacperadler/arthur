@@ -68,11 +68,13 @@ export function extensions(answers: readonly Answer<unknown>[]): Extension[] {
 
 // Keeps the coordinator running until `stop`, which ends its session; a stop mark left by `arthur coordinator stop` is lifted
 // first, since a new `arthur run` starts it again. Its MCP servers, `<folder>/mcp/` for `--plugin-dir`, are written once here
-// (removed when it has none). Its lines go to `arthur run`'s output. With `project`, it is that project's agent: its context
-// command names the project, its conversations are in `<folder>/sessions`, and it holds ARTHUR_ORCHESTRATION_SESSION and ARTHUR_PROJECT.
-export function supervise(coordinator: Coordinator, folder: string, agent: string, added: readonly Extension[] = [], servers?: Servers, more: { readonly project?: string; readonly turns?: Turns } = {}): { stop(): Promise<void> } {
+// (removed when it has none). Its lines go to `arthur run`'s output. With `project`, it is that project's agent, and with
+// `agent` too its role agent `<project>/<agent>` (roadmap 116): its context command names the target, its conversations are
+// in `<folder>/sessions`, and it holds ARTHUR_ORCHESTRATION_SESSION and ARTHUR_PROJECT.
+export function supervise(coordinator: Coordinator, folder: string, agent: string, added: readonly Extension[] = [], servers?: Servers, more: { readonly project?: string; readonly agent?: string; readonly turns?: Turns } = {}): { stop(): Promise<void> } {
 	const { project, turns = (start) => start() } = more;
-	const who = project === undefined ? "coordinator" : `project agent ${project}`;
+	const target = project === undefined ? undefined : more.agent === undefined ? project : `${project}/${more.agent}`;
+	const who = target === undefined ? "coordinator" : more.agent === undefined ? `project agent ${target}` : `role agent ${target}`;
 	mkdirSync(folder, { recursive: true });
 	rmSync(join(folder, STOPPED), { force: true });
 	writeMcp(folder, servers);
@@ -94,7 +96,7 @@ export function supervise(coordinator: Coordinator, folder: string, agent: strin
 				const stopped = existsSync(join(folder, STOPPED));
 				if (up) {
 					writeFileSync(join(folder, DOWN), "");
-					const stop = `arthur coordinator stop${project === undefined ? "" : ` ${project}`}`;
+					const stop = `arthur coordinator stop${target === undefined ? "" : ` ${target}`}`;
 					console.log(`orchestration: the ${who} ended; ${stopped ? `${stop} asked, so it stays stopped until arthur run starts again` : `starting it again in ${delay} s`}`);
 					[up, next] = [false, Date.now() + delay * 1000];
 				}
@@ -137,8 +139,8 @@ export function supervise(coordinator: Coordinator, folder: string, agent: strin
 		command.push("-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT, ...added.flatMap((extension) => ["-e", extension.file]));
 		if (servers !== undefined) command.push("--plugin-dir", join(folder, "mcp"));
 		const { restore, refused } = own(coordinator);
-		const context = JSON.stringify([...CONTEXT_COMMAND, ...(project === undefined ? [] : [project])]);
-		const named = project === undefined ? [] : [`ARTHUR_ORCHESTRATION_SESSION=agent:${project}`, `ARTHUR_PROJECT=${project}`];
+		const context = JSON.stringify([...CONTEXT_COMMAND, ...(target === undefined ? [] : [target])]);
+		const named = target === undefined ? [] : [`ARTHUR_ORCHESTRATION_SESSION=agent:${target}`, `ARTHUR_PROJECT=${project}`];
 		const variables = [`ARTHUR_ORCHESTRATION_FOLDER=${folder}`, `ARTHUR_ORCHESTRATION_CONTEXT=${context}`, ...named, ...added.flatMap((extension) => Object.entries(extension.env).map(([key, value]) => `${key}=${value}`))];
 		const env = variables.flatMap((variable) => ["-e", variable]);
 		const made = refused ?? tmux(coordinator, ["new-session", "-d", "-P", "-F", "#{pane_pid}", "-s", session, "-c", process.cwd(), ...env, ...command].map(literal));

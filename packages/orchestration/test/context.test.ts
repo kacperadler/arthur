@@ -171,6 +171,7 @@ test("a project agent's context: its role, its vision warned about when missing,
 			"### Board of shop\n\n> the board is empty",
 			"### Jobs not ended\n\n> idle:\n> - 2026-10-18-worker-0000000b, for 1h00m: waits for CI",
 			"### Open decisions\n\n> - SH-D1, question, open for 1h00m: Ship it?",
+			"## Session\n\nYou are the project agent of shop, its lead: arthur attach, arthur coordinator stop and arthur coordinator context take shop for this session.",
 			"## Slots\n\nSlots: 2 of 4 in use, every project counted.",
 			"## Time\n\n12:00 on sun 2026-10-18 (Europe/Warsaw), day: outside the owner's quiet hours.",
 			"## test\n\nRetro due: no.",
@@ -181,7 +182,7 @@ test("a project agent's context: its role, its vision warned about when missing,
 	assert.ok(seen.includes(`\n\n## Warnings\n\n${missing.map((warning) => `- ${warning}; the project goes without it`).join("\n")}\n\n${DATA}\n\n### Vision of shop (spec/vision.md)\n\n> # Shop\n>\n> Shoes.\n\n### Board of shop\n\n`), seen);
 	const coordinator = await context();
 	assert.ok(coordinator.includes("> working:\n> - 2026-10-18-worker-0000000a, for 0h05m\n> idle:\n> - 2026-10-18-worker-0000000b, project shop, for 1h00m: waits for CI\n"), "the coordinator's holds every project's");
-	assert.doesNotMatch(coordinator, /## Slots/);
+	assert.doesNotMatch(coordinator, /## Slots|## Session/);
 });
 
 // The coordinator's context names each project agent up, while the pid its pid file names runs with the start time written there,

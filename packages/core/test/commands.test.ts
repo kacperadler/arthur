@@ -203,3 +203,19 @@ test("the host's route gives a phone command the project chat.project answers fo
 	assert.deepEqual(seen, [{ channel: "telegram", place: "7" }, { ...shop, project: "shop" }, other, {}]);
 	assert.deepEqual(asked, [shop, other, {}], "the mapping gets the channel, bot and place alone");
 });
+
+// AR0799: `/jobs` adds them; a plugin whose answer throws must not hide the others' lines.
+test("the load's stuck is every plugin's messages.stuck lines in setup order, asked with {}; a throw is one line naming its plugin; a non-list or non-text is dropped", async () => {
+	const asked: unknown[] = [];
+	const { stuck } = await loadPlugins(
+		config([
+			plugin("orchestration", (host) => host.provide("messages.stuck", (given: unknown) => (asked.push(given), ["1 message from you not delivered since 14:21"]))),
+			plugin("discord", (host) => host.provide("messages.stuck", () => { throw new Error("outbox unreadable"); })),
+			plugin("telegram", (host) => host.provide("messages.stuck", () => ["2 Telegram messages not sent since 14:30", 3, null])),
+			plugin("slack", (host) => host.provide("messages.stuck", () => "not a list")),
+		]),
+		{},
+	);
+	assert.deepEqual(stuck(), ["1 message from you not delivered since 14:21", "discord: messages.stuck failed: outbox unreadable", "2 Telegram messages not sent since 14:30"]);
+	assert.deepEqual(asked, [{}]);
+});

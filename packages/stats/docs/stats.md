@@ -32,7 +32,7 @@ One line per `job-ended`, what that run added to the job's record (`arthur jobs 
 
 ## Coordinator turns: `sessions/<session>.jsonl`
 
-The plugin gives orchestration an OMP extension, `packages/stats/src/session-extension.ts`, which the coordinator's agent and each project agent's load (`arthur coordinator --help`, `coordinator.extension`) with `ARTHUR_STATS_FOLDER` naming the plugin's folder. At each real end of a turn (`agent_end` that does not go on) it appends one line to `sessions/<session>.jsonl`, the session being what `ARTHUR_ORCHESTRATION_SESSION` names, `agent:<project>` in a project agent's (`sessions/agent:shop.jsonl`), else `coordinator` (`sessions/coordinator.jsonl`):
+The plugin gives orchestration an OMP extension, `packages/stats/src/session-extension.ts`, which the coordinator's agent and each project agent's load (`arthur coordinator --help`, `coordinator.extension`) with `ARTHUR_STATS_FOLDER` naming the plugin's folder. At each real end of a turn (`agent_end` that does not go on) it appends one line to `sessions/<session>.jsonl`, the session being what `ARTHUR_ORCHESTRATION_SESSION` names, `agent:<project>` in a project agent's (`sessions/agent:shop.jsonl`), `agent:<project>/<agent>` in a role agent's (its file one folder down, `sessions/agent:shop/marketing.jsonl`, which the spend reads with the rest), else `coordinator` (`sessions/coordinator.jsonl`):
 
 ```json
 {"time":"2026-11-06T10:45:00.000Z","session":"coordinator","seconds":38.2,"until":1794480299512,"cost":0.8125,"usage":{"anthropic/claude-opus-5-5":{"messages":3,"input":9,"output":1400,"cacheRead":310000,"cacheWrite":4200,"cost":0.8125}}}

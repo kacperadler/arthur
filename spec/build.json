@@ -5986,9 +5986,9 @@
   {
     "id": "AR0742",
     "title": "npm run mutate leaves test jobs' wrapper and agent processes running under /tmp/arthur-test-*",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0742-npm-run-mutate-leaves-test-jobs-wrapper-and-agent-processes-running-under-tmp/ticket.md",
-    "updated": "2026-12-17T09:16:03.116Z",
+    "updated": "2026-12-17T22:04:08.008Z",
     "after": [
       "AR0805"
     ]
@@ -6338,9 +6338,9 @@
   {
     "id": "AR0788",
     "title": "A review of a large branch runs out of its fixed budget before its verdict",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0788-a-review-of-a-large-branch-runs-out-of-its-fixed-budget-before-its-verdict/ticket.md",
-    "updated": "2026-12-16T17:28:43.759Z"
+    "updated": "2026-12-17T22:26:58.828Z"
   },
   {
     "id": "AR0789",
@@ -6369,9 +6369,9 @@
   {
     "id": "AR0792",
     "title": "Role agents in one project: their processes, chats and prompts (roadmap 116)",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0792-role-agents-in-one-project-their-processes-chats-and-prompts-roadmap-116/ticket.md",
-    "updated": "2026-12-16T19:25:27.921Z"
+    "updated": "2026-12-17T20:35:07.041Z"
   },
   {
     "id": "AR0793",
@@ -6468,9 +6468,9 @@
   {
     "id": "AR0804",
     "title": "mutate clears its scratch folder before it writes the mutated file back, so a kill during the clear leaves the mutant in the tree",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0804-mutate-clears-its-scratch-folder-before-it-writes-the-mutated-file-back-so-a/ticket.md",
-    "updated": "2026-12-17T11:39:52.360Z",
+    "updated": "2026-12-17T22:30:51.626Z",
     "after": [
       "AR0742"
     ]
@@ -6478,9 +6478,9 @@
   {
     "id": "AR0805",
     "title": "AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0805-ar0799-parts-1-2-and-4-onto-main-their-reviewed-branches-merged-together-with/ticket.md",
-    "updated": "2026-12-17T15:13:23.928Z"
+    "updated": "2026-12-17T17:46:31.200Z"
   },
   {
     "id": "AR0806",
@@ -6492,8 +6492,8 @@
   {
     "id": "AR0807",
     "title": "A release commit that only bumps the version in package.json needs the owner take-main before the next merge",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0807-a-release-commit-that-only-bumps-the-version-in-package-json-needs-the-owner/ticket.md",
-    "updated": "2026-12-17T15:37:07.853Z"
+    "updated": "2026-12-17T20:21:27.528Z"
   }
 ]

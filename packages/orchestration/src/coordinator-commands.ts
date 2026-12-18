@@ -5,17 +5,29 @@ import { coordinatorContext } from "./context.ts";
 import { pane, STOPPED, tmux } from "./coordinator.ts";
 import type { Session } from "./sessions.ts";
 
-// `arthur attach [<project>]` and `arthur coordinator stop|context [<project>]` (spec/roadmap.md, entries 23, 25 and 85): the
-// coordinator's session without a project, else that project's agent's: docs/commands/attach.md and coordinator.md.
+// `arthur attach [<project>[/<agent>]]` and `arthur coordinator stop|context [<project>[/<agent>]]` (spec/roadmap.md, entries
+// 23, 25, 85 and 116): the coordinator's session without an argument, a project's agent's (the lead's) with a project, a role
+// agent's with `<project>/<agent>`: docs/commands/attach.md and coordinator.md.
 
 export function coordinatorCommands(host: Host, list: readonly Session[]): Command[] {
-	// The session `project` names, else the refusal, naming the projects with an agent.
-	const named = (command: string, project: string | undefined): Session | string => {
-		const found = list.find((each) => each.project === project);
-		const agents = list.flatMap((each) => each.project ?? []).join(", ") || "none";
-		return found ?? `arthur ${command}: project ${project} has no agent (no orchestration.project({ chat }) in its project file); projects with one: ${agents}`;
+	// `<project>` or `<project>/<agent>` as the commands and their refusals write a session.
+	const target = ({ project, agent }: Session) => (agent === undefined ? project : `${project}/${agent}`);
+	// The session the argument names, else the refusal: an unknown agent names the project's agents, an unknown project the
+	// projects with an agent.
+	const named = (command: string, asked: string | undefined): Session | string => {
+		const found = list.find((each) => target(each) === asked);
+		if (found !== undefined) return found;
+		const [project = "", agent] = (asked ?? "").split("/");
+		if (agent !== undefined && list.some((each) => each.project === project && each.agent === undefined)) {
+			const agents = list.flatMap((each) => (each.project === project && each.agent !== undefined ? [each.agent] : []));
+			return `arthur ${command}: project ${project} has no agent ${agent} (no agents: { ${agent}: { chat } } in its orchestration.project(...)); its agents: ${agents.join(", ") || "none"}`;
+		}
+		const agents = list.flatMap((each) => (each.agent === undefined ? (each.project ?? []) : [])).join(", ") || "none";
+		return `arthur ${command}: project ${project} has no agent (no orchestration.project({ chat }) in its project file); projects with one: ${agents}`;
 	};
 	const where = ({ coordinator }: Session) => `tmux session ${coordinator.session} (socket ${coordinator.socket})`;
+	// How a refusal or a line names a session's agent.
+	const of = (session: Session) => (session.project === undefined ? "coordinator" : session.agent === undefined ? `agent of project ${session.project}` : `agent ${target(session)}`);
 	return [
 		{
 			name: "attach",
@@ -23,13 +35,13 @@ export function coordinatorCommands(host: Host, list: readonly Session[]): Comma
 			run({ args }) {
 				const session = args.length > 1 ? undefined : named("attach", args[0]);
 				if (typeof session !== "object") {
-					console.error(session ?? "usage: arthur attach [<project>]");
+					console.error(session ?? "usage: arthur attach [<project>[/<agent>]]");
 					return session === undefined ? 2 : 1;
 				}
 				if (pane(session.coordinator) === "none") {
-					const asked = `arthur coordinator stop${session.project === undefined ? "" : ` ${session.project}`}`;
+					const asked = `arthur coordinator stop${session.project === undefined ? "" : ` ${target(session)}`}`;
 					const why = existsSync(join(session.folder, STOPPED)) ? `${asked} stopped it until arthur run starts again` : "arthur run starts it";
-					console.error(`arthur attach: no ${session.project === undefined ? "coordinator" : `agent of project ${session.project}`}: ${where(session)} is not running; ${why}`);
+					console.error(`arthur attach: no ${of(session)}: ${where(session)} is not running; ${why}`);
 					return 1;
 				}
 				return tmux(session.coordinator, ["attach-session", "-t", `=${session.coordinator.session}`], true).status ?? 1;
@@ -42,11 +54,11 @@ export function coordinatorCommands(host: Host, list: readonly Session[]): Comma
 				const [verb, project, ...more] = args;
 				const session = (verb !== "stop" && verb !== "context") || more.length > 0 ? undefined : named(`coordinator ${verb}`, project);
 				if (typeof session !== "object") {
-					console.error(session ?? "usage: arthur coordinator stop|context [<project>]");
+					console.error(session ?? "usage: arthur coordinator stop|context [<project>[/<agent>]]");
 					return session === undefined ? 2 : 1;
 				}
 				if (verb === "context") {
-					console.log(coordinatorContext(host, session.project === undefined ? { sessions: list } : { project: session.project }));
+					console.log(coordinatorContext(host, session.project === undefined ? { sessions: list } : { project: session.project, agent: session.agent }));
 					return 0;
 				}
 				const records = session.project === undefined ? [] : host.jobs.list();

@@ -55,7 +55,7 @@ flowchart TD
         orchestration[orchestration<br/>coordinator, arthur attach<br/>context, jobs by state, planning, autopilot<br/>morning report, decision log, decision classes]
         session[session<br/>compaction, fresh start, restart guard<br/>start notice, LLM probe]
         schedule[schedule<br/>actions, jobs at set times<br/>registered entries, arthur schedule]
-        agents[project agents<br/>one per project with a chat, supervised, its chat and job ends routed to it<br/>its own project's context and session, arthur attach project, arthur agent tell]
+        agents[project agents<br/>one per project with a chat, supervised, its chat and job ends routed to it, role agents beside the lead<br/>its own project's context and session, arthur attach project or project/agent, arthur agent tell]
         orchestration ~~~ session ~~~ schedule ~~~ agents
       end
       subgraph PROJ[Projects]

@@ -246,7 +246,7 @@ test("coordinator.restart ends the session; the next start is a fresh conversati
 	fake.call("coordinator.restart", { fresh: false });
 	await until("the next start", () => starts().length === 3);
 	assert.equal(starts()[2]?.args[0], "--continue");
-	assert.throws(() => fake.call("coordinator.restart", { fresh: "yes" }), { message: 'coordinator.restart: expected { fresh: true | false, project?: one with an agent (none) }, got {"fresh":"yes"}' });
+	assert.throws(() => fake.call("coordinator.restart", { fresh: "yes" }), { message: 'coordinator.restart: expected { fresh: true | false, session?: one of coordinator }, got {"fresh":"yes"}' });
 	await sleep(1500);
 	assert.equal(starts().length, 3, "a refused call ends nothing");
 });
@@ -314,9 +314,9 @@ test("arthur attach with no session says so; a project without an agent is refus
 	const none = "has no agent (no orchestration.project({ chat }) in its project file); projects with one: none";
 	assert.deepEqual(await command(fake, "attach", ["now"], lines), { code: 1, out: [], err: [`arthur attach: project now ${none}`] });
 	assert.deepEqual(await command(fake, "coordinator", ["stop", "now"], lines), { code: 1, out: [], err: [`arthur coordinator stop: project now ${none}`] });
-	assert.deepEqual(await command(fake, "attach", ["now", "later"], lines), { code: 2, out: [], err: ["usage: arthur attach [<project>]"] });
+	assert.deepEqual(await command(fake, "attach", ["now", "later"], lines), { code: 2, out: [], err: ["usage: arthur attach [<project>[/<agent>]]"] });
 	for (const args of [[], ["start"], ["stop", "now", "later"], ["context", "now", "later"]])
-		assert.deepEqual(await command(fake, "coordinator", args, lines), { code: 2, out: [], err: ["usage: arthur coordinator stop|context [<project>]"] });
+		assert.deepEqual(await command(fake, "coordinator", args, lines), { code: 2, out: [], err: ["usage: arthur coordinator stop|context [<project>[/<agent>]]"] });
 });
 
 // AR0517: tmux makes its socket 0660, so whoever enters its folder in the socket's group reaches the coordinator.

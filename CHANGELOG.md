@@ -9,15 +9,20 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0782 marketing-meta: Instagram publish, schedule, unschedule and delete on the owner word (roadmap 124) (7faad1ab)
+- AR0788 A review of a large branch runs out of its fixed budget before its verdict (31747d43)
+- AR0792 Role agents in one project: their processes, chats and prompts (roadmap 116) (3daead8c)
 - AR0793 A content review: a ticket of Kind content gets the five scores in its review and its worker (roadmap 132) (a0338c3d)
 - AR0799 Disk and inbox watchdog: alerts before the disk or its inodes fill, test folders always removed, no Discord message lost, a stuck inbox or outbox told to the owner (d093063c)
+- AR0805 AR0799 parts 1, 2 and 4 onto main: their reviewed branches merged together, with the two pieces that needed part 1 (ab981c9c)
 
 #### Fixed
 
+- AR0742 npm run mutate leaves test jobs' wrapper and agent processes running under /tmp/arthur-test-* (600af50a)
 - AR0800 marketing-meta ads start: the start key reads only the first 25 ads and ad sets, and leaves out their status, the objective and the ad set of each ad (d07b0496)
 - AR0801 A review cannot start while a restart is due: the guard tells it to pass --ignore-restart, and arthur review refuses that flag (a1f5c58d)
 - AR0802 marketing-meta: a scheduled Facebook photo post keeps a bare id, so unschedule refuses it and delete leaves its draft scheduled (e20782d5)
 - AR0803 The disk alert waits for disk.reclaim, which has no time limit and may take minutes (6b04eb33)
+- AR0804 mutate clears its scratch folder before it writes the mutated file back, so a kill during the clear leaves the mutant in the tree (578bf9e7)
 
 ### 2026-12-16
 

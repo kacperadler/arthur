@@ -257,16 +257,22 @@ test("arthur.config.example.ts gives delivery only options it accepts, its list 
 	assert.deepEqual(plain.call("delivery.alwaysReview", { project: "acme", paths: CI_FAILURE_FILES }), CI_FAILURE_FILES);
 });
 
-test("the options: review.alwaysReview, a list of glob patterns from a project's root, and merge.stepSeconds, a whole number of seconds from 1", () => {
-	assert.deepEqual(checkOptions({ review: { alwaysReview: ["**/env.ts"] }, merge: { stepSeconds: 1 } }), []);
+test("the options: review.alwaysReview, a list of glob patterns from a project's root, the review budget's scale and cap, numbers of USD from 0, and merge.stepSeconds, a whole number of seconds from 1", () => {
+	assert.deepEqual(checkOptions({ review: { alwaysReview: ["**/env.ts"], budgetUsdPer1000Lines: 0, budgetUsdCap: 7.5 }, merge: { stepSeconds: 1 } }), []);
 	const expected = 'expected a list of glob patterns from a project\'s root, such as "**/env.ts", got';
 	assert.deepEqual(checkOptions({ merging: {}, review: { alwaysReview: ["", "/etc/x"], always: [] } }), [
 		{ path: "merging", problem: "unknown option; options: review, merge" },
 		{ path: "review.alwaysReview", problem: `${expected} a list` },
-		{ path: "review.always", problem: "unknown key; keys: alwaysReview" },
+		{ path: "review.always", problem: "unknown key; keys: alwaysReview, budgetUsdPer1000Lines, budgetUsdCap" },
 	]);
-	assert.deepEqual(checkOptions({ review: ["**"] }), [{ path: "review", problem: "expected an object { alwaysReview? }, got a list" }]);
+	assert.deepEqual(checkOptions({ review: ["**"] }), [{ path: "review", problem: "expected an object { alwaysReview?, budgetUsdPer1000Lines?, budgetUsdCap? }, got a list" }]);
 	assert.deepEqual(checkOptions({ review: { alwaysReview: "**/env.ts" } }), [{ path: "review.alwaysReview", problem: `${expected} "**/env.ts"` }]);
+	const usd = (key: string, value: unknown) => ({ path: `review.${key}`, problem: `expected a number of USD, 0 or more, got ${typeof value === "string" ? JSON.stringify(value) : String(value)}` });
+	assert.deepEqual(checkOptions({ review: { budgetUsdPer1000Lines: -1 } }), [usd("budgetUsdPer1000Lines", -1)]);
+	assert.deepEqual(checkOptions({ review: { budgetUsdPer1000Lines: "2.5" } }), [usd("budgetUsdPer1000Lines", "2.5")]);
+	assert.deepEqual(checkOptions({ review: { budgetUsdCap: Number.NaN } }), [usd("budgetUsdCap", Number.NaN)]);
+	assert.deepEqual(checkOptions({ review: { budgetUsdCap: Number.POSITIVE_INFINITY } }), [usd("budgetUsdCap", Number.POSITIVE_INFINITY)], "an infinite cap is no number of USD");
+	assert.deepEqual(checkOptions({ review: { budgetUsdCap: null } }), [usd("budgetUsdCap", null)]);
 	const seconds = (value: unknown) => ({ path: "merge.stepSeconds", problem: `expected a whole number of seconds, 1 or more, got ${typeof value === "string" ? JSON.stringify(value) : String(value)}` });
 	assert.deepEqual(checkOptions({ merge: { stepSeconds: 0 } }), [seconds(0)]);
 	assert.deepEqual(checkOptions({ merge: { stepSeconds: 1.5 } }), [seconds(1.5)]);

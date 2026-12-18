@@ -9,9 +9,11 @@ plugins: [orchestration({}), projects({ folders: [...] }), delivery({ review: { 
 ## Options
 
 - `review.alwaysReview`: the files a branch that changes one always gets a review for, in every project, as glob patterns from its root; a list replaces the default, which holds what reads secrets, the CI's workflows and its handling, the review rules, the prompt files every role reads, and what a merge and each spawn run (`arthur review-needed --help`, "The always-review list").
+- `review.budgetUsdPer1000Lines`: USD of a review's budget per 1000 changed lines of the branch's diff, once that passes the core's `jobs.budgetUsd`; default 2.5, 0 never grows it (`arthur review --help`, "The budget").
+- `review.budgetUsdCap`: the most USD a review's grown budget may reach; default 10 (`arthur review --help`, "The budget").
 - `merge.stepSeconds`: the seconds each step of `arthur merge`'s checks on main (the install, `npm run check`, `npm test`) may run before it is killed and fails the merge; default 3600, an hour (`arthur merge --help`, "Steps"). The `commit-msg` script `arthur commit-board` runs has the same limit.
 
-An unknown option or key, a pattern that is empty or starts with `/`, or a `stepSeconds` that is no whole number of 1 or more, refuses the load.
+An unknown option or key, a pattern that is empty or starts with `/`, a `stepSeconds` that is no whole number of 1 or more, or a `budgetUsdPer1000Lines` or `budgetUsdCap` that is no finite number of 0 or more, refuses the load.
 
 Each command's page, what `arthur <command> --help` prints, is in [`commands/`](commands/).
 

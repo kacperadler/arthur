@@ -126,6 +126,7 @@ export function pluginHost(
 			machines: () => runner.machines(),
 			home: (machine) => runner.home(machine),
 			slice: runner.slice,
+			defaultBudgetUsd: runner.defaultBudgetUsd,
 			spawn: (request) => {
 				if (loading()) throw new Error(`${own.name}: spawn during setup; start jobs from start() or later`);
 				return runner.spawn(request);

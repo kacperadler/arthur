@@ -335,9 +335,11 @@ export default defineConfig({
 		// PASS a review needs `--round N`, on the owner's word only (packages/delivery/docs/commands/review.md). `arthur review-needed
 		// <worker job>` says whether a branch needs a review at all; a branch that changes a file on `review.alwaysReview` (glob
 		// patterns from a project's root, replacing the default list) always does (packages/delivery/docs/commands/review-needed.md).
+		// A review's budget is the core's jobs.budgetUsd for a small diff and grows with the branch's changed lines:
+		// `review.budgetUsdPer1000Lines` USD per 1000, up to `review.budgetUsdCap` (packages/delivery/docs/commands/review.md).
 		// `merge.stepSeconds`: how long each check `arthur merge` runs on main may take before it is killed and fails the merge.
 		delivery({
-			review: { alwaysReview: ["**/env.ts", "**/env-*.ts", "**/ci.ts", "**/ci-*.ts", "**/github-ci.ts", "**/auto-merge.ts", ".github/workflows/**", "**/review-needed.ts", "**/checks-extension.ts", "**/roles/**", "**/criteria/**", ".agents/**", "spec/vision.md", "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/bun.lock", "**/bun.lockb", "**/yarn.lock", "**/pnpm-lock.yaml", "**/.npmrc", "**/.nvmrc", "**/composer.json", "**/composer.lock", "**/uv.lock", "**/pyproject.toml", "**/.yarnrc.yml", "**/.pnpmfile.cjs", "**/bunfig.toml", ".githooks/**", ".husky/**", "**/merge*.ts", "deploy/**", "bin/**"] },
+			review: { alwaysReview: ["**/env.ts", "**/env-*.ts", "**/ci.ts", "**/ci-*.ts", "**/github-ci.ts", "**/auto-merge.ts", ".github/workflows/**", "**/review-needed.ts", "**/checks-extension.ts", "**/roles/**", "**/criteria/**", ".agents/**", "spec/vision.md", "**/package.json", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/bun.lock", "**/bun.lockb", "**/yarn.lock", "**/pnpm-lock.yaml", "**/.npmrc", "**/.nvmrc", "**/composer.json", "**/composer.lock", "**/uv.lock", "**/pyproject.toml", "**/.yarnrc.yml", "**/.pnpmfile.cjs", "**/bunfig.toml", ".githooks/**", ".husky/**", "**/merge*.ts", "deploy/**", "bin/**"], budgetUsdPer1000Lines: 2.5, budgetUsdCap: 10 },
 			merge: { stepSeconds: 3600 },
 		}),
 
@@ -521,8 +523,9 @@ export default defineConfig({
 // plugin; without it, the unnamed one), its Facebook Page and the Instagram account linked to it
 // (`marketingMeta.project({ instance?, page, instagram?, ads? })`), what a merge makes of its findings, `docker.project(false)` to leave its jobs'
 // Docker resources unlabelled and uncleaned (default: labelled, and removed with the worktree, while the docker plugin is), and
-// `orchestration.project({ chat })`, the place of a channel (a Telegram topic, a Discord or Slack channel) where the project's
-// own agent talks with you, an `omp` `arthur run` keeps beside the coordinator (`arthur attach <project>`); without it the
+// `orchestration.project({ chat, agents? })`, the place of a channel (a Telegram topic, a Discord or Slack channel) where the project's
+// own agent talks with you, an `omp` `arthur run` keeps beside the coordinator (`arthur attach <project>`), and under `agents`
+// one role agent per name beside it, each in its own place (`arthur attach <project>/<agent>`); without the piece the
 // coordinator handles the project. One repository may be several projects, each
 // checkout its own folder. Each file imports the helpers it uses: `import { projects } from "@arthur/projects";`.
 //
@@ -556,7 +559,7 @@ export default defineConfig({
 //		], { runbook: "site-down.md" }), // optional: projects/acme-shop/site-down.md, the steps the coordinator works through when a site is down
 //		dokploy.project({ instance: "client", app: "kXx3shopWeb01" }), // the application `arthur dokploy app`, `status`, `upload` and `deploy` take without an id
 //		marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914", ads: { account: "act_1029384756", capPerCampaign: 600, payor: "Acme sp. z o.o.", beneficiary: "Acme" } }), // the Facebook Page, Instagram account and ad account `arthur meta` reads; `instagram` and `ads` optional
-//		orchestration.project({ chat: { plugin: "telegram", place: "12" } }), // its own agent, in topic 12 of the bot's chat: your messages there, its replies and the project's job ends
+//		orchestration.project({ chat: { plugin: "telegram", place: "12" }, agents: { marketing: { chat: { plugin: "telegram", place: "31" } } } }), // its own agent, in topic 12 of the bot's chat: your messages there, its replies and the project's job ends; and the role agent marketing, one more omp in topic 31
 //	];
 //
 // projects/acme-site/project.config.ts

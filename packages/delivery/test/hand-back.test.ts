@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, ut
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { type AgentRun, temporaryFolder, until } from "@arthur/core/testing";
+import { BUDGET_CAP, BUDGET_SCALE } from "../src/delivery-options.ts";
 import { handBack } from "../src/hand-back.ts";
 import { reviewTask, untested, worker as workerOf } from "../src/review-command.ts";
 import { FOLDER, load, OTHER, PROCEDURE, reviews, RUN_CHECKS, TICKET, told } from "./review-setup.ts";
@@ -73,7 +74,7 @@ test("a continue or review refused at maxAgents waits for the next end of a run,
 	full.clear();
 	full.add("review");
 	// `arthur run` started again: a new hand-back on the same folder goes on with the one kept.
-	handBack(fake.host).start();
+	handBack(fake.host, { scale: BUDGET_SCALE, cap: BUDGET_CAP }).start();
 	await until("the worker continued", () => step(job.id) === "continued");
 	await until("the continued run's end", () => fake.host.jobs.result(job.id).startsWith("Missing test."));
 	await ended(job.id);

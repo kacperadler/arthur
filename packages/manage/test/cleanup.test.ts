@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, lutimesSync, mkdirSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, lutimesSync, mkdirSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import { cleanup } from "../src/cleanup.ts";
 import { type ManageOptions, manage } from "../src/manage.ts";
 
@@ -144,7 +144,7 @@ test("a folder made since a running job's current run began stays, however old; 
 	assert.equal(existsSync(made), false, "once the run ended, the folder is only a day older than it may be");
 });
 
-test("a folder another user owns is kept with a line; one that cannot be removed whole is named with the reason; the prune still runs", { skip: UID === 0 && "root removes anything" }, async (t) => {
+test("a folder another user owns is kept with a line; a closed one is opened and removed; one that cannot go is named with the reason; the prune still runs", { skip: UID === 0 && "root removes anything" }, async (t) => {
 	const { fake, printed, home, root } = await load(t, {});
 	const temp = temporaryFolder();
 	const theirs = folder(temp, "arthur-test-theirs", ago(2 * DAY));
@@ -152,16 +152,66 @@ test("a folder another user owns is kept with a line; one that cannot be removed
 	assert.equal(existsSync(theirs), true);
 	assert.deepEqual(printed, [`manage: kept ${theirs}: user ${UID} owns it, not Arthur's user ${UID + 1}`]);
 	printed.length = 0;
+	// Closed as a test can leave them: chmod 555 around a file, chmod 0 around that; chmod keeps the time.
 	const locked = folder(temp, "arthur-test-locked", ago(2 * DAY));
 	chmodSync(join(locked, "inside"), 0o555);
-	t.after(() => chmodSync(join(locked, "inside"), 0o755));
-	utimesSync(locked, ago(2 * DAY), ago(2 * DAY));
+	chmodSync(locked, 0);
 	await cleanup(fake.host, 7, temp, UID);
-	assert.equal(printed.length, 2);
-	assert.equal(printed[0], `manage: removed 1 temporary folder of Arthur's from ${temp}`, "the folder kept before, its owner now Arthur's user");
-	assert.match(printed[1] ?? "", new RegExp(`^manage: kept ${locked}: EACCES`));
+	assert.deepEqual(printed, [`manage: removed 2 temporary folders of Arthur's from ${temp}`], "the folder kept before, its owner now Arthur's user, and the closed one");
+	assert.deepEqual(readdirSync(temp), []);
+	printed.length = 0;
+	// The temporary folder itself closed: a folder in it cannot go, opened or not.
+	const stuck = folder(temp, "arthur-test-stuck", ago(2 * DAY));
+	chmodSync(temp, 0o555);
+	t.after(() => chmodSync(temp, 0o755));
+	await cleanup(fake.host, 7, temp, UID);
+	assert.equal(printed.length, 1);
+	assert.match(printed[0] ?? "", new RegExp(`^manage: kept ${stuck}: EACCES`));
 	// The temporary folder gone: the prune still frees its job, and the run fails naming the part that did not.
 	record(home, "2026-10-01-review-0000000a", { state: "ended", reason: "finished", since: ago(20 * DAY).toISOString(), root });
 	await assert.rejects(cleanup(fake.host, 7, join(temp, "gone"), UID), { message: /^the temporary folders: ENOENT/ });
 	assert.equal(existsSync(join(home, "jobs", "2026-10-01-review-0000000a")), false);
+});
+
+test("a test kit's root whose process is gone goes at any age; a live one's stays, and so does a folder a running process uses, by its working folder, command line or environment, with a line", { skip: !existsSync("/proc") && "no /proc" }, async (t) => {
+	const { fake, printed } = await load(t, {});
+	const temp = temporaryFolder();
+	const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+	// Made now, by the host's clock: only the pid rule removes one, its name's end of each kind of letter. Pid 1 is another
+	// user's (root's), which this one may not signal.
+	const kits = { gone: folder(temp, `arthur-test-${gone}-aB9dEf`, NOW), live: folder(temp, `arthur-test-${process.pid}-abcdef`, NOW), init: folder(temp, "arthur-test-1-abcdef", NOW), short: folder(temp, `arthur-test-${gone}-abc`, NOW) };
+	// Old enough to go unless used. The command line also names `arthur-argx`, `arthur-dot.x` and `arthur-dash-x`, which no
+	// folder is: the start of each a folder's name, which goes.
+	const used = { cwd: folder(temp, "arthur-cwd", ago(2 * DAY)), arg: folder(temp, "arthur-arg", ago(2 * DAY)), env: folder(temp, "arthur-env", ago(2 * DAY)) };
+	const starts = ["arthur-ar", "arthur-dot", "arthur-dash"].map((name) => folder(temp, name, ago(2 * DAY)));
+	const idle = "setInterval(() => {}, 2 ** 30)";
+	const children = [
+		spawn(process.execPath, ["-e", idle], { cwd: join(used.cwd, "inside"), stdio: "ignore" }),
+		spawn(process.execPath, ["-e", idle, `${used.arg}x`, used.arg, join(temp, "arthur-dot.x"), join(temp, "arthur-dash-x")], { stdio: "ignore" }),
+		spawn(process.execPath, ["-e", idle], { env: { ...process.env, WORK: used.env }, stdio: "ignore" }),
+	];
+	t.after(() => {
+		for (const child of children) child.kill("SIGKILL");
+	});
+	await until("each child runs its own code", () => children.every((child) => readFileSync(`/proc/${child.pid}/cmdline`, "utf8").includes(idle)));
+	await cleanup(fake.host, 7, temp, UID);
+	assert.deepEqual(readdirSync(temp).sort(), [`arthur-test-${gone}-abc`, `arthur-test-${process.pid}-abcdef`, "arthur-test-1-abcdef", "arthur-arg", "arthur-cwd", "arthur-env"].sort());
+	assert.deepEqual([kits.gone, ...starts].map((path) => existsSync(path)), [false, false, false, false]);
+	const [cwd, arg, env] = children.map((child) => child.pid);
+	assert.equal(printed[0], `manage: removed 4 temporary folders of Arthur's from ${temp}`);
+	assert.deepEqual(printed.slice(1).sort(), [`manage: kept ${used.arg}: process ${arg} uses it`, `manage: kept ${used.cwd}: process ${cwd} uses it`, `manage: kept ${used.env}: process ${env} uses it`]);
+});
+
+test("disk.reclaim runs the daily removal of temporary folders now, without prune.keepJobsDays too, and answers how many it removed; a kept one's line is printed", { skip: UID === 0 && "root removes anything" }, async (t) => {
+	const { fake, printed, temp } = await load(t, {});
+	folder(temp, "arthur-test-old", ago(DAY + 1000));
+	folder(temp, "arthur-test-fresh", ago(60_000));
+	assert.equal(fake.call("disk.reclaim"), `removed 1 temporary folder of Arthur's from ${temp}`);
+	assert.deepEqual([readdirSync(temp), printed], [["arthur-test-fresh"], []]);
+	const stuck = folder(temp, "arthur-test-stuck", ago(2 * DAY));
+	chmodSync(temp, 0o555);
+	t.after(() => chmodSync(temp, 0o755));
+	assert.equal(fake.call("disk.reclaim"), `removed 0 temporary folders of Arthur's from ${temp}`);
+	assert.equal(printed.length, 1);
+	assert.match(printed[0] ?? "", new RegExp(`^manage: kept ${stuck}: EACCES`));
 });

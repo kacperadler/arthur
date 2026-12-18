@@ -6513,9 +6513,9 @@
   {
     "id": "AR0810",
     "title": "Plan: a job can signal any process of the user, and a mutant once killed every one of them",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0810-plan-a-job-can-signal-any-process-of-the-user-and-a-mutant-once-killed-every-one/ticket.md",
-    "updated": "2026-12-18T13:53:00.087Z"
+    "updated": "2026-12-18T14:27:28.385Z"
   },
   {
     "id": "AR0811",
@@ -6555,16 +6555,16 @@
   {
     "id": "AR0816",
     "title": "reels-editor T1: listen.transcribe gives each word its time, for captions that follow the voice",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0816-reels-editor-t1-listen-transcribe-gives-each-word-its-time-for-captions-that/ticket.md",
-    "updated": "2026-12-18T14:07:24.316Z"
+    "updated": "2026-12-18T14:28:49.669Z"
   },
   {
     "id": "AR0817",
     "title": "reels-editor T2: the reels-editor plugin, its reel spec checked whole, and its doctor lines",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0817-reels-editor-t2-the-reels-editor-plugin-its-reel-spec-checked-whole-and-its/ticket.md",
-    "updated": "2026-12-18T14:07:25.074Z",
+    "updated": "2026-12-18T14:28:50.835Z",
     "after": [
       "AR0816"
     ]
@@ -6572,9 +6572,9 @@
   {
     "id": "AR0818",
     "title": "reels-editor T3: arthur reel voice makes the voice and aligns the script words to it",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0818-reels-editor-t3-arthur-reel-voice-makes-the-voice-and-aligns-the-script-words-to/ticket.md",
-    "updated": "2026-12-18T14:07:25.828Z",
+    "updated": "2026-12-18T14:28:52.042Z",
     "after": [
       "AR0817"
     ]
@@ -6582,9 +6582,9 @@
   {
     "id": "AR0819",
     "title": "reels-editor T4: arthur reel sheet makes the karaoke captions and the key-frame sheet the owner sees first",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0819-reels-editor-t4-arthur-reel-sheet-makes-the-karaoke-captions-and-the-key-frame/ticket.md",
-    "updated": "2026-12-18T14:07:26.492Z",
+    "updated": "2026-12-18T14:28:53.237Z",
     "after": [
       "AR0818"
     ]
@@ -6592,9 +6592,9 @@
   {
     "id": "AR0820",
     "title": "reels-editor T5: arthur reel render makes the MP4 only for the sheet the owner saw, and the docs",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0820-reels-editor-t5-arthur-reel-render-makes-the-mp4-only-for-the-sheet-the-owner/ticket.md",
-    "updated": "2026-12-18T14:07:27.110Z",
+    "updated": "2026-12-18T14:28:54.427Z",
     "after": [
       "AR0819"
     ]

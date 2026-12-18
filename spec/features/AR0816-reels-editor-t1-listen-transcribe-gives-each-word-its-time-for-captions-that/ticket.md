@@ -42,3 +42,5 @@ Out:
 
 - 2026-12-18: Source: T1 of the AR0815 plan (plan.md at 8855329d), approved by the owner (AR-D872).
 - 2026-12-18: Ticket approved by the owner: AR0816, reels-editor T1 of the AR0815 plan, budget $16.60; the owner: "AR-D873 1, AR-D874 1, AR-D875 1, AR-D876 1, AR-D877 1" (AR-D873)
+- 2026-12-18: The provided name listen.transcribe changes shape, as the plan T1 names (plugin-api.md, "Changes since entry 51"): an optional second argument { words?, language? }; words: true adds whisper-cli -ml 1 -sow, one segment per word; language takes the place of listen option for that call, checked by the option own check; any other value, or an unknown key, rejects naming it before the queue. A call without it keeps today argv.
+- 2026-12-18: Line budget: listen line budget rises by 16, from 262 to 278, for the second argument check in listen.ts and the flags in transcribe.ts (the plan said about 15).

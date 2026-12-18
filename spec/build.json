@@ -6616,8 +6616,8 @@
   {
     "id": "AR0823",
     "title": "A mutate scope script that fails other than by its exit 125 counts every mutant as caught",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0823-a-mutate-scope-script-that-fails-other-than-by-its-exit-125-counts-every-mutant/ticket.md",
-    "updated": "2026-12-18T22:28:39.967Z"
+    "updated": "2026-12-18T23:32:59.970Z"
   }
 ]

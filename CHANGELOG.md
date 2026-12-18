@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-19
+
+#### Fixed
+
+- AR0823 A mutate scope script that fails other than by its exit 125 counts every mutant as caught (8c724e23)
+
 ### 2026-12-18
 
 #### Added

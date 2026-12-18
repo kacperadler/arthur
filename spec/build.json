@@ -6598,5 +6598,19 @@
     "after": [
       "AR0819"
     ]
+  },
+  {
+    "id": "AR0821",
+    "title": "AR0810 ticket 2: each mutate test run in its own nested Landlock domain, so a mutant can signal only its own run",
+    "status": "planning",
+    "path": "spec/features/AR0821-ar0810-ticket-2-each-mutate-test-run-in-its-own-nested-landlock-domain-so-a/ticket.md",
+    "updated": "2026-12-18T14:35:46.361Z"
+  },
+  {
+    "id": "AR0822",
+    "title": "A machine whose kernel leaves its jobs signals unscoped says so nowhere on the main host",
+    "status": "planning",
+    "path": "spec/features/AR0822-a-machine-whose-kernel-leaves-its-jobs-signals-unscoped-says-so-nowhere-on-the/ticket.md",
+    "updated": "2026-12-18T14:35:46.950Z"
   }
 ]

@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-18
+
+#### Fixed
+
+- AR0808 A phone command does not run when the event log cannot be written, and the owner gets no answer (5c4b0028)
+
 ### 2026-12-17
 
 #### Added

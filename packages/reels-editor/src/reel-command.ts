@@ -68,12 +68,12 @@ async function writeReel(host: Reels, options: ReelOptions, name: string, file: 
 	}
 	const copies = new Map(media.map((each) => [each.path, keepCopy(folder, each.path, each.temporary)]));
 	const kept = mapMedia(spec, (path) => copies.get(path) ?? path);
-	writeSpec(folder, kept);
 	const same = voicePart(old) === voicePart(kept);
 	const made = VOICE_FILES.filter((each) => existsSync(join(folder, each)));
-	for (const each of readdirSync(folder)) {
-		if ((COPY.test(each) && ![...copies.values()].includes(each)) || (!same && VOICE_FILES.includes(each))) rmSync(join(folder, each), { force: true });
-	}
+	// A voice made from another voice part goes before the new spec.json lands: a crash between never pairs the two.
+	if (!same) for (const each of made) rmSync(join(folder, each));
+	writeSpec(folder, kept);
+	for (const each of readdirSync(folder)) if (COPY.test(each) && ![...copies.values()].includes(each)) rmSync(join(folder, each));
 	const voice = made.length === 0 ? "" : same ? `; its voice part is unchanged: ${made.join(" and ")} kept` : `; its voice part changed: ${made.join(" and ")} removed`;
 	console.log(`reel ${name} ${before ? "replaced" : "created"}: ${join(folder, "spec.json")}, ${kept.scenes.length} scene${kept.scenes.length === 1 ? "" : "s"}${voice}`);
 	return 0;
@@ -120,7 +120,8 @@ export function reelCommand(host: Reels, options: ReelOptions): Command {
 			}
 			if (verb === "list") return list(host);
 			if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 64) return refuse(`reel name ${JSON.stringify(name)}: lowercase letters, digits and single dashes, at most 64, such as launch-teaser`);
-			if (verb !== "spec" && !names(host.folder).includes(name)) return refuse(`no reel ${name}; arthur reel list names them`);
+			// A folder a crash left without its spec.json is still dropped; `show` names only a reel.
+			if (verb === "drop" ? !existsSync(join(host.folder, name)) : verb === "show" && !names(host.folder).includes(name)) return refuse(`no reel ${name}; arthur reel list names them`);
 			if (verb === "show") {
 				try {
 					return show(host, name);

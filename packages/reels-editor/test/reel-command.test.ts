@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { type TestContext, test } from "node:test";
 import { takeLock } from "@arthur/core/lock";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
@@ -23,13 +23,15 @@ process.exit(ran.status ?? 1);
 const FFPROBE = `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2), input = args.at(-1);
-fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "ffprobe", args, bytes: fs.existsSync(input) ? fs.readFileSync(input, "utf8") : null }) + "\\n");
+fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "ffprobe", args, pid: process.pid, bytes: fs.existsSync(input) ? fs.readFileSync(input, "utf8") : null }) + "\\n");
 const fail = (why) => { process.stdout.write("{\\n\\n}\\n"); process.stderr.write(input + ": " + why + "\\n"); process.exit(1); };
 if (args.slice(0, -1).join(" ") !== "-v error -show_entries stream=codec_type -of json") { process.stderr.write("Unrecognized option\\n"); process.exit(8); }
 if (!fs.existsSync(input)) fail("No such file or directory");
 let media;
 try { media = JSON.parse(fs.readFileSync(input, "utf8")); } catch { fail("Invalid data found when processing input"); }
-process.stdout.write(JSON.stringify({ programs: [], streams: media.streams.map((codec_type) => ({ codec_type })) }, null, 4) + "\\n");
+// A hang is real: timeoutSeconds kills it through the host's own runner, which a fake clock does not drive; the test kills its orphan.
+if (media.hang) setTimeout(() => {}, 30000);
+else process.stdout.write(JSON.stringify({ programs: [], streams: media.streams.map((codec_type) => ({ codec_type })) }, null, 4) + "\\n");
 `;
 
 type Out = { readonly code: number; readonly out: string; readonly err: string };
@@ -70,7 +72,7 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 			t.mock.restoreAll();
 		}
 	};
-	const calls = (): { tool: string; args: string[]; bytes: string | null }[] =>
+	const calls = (): { tool: string; args: string[]; pid?: number; bytes: string | null }[] =>
 		existsSync(join(bin, "calls.jsonl")) ? readFileSync(join(bin, "calls.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
 	// Every file of the plugin's folder with its content, the lock left out.
 	const files = () => Object.fromEntries(readdirSync(fake.host.folder, { recursive: true, encoding: "utf8" }).filter((path) => path.includes(".") && path !== "reel.lock").sort().map((path) => [path, readFileSync(join(fake.host.folder, path), "utf8")]));
@@ -172,7 +174,7 @@ test("the limits hold at their edges: 1 and 20 scenes, seconds just over 0 and a
 });
 
 test("a file ffprobe cannot read, or without the stream its place needs, is refused naming it; a new reel leaves no folder", async (t) => {
-	const { reel, write, spec, file, files, media } = await load(t);
+	const { reel, write, spec, file, files, folder, media } = await load(t);
 	const text = file(".jpg", "not a picture");
 	const sound = file(".mp3", ["audio"]);
 	const rows: readonly [unknown, string][] = [
@@ -183,7 +185,15 @@ test("a file ffprobe cannot read, or without the stream its place needs, is refu
 		[{ ...spec, scenes: [...spec.scenes, { clip: sound }] }, `${sound}: ffprobe finds no video stream in it`],
 	];
 	for (const [given, line] of rows) assert.deepEqual(await reel("spec", "launch", write(given)), refused(line), line);
-	assert.deepEqual(files(), {}, "no folder, no copy, no temporary file");
+	assert.deepEqual([files(), existsSync(join(folder, "launch"))], [{}, false], "no folder, no copy, no temporary file");
+});
+
+test("ffprobe is killed after timeoutSeconds: the spec is refused naming the file, and a new reel leaves no folder", async (t) => {
+	const { reel, write, spec, file, files, folder, calls } = await load(t, { timeoutSeconds: 1 });
+	const stuck = file(".jpg", JSON.stringify({ hang: true }));
+	t.after(() => calls().forEach(({ pid }) => pid !== undefined && process.kill(pid)));
+	assert.deepEqual(await reel("spec", "launch", write({ ...spec, scenes: [{ picture: stuck }] })), refused(`${stuck}: ffprobe: timed out after 1 s`));
+	assert.deepEqual([files(), existsSync(join(folder, "launch"))], [{}, false]);
 });
 
 test("replacing a reel keeps the voice only when its part is unchanged; a refused one leaves the reel as it was", async (t) => {
@@ -235,6 +245,8 @@ test("list, show and drop; a hand-broken spec.json is one line naming it; a name
 		[good.replace(copy, "../../../../etc/passwd"), 'scenes[0].picture: "../../../../etc/passwd" is not a copy in the reel\'s folder'],
 		[good.replace(copy, "voice.wav"), 'scenes[0].picture: "voice.wav" is not a copy in the reel\'s folder'],
 		[good.replace(copy, "0123456789ab.jpg"), 'scenes[0].picture: "0123456789ab.jpg" is not a copy in the reel\'s folder'],
+		[good.replace(copy, relative(join(folder, "launch"), media.picture)), `scenes[0].picture: "${relative(join(folder, "launch"), media.picture)}" is not a copy in the reel's folder`],
+		[good.replace(copy, "spec.json"), 'scenes[0].picture: "spec.json" is not a copy in the reel\'s folder'],
 	];
 	for (const [text, why] of edits) {
 		writeFileSync(file, text);
@@ -248,6 +260,7 @@ test("list, show and drop; a hand-broken spec.json is one line naming it; a name
 	assert.deepEqual(await reel("show", "launch"), refused("no reel launch; arthur reel list names them"));
 	mkdirSync(join(folder, "half"));
 	assert.deepEqual(await reel("show", "half"), refused("no reel half; arthur reel list names them"), "a folder without spec.json is no reel");
+	assert.deepEqual(await reel("drop", "half"), { code: 0, out: `reel half dropped: ${join(folder, "half")} removed`, err: "" }, "but a crash's leftover is dropped");
 	const name = (given: string) => refused(`reel name ${JSON.stringify(given)}: lowercase letters, digits and single dashes, at most 64, such as launch-teaser`);
 	for (const bad of ["a/b", "..", "../teaser", "Launch", "-a", "a-", "a--b", "a b", "x".repeat(65)]) {
 		for (const verb of ["show", "drop"]) assert.deepEqual(await reel(verb, bad), name(bad), `${verb} ${bad}`);

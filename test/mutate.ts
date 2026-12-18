@@ -24,17 +24,21 @@ const RUN_MS = 600_000;
 const KIT = import.meta.resolve("@arthur/core/testing");
 // Execs its arguments, on Landlock ABI 6 or later in a domain of their own nested in this one's, which scopes only signals: no
 // process in it signals one outside, while mutate's own signals reach in. The ctypes lines of the core's job sandbox (it cannot
-// be imported by path); exit 125 when the kernel refuses the domain, so a run never goes on unscoped nor counts as caught.
-const SCOPE = `import ctypes, os, struct, sys
-libc = ctypes.CDLL(None, use_errno=True)
-libc.syscall.restype = libc.prctl.restype = ctypes.c_long
-wide = lambda *args: [ctypes.c_long(arg) if isinstance(arg, int) else arg for arg in args]
-abi = libc.syscall(*wide(444, 0, 0, 1))
-if abi >= 6:
-	attr = bytes(16) + struct.pack("=Q", 1 << 1)
-	ruleset = libc.syscall(*wide(444, attr, len(attr), 0))
-	if libc.prctl(*wide(38, 1, 0, 0, 0)) != 0 or libc.syscall(*wide(446, ruleset, 0)) != 0: sys.exit(125)
-os.execv(sys.argv[1], sys.argv[1:])
+// be imported by path); exit 125 on any failure before the exec (the kernel refuses the domain, an import or a call raises,
+// AR0823), so a run never goes on unscoped nor counts as caught.
+const SCOPE = `import sys
+try:
+	import ctypes, os, struct
+	libc = ctypes.CDLL(None, use_errno=True)
+	libc.syscall.restype = libc.prctl.restype = ctypes.c_long
+	wide = lambda *args: [ctypes.c_long(arg) if isinstance(arg, int) else arg for arg in args]
+	abi = libc.syscall(*wide(444, 0, 0, 1))
+	if abi >= 6:
+		attr = bytes(16) + struct.pack("=Q", 1 << 1)
+		ruleset = libc.syscall(*wide(444, attr, len(attr), 0))
+		if libc.prctl(*wide(38, 1, 0, 0, 0)) != 0 or libc.syscall(*wide(446, ruleset, 0)) != 0: sys.exit(125)
+	os.execv(sys.argv[1], sys.argv[1:])
+except BaseException: sys.exit(125)
 `;
 const FLIPS: Readonly<Record<string, string>> = { "===": "!==", "!==": "===", "<": "<=", "<=": "<", ">": ">=", ">=": ">" };
 // Where an operand of `&&` or `||` ends, at its depth: another operator of lower or equal precedence, an assignment or `return`.
@@ -282,7 +286,7 @@ function passes(tests: readonly string[], end: number): Promise<boolean | undefi
 		stopGroup(running);
 		running = undefined;
 		clear(folder);
-		if (code === 125) refuse("refused: the kernel refused a test run's Landlock signal scope (python3 exited 125); run mutate where arthur doctor says core signals: ok");
+		if (code === 125) refuse("refused: a test run's Landlock signal scope could not be set (python3 exited 125); run mutate where arthur doctor says core signals: ok");
 		done(code === 0 ? true : signal === "SIGKILL" && left < RUN_MS ? undefined : false);
 	});
 	return promise;

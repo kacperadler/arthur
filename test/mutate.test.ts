@@ -386,8 +386,8 @@ test("a tree with an uncommitted change to a tracked file, staged or not, is ref
 // This host's Landlock ABI, 0 off Linux, and why a test run's signal scope cannot be tried here: below ABI 6, Linux 6.12 (AR0821).
 const abi = process.platform === "linux" ? Number(spawnSync("python3", ["-I", "-c", "from ctypes import CDLL, c_long as n; print(CDLL(None).syscall(n(444), n(0), n(0), n(1)))"], { encoding: "utf8" }).stdout) : 0;
 const unscoped = abi >= 6 ? undefined : `Landlock ABI ${abi} has no signal scoping`;
-// The real python3, which a test's shim runs past the shim first on PATH.
-const PYTHON = unscoped === undefined ? spawnSync("sh", ["-c", 'readlink -f "$(command -v python3)"'], { encoding: "utf8" }).stdout.trim() : "";
+// The real python3, which a test's shim runs past the shim first on PATH; on Linux, where mutate runs its tests through it.
+const PYTHON = process.platform === "linux" ? spawnSync("sh", ["-c", 'readlink -f "$(command -v python3)"'], { encoding: "utf8" }).stdout.trim() : "";
 const REFUSED = "/bin/sh: 1: kill: Operation not permitted\n";
 
 // A same-name test that sends SIGTERM to `pid`, a process outside its test run, notes in `signal.log` what kill said, a line,
@@ -438,11 +438,37 @@ test("a signal scope the kernel refuses ends mutate refused before any test runs
 	// Scope bit 9, which no Landlock ABI knows: the kernel refuses the ruleset, so the domain cannot be set.
 	shim(t)("1 << 1", "1 << 9");
 	const run = mutate(root);
-	const why = "mutate: refused: the kernel refused a test run's Landlock signal scope (python3 exited 125); run mutate where arthur doctor says core signals: ok\n";
+	const why = "mutate: refused: a test run's Landlock signal scope could not be set (python3 exited 125); run mutate where arthur doctor says core signals: ok\n";
 	assert.deepEqual([run.stdout, run.stderr, run.status], ["", why, 2]);
 	assert.equal(existsSync(join(root, "signal.log")), false, "no test ran");
 	assert.equal(runs(outside), true);
 	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
 	assert.deepEqual(readdirSync(tmpdir()).filter((name) => name.startsWith("arthur-mutate-")), []);
+});
+
+test("a scope script that fails before it execs node, an import, the ABI read, the ruleset or the exec, ends mutate refused, not every mutant caught", { skip: process.platform !== "linux" && "mutate scopes its test runs on Linux only" }, (t) => {
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": `${HEAD}test("runs", () => appendFileSync(new URL("../../../ran.log", import.meta.url), "ran\\n"));\n` });
+	const python = shim(t);
+	const why = "mutate: refused: a test run's Landlock signal scope could not be set (python3 exited 125); run mutate where arthur doctor says core signals: ok\n";
+	const fails: [string, string][] = [
+		["import ctypes, os, struct", "import ctypes, os, struct, arthur_no_such_module"],
+		["abi = libc.syscall(", "abi = libc.arthur_no_such_call("],
+		["os.execv(sys.argv[1],", "os.execv(sys.argv[1] + '-missing',"],
+		// The ruleset is built only from ABI 6.
+		...(unscoped === undefined ? [['struct.pack("=Q"', 'struct.pack("=arthur"'] as [string, string]] : []),
+	];
+	for (const [from, to] of fails) {
+		python(from, to);
+		const run = mutate(root);
+		assert.deepEqual([run.stdout, run.stderr, run.status], ["", why, 2], to);
+		assert.equal(existsSync(join(root, "ran.log")), false, "no test ran");
+		assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
+		assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+		assert.deepEqual(readdirSync(tmpdir()).filter((name) => name.startsWith("arthur-mutate-")), []);
+	}
+	// The same shim with nothing replaced runs the tests: each refusal above came from the change it made.
+	python("os.execv(sys.argv[1],", "os.execv(sys.argv[1],");
+	assert.equal(mutate(root, "--max", "1").stderr, "");
+	assert.equal(readFileSync(join(root, "ran.log"), "utf8"), "ran\n");
 });

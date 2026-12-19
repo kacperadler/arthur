@@ -6658,9 +6658,9 @@
   {
     "id": "AR0829",
     "title": "A reel with pauses in its voice renders quieter than the -14 LUFS its docs promise",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0829-a-reel-with-pauses-in-its-voice-renders-quieter-than-the-14-lufs-its-docs/ticket.md",
-    "updated": "2026-12-19T18:22:41.323Z",
+    "updated": "2026-12-19T19:44:26.534Z",
     "after": [
       "AR0828"
     ]

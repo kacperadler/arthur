@@ -4,12 +4,12 @@ What was discovered while doing this ticket but is not part of it: bugs, risks, 
 
 A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it), `ticket <id>` (a planning ticket carries it), `deferred (client summary)` (it goes to the client in a summary, not on the board), or `dropped (<reason>)`. `open` lives only until the merge, which settles every `Status: open` entry as the project's findings mode says: a planning ticket each (the default), one planning ticket for all of them, or `deferred (client summary)`.
 
-## F1. The sheet of a 30 s reel takes 26 s with the gliding zoom, against 7 s with zoompan
+## F1. The sheet of a 30 s reel takes 24 s with the gliding zoom, against 7 s with zoompan
 
 - Kind: perf
 - Found by: 2026-12-19-worker-8c113955 (worker), 2026-12-19
-- Where: `packages/reels-editor/src/reel-ffmpeg.ts:60`
-- What: `perspective` with `eval=frame` computes its map of the whole 1080x1920 frame again for each frame, and the sheet runs the film's graph up to its last key frame without encoding, so the zoom's cost shows there most. Measured on this server (2 CPUs) with a 30 s reel of two pictures, a clip, a 30 s tone and music, through the plugin's own `reel sheet` and `reel render`: the sheet 6.9 s on main, 25.5 s with this branch; the render 31.7 s on main, 47.7 s with it. `interpolation=linear` took 16.7 s for the sheet and 37.4 s for the render; in a first, x-only version of the zoom test its edge stepped 0.62 to 0.71 px a frame, as smoothly as cubic's, for a slightly softer picture [INFERENCE: softer, not looked at].
+- Where: `packages/reels-editor/src/reel-ffmpeg.ts:57`
+- What: `perspective` with `eval=frame` computes its map of the whole 1080x1920 frame again for each frame, and the sheet runs the film's graph up to its last key frame without encoding, so the zoom's cost shows there most. Measured on this server (2 CPUs) with a 30 s reel of two pictures, a clip, a 30 s tone and music, through the plugin's own `reel sheet` and `reel render`: the sheet 6.9 s on main, 24.3 s with this branch; the render 31.7 s on main, 43.9 s with it. With an earlier form of the same zoom, `interpolation=linear` took 16.7 s for the sheet and 37.4 s for the render, against 25.5 s and 47.7 s for cubic; in a first, x-only version of the zoom test its edge stepped 0.62 to 0.71 px a frame, as smoothly as cubic's, for a slightly softer picture [INFERENCE: softer, not looked at].
 - Suggestion: if the owner finds the sheet's wait too long, switch to `interpolation=linear`, or make the sheet pick its key frames from frames rendered once; the render's time stays within the ticket's limit either way.
 - Status: open
 

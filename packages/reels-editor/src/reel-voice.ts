@@ -106,7 +106,7 @@ async function ask<T>(host: Voices, name: string, off: string, ...args: readonly
 }
 
 // `words.json` as `make` wrote it for this voice part, within `maxSeconds`; undefined for anything else, which is made again.
-function current(file: string, part: string, maxSeconds: number): Made | undefined {
+export function current(file: string, part: string, maxSeconds: number): Made | undefined {
 	try {
 		const made = JSON.parse(readFileSync(file, "utf8"));
 		const word = (each: Word | null) => typeof each?.word === "string" && typeof each.start === "number" && typeof each.end === "number";

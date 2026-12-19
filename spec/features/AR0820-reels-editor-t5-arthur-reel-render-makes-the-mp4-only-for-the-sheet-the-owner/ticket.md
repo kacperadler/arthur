@@ -40,3 +40,4 @@ Out:
 
 - 2026-12-18: Source: T5 of the AR0815 plan (plan.md at 8855329d), approved by the owner (AR-D872).
 - 2026-12-18: Ticket approved by the owner: AR0820, reels-editor T5 of the AR0815 plan, budget $16.60; the owner: "AR-D873 1, AR-D874 1, AR-D875 1, AR-D876 1, AR-D877 1" (AR-D877)
+- 2026-12-19: Line budget raise: reels-editor 800 to 836 (+36) in test/structure.test.ts; T5 needed 78 lines with 42 left (AR0819 F3); no file past green (reel-voice.ts 176, reel-ffmpeg.ts 172).

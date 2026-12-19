@@ -6592,9 +6592,9 @@
   {
     "id": "AR0820",
     "title": "reels-editor T5: arthur reel render makes the MP4 only for the sheet the owner saw, and the docs",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0820-reels-editor-t5-arthur-reel-render-makes-the-mp4-only-for-the-sheet-the-owner/ticket.md",
-    "updated": "2026-12-18T14:28:54.427Z",
+    "updated": "2026-12-19T12:46:38.016Z",
     "after": [
       "AR0819"
     ]

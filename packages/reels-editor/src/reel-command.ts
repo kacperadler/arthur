@@ -115,8 +115,8 @@ export function reelCommand(host: Reels, options: ReelOptions): Command {
 		doc: new URL("../docs/commands/reel.md", import.meta.url),
 		async run({ args }) {
 			const [verb = "", name = "", file = ""] = args;
-			// `render <name>` without `--sheet <key>` is refused below, with the next step.
-			if (!Object.hasOwn(WORDS, verb) || (args.length !== WORDS[verb] && !(verb === "render" && args.length >= 2 && args.length < 4))) {
+			// `render <name>` without `--sheet <key>` is refused below, with the next step. WORDS holds no inherited number.
+			if (args.length !== WORDS[verb] && !(verb === "render" && [2, 3].includes(args.length))) {
 				console.error(USAGE);
 				return 2;
 			}

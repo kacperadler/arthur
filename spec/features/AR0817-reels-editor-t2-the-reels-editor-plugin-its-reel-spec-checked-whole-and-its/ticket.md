@@ -41,3 +41,5 @@ Out:
 
 - 2026-12-18: Source: T2 of the AR0815 plan (plan.md at 8855329d), approved by the owner (AR-D872).
 - 2026-12-18: Ticket approved by the owner: AR0817, reels-editor T2 of the AR0815 plan, budget $16.60; the owner: "AR-D873 1, AR-D874 1, AR-D875 1, AR-D876 1, AR-D877 1" (AR-D874)
+- 2026-12-19: Merge AR0817 (reels-editor T2); the owner: "AR-D880 yes" (AR-D880)
+- 2026-12-19: Accept a reel voice given as a recording with its script, as built; the owner: "AR-D881 1" (AR-D881)

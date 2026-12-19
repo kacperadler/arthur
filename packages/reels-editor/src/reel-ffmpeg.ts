@@ -28,7 +28,7 @@ export function cuts(scenes: readonly Scene[], seconds: number): Cut[] {
 	const own = (scene: Scene) => (scene.seconds === undefined ? 0 : Math.max(1, Math.round(scene.seconds * FPS)));
 	const rest = scenes.filter((scene) => scene.seconds === undefined).length;
 	const left = Math.round(seconds * FPS) - scenes.reduce((sum, scene) => sum + own(scene), 0);
-	const share = rest === 0 ? 0 : Math.floor(left / rest);
+	const share = Math.floor(left / rest);
 	if (rest > 0 && share < 1) throw new Error(`the scenes' own seconds leave none of the voice's ${seconds} s to the ${rest} without; give those seconds, or shorten the others`);
 	let first = 0;
 	return scenes.map((scene) => {

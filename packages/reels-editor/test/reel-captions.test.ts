@@ -29,6 +29,8 @@ test("a chunk ends at a sentence's end or a pause over 0.3 s, counted in millise
 	// 1.3 - 1 is 0.30000000000000004 in floating point: still a 0.3 s pause.
 	assert.deepEqual(texts(chunks([w("a", 0.5, 1), w("b", 1.3, 1.5)])), ["a b"], "a 0.3 s pause");
 	assert.deepEqual(texts(chunks([w("a", 0.5, 1), w("b", 1.31, 1.5)])), ["a", "b"], "a 0.31 s pause");
+	assert.deepEqual(texts(chunks([w("a", 0.5, 1), w("b", 1.3004, 1.5)])), ["a b"], "0.3004 s is 300 ms");
+	assert.deepEqual(texts(chunks([w("a", 0.5, 1), w("b", 1.3006, 1.5)])), ["a", "b"], "0.3006 s is 301 ms");
 	assert.deepEqual(texts(chunks([w("a", 0, 0.6), w("b", 0.5, 1)])), ["a b"], "words that overlap");
 });
 
@@ -51,7 +53,7 @@ const HEAD = [
 
 test("the ASS file: each word filled in the accent as it is said, titles at the top, ASS syntax stripped and Polish letters kept", () => {
 	const words = [w("Żółta", 0.2, 0.5), w("łódź", 0.55, 0.8), w("płynie.", 0.85, 1.3), w("{Tu}", 1.35, 1.5), w("Ar\\thur", 1.6, 2)];
-	const titles = [{ start: 0, end: 3, title: "Arthur: {nowy} \\N start" }, { start: 3, end: 3725.5 }, { start: 3725.5, end: 3726, title: "Koniec" }];
+	const titles = [{ start: 0, end: 3, title: "Arthur: {nowy} \\N start" }, { start: 3, end: 3600 }, { start: 3600, end: 3725.5, title: "Koniec" }];
 	assert.equal(
 		captions(words, titles, "#12ab34", "Open Sans", true),
 		[
@@ -59,7 +61,7 @@ test("the ASS file: each word filled in the accent as it is said, titles at the 
 			"Dialogue: 0,0:00:00.20,0:00:01.30,Caption,,0,0,0,,{\\k35}Żółta {\\k30}łódź {\\k45}płynie.",
 			"Dialogue: 0,0:00:01.35,0:00:02.00,Caption,,0,0,0,,{\\k25}Tu {\\k40}Arthur",
 			"Dialogue: 0,0:00:00.00,0:00:03.00,Title,,0,0,0,,Arthur: nowy N start",
-			"Dialogue: 0,1:02:05.50,1:02:06.00,Title,,0,0,0,,Koniec",
+			"Dialogue: 0,1:00:00.00,1:02:05.50,Title,,0,0,0,,Koniec",
 			"",
 		].join("\n"),
 	);

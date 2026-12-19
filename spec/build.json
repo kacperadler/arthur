@@ -6651,9 +6651,9 @@
   {
     "id": "AR0828",
     "title": "A picture slow zoom in a reel shakes, since zoompan moves its crop by whole pixels at the film size",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0828-a-picture-slow-zoom-in-a-reel-shakes-since-zoompan-moves-its-crop-by-whole/ticket.md",
-    "updated": "2026-12-19T17:33:04.160Z"
+    "updated": "2026-12-19T18:22:20.793Z"
   },
   {
     "id": "AR0829",

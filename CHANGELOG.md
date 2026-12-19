@@ -17,6 +17,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0823 A mutate scope script that fails other than by its exit 125 counts every mutant as caught (8c724e23)
 - AR0826 A reel language does not reach speak, so a Polish script without a Polish letter is spoken with the English voice (57efb28c)
+- AR0828 A picture slow zoom in a reel shakes, since zoompan moves its crop by whole pixels at the film size (08388eca)
 
 ### 2026-12-18
 

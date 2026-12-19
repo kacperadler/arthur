@@ -6647,5 +6647,22 @@
     "status": "in-progress",
     "path": "spec/features/AR0827-the-owner-config-loads-reels-editor-and-speak-and-piper-speaks-on-this-server-so/ticket.md",
     "updated": "2026-12-19T17:15:11.210Z"
+  },
+  {
+    "id": "AR0828",
+    "title": "A picture slow zoom in a reel shakes, since zoompan moves its crop by whole pixels at the film size",
+    "status": "planning",
+    "path": "spec/features/AR0828-a-picture-slow-zoom-in-a-reel-shakes-since-zoompan-moves-its-crop-by-whole/ticket.md",
+    "updated": "2026-12-19T17:29:18.009Z"
+  },
+  {
+    "id": "AR0829",
+    "title": "A reel with pauses in its voice renders quieter than the -14 LUFS its docs promise",
+    "status": "planning",
+    "path": "spec/features/AR0829-a-reel-with-pauses-in-its-voice-renders-quieter-than-the-14-lufs-its-docs/ticket.md",
+    "updated": "2026-12-19T17:29:18.932Z",
+    "after": [
+      "AR0828"
+    ]
   }
 ]

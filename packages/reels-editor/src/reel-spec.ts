@@ -117,6 +117,14 @@ export function keepCopy(folder: string, path: string, temporary: string): strin
 	return name;
 }
 
+// The key a sheet prints and a render takes: 12 hex characters of sha256 over the sha256 of each file the film is made from, in
+// order: spec.json, each media copy (spec.json names it by its hash, but a copy edited in place is caught too), voice.wav, words.json.
+export function reelKey(folder: string, spec: Spec): string {
+	const key = createHash("sha256");
+	for (const file of ["spec.json", ...mediaOf(spec).map((each) => each.path), "voice.wav", "words.json"]) key.update(createHash("sha256").update(readFileSync(join(folder, file))).digest());
+	return key.digest("hex").slice(0, 12);
+}
+
 export function writeSpec(folder: string, spec: Spec): void {
 	const temporary = join(folder, `.spec.json.${process.pid}`);
 	writeFileSync(temporary, `${JSON.stringify(spec, null, "\t")}\n`);

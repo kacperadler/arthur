@@ -274,8 +274,12 @@ test("list, show and drop; a hand-broken spec.json is one line naming it; a name
 
 test("usage: a verb it does not know, or the wrong count of words, is exit 2 with the usage line", async (t) => {
 	const { reel } = await load(t);
-	const usage = { code: 2, out: "", err: "usage: arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel list | arthur reel show <name> | arthur reel drop <name>" };
-	const rows = [[], ["render", "a"], ["toString"], ["list", "a"], ["show"], ["drop", "a", "b"], ["spec", "a"], ["spec", "a", "b", "c"], ["voice"], ["voice", "a", "b"]];
+	const usage = {
+		code: 2,
+		out: "",
+		err: "usage: arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel sheet <name> | arthur reel list | arthur reel show <name> | arthur reel drop <name>",
+	};
+	const rows = [[], ["render", "a"], ["toString"], ["list", "a"], ["show"], ["drop", "a", "b"], ["spec", "a"], ["spec", "a", "b", "c"], ["voice"], ["voice", "a", "b"], ["sheet"], ["sheet", "a", "b"]];
 	for (const args of rows) assert.deepEqual(await reel(...args), usage, args.join(" "));
 });
 

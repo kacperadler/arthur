@@ -49,3 +49,4 @@ Out:
 ## Decisions
 
 - 2026-12-19: Source: the owner asked for it on 2026-12-19 ("add reels-editor to the config"), with an example reel
+- 2026-12-19: Ticket approved by the owner: AR0827, load reels-editor and speak in the owner config and install Piper with its two voices; the owner: "AR-D884 yes" (AR-D884)

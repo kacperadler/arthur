@@ -6644,8 +6644,8 @@
   {
     "id": "AR0827",
     "title": "The owner config loads reels-editor and speak, and Piper speaks on this server, so arthur reel makes a reel from a script",
-    "status": "planning",
+    "status": "in-progress",
     "path": "spec/features/AR0827-the-owner-config-loads-reels-editor-and-speak-and-piper-speaks-on-this-server-so/ticket.md",
-    "updated": "2026-12-19T17:12:57.089Z"
+    "updated": "2026-12-19T17:15:11.210Z"
   }
 ]

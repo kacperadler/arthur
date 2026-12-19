@@ -129,6 +129,8 @@ test("align keeps the script's words, each timed by the heard word the fewest ed
 		["two dropped words share the gap evenly", "one two three four", [[0, 0.4, "one"], [1, 1.4, "four"]], 2, [["one", 0, 0.4], ["two", 0.4, 0.7], ["three", 0.7, 1], ["four", 1, 1.4]]],
 		["a dropped first word: from the voice's start", "one two", [[0.6, 1, "two"]], 2, [["one", 0, 0.6], ["two", 0.6, 1]]],
 		["a dropped last word: to the voice's end", "one two", [[0, 0.4, "one"]], 2, [["one", 0, 0.4], ["two", 0.4, 2]]],
+		["two dropped first words share the time from the start", "one two three", [[0.6, 1, "three"]], 2, [["one", 0, 0.3], ["two", 0.3, 0.6], ["three", 0.6, 1]]],
+		["two dropped last words share the time to the end", "one two three", [[0, 0.4, "one"]], 1, [["one", 0, 0.4], ["two", 0.4, 0.7], ["three", 0.7, 1]]],
 		["neighbours that overlap leave no time", "one two three", [[0, 0.6, "one"], [0.5, 1, "three"]], 2, [["one", 0, 0.6], ["two", 0.6, 0.6], ["three", 0.5, 1]]],
 		["an added filler is skipped", "one two", [[0, 0.4, "one"], [0.4, 0.9, "yyy"], [0.9, 1.3, "two"]], 2, [["one", 0, 0.4], ["two", 0.9, 1.3]]],
 		["a dash beside a word shares it, with a letter's weight", "one - two", [[0, 0.4, "one"], [0.5, 0.9, "two"]], 2, [["one", 0, 0.3], ["-", 0.3, 0.4], ["two", 0.5, 0.9]]],

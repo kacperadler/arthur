@@ -110,9 +110,9 @@ function current(file: string, part: string, maxSeconds: number): Made | undefin
 	try {
 		const made = JSON.parse(readFileSync(file, "utf8"));
 		const word = (each: Word | null) => typeof each?.word === "string" && typeof each.start === "number" && typeof each.end === "number";
-		return made?.voice === part && typeof made.seconds === "number" && made.seconds <= maxSeconds && Array.isArray(made.words) && made.words.every(word) ? made : undefined;
+		if (made?.voice === part && typeof made.seconds === "number" && made.seconds <= maxSeconds && Array.isArray(made.words) && made.words.every(word)) return made;
 	} catch {
-		return undefined;
+		// No words.json, or not JSON: made again.
 	}
 }
 

@@ -118,9 +118,8 @@ function current(file: string, part: string, maxSeconds: number): Made | undefin
 
 async function make(host: Voices, options: ReelOptions, folder: string, spec: Spec): Promise<Made> {
 	const [voice, words, temporary] = [join(folder, "voice.wav"), join(folder, "words.json"), join(folder, `.voice.${process.pid}.wav`)];
-	// words.json goes first: a voice.wav without it is never the reel's voice.
+	// words.json goes first: a voice.wav without it is never the reel's voice, and a failure below removes voice.wav too.
 	rmSync(words, { force: true });
-	rmSync(voice, { force: true });
 	const run = async (about: string, argv: readonly string[]) => {
 		const ran = await host.jobs.run("local", ["nice", "-n", "10", ...argv], options.timeoutSeconds);
 		const why = ran.stderr.trim().split("\n").at(-1)?.trim() || `exited with code ${ran.code ?? "on a signal"}`;

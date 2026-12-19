@@ -240,7 +240,7 @@ test("ffmpeg is killed after timeoutSeconds: refused naming the source, nothing 
 });
 
 test("an unchanged voice is kept: speak never asked again; a changed voice part, a hand edit or a broken words.json makes it again", async (t) => {
-	const { fake, ran, reel, make, file, folder, said, calls } = await load(t);
+	const { fake, ran, reel, make, file, folder, said, calls, left } = await load(t);
 	await make();
 	await reel("voice", "launch");
 	const kept = `reel launch voice kept, its voice part unchanged: ${join(folder, "voice.wav")}, 1.5 s, 3 words\nCześć,@0.21 tu@0.5 Arthur.@0.75`;
@@ -253,7 +253,9 @@ test("an unchanged voice is kept: speak never asked again; a changed voice part,
 	assert.match((await reel("voice", "launch")).out, /^reel launch voice made: .+\nCześć,@0\.21 tu@0\.5 Artur\.@0\.75$/, "a spec.json edited by hand: its voice part is not the one words.json was made for");
 	const made = JSON.parse(readFileSync(join(folder, "words.json"), "utf8"));
 	const wrong = { word: 0, start: "0", end: null };
-	const broken = ["{", "null", { ...made, seconds: "1.5" }, { ...made, words: {} }, ...Object.entries(wrong).map(([key, value]) => ({ ...made, words: [{ ...made.words[0], [key]: value }] })), { ...made, words: [null] }];
+	const good = made.words[0];
+	const words = (...each: unknown[]) => ({ ...made, words: [good, ...each] });
+	const broken = ["{", "null", { ...made, seconds: "1.5" }, { ...made, words: {} }, ...Object.entries(wrong).map(([key, value]) => words({ ...good, [key]: value })), words(null)];
 	for (const each of broken) {
 		writeFileSync(join(folder, "words.json"), typeof each === "string" ? each : JSON.stringify(each));
 		assert.match((await reel("voice", "launch")).out, /^reel launch voice made: /, `a broken words.json: ${JSON.stringify(each)}`);
@@ -261,9 +263,11 @@ test("an unchanged voice is kept: speak never asked again; a changed voice part,
 	rmSync(join(folder, "voice.wav"));
 	assert.match((await reel("voice", "launch")).out, /^reel launch voice made: /, "voice.wav gone");
 	assert.equal(said.length, 3 + broken.length);
-	const lower = await ran(() => reelVoice(fake.host, { ...DEFAULTS, maxSeconds: 1 }, "launch"));
-	assert.deepEqual(lower, refused(`${join(folder, "voice.wav")}: the voice lasts 1.5 s at speed 1, over maxSeconds 1; shorten the script or raise its speed`), "a kept voice over a lower maxSeconds is made again, and refused");
+	const at = (maxSeconds: number) => ran(() => reelVoice(fake.host, { ...DEFAULTS, maxSeconds }, "launch"));
+	assert.match((await at(1.5)).out, /^reel launch voice kept, its voice part unchanged: /, "a voice of exactly maxSeconds is kept");
+	assert.deepEqual(await at(1), refused(`${join(folder, "voice.wav")}: the voice lasts 1.5 s at speed 1, over maxSeconds 1; shorten the script or raise its speed`), "a kept voice over a lower maxSeconds is made again, and refused");
 	assert.equal(said.length, 4 + broken.length);
+	assert.deepEqual(left(), ["spec.json"], "the old voice.wav and words.json are gone");
 });
 
 test("voice of a reel that does not exist, or whose spec.json is broken, is refused before anything runs", async (t) => {

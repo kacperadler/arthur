@@ -10,8 +10,9 @@ import { reelsEditor } from "../src/reels-editor.ts";
 // `arthur reel render` against the fake host, with a fake `nice`, `ffprobe` and `ffmpeg` alone on PATH. A media file is JSON that
 // tells the fake ffprobe its streams; any other file it reads as the rendered reel, answering what `probe` in its folder holds,
 // else a 1080x1920 film of 3.5 s, in ffprobe's own JSON. The fake ffmpeg writes each output with its argv in it, the reel padded
-// to the bytes `size` holds; ebur128's call prints its summary as ffmpeg does. `mode` names the step that fails (`encode`,
-// `cover`, `watch`, `loudness`), `quiet` (no loudness printed) or `hang`. docs/commands/reel.md, "The render".
+// to the bytes `size` holds; each ebur128 call prints its summary as ffmpeg does, the one that measures the sound before the
+// encode the loudness `lufs` holds, else -23.4 LUFS. `mode` names the step that fails (`measure`, `encode`, `cover`, `watch`,
+// `loudness`), `unmeasured` or `quiet` (no loudness printed by the measure or the last read) or `hang`. docs/commands/reel.md, "The render".
 
 const NICE = `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path"), { spawnSync } = require("node:child_process");
@@ -48,12 +49,13 @@ fs.appendFileSync(at("calls.jsonl"), JSON.stringify({ tool: "ffmpeg", args, pid:
 // An output that is not an absolute path (a mutant's argv) is refused, never written into the folder the test runs in.
 if (output !== "-" && !path.isAbsolute(output)) { process.stderr.write("fake ffmpeg: no output path\\n"); process.exit(1); }
 const mode = fs.existsSync(at("mode")) ? fs.readFileSync(at("mode"), "utf8") : "";
-const step = output === "-" ? "loudness" : args.includes("[sound]") ? "encode" : args.includes("[sheet]") ? "sheet" : output.endsWith("cover.jpg") ? "cover" : "watch";
+const step = output !== "-" ? (args.includes("[sound]") ? "encode" : args.includes("[sheet]") ? "sheet" : output.endsWith("cover.jpg") ? "cover" : "watch") : args.includes("-filter_complex") ? "measure" : "loudness";
 if (mode === step || (mode === "hang" && step === "encode")) {
 	if (output !== "-") fs.writeFileSync(output, "half a " + step);
 	if (mode === "hang") setTimeout(() => {}, 30000);
 	else { process.stderr.write("[libx264 @ 0x55d0] broken\\n" + output + ": No space left on device\\n"); process.exit(1); }
-} else if (step === "loudness") process.stderr.write(mode === "quiet" ? "size=N/A time=00:00:03.50\\n" : "${SUMMARY}\\n");
+} else if (step === "measure") process.stderr.write(mode === "unmeasured" ? "size=N/A time=00:00:03.50\\n" : "${SUMMARY}\\n".replace("-14.1", fs.existsSync(at("lufs")) ? fs.readFileSync(at("lufs"), "utf8") : "-23.4"));
+else if (step === "loudness") process.stderr.write(mode === "quiet" ? "size=N/A time=00:00:03.50\\n" : "${SUMMARY}\\n");
 else {
 	fs.writeFileSync(output, step + " of " + JSON.stringify(args));
 	if (step === "encode") fs.truncateSync(output, Number(fs.existsSync(at("size")) ? fs.readFileSync(at("size"), "utf8") : 1000));
@@ -102,7 +104,7 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 	};
 	const calls = (tool: string): { args: string[]; pid?: number }[] =>
 		existsSync(join(bin, "calls.jsonl")) ? readFileSync(join(bin, "calls.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((call) => call.tool === tool) : [];
-	const set = (file: "mode" | "size" | "probe", what: string | undefined) => (what === undefined ? rmSync(join(bin, file), { force: true }) : writeFileSync(join(bin, file), what));
+	const set = (file: "mode" | "size" | "probe" | "lufs", what: string | undefined) => (what === undefined ? rmSync(join(bin, file), { force: true }) : writeFileSync(join(bin, file), what));
 	const left = () => readdirSync(folder).filter((name) => !/^[0-9a-f]{12}\./.test(name)).sort();
 	const copy = (key: "music" | "picture") => {
 		const kept = JSON.parse(readFileSync(join(folder, "spec.json"), "utf8"));
@@ -115,8 +117,8 @@ const refused = (line: string): Out => ({ code: 1, out: "", err: `refused: ${lin
 const MIB = 1024 * 1024;
 const FILES = ["captions.ass", "cover.jpg", "reel.mp4", "sheet.jpg", "spec.json", "voice.wav", "words.json"];
 
-test("render: reel.mp4 encoded from the sheet's film and the voice, checked, its cover, under nice; the reel and the meta line printed", async (t) => {
-	const { reel, make, calls, left, folder } = await load(t, { timeoutSeconds: 7 });
+test("render: the sound measured, reel.mp4 encoded from the sheet's film and the voice, checked, its cover, under nice; the reel and the meta line printed", async (t) => {
+	const { reel, make, calls, set, left, folder } = await load(t, { timeoutSeconds: 7 });
 	const key = await make();
 	const sheetGraph = calls("ffmpeg")[0]?.args.find((arg) => arg.includes("[sheet]")) ?? "";
 	const before = calls("ffmpeg").length;
@@ -131,37 +133,50 @@ test("render: reel.mp4 encoded from the sheet's film and the voice, checked, its
 		].join("\n"),
 		err: "",
 	});
-	const [encode, still, loudness, ...more] = calls("ffmpeg").slice(before).map((call) => call.args);
-	assert.deepEqual(more, [], "three ffmpeg calls: no watch copy for a small reel");
+	const [measure, encode, still, loudness, ...more] = calls("ffmpeg").slice(before).map((call) => call.args);
+	assert.deepEqual(more, [], "four ffmpeg calls: no watch copy for a small reel");
 	const part = encode?.at(-1) ?? "";
 	assert.match(part, new RegExp(`^${folder}/\\.\\d+\\.reel\\.mp4$`), "encoded under a temporary name");
 	const graph = encode?.[(encode?.indexOf("-filter_complex") ?? 0) + 1] ?? "";
-	assert.equal(graph, `${sheetGraph.split(";").slice(0, -1).join(";")};[2:a]loudnorm=I=-14:TP=-1.5,apad[sound]`, "the sheet's film, the voice brought to -14 LUFS");
+	const level = "volume=9.4dB,alimiter=limit=0.631:level=false:attack=0.1:release=1,loudnorm=I=-14:TP=-2";
+	assert.equal(graph, `${sheetGraph.split(";").slice(0, -1).join(";")};[2:a]aformat=channel_layouts=stereo,${level},apad[sound]`, "the sheet's film, the voice in stereo raised 9.4 dB from -23.4 LUFS");
 	assert.deepEqual(encode?.slice(encode.indexOf("-filter_complex") - 2, encode.indexOf("-filter_complex")), ["-i", join(folder, "voice.wav")]);
+	const sound = encode?.slice(5, encode.indexOf("-filter_complex")) ?? [];
+	const measuring = ["-filter_complex", "[2:a]aformat=channel_layouts=stereo,ebur128=framelog=quiet", "-t", "3.5", "-f", "null", "-"];
+	assert.deepEqual(measure, ["-nostdin", "-hide_banner", "-nostats", ...sound, ...measuring], "the sound as the encode mixes it, measured over the film's length");
 	const output = ["-map", "[film]", "-map", "[sound]", "-t", "3.5", "-r", "30", "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
 	assert.deepEqual(encode?.slice(encode.indexOf("-filter_complex") + 2), [...output, "-crf", "16", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", part]);
 	assert.deepEqual(still?.slice(4), ["-y", "-ss", "1", "-i", part, "-frames:v", "1", "-q:v", "2", still?.at(-1)], "the cover at the first key frame, 1 s");
 	assert.match(still?.at(-1) ?? "", new RegExp(`^${folder}/\\.\\d+\\.cover\\.jpg$`));
 	assert.deepEqual(loudness, ["-nostdin", "-hide_banner", "-nostats", "-i", part, "-map", "0:a", "-af", "ebur128=framelog=quiet", "-f", "null", "-"]);
-	const probes = calls("nice").slice(-4).map((call) => call.args.slice(0, 4));
-	assert.deepEqual(probes, [["-n", "10", "ffmpeg", "-nostdin"], ["-n", "10", "ffprobe", "-v"], ["-n", "10", "ffmpeg", "-nostdin"], ["-n", "10", "ffmpeg", "-nostdin"]], "each under nice");
+	const probes = calls("nice").slice(-5).map((call) => call.args.slice(0, 4));
+	const ffmpeg = ["-n", "10", "ffmpeg", "-nostdin"];
+	assert.deepEqual(probes, [ffmpeg, ffmpeg, ["-n", "10", "ffprobe", "-v"], ffmpeg, ffmpeg], "each under nice");
 	assert.equal(readFileSync(cover, "utf8"), `cover of ${JSON.stringify(still)}`);
 	assert.match(readFileSync(video, "utf8"), /^encode of /);
 	assert.deepEqual(left(), FILES, "no temporary file left, no watch copy");
 	rmSync(join(folder, "captions.ass"));
 	assert.equal((await reel("render", "launch", "--sheet", key)).code, 0, "captions.ass made again from the inputs the key pins");
 	assert.match(readFileSync(join(folder, "captions.ass"), "utf8"), /^Dialogue: 0,0:00:00\.20,0:00:01\.50,Caption,,0,0,0,,\{\\k50\}Cześć,/m);
+	for (const [measured, gain] of [["-8.7", "-5.3"], ["-14.0", "0.0"], ["-70.0", "56.0"]]) {
+		set("lufs", measured);
+		assert.equal((await reel("render", "launch", "--sheet", key)).code, 0, measured);
+		const turned = calls("ffmpeg").findLast((call) => call.args.includes("[sound]"))?.args.find((arg) => arg.includes("apad[sound]")) ?? "";
+		assert.ok(turned.endsWith(`[2:a]aformat=channel_layouts=stereo,${level.replace("9.4dB", `${gain}dB`)},apad[sound]`), `${measured} LUFS: ${turned}`);
+	}
 });
 
-test("music: looped under the voice and ducked while it speaks, then the mix brought to -14 LUFS", async (t) => {
+test("music: looped under the voice and ducked while it speaks, then the mix measured and brought to -14 LUFS", async (t) => {
 	const { reel, make, calls, copy, folder, media } = await load(t);
 	const key = await make({ music: media.music });
 	assert.equal((await reel("render", "launch", "--sheet", key)).code, 0);
 	const encode = calls("ffmpeg").find((call) => call.args.includes("[sound]"))?.args ?? [];
 	const at = encode.indexOf("-filter_complex");
 	assert.deepEqual(encode.slice(at - 6, at), ["-i", join(folder, "voice.wav"), "-stream_loop", "-1", "-i", copy("music")]);
-	const mix = "[2:a]asplit[voice][duck];[3:a]volume=0.3[music];[music][duck]sidechaincompress=threshold=0.02:ratio=8:release=400[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0,";
-	assert.ok(encode[at + 1]?.endsWith(`;${mix}loudnorm=I=-14:TP=-1.5,apad[sound]`), encode[at + 1]);
+	const mix = "[2:a]asplit[voice][duck];[3:a]volume=0.3[music];[music][duck]sidechaincompress=threshold=0.02:ratio=8:release=400[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0,aformat=channel_layouts=stereo";
+	assert.ok(encode[at + 1]?.endsWith(`;${mix},volume=9.4dB,alimiter=limit=0.631:level=false:attack=0.1:release=1,loudnorm=I=-14:TP=-2,apad[sound]`), encode[at + 1]);
+	const measure = calls("ffmpeg").find((call) => call.args.includes(`${mix},ebur128=framelog=quiet`))?.args ?? [];
+	assert.deepEqual(measure.slice(measure.indexOf("-filter_complex") - 6, measure.indexOf("-filter_complex")), encode.slice(at - 6, at), "the music measured with the voice");
 });
 
 test("watch.mp4, 720x1280 at CRF 28, made only for a reel over 20 MiB: not at exactly 20 MiB, at 20 MiB and 1 byte; a later small reel removes it", async (t) => {
@@ -244,6 +259,8 @@ test("a failed render leaves the reel.mp4 and cover.jpg before whole and no temp
 		JSON.stringify({ programs: [], streams, ...(duration === undefined ? {} : { format: { duration } }) }, null, 4);
 	const [square, wide, tall] = [[{ width: 1080, height: 1080 }], [{ width: 1920, height: 1920 }], [{ width: 1080, height: 1920 }]];
 	const rows: readonly [string, string, string | undefined, string | undefined, string][] = [
+		["measuring fails", "measure", undefined, undefined, `${video}: ffmpeg: -: No space left on device`],
+		["no loudness measured", "unmeasured", undefined, undefined, `${video}: ffmpeg's ebur128 prints no loudness for it`],
 		["encode fails", "encode", undefined, undefined, `${video}: ffmpeg: ${video}: No space left on device`],
 		["ffprobe: a square film", "", film(square, "3.500000"), undefined, `${video}: ffprobe finds 1080x1080, 3.500000 s in it, not 1080x1920, 3.5 s`],
 		["ffprobe: a film too wide", "", film(wide, "3.5"), undefined, `${video}: ffprobe finds 1920x1920, 3.5 s in it, not 1080x1920, 3.5 s`],

@@ -126,12 +126,22 @@ export async function reelRender(host: Pick<Host, "folder" | "jobs">, options: R
 		const { made, timed } = timing(folder, name, spec, options);
 		const { inputs, graph } = film(folder, timed, writeCaptions(folder, spec, made.words, timed, options.font));
 		const [seconds, voice] = [timed.reduce((sum, { frames }) => sum + frames, 0) / FPS, timed.length];
-		// The music looped under the voice, ducked while it speaks; the sound brought to -14 LUFS, as reels are played, then silent to the end.
-		const mix = spec.music === undefined ? `[${voice}:a]` : `[${voice}:a]asplit[voice][duck];[${voice + 1}:a]volume=0.3[music];[music][duck]sidechaincompress=threshold=0.02:ratio=8:release=400[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0,`;
+		// The music looped under the voice, ducked while it speaks; in stereo, as the film holds it, so its true peak is the film's.
+		const mix = `${spec.music === undefined ? `[${voice}:a]` : `[${voice}:a]asplit[voice][duck];[${voice + 1}:a]volume=0.3[music];[music][duck]sidechaincompress=threshold=0.02:ratio=8:release=400[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0,`}aformat=channel_layouts=stereo`;
 		const sound = [...inputs, "-i", join(folder, "voice.wav"), ...(spec.music === undefined ? [] : ["-stream_loop", "-1", "-i", join(folder, spec.music)])];
 		const ffmpeg = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"];
+		// The integrated loudness ebur128 prints for the sound `argv` names; a summary without it is refused.
+		const lufs = async (...argv: string[]) => {
+			const { stderr } = await tool(host, options, ...reel, [...ffmpeg.slice(0, 3), "-nostats", ...argv, "-f", "null", "-"]);
+			const found = /\bI:\s+(-?\d+(?:\.\d+)?) LUFS/.exec(stderr)?.[1];
+			if (found === undefined) throw new Error(`${reel[0]}: ffmpeg's ebur128 prints no loudness for it`);
+			return found;
+		};
+		// AR0829: its own gain to -14 LUFS, peaks over -4 dBFS limited, so loudnorm (true peak -2 dB, room for AAC's) lands -14 on a peaky voice too; then silence.
+		const gain = -14 - Number(await lufs(...sound, "-filter_complex", `${mix},ebur128=framelog=quiet`, "-t", `${seconds}`));
+		const level = `volume=${gain.toFixed(1)}dB,alimiter=limit=0.631:level=false:attack=0.1:release=1,loudnorm=I=-14:TP=-2`;
 		const video = ["-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
-		const encode = ["-filter_complex", `${graph};${mix}loudnorm=I=-14:TP=-1.5,apad[sound]`, "-map", "[film]", "-map", "[sound]", "-t", `${seconds}`, "-r", `${FPS}`, ...video, "-crf", "16"];
+		const encode = ["-filter_complex", `${graph};${mix},${level},apad[sound]`, "-map", "[film]", "-map", "[sound]", "-t", `${seconds}`, "-r", `${FPS}`, ...video, "-crf", "16"];
 		await tool(host, options, ...reel, [...ffmpeg, ...sound, ...encode, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", reel[1]]);
 		const probe = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", reel[1]];
 		const { streams, format }: { streams?: { width?: number; height?: number }[]; format?: { duration?: string } } = JSON.parse((await tool(host, options, ...reel, probe)).stdout);
@@ -143,13 +153,11 @@ export async function reelRender(host: Pick<Host, "folder" | "jobs">, options: R
 		const size = statSync(reel[1]).size;
 		const watched = size > WATCH;
 		if (watched) await tool(host, options, ...watch, [...ffmpeg, "-i", reel[1], "-vf", "scale=720:1280", ...video, "-crf", "28", "-c:a", "copy", watch[1]]);
-		const loudness = await tool(host, options, ...reel, [...ffmpeg.slice(0, 3), "-nostats", "-i", reel[1], "-map", "0:a", "-af", "ebur128=framelog=quiet", "-f", "null", "-"]);
-		const lufs = /\bI:\s+(-?\d+(?:\.\d+)?) LUFS/.exec(loudness.stderr)?.[1];
-		if (lufs === undefined) throw new Error(`${reel[0]}: ffmpeg's ebur128 prints no loudness for it`);
+		const loudness = await lufs("-i", reel[1], "-map", "0:a", "-af", "ebur128=framelog=quiet");
 		// The copy to watch of a reel before goes once this one needs none; reel.mp4 lands last.
 		if (!watched) rmSync(watch[0], { force: true });
 		for (const [file, temporary] of watched ? [cover, watch, reel] : [cover, reel]) renameSync(temporary, file);
-		console.log(`reel ${name} rendered: ${reel[0]}, 1080x1920, ${hundredth(length)} s, ${(size / MIB).toFixed(1)} MiB, ${lufs} LUFS`);
+		console.log(`reel ${name} rendered: ${reel[0]}, 1080x1920, ${hundredth(length)} s, ${(size / MIB).toFixed(1)} MiB, ${loudness} LUFS`);
 		console.log(`cover: ${cover[0]}${watched ? `\nwatch: ${watch[0]}, 720x1280, since reel.mp4 is over 20 MiB` : ""}`);
 		console.log(`arthur meta draft new --kind reel --video ${reel[0]} --cover ${cover[0]}${spec.voice.file ? "" : " --ai"} --text-file <caption> --project <p>`);
 		return 0;

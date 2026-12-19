@@ -274,11 +274,12 @@ test("list, show and drop; a hand-broken spec.json is one line naming it; a name
 
 test("usage: a verb it does not know, or the wrong count of words, is exit 2 with the usage line", async (t) => {
 	const { reel } = await load(t);
-	const usage = { code: 2, out: "", err: "usage: arthur reel spec <name> <file> | arthur reel list | arthur reel show <name> | arthur reel drop <name>" };
-	for (const args of [[], ["render", "a"], ["toString"], ["list", "a"], ["show"], ["drop", "a", "b"], ["spec", "a"], ["spec", "a", "b", "c"]]) assert.deepEqual(await reel(...args), usage, args.join(" "));
+	const usage = { code: 2, out: "", err: "usage: arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel list | arthur reel show <name> | arthur reel drop <name>" };
+	const rows = [[], ["render", "a"], ["toString"], ["list", "a"], ["show"], ["drop", "a", "b"], ["spec", "a"], ["spec", "a", "b", "c"], ["voice"], ["voice", "a", "b"]];
+	for (const args of rows) assert.deepEqual(await reel(...args), usage, args.join(" "));
 });
 
-test("one reel at a time: while another holds the lock, spec and drop are refused and change nothing; list and show still read", async (t) => {
+test("one reel at a time: while another holds the lock, spec, voice and drop are refused and change nothing; list and show still read", async (t) => {
 	const { reel, write, spec, folder, files } = await load(t);
 	await reel("spec", "launch", write(spec));
 	const before = files();
@@ -287,6 +288,7 @@ test("one reel at a time: while another holds the lock, spec and drop are refuse
 	const busy = refused(`another arthur reel (pid ${process.pid}) is at work; one reel at a time: run this again once it ends`);
 	assert.deepEqual(await reel("spec", "teaser", write(spec)), busy);
 	assert.deepEqual(await reel("drop", "launch"), busy);
+	assert.deepEqual(await reel("voice", "launch"), busy);
 	assert.equal((await reel("show", "launch")).code, 0);
 	assert.deepEqual(files(), before);
 	if ("release" in lock) lock.release();

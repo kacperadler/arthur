@@ -129,7 +129,7 @@ async function make(host: Voices, options: ReelOptions, folder: string, spec: Sp
 	try {
 		const { text, file } = spec.voice;
 		const off = "the speak plugin is not enabled, so nothing says the script; enable it, or give the spec a recording as voice.file";
-		const source = file === undefined ? await ask<string>(host, "speak.say", off, text) : join(folder, file);
+		const source = file === undefined ? await ask<string>(host, "speak.say", off, text, { language: spec.language }) : join(folder, file);
 		await run(source, ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", source, "-vn", "-map", "0:a:0", "-af", `atempo=${spec.speed}`, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", temporary]);
 		const probed: { readonly format?: { readonly duration?: string } } = JSON.parse(await run(voice, ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", temporary]));
 		const seconds = Number(probed.format?.duration);

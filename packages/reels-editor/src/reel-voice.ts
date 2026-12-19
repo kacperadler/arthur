@@ -25,7 +25,7 @@ const hundredth = (seconds: number) => Math.round(seconds * 100) / 100;
 // Character edits from `a` to `b` over the longer one's length: 0 the same word, 1 nothing alike.
 export function distance(a: string, b: string): number {
 	if (a === b) return 0;
-	let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+	let row = [0, ...b.split("").map((_, j) => j + 1)];
 	for (let i = 1; i <= a.length; i++) {
 		const next = [i];
 		for (let j = 1; j <= b.length; j++) next[j] = Math.min((row[j] as number) + 1, (next[j - 1] as number) + 1, (row[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1));
@@ -67,7 +67,8 @@ export function align(script: string, heard: readonly Heard[], seconds: number):
 	const times: ({ readonly start: number; readonly end: number } | undefined)[] = said.map(() => undefined);
 	for (let i = s.length, j = h.length; i + j > 0; ) {
 		const [di, dj] = by[i]?.[j] as readonly [number, number];
-		if (di > 0 && dj > 0) {
+		// A filler (no script word) is timed by nothing; a dropped word (no heard word) is timed below.
+		if (dj > 0) {
 			const [start, end] = [(heard[j - dj] as Heard).start, (heard[j - 1] as Heard).end];
 			// Script words heard as one word share its time by their letters.
 			const letters = s.slice(i - di, i).map((word) => Math.max(1, word.length));

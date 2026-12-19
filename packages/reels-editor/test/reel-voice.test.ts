@@ -173,6 +173,8 @@ test("a recording: without text its heard words are the words, with text the scr
 	assert.deepEqual(words().words, [{ word: "Hello", start: 0.2, end: 0.6 }, { word: "upward", start: 0.7, end: 1.1 }, digits], "a heard word of punctuation only is no word; one of digits is");
 	await make({ voice: { file: recording, text: "Hello up word." }, language: "en" });
 	assert.equal((await reel("voice", "launch")).out.split("\n")[1], "Hello@0.2 up@0.7 word.@0.83");
+	await make({ voice: { file: file(".wav", { streams: ["audio"], seconds: 1, words: [[0, 0.5, "Hej"]] }) } });
+	assert.equal((await reel("voice", "launch")).out, `reel launch voice made: ${join(folder, "voice.wav")}, 1 s, 1 word\nHej@0`);
 	assert.deepEqual(said, []);
 });
 

@@ -1,14 +1,15 @@
-import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
 import { captions } from "./reel-captions.ts";
-import { readSpec, reelKey, type Scene } from "./reel-spec.ts";
-import { current, voicePart } from "./reel-voice.ts";
+import { readSpec, reelKey, type Scene, type Spec } from "./reel-spec.ts";
+import { current, voicePart, type Word } from "./reel-voice.ts";
 import type { ReelOptions } from "./reels-editor.ts";
 
 // `arthur reel sheet <name>` (AR0819, T4 of AR0815's plan): the reel's film as one ffmpeg graph, its scenes cut to the voice's
 // length with the captions drawn on them, and its key frames tiled into `sheet.jpg`, which the owner sees before any render;
-// the key pins the render to the inputs he saw. docs/commands/reel.md, "The sheet".
+// the key pins the render to the inputs he saw. `arthur reel render <name> --sheet <key>` (AR0820, T5): that film encoded with
+// its sound, only while the key still matches. docs/commands/reel.md, "The sheet" and "The render".
 
 export const FPS = 30;
 // The sheet: at most 12 key frames, each 324x576 (a tenth of the film's pixels), 6 in a row.
@@ -16,6 +17,10 @@ const MOST = 12;
 const ROW = 6;
 // Fills 1080x1920, cropping what spills over, whatever the media's shape.
 const COVER = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920";
+const MIB = 1024 * 1024;
+// Discord's per-file cap (packages/discord/docs/discord.md): a larger reel also gets a copy small enough for a chat.
+const WATCH = 20 * MIB;
+const hundredth = (seconds: number) => Math.round(seconds * 100) / 100;
 
 export type Cut = { readonly first: number; readonly frames: number; readonly scene: Scene };
 
@@ -56,34 +61,100 @@ export function film(folder: string, timed: readonly Cut[], ass: string): { read
 	return { inputs, graph: [...parts, `${timed.map((_, i) => `[v${i}]`).join("")}concat=n=${timed.length}:v=1:a=0,ass=filename=${quote(ass)}[film]`].join(";") };
 }
 
+// One ffmpeg or ffprobe call under nice, killed after timeoutSeconds; a failure names `file`, which its `temporary` output becomes.
+async function tool(host: Pick<Host, "jobs">, options: ReelOptions, file: string, temporary: string, argv: readonly string[]) {
+	const ran = await host.jobs.run("local", ["nice", "-n", "10", ...argv], options.timeoutSeconds);
+	if (ran.code !== 0) throw new Error(`${file}: ${argv[0]}: ${(ran.stderr.trim().split("\n").at(-1)?.trim() || `exited with code ${ran.code ?? "on a signal"}`).replaceAll(temporary, file)}`);
+	return ran;
+}
+
+// The voice made for the reel's spec as it is now, and its scenes timed to it: where the sheet and the render both start.
+function timing(folder: string, name: string, spec: Spec, options: ReelOptions) {
+	const made = existsSync(join(folder, "voice.wav")) ? current(join(folder, "words.json"), voicePart(spec), options.maxSeconds) : undefined;
+	if (made === undefined) throw new Error(`reel ${name} has no voice made for its spec; run arthur reel voice ${name} first`);
+	return { made, timed: cuts(spec.scenes, made.seconds) };
+}
+
+// `captions.ass` for the timed scenes, written under a temporary name and renamed; its path.
+function writeCaptions(folder: string, spec: Spec, words: readonly Word[], timed: readonly Cut[], font: string): string {
+	const ass = join(folder, "captions.ass");
+	const titles = timed.map(({ first, frames, scene }) => ({ start: first / FPS, end: (first + frames) / FPS, title: scene.title }));
+	writeFileSync(`${ass}.${process.pid}`, captions(words, titles, spec.accent, font, spec.captions === "fill"));
+	renameSync(`${ass}.${process.pid}`, ass);
+	return ass;
+}
+
 // The reel's captions and its sheet, made from its spec and the voice made for it; the paths and the key printed.
 export async function reelSheet(host: Pick<Host, "folder" | "jobs">, options: ReelOptions, name: string): Promise<number> {
 	const folder = join(host.folder, name);
-	const [sheet, ass, voice, temporary] = [join(folder, "sheet.jpg"), join(folder, "captions.ass"), join(folder, "voice.wav"), join(folder, `.sheet.${process.pid}.jpg`)];
+	const [sheet, voice, temporary] = [join(folder, "sheet.jpg"), join(folder, "voice.wav"), join(folder, `.sheet.${process.pid}.jpg`)];
 	try {
 		const spec = readSpec(folder, name);
-		const made = existsSync(voice) ? current(join(folder, "words.json"), voicePart(spec), options.maxSeconds) : undefined;
-		if (made === undefined) throw new Error(`reel ${name} has no voice made for its spec; run arthur reel voice ${name} first`);
-		const timed = cuts(spec.scenes, made.seconds);
+		const { made, timed } = timing(folder, name, spec, options);
 		// The sheet of the inputs before goes first: a failure below leaves no sheet, never one the key printed now does not pin.
 		rmSync(sheet, { force: true });
-		const titles = timed.map(({ first, frames, scene }) => ({ start: first / FPS, end: (first + frames) / FPS, title: scene.title }));
-		writeFileSync(`${ass}.${process.pid}`, captions(made.words, titles, spec.accent, options.font, spec.captions === "fill"));
-		renameSync(`${ass}.${process.pid}`, ass);
+		const ass = writeCaptions(folder, spec, made.words, timed, options.font);
 		const { inputs, graph } = film(folder, timed, ass);
 		const frames = keyFrames(timed);
 		const label = `drawtext=font=${quote(options.font)}:text=${quote("%{pts:hms}")}:x=12:y=12:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6`;
 		const pick = `[film]select=${quote(frames.map((frame) => `eq(n,${frame})`).join("+"))},scale=324:576,${label},tile=${Math.min(ROW, frames.length)}x${Math.ceil(frames.length / ROW)}[sheet]`;
-		const argv = ["nice", "-n", "10", "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", ...inputs, "-filter_complex", `${graph};${pick}`, "-map", "[sheet]", "-frames:v", "1", "-q:v", "3", temporary];
-		const ran = await host.jobs.run("local", argv, options.timeoutSeconds);
-		if (ran.code !== 0) throw new Error(`${sheet}: ffmpeg: ${(ran.stderr.trim().split("\n").at(-1)?.trim() || `exited with code ${ran.code ?? "on a signal"}`).replaceAll(temporary, sheet)}`);
+		const argv = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", ...inputs, "-filter_complex", `${graph};${pick}`, "-map", "[sheet]", "-frames:v", "1", "-q:v", "3", temporary];
+		await tool(host, options, sheet, temporary, argv);
 		renameSync(temporary, sheet);
-		const times = frames.map((frame) => `${Math.round((frame / FPS) * 100) / 100} s`).join(", ");
+		const times = frames.map((frame) => `${hundredth(frame / FPS)} s`).join(", ");
 		console.log(`reel ${name} sheet made: ${sheet}, ${frames.length} key frame${frames.length === 1 ? "" : "s"} at ${times}`);
 		console.log(`captions: ${ass}\nvoice: ${voice}\nkey: ${reelKey(folder, spec)}`);
 		return 0;
 	} catch (error) {
 		rmSync(temporary, { force: true });
+		console.error(`refused: ${(error as Error).message}`);
+		return 1;
+	}
+}
+
+// The film of the sheet whose key is `key`, with the voice and the music, as `reel.mp4`; its cover, and a copy to watch in a chat
+// when it is large. Each made under a temporary name and renamed once ffprobe and ebur128 read it: a failure leaves the reel before.
+export async function reelRender(host: Pick<Host, "folder" | "jobs">, options: ReelOptions, name: string, key: string | undefined): Promise<number> {
+	const folder = join(host.folder, name);
+	const pair = (file: string) => [join(folder, file), join(folder, `.${process.pid}.${file}`)] as const;
+	const [reel, cover, watch] = [pair("reel.mp4"), pair("cover.jpg"), pair("watch.mp4")];
+	try {
+		if (key === undefined) throw new Error(`no key: arthur reel render ${name} --sheet <key>, the key arthur reel sheet ${name} printed for the sheet the owner saw`);
+		const spec = readSpec(folder, name);
+		const voiced = existsSync(join(folder, "voice.wav")) && existsSync(join(folder, "words.json"));
+		if (!voiced || reelKey(folder, spec) !== key) throw new Error(`the reel changed since sheet ${key}; make a new sheet`);
+		const { made, timed } = timing(folder, name, spec, options);
+		const { inputs, graph } = film(folder, timed, writeCaptions(folder, spec, made.words, timed, options.font));
+		const [seconds, voice] = [timed.reduce((sum, { frames }) => sum + frames, 0) / FPS, timed.length];
+		// The music looped under the voice, ducked while it speaks; the sound brought to -14 LUFS, as reels are played, then silent to the end.
+		const mix = spec.music === undefined ? `[${voice}:a]` : `[${voice}:a]asplit[voice][duck];[${voice + 1}:a]volume=0.3[music];[music][duck]sidechaincompress=threshold=0.02:ratio=8:release=400[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0,`;
+		const sound = [...inputs, "-i", join(folder, "voice.wav"), ...(spec.music === undefined ? [] : ["-stream_loop", "-1", "-i", join(folder, spec.music)])];
+		const ffmpeg = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"];
+		const video = ["-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
+		const encode = ["-filter_complex", `${graph};${mix}loudnorm=I=-14:TP=-1.5,apad[sound]`, "-map", "[film]", "-map", "[sound]", "-t", `${seconds}`, "-r", `${FPS}`, ...video, "-crf", "16"];
+		await tool(host, options, ...reel, [...ffmpeg, ...sound, ...encode, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", reel[1]]);
+		const probe = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", reel[1]];
+		const { streams, format }: { streams?: { width?: number; height?: number }[]; format?: { duration?: string } } = JSON.parse((await tool(host, options, ...reel, probe)).stdout);
+		const [shown, length] = [streams?.[0], Number(format?.duration)];
+		// A quarter of a second either way: AAC's last frame may end the sound a little past the film's last frame.
+		if (shown?.width !== 1080 || shown.height !== 1920 || !(Math.abs(length - seconds) <= 0.25))
+			throw new Error(`${reel[0]}: ffprobe finds ${shown ? `${shown.width}x${shown.height}` : "no video"}, ${format?.duration ?? "no"} s in it, not 1080x1920, ${hundredth(seconds)} s`);
+		await tool(host, options, ...cover, [...ffmpeg, "-ss", `${(keyFrames(timed)[0] ?? 0) / FPS}`, "-i", reel[1], "-frames:v", "1", "-q:v", "2", cover[1]]);
+		const size = statSync(reel[1]).size;
+		const watched = size > WATCH;
+		if (watched) await tool(host, options, ...watch, [...ffmpeg, "-i", reel[1], "-vf", "scale=720:1280", ...video, "-crf", "28", "-c:a", "copy", watch[1]]);
+		const loudness = await tool(host, options, ...reel, [...ffmpeg.slice(0, 3), "-nostats", "-i", reel[1], "-map", "0:a", "-af", "ebur128=framelog=quiet", "-f", "null", "-"]);
+		const lufs = /\bI:\s+(-?\d+(?:\.\d+)?) LUFS/.exec(loudness.stderr)?.[1];
+		if (lufs === undefined) throw new Error(`${reel[0]}: ffmpeg's ebur128 prints no loudness for it`);
+		// The copy to watch of a reel before goes once this one needs none; reel.mp4 lands last.
+		if (!watched) rmSync(watch[0], { force: true });
+		for (const [file, temporary] of watched ? [cover, watch, reel] : [cover, reel]) renameSync(temporary, file);
+		console.log(`reel ${name} rendered: ${reel[0]}, 1080x1920, ${hundredth(length)} s, ${(size / MIB).toFixed(1)} MiB, ${lufs} LUFS`);
+		console.log(`cover: ${cover[0]}${watched ? `\nwatch: ${watch[0]}, 720x1280, since reel.mp4 is over 20 MiB` : ""}`);
+		console.log(`arthur meta draft new --kind reel --video ${reel[0]} --cover ${cover[0]}${spec.voice.file ? "" : " --ai"} --text-file <caption> --project <p>`);
+		return 0;
+	} catch (error) {
+		for (const [, temporary] of [reel, cover, watch]) rmSync(temporary, { force: true });
 		console.error(`refused: ${(error as Error).message}`);
 		return 1;
 	}

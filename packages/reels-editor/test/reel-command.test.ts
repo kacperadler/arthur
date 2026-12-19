@@ -277,9 +277,9 @@ test("usage: a verb it does not know, or the wrong count of words, is exit 2 wit
 	const usage = {
 		code: 2,
 		out: "",
-		err: "usage: arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel sheet <name> | arthur reel list | arthur reel show <name> | arthur reel drop <name>",
+		err: "usage: arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel sheet <name> | arthur reel render <name> --sheet <key> | arthur reel list | arthur reel show <name> | arthur reel drop <name>",
 	};
-	const rows = [[], ["render", "a"], ["toString"], ["list", "a"], ["show"], ["drop", "a", "b"], ["spec", "a"], ["spec", "a", "b", "c"], ["voice"], ["voice", "a", "b"], ["sheet"], ["sheet", "a", "b"]];
+	const rows = [[], ["publish", "a"], ["toString"], ["list", "a"], ["show"], ["drop", "a", "b"], ["spec", "a"], ["spec", "a", "b", "c"], ["voice"], ["voice", "a", "b"], ["sheet"], ["sheet", "a", "b"], ["render"], ["render", "a", "--sheet", "k", "x"]];
 	for (const args of rows) assert.deepEqual(await reel(...args), usage, args.join(" "));
 });
 

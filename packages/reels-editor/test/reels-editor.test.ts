@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
-import { checkOptions, reelOptions, reelsEditor } from "../src/reels-editor.ts";
+import { checkOptions, DEFAULTS, reelOptions, reelsEditor, table } from "../src/reels-editor.ts";
 
 // The reels-editor plugin against the fake host: its options, its doctor lines with a fake `ffmpeg`, `ffprobe` and `fc-list`
 // alone on PATH, and `arthur reel` refused inside a job by the CLI itself. docs/reels-editor.md.
@@ -24,6 +24,16 @@ test("options: the defaults hold with none given, 1 is the least; each other val
 	const fake = fakeHost({ name: "reels-editor" });
 	await fake.setup(reelsEditor());
 	assert.deepEqual([fake.commands.map((command) => command.name), fake.commands[0]?.inJob], [["reel"], undefined]);
+});
+
+test("arthur.config.example.ts gives reelsEditor every option of its table, each at its default", () => {
+	const example = readFileSync(new URL("../../../arthur.config.example.ts", import.meta.url), "utf8");
+	const call = /\n\t\treelsEditor\((\{[\s\S]*?\n\t\t\})\),\n/.exec(example);
+	assert.ok(call, "the example calls reelsEditor({ ... })");
+	const options = Function(`return (${call[1]});`)() as Record<string, unknown>;
+	assert.deepEqual(checkOptions(options), []);
+	assert.deepEqual(Object.keys(options), Object.keys(table));
+	assert.deepEqual(options, DEFAULTS);
 });
 
 // `ffmpeg -hide_banner -filters` as ffmpeg 6.1 prints it, the `ass` line only when built with libass.

@@ -53,6 +53,7 @@ One line per package; each links the pages with the detail. `arthur help` lists 
 - **listen**, built: voice notes and audio files transcribed on this server by whisper.cpp, and `arthur transcribe` ([listen](packages/listen/docs/listen.md)).
 - **speak**, built: the coordinator's reply to a voice note also sent as a voice note, spoken on this server by Piper, and `arthur say` ([speak](packages/speak/docs/speak.md)).
 - **video**, built: videos cut on this server by ffmpeg into frames and a sound track the listen plugin transcribes ([video](packages/video/docs/video.md)).
+- **reels-editor**, built: short vertical videos (1080x1920 reels) made on this server from a script with ffmpeg: the voice by the speak plugin or your recording, its words timed by the listen plugin, karaoke captions, a key-frame sheet you see first, and `arthur reel render` making the MP4 only for that sheet; for the coordinator only ([reels-editor](packages/reels-editor/docs/reels-editor.md)).
 - **activity**, built: one file per day of who did what, each logged event with its actor and the messages it acted on, kept 90 days; `arthur log` and `/log` read it by day, user, actor, ticket or job ([activity](packages/activity/docs/activity.md)).
 - **docker**, partly built: what a job creates with Docker labelled with its id, its own compose project, all of it removed with its worktree, Docker's data root counted for the disk floor, and a daily sweep of leftovers with `arthur docker`; a project's own Docker service (`docker.project({ service })`) is held out ([docker](packages/docker/docs/docker.md)).
 - **herdr**, built: each job a tab in [herdr](https://herdr.dev) on the server, streaming its run with `arthur jobs --follow`, its state in herdr's sidebar, and a tab for `arthur attach` ([herdr](packages/herdr/docs/herdr.md)).
@@ -112,8 +113,7 @@ Then `arthur config check`, `arthur projects` and `arthur board` answer at once.
 
 - What Arthur is and is not, in full: [`spec/vision.md`](spec/vision.md); the order of the work: [`spec/roadmap.md`](spec/roadmap.md); the board: [`spec/build.json`](spec/build.json).
 - Setting it up on a VPS, each step with its check: [`docs/setup.md`](docs/setup.md); other machines for jobs, the threat model, daily use and updating: [`docs/deploy.md`](docs/deploy.md).
-- Writing a plugin, and what it may use of the core: [`docs/plugin-api.md`](docs/plugin-api.md); an example config with every plugin, planned ones included: [`arthur.config.example.ts`](arthur.config.example.ts); contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md).
-- Diagrams (Mermaid): [what Arthur is built from](arthur.mmd), [core and plugins](docs/architecture/core-and-plugins.mmd), [from config to a running plugin](docs/architecture/config-flow.mmd), [versions](docs/architecture/versions.mmd).
+- Writing a plugin, and what it may use of the core: [`docs/plugin-api.md`](docs/plugin-api.md); an example config with every plugin, planned ones included: [`arthur.config.example.ts`](arthur.config.example.ts); contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md); diagrams (Mermaid): [what Arthur is built from](arthur.mmd), [core and plugins](docs/architecture/core-and-plugins.mmd), [from config to a running plugin](docs/architecture/config-flow.mmd), [versions](docs/architecture/versions.mmd).
 
 ## Licence
 

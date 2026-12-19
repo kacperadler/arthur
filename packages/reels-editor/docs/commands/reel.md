@@ -1,8 +1,8 @@
 # arthur reel
 
-Usage: `arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel sheet <name> | arthur reel list | arthur reel show <name> | arthur reel drop <name>`.
+Usage: `arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel sheet <name> | arthur reel render <name> --sheet <key> | arthur reel list | arthur reel show <name> | arthur reel drop <name>`.
 
-A reel is a short vertical video made on this server from a script (the reels-editor plugin, AR0815's plan; docs/reels-editor.md). Each reel is a folder `.arthur/reels-editor/<name>/` holding its `spec.json`, a copy of each media file the spec names, its voice and its sheet. The coordinator runs these commands: they are refused inside a job, whose sandbox hides that folder. So far the plugin keeps the spec, makes the voice and the key-frame sheet; the render comes with the next ticket of the plan.
+A reel is a short vertical video made on this server from a script (the reels-editor plugin, AR0815's plan; docs/reels-editor.md). Each reel is a folder `.arthur/reels-editor/<name>/` holding its `spec.json`, a copy of each media file the spec names, its voice, its sheet and its film. The coordinator runs these commands: they are refused inside a job, whose sandbox hides that folder. Its steps are below, "The coordinator's steps".
 
 ```
 $ arthur reel spec launch /home/owner/reels/launch.json
@@ -15,6 +15,10 @@ reel launch sheet made: /home/owner/arthur/.arthur/reels-editor/launch/sheet.jpg
 captions: /home/owner/arthur/.arthur/reels-editor/launch/captions.ass
 voice: /home/owner/arthur/.arthur/reels-editor/launch/voice.wav
 key: 3f9c0a17b2e4
+$ arthur reel render launch --sheet 3f9c0a17b2e4
+reel launch rendered: /home/owner/arthur/.arthur/reels-editor/launch/reel.mp4, 1080x1920, 12 s, 4.4 MiB, -14.1 LUFS
+cover: /home/owner/arthur/.arthur/reels-editor/launch/cover.jpg
+arthur meta draft new --kind reel --video /home/owner/arthur/.arthur/reels-editor/launch/reel.mp4 --cover /home/owner/arthur/.arthur/reels-editor/launch/cover.jpg --ai --text-file <caption> --project <p>
 $ arthur reel list
 launch: 3 scenes, 12 s given, pl, voice from text
 $ arthur reel drop launch
@@ -24,6 +28,7 @@ reel launch dropped: /home/owner/arthur/.arthur/reels-editor/launch removed
 - `spec <name> <file>`: creates the reel `<name>`, or replaces it, from the spec in `<file>` (a path relative to the folder `arthur` runs in, or absolute). It prints the `spec.json` it wrote and the count of scenes.
 - `voice <name>`: makes the reel's voice, `voice.wav`, and the time of each of its words, `words.json` (below, "The voice").
 - `sheet <name>`: makes the reel's captions, `captions.ass`, and its key-frame sheet, `sheet.jpg`, and prints the key that pins a render to them (below, "The sheet").
+- `render <name> --sheet <key>`: makes the reel's film, `reel.mp4`, its `cover.jpg` and, when it is large, `watch.mp4`, only while `<key>` is the key of the reel's inputs as they are now (below, "The render").
 - `list`: each reel, one line, in name order: its scenes, the seconds its scenes give, its language and where its voice comes from.
 - `show <name>`: the reel's folder, then its spec as kept, each media path the path of its copy.
 - `drop <name>`: removes the reel's folder, with every copy and file made for it, also a folder a crash left without its `spec.json`. The files the spec named stay where they are.
@@ -66,9 +71,9 @@ Refused, exit code 1, on stderr, nothing written:
 - each problem of the spec, one line each: `refused: <file>: <key>: <why>`, such as `refused: launch.json: scenes[0].seconds: expected seconds over 0, got 0` or `refused: launch.json: colour: unknown key; keys: voice, language, speed, scenes, captions, accent, music`;
 - a file that is not JSON or cannot be read: `refused: <file>: <why>`;
 - a media file ffprobe refuses: `refused: <path>: ffprobe: <the last line it printed>`, `refused: <path>: ffprobe: timed out after <timeoutSeconds> s`, or `refused: <path>: ffprobe finds no <video | audio> stream in it`; a refused new reel leaves no folder, a refused replacement leaves the reel as it was;
-- another `arthur reel spec`, `voice`, `sheet` or `drop` at work: `refused: another arthur reel (pid <pid>) is at work; one reel at a time: run this again once it ends`;
+- another `arthur reel spec`, `voice`, `sheet`, `render` or `drop` at work: `refused: another arthur reel (pid <pid>) is at work; one reel at a time: run this again once it ends`;
 - a name not as above: `refused: reel name "<name>": lowercase letters, digits and single dashes, at most 64, such as launch-teaser`;
-- `show`, `voice` or `sheet` of a reel that does not exist, or `drop` of a name with no folder: `refused: no reel <name>; arthur reel list names them`;
+- `show`, `voice`, `sheet` or `render` of a reel that does not exist, or `drop` of a name with no folder: `refused: no reel <name>; arthur reel list names them`;
 - a `spec.json` not as `arthur reel spec` wrote it (edited by hand, a copy gone): `refused: reel <name> is broken: <path> is not what arthur reel spec wrote (<why>); run arthur reel spec <name> <file> again, or arthur reel drop <name>`; `list` prints that line for that reel.
 
 ## The voice
@@ -115,4 +120,46 @@ Refused, exit code 1, on stderr:
 - ffmpeg failing: `refused: <sheet.jpg>: ffmpeg: <the last line it printed | exited with code <code> | timed out after <timeoutSeconds> s>`, no `sheet.jpg` left;
 - a reel that does not exist or a broken `spec.json`, as above.
 
-Exit code 2 for a verb other than these six, or the wrong count of words. Without the reels-editor plugin enabled, `arthur` has no `reel` command.
+## The render
+
+`arthur reel render <name> --sheet <key>` makes the film of the sheet the owner saw, on his word.
+
+1. The key: computed again over `spec.json`, each media copy, `voice.wav` and `words.json`, as `arthur reel sheet` prints it. Without `--sheet <key>`, with another key, or with `voice.wav` or `words.json` gone, it is refused before ffmpeg runs: the film is only ever the one he saw.
+2. The film: the sheet's own graph, with `captions.ass` written again from the same inputs (in the `font` option's family). The sound: `voice.wav`; with `music`, the music looped under the voice at 30 % and ducked while the voice speaks (`sidechaincompress`); the whole brought to -14 LUFS, true peak -1.5 dB (`loudnorm=I=-14:TP=-1.5`), then silent to the film's end. The film lasts as long as its scenes, as the sheet showed them; a voice longer than the scenes' own seconds is cut at their end.
+3. `reel.mp4`: 1080x1920, H.264 (libx264, preset medium, CRF 16), yuv420p, 30 fps, AAC 192 kb/s 48 kHz stereo, `+faststart` (a player starts it before the whole file is down). ffprobe then reads it: a video of 1080x1920, within a quarter of a second of the scenes' length.
+4. `cover.jpg`: a full-size frame of `reel.mp4` at the sheet's first key frame (the first scene's middle).
+5. `watch.mp4`, only when `reel.mp4` is over 20 MiB (Discord's per-file cap, `packages/discord/docs/discord.md`; Telegram's is 50 MB): 720x1280, CRF 28, the same sound, small enough to send in a chat. A `watch.mp4` of a larger render before goes when this one needs none.
+6. The loudness: ffmpeg's `ebur128` reads the integrated loudness of `reel.mp4`.
+
+Each ffmpeg and ffprobe call runs under `nice -n 10`, killed after `timeoutSeconds` (default 600). Each file is made under a temporary name and renamed only once every step passed, `reel.mp4` last; a failure leaves the `reel.mp4`, `cover.jpg` and `watch.mp4` of the render before as they were. On this server's 2 CPUs a 30 s reel (two test pictures, a clip, a 30 s tone as the recording, and music) rendered in 30 s, came to 3.3 MiB and read -14.1 LUFS (AR0820).
+
+It prints the reel's path, its size, length and loudness, the cover's path, the watch copy's when made, and the line that hands the reel to the marketing-meta plugin: `arthur meta draft new --kind reel --video <reel.mp4> --cover <cover.jpg> [--ai] --text-file <caption> --project <p>`, with `--ai` when the speak plugin said the voice (Meta asks that AI-made content be marked, AR-D821), never for a recording. The coordinator writes `<caption>` and names `<p>`. That line needs roadmap 133 (`--kind reel` in `arthur meta draft new`), which is not built yet: until it is, the handoff is the path alone, `arthur send <reel.mp4>` (`watch.mp4` when made) to the owner. Publishing stays marketing-meta's, on its own recorded decision.
+
+Refused, exit code 1, on stderr, the reel before left as it was:
+
+- no key: `refused: no key: arthur reel render <name> --sheet <key>, the key arthur reel sheet <name> printed for the sheet the owner saw`;
+- a key that no longer matches: `refused: the reel changed since sheet <key>; make a new sheet`;
+- a voice no longer within `maxSeconds`: `refused: reel <name> has no voice made for its spec; run arthur reel voice <name> first`;
+- ffmpeg or ffprobe failing: `refused: <reel.mp4 | cover.jpg | watch.mp4>: <ffmpeg | ffprobe>: <the last line it printed | exited with code <code> | timed out after <timeoutSeconds> s>`;
+- a film not as made: `refused: <reel.mp4>: ffprobe finds <width>x<height | no video>, <seconds | no> s in it, not 1080x1920, <seconds> s`; no loudness read: `refused: <reel.mp4>: ffmpeg's ebur128 prints no loudness for it`;
+- a reel that does not exist or a broken `spec.json`, as above.
+
+## The coordinator's steps
+
+1. Write the script by the rules below, put the pictures and clips where `arthur` can read them, write the spec to a file, then `arthur reel spec <name> <file>`.
+2. `arthur reel voice <name>`, and read the words it prints: a word timed wrong shows in the captions.
+3. `arthur reel sheet <name>`, then send the sheet and the voice, `arthur send <sheet.jpg> <voice.wav> --caption '<what the reel is>; key <key>'`, and stop until the owner's word. One sheet a round: no second sheet, no render, before he answers.
+4. On his yes: `arthur reel render <name> --sheet <key>`, with the key of the sheet he saw. On his changes: change the spec, then from step 1 again.
+5. Hand the reel over as the render says (above).
+
+## The rules borrowed
+
+These rules come from the MIT-licensed szyman-reel-studio, github.com/MatSzyman/szyman-reel-studio (its README, read 2026-12-18); no file of it is copied, only what the rules say. The plugin holds the ones marked so; the coordinator keeps the others as it writes the spec.
+
+- The frame is 1080x1920; text keeps 130 px from each side, and the captions stay above the bottom fifth (the plugin: margins of 130 px, captions 400 px above the bottom).
+- A caption chunk holds at most 3 words and 18 characters, breaking at a sentence's end and at a pause (the plugin).
+- A Polish voice-over has its numbers spelled out ("trzy", not "3") and no dashes, so the voice reads it as said (the coordinator).
+- The sound ends at -14 LUFS (the plugin's render).
+- One sheet, then stop until the owner's word (the coordinator, step 3).
+
+Exit code 2 for a verb other than these seven, or the wrong count of words (`render <name>` without its key is refused, as above). Without the reels-editor plugin enabled, `arthur` has no `reel` command.

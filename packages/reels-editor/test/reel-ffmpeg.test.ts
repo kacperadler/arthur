@@ -140,8 +140,9 @@ test("the graph: pictures cover-scaled with a slow zoom, clips cover-scaled at 3
 	const { inputs, graph } = film("/r/launch", timed, "/r/launch/captions.ass");
 	assert.deepEqual(inputs, ["-loop", "1", "-framerate", "30", "-i", "/r/launch/aaaaaaaaaaaa.jpg", "-i", "/r/launch/bbbbbbbbbbbb.mp4"]);
 	const cover = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920";
+	const zoom = "perspective=-W*in/1200:-H*in/1200:W+W*in/1200:-H*in/1200:-W*in/1200:H+H*in/1200:W+W*in/1200:H+H*in/1200:interpolation=cubic:sense=destination:eval=frame";
 	assert.deepEqual(graph.split(";"), [
-		`[0:v]${cover},zoompan=z='1+0.1*in/60':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=30,trim=end_frame=60,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v0]`,
+		`[0:v]${cover},${zoom},trim=end_frame=60,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v0]`,
 		`[1:v]setpts=PTS-STARTPTS,${cover},fps=30,tpad=stop=-1:stop_mode=clone,trim=end_frame=45,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v1]`,
 		"[v0][v1]concat=n=2:v=1:a=0,ass=filename=/r/launch/captions.ass[film]",
 	]);

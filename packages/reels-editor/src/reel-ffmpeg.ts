@@ -49,12 +49,12 @@ export function keyFrames(timed: readonly Cut[]): number[] {
 	return all.length <= MOST ? all : Array.from({ length: MOST }, (_, k) => all[Math.round((k * (all.length - 1)) / (MOST - 1))] ?? 0);
 }
 
-// The film: each picture cover-scaled with a slow zoom to 110 % over its scene; each clip from its start, cover-scaled, at 30
-// fps, its last frame held when it is shorter than its scene, its sound never mapped; all cut together, the captions drawn.
+// The film: each picture cover-scaled, zoomed to 110 % over its scene by perspective, its corners sent to a 256th of a pixel (zoompan's whole pixels shook it,
+// AR0828); each clip from its start, cover-scaled, at 30 fps, its last frame held when shorter than its scene, its sound never mapped; all joined, captioned.
 export function film(folder: string, timed: readonly Cut[], ass: string): { readonly inputs: string[]; readonly graph: string } {
 	const inputs = timed.flatMap(({ scene }) => (scene.picture === undefined ? ["-i", join(folder, scene.clip ?? "")] : ["-loop", "1", "-framerate", `${FPS}`, "-i", join(folder, scene.picture)]));
 	const parts = timed.map(({ scene, frames }, i) => {
-		const zoom = `zoompan=z='1+0.1*in/${frames}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=${FPS}`;
+		const zoom = "perspective=-W*Z:-H*Z:W+W*Z:-H*Z:-W*Z:H+H*Z:W+W*Z:H+H*Z:interpolation=cubic:sense=destination:eval=frame".replaceAll("Z", `in/${frames * 20}`);
 		const shape = scene.picture === undefined ? `setpts=PTS-STARTPTS,${COVER},fps=${FPS},tpad=stop=-1:stop_mode=clone` : `${COVER},${zoom}`;
 		return `[${i}:v]${shape},trim=end_frame=${frames},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v${i}]`;
 	});

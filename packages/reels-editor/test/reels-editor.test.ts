@@ -102,7 +102,7 @@ test("inside a job the CLI refuses every arthur reel command before it runs, and
 		return [ran.status, ran.stdout, ran.stderr] as const;
 	};
 	const refusal = "arthur reel: refused inside a job 2026-12-18-worker-0a1b2c3d: a job runs only the commands its role needs; put what the coordinator should do in your final message\n";
-	for (const args of [["spec", "launch", "spec.json"], ["list"], ["show", "launch"], ["drop", "launch"]])
+	for (const args of [["spec", "launch", "spec.json"], ["voice", "launch"], ["list"], ["show", "launch"], ["drop", "launch"]])
 		assert.deepEqual(arthur("/home/arthur/.arthur/jobs/2026-12-18-worker-0a1b2c3d", ...args), [1, "", refusal], args.join(" "));
 	assert.deepEqual(existsSync(join(folder, ".arthur", "reels-editor")) ? readdirSync(join(folder, ".arthur", "reels-editor")) : [], [], "nothing written");
 	assert.deepEqual(arthur(undefined, "list"), [0, "no reels; arthur reel spec <name> <file> makes one\n", ""]);

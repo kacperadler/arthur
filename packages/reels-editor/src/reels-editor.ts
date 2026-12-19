@@ -4,9 +4,9 @@ import type { OptionProblem, Options, Plugin } from "@arthur/core/plugin";
 import { reelCommand } from "./reel-command.ts";
 import { requirements } from "./reel-tools.ts";
 
-// The reels-editor plugin (AR0815's plan; AR0817 is its T2): short vertical videos from a script, made on this server with
-// ffmpeg. `arthur reel` keeps each reel's spec, checked whole, with copies of its media in `.arthur/reels-editor/<name>/`;
-// `arthur doctor` checks its tools. docs/reels-editor.md.
+// The reels-editor plugin (AR0815's plan; AR0817 is its T2, AR0818 its T3): short vertical videos from a script, made on this
+// server with ffmpeg. `arthur reel` keeps each reel's spec, checked whole, with copies of its media in
+// `.arthur/reels-editor/<name>/`, and makes its voice; `arthur doctor` checks its tools. docs/reels-editor.md.
 
 export type ReelOptions = { readonly font: string; readonly maxSeconds: number; readonly timeoutSeconds: number };
 
@@ -23,7 +23,7 @@ const family: Check = (value) => (typeof value === "string" && /^[A-Za-z0-9][A-Z
 
 export const table: OptionTable = {
 	font: { about: "The font family of the captions and titles, as fc-list : family names it", default: DEFAULTS.font, check: family },
-	maxSeconds: { about: "The longest reel, in seconds: the scenes' given seconds may not add up to more", default: String(DEFAULTS.maxSeconds), check: whole },
+	maxSeconds: { about: "The longest reel, in seconds: the scenes' given seconds may not add up to more, nor its voice at its speed last longer", default: String(DEFAULTS.maxSeconds), check: whole },
 	timeoutSeconds: { about: "Seconds ffprobe or ffmpeg may run on one step of a reel before it is killed", default: String(DEFAULTS.timeoutSeconds), check: whole },
 };
 

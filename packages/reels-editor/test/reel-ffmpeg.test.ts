@@ -28,6 +28,8 @@ const FFMPEG = `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2), output = args.at(-1), at = path.join(__dirname, "mode");
 fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "ffmpeg", args, pid: process.pid }) + "\\n");
+// An output that is not an absolute path (a mutant's argv) is refused, never written into the folder the test runs in.
+if (!path.isAbsolute(output)) { process.stderr.write("fake ffmpeg: no output path\\n"); process.exit(1); }
 const mode = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";
 fs.writeFileSync(output, mode === "" ? "a sheet of " + args[args.indexOf("-filter_complex") + 1] : "half a sheet");
 // A hang is real: timeoutSeconds kills it through the host's own runner, which a fake clock does not drive; the test kills its orphan.

@@ -6572,9 +6572,9 @@
   {
     "id": "AR0818",
     "title": "reels-editor T3: arthur reel voice makes the voice and aligns the script words to it",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0818-reels-editor-t3-arthur-reel-voice-makes-the-voice-and-aligns-the-script-words-to/ticket.md",
-    "updated": "2026-12-18T14:28:52.042Z",
+    "updated": "2026-12-19T08:23:08.563Z",
     "after": [
       "AR0817"
     ]
@@ -6619,5 +6619,12 @@
     "status": "merged",
     "path": "spec/features/AR0823-a-mutate-scope-script-that-fails-other-than-by-its-exit-125-counts-every-mutant/ticket.md",
     "updated": "2026-12-18T23:32:59.970Z"
+  },
+  {
+    "id": "AR0824",
+    "title": "The owner config loads the develop plugin, so arthur plugin new and arthur eval exist on this server",
+    "status": "planning",
+    "path": "spec/features/AR0824-the-owner-config-loads-the-develop-plugin-so-arthur-plugin-new-and-arthur-eval/ticket.md",
+    "updated": "2026-12-19T08:25:22.396Z"
   }
 ]

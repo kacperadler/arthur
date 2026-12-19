@@ -6582,9 +6582,9 @@
   {
     "id": "AR0819",
     "title": "reels-editor T4: arthur reel sheet makes the karaoke captions and the key-frame sheet the owner sees first",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0819-reels-editor-t4-arthur-reel-sheet-makes-the-karaoke-captions-and-the-key-frame/ticket.md",
-    "updated": "2026-12-18T14:28:53.237Z",
+    "updated": "2026-12-19T11:55:06.151Z",
     "after": [
       "AR0818"
     ]
@@ -6633,5 +6633,12 @@
     "status": "planning",
     "path": "spec/features/AR0825-claude-p-inside-a-job-fails-with-an-expired-oauth-token-since-the-job-cannot/ticket.md",
     "updated": "2026-12-19T08:59:48.835Z"
+  },
+  {
+    "id": "AR0826",
+    "title": "A reel language does not reach speak, so a Polish script without a Polish letter is spoken with the English voice",
+    "status": "planning",
+    "path": "spec/features/AR0826-a-reel-language-does-not-reach-speak-so-a-polish-script-without-a-polish-letter/ticket.md",
+    "updated": "2026-12-19T11:55:12.002Z"
   }
 ]

@@ -41,3 +41,4 @@ Out:
 ## Decisions
 
 - 2026-12-19: Source: the first real reel's render on 2026-12-19, -15.3 LUFS
+- 2026-12-19: Ticket approved by the owner: AR0829, a rendered reel at -14 LUFS, after AR0828; the owner: "AR-D886: approve" (AR-D886)

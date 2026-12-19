@@ -45,3 +45,4 @@ Out:
 ## Decisions
 
 - 2026-12-19: Source: the owner's question on 2026-12-19, after the first reel ("why the screen is shaking when you do zoom?")
+- 2026-12-19: Ticket approved by the owner: AR0828, a reel picture zoom that glides without shaking; the owner: "AR-D885: approve" (AR-D885)

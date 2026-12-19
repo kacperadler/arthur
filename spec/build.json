@@ -6651,16 +6651,16 @@
   {
     "id": "AR0828",
     "title": "A picture slow zoom in a reel shakes, since zoompan moves its crop by whole pixels at the film size",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0828-a-picture-slow-zoom-in-a-reel-shakes-since-zoompan-moves-its-crop-by-whole/ticket.md",
-    "updated": "2026-12-19T17:29:18.009Z"
+    "updated": "2026-12-19T17:32:54.478Z"
   },
   {
     "id": "AR0829",
     "title": "A reel with pauses in its voice renders quieter than the -14 LUFS its docs promise",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0829-a-reel-with-pauses-in-its-voice-renders-quieter-than-the-14-lufs-its-docs/ticket.md",
-    "updated": "2026-12-19T17:29:18.932Z",
+    "updated": "2026-12-19T17:32:55.269Z",
     "after": [
       "AR0828"
     ]

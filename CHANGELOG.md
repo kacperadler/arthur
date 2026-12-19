@@ -9,6 +9,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0817 reels-editor T2: the reels-editor plugin, its reel spec checked whole, and its doctor lines (4e3f832a)
+- AR0818 reels-editor T3: arthur reel voice makes the voice and aligns the script words to it (ab8f87ae)
 
 #### Fixed
 

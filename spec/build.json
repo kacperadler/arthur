@@ -6572,9 +6572,9 @@
   {
     "id": "AR0818",
     "title": "reels-editor T3: arthur reel voice makes the voice and aligns the script words to it",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0818-reels-editor-t3-arthur-reel-voice-makes-the-voice-and-aligns-the-script-words-to/ticket.md",
-    "updated": "2026-12-19T08:23:08.563Z",
+    "updated": "2026-12-19T11:54:46.187Z",
     "after": [
       "AR0817"
     ]

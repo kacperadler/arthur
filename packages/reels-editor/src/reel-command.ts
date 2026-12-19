@@ -3,17 +3,17 @@ import { extname, join, resolve } from "node:path";
 import { takeLock } from "@arthur/core/lock";
 import type { Command, Host } from "@arthur/core/plugin";
 import { COPY, given, keepCopy, mapMedia, mediaOf, probe, readSpec, type Spec, specProblems, writeSpec } from "./reel-spec.ts";
-import { reelSheet } from "./reel-ffmpeg.ts";
+import { reelRender, reelSheet } from "./reel-ffmpeg.ts";
 import { reelVoice, voicePart } from "./reel-voice.ts";
 import type { ReelOptions } from "./reels-editor.ts";
 
-// `arthur reel spec|voice|sheet|list|show|drop` (AR0817, AR0818, AR0819): each reel a folder `.arthur/reels-editor/<name>/` with
-// its `spec.json`, the copies of its media, its voice and its sheet. Registered without `inJob`, so a job never runs it: a job's
-// sandbox hides this folder. docs/commands/reel.md.
+// `arthur reel spec|voice|sheet|render|list|show|drop` (AR0817 to AR0820): each reel a folder `.arthur/reels-editor/<name>/` with
+// its `spec.json`, the copies of its media, its voice, its sheet and its film. Registered without `inJob`, so a job never runs it:
+// a job's sandbox hides this folder. docs/commands/reel.md.
 
 const USAGE =
-	"usage: arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel sheet <name> | arthur reel list | arthur reel show <name> | arthur reel drop <name>";
-const WORDS: Readonly<Record<string, number>> = { spec: 3, voice: 2, sheet: 2, list: 1, show: 2, drop: 2 };
+	"usage: arthur reel spec <name> <file> | arthur reel voice <name> | arthur reel sheet <name> | arthur reel render <name> --sheet <key> | arthur reel list | arthur reel show <name> | arthur reel drop <name>";
+const WORDS: Readonly<Record<string, number>> = { spec: 3, voice: 2, sheet: 2, render: 4, list: 1, show: 2, drop: 2 };
 // What `arthur reel voice` made, kept by a new spec only when its voice part is the same.
 const VOICE_FILES = ["voice.wav", "words.json"];
 
@@ -115,13 +115,14 @@ export function reelCommand(host: Reels, options: ReelOptions): Command {
 		doc: new URL("../docs/commands/reel.md", import.meta.url),
 		async run({ args }) {
 			const [verb = "", name = "", file = ""] = args;
-			if (!Object.hasOwn(WORDS, verb) || args.length !== WORDS[verb]) {
+			// `render <name>` without `--sheet <key>` is refused below, with the next step. WORDS holds no inherited number.
+			if (args.length !== WORDS[verb] && !(verb === "render" && [2, 3].includes(args.length))) {
 				console.error(USAGE);
 				return 2;
 			}
 			if (verb === "list") return list(host);
 			if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 64) return refuse(`reel name ${JSON.stringify(name)}: lowercase letters, digits and single dashes, at most 64, such as launch-teaser`);
-			// A folder a crash left without its spec.json is still dropped; `show`, `voice` and `sheet` name only a reel.
+			// A folder a crash left without its spec.json is still dropped; `show`, `voice`, `sheet` and `render` name only a reel.
 			if (verb === "drop" ? !existsSync(join(host.folder, name)) : verb !== "spec" && !names(host.folder).includes(name)) return refuse(`no reel ${name}; arthur reel list names them`);
 			if (verb === "show") {
 				try {
@@ -136,6 +137,7 @@ export function reelCommand(host: Reels, options: ReelOptions): Command {
 			try {
 				if (verb === "drop") return drop(host, name);
 				if (verb === "voice") return await reelVoice(host, options, name);
+				if (verb === "render") return await reelRender(host, options, name, args[2] === "--sheet" ? args[3] : undefined);
 				return verb === "sheet" ? await reelSheet(host, options, name) : await writeReel(host, options, name, file);
 			} finally {
 				lock.release();

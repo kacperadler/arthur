@@ -42,6 +42,7 @@ import { nvm } from "@arthur/nvm"; // first, named
 import { orchestration } from "@arthur/orchestration"; // first, named, required
 import { projects } from "@arthur/projects"; // first, named
 import { resources } from "@arthur/resources"; // first, named
+import { reelsEditor } from "@arthur/reels-editor"; // later, named
 import { schedule } from "@arthur/schedule"; // first, named
 import { server } from "@arthur/server"; // later, named
 import { session } from "@arthur/session"; // first, named
@@ -405,6 +406,17 @@ export default defineConfig({
 			maxFrames: 12, // the most frames taken from one video, the first ones in time
 			maxSeconds: 600, // a longer video is not cut; the human is told in one line, the coordinator gets the path
 			timeoutSeconds: 300, // ffprobe or ffmpeg running longer on one step is killed; the coordinator gets the path and why
+		}),
+
+		// Short vertical videos (1080x1920 reels) made on this server from a script by ffmpeg; nothing leaves the server. The
+		// coordinator runs `arthur reel`, never a job: `spec` keeps the reel's spec and copies of its media in .arthur/reels-editor/,
+		// `voice` has the speak plugin say the script (or takes a recording) and the listen plugin time its words, `sheet` makes the
+		// key frames with the captions for the owner, and `render <name> --sheet <key>` makes reel.mp4 only for the sheet he saw.
+		// `arthur doctor` checks `ffmpeg` with libass and the font.
+		reelsEditor({
+			font: "Montserrat", // the font family of the captions and titles, as `fc-list : family` names it
+			maxSeconds: 90, // the longest reel: its scenes' given seconds and its voice at its speed
+			timeoutSeconds: 600, // ffprobe or ffmpeg running longer on one step of a reel is killed
 		}),
 
 		// Plugins for managing Arthur: the nightly audit, the weekly retro, health, pruning, stats.

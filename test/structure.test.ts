@@ -49,7 +49,7 @@ const BUDGETS = {
 
 	projects: 600,
 
-	"reels-editor": 800,
+	"reels-editor": 836,
 
 	resources: 840,
 

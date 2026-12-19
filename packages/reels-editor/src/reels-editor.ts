@@ -4,9 +4,9 @@ import type { OptionProblem, Options, Plugin } from "@arthur/core/plugin";
 import { reelCommand } from "./reel-command.ts";
 import { requirements } from "./reel-tools.ts";
 
-// The reels-editor plugin (AR0815's plan; AR0817 is its T2, AR0818 its T3, AR0819 its T4): short vertical videos from a script,
-// made on this server with ffmpeg. `arthur reel` keeps each reel's spec, checked whole, with copies of its media in
-// `.arthur/reels-editor/<name>/`, makes its voice and its key-frame sheet; `arthur doctor` checks its tools. docs/reels-editor.md.
+// The reels-editor plugin (AR0815's plan; AR0817 to AR0820 its T2 to T5): short vertical videos from a script, made on this
+// server with ffmpeg. `arthur reel` keeps each reel's spec, checked whole, with copies of its media in `.arthur/reels-editor/<name>/`,
+// makes its voice, its key-frame sheet and, for the sheet's key, its film; `arthur doctor` checks its tools. docs/reels-editor.md.
 
 export type ReelOptions = { readonly font: string; readonly maxSeconds: number; readonly timeoutSeconds: number };
 

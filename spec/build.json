@@ -6562,9 +6562,9 @@
   {
     "id": "AR0817",
     "title": "reels-editor T2: the reels-editor plugin, its reel spec checked whole, and its doctor lines",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0817-reels-editor-t2-the-reels-editor-plugin-its-reel-spec-checked-whole-and-its/ticket.md",
-    "updated": "2026-12-18T22:59:19.259Z",
+    "updated": "2026-12-19T08:22:48.264Z",
     "after": [
       "AR0816"
     ]

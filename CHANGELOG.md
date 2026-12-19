@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-19
 
+#### Added
+
+- AR0817 reels-editor T2: the reels-editor plugin, its reel spec checked whole, and its doctor lines (4e3f832a)
+
 #### Fixed
 
 - AR0823 A mutate scope script that fails other than by its exit 125 counts every mutant as caught (8c724e23)

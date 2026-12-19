@@ -23,22 +23,22 @@ const ms = (seconds: number) => Math.round(seconds * 1000) / 1000;
 const hundredth = (seconds: number) => Math.round(seconds * 100) / 100;
 
 // Character edits from `a` to `b` over the longer one's length: 0 the same word, 1 nothing alike.
-function distance(a: string, b: string): number {
+export function distance(a: string, b: string): number {
 	if (a === b) return 0;
 	let row = Array.from({ length: b.length + 1 }, (_, j) => j);
 	for (let i = 1; i <= a.length; i++) {
 		const next = [i];
-		for (let j = 1; j <= b.length; j++) next[j] = Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1));
+		for (let j = 1; j <= b.length; j++) next[j] = Math.min((row[j] as number) + 1, (next[j - 1] as number) + 1, (row[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1));
 		row = next;
 	}
-	return (row[b.length] ?? 0) / Math.max(a.length, b.length);
+	return (row[b.length] as number) / Math.max(a.length, b.length);
 }
 
 // Script words and heard words taken together at each step: one for one, two script words heard as one ("upward" for "up
-// word"), one heard as two, a script word heard as none, a heard word in no script (a filler).
+// word"), one heard as two, a script word heard as none, a heard word in no script (a filler). The last two cost 1; a pair
+// twice its distance, so words nothing alike cost what a dropped word and a filler do; joining two words 1 more, so it wins
+// over dropping one of them only when the joined words are nearer the heard ones than the other word alone.
 const MOVES = [[1, 1], [2, 1], [1, 2], [1, 0], [0, 1]] as const;
-// What a two-for-one step costs over its edits: it wins over a dropped word (1) only when the words joined are heard nearly as one.
-const JOINED = 0.75;
 
 // The script's words, each timed by the heard word or words the fewest edits away; a script word heard as none shares the time
 // between its neighbours evenly, the voice's start and its end `seconds` at the edges.
@@ -47,27 +47,28 @@ export function align(script: string, heard: readonly Heard[], seconds: number):
 	const [s, h] = [said.map(normal), heard.map((each) => normal(each.text))];
 	// least[i][j]: the least cost of the first i script words against the first j heard ones; by[i][j], the move that got it.
 	const least: number[][] = [];
-	const by: (readonly [number, number])[][] = [];
+	const by: (readonly [number, number] | undefined)[][] = [];
 	for (let i = 0; i <= s.length; i++) {
-		least.push([]);
-		by.push([]);
+		const [costs, moves]: [number[], (readonly [number, number] | undefined)[]] = [[], []];
 		for (let j = 0; j <= h.length; j++) {
-			let [best, move]: [number, readonly [number, number]] = [i + j === 0 ? 0 : Infinity, [0, 0]];
+			let best: { readonly cost: number; readonly move?: readonly [number, number] } = { cost: i + j === 0 ? 0 : Infinity };
 			for (const [di, dj] of MOVES) {
 				if (di > i || dj > j) continue;
-				const step = di === 0 || dj === 0 ? 1 : distance(s.slice(i - di, i).join(""), h.slice(j - dj, j).join("")) + (di + dj > 2 ? JOINED : 0);
-				const cost = (least[i - di]?.[j - dj] ?? Infinity) + step;
-				if (cost < best) [best, move] = [cost, [di, dj]];
+				const step = di === 0 || dj === 0 ? 1 : 2 * distance(s.slice(i - di, i).join(""), h.slice(j - dj, j).join("")) + (di + dj > 2 ? 1 : 0);
+				const cost = ((di === 0 ? costs : least[i - di])?.[j - dj] as number) + step;
+				if (cost < best.cost) best = { cost, move: [di, dj] };
 			}
-			least[i]?.push(best);
-			by[i]?.push(move);
+			costs.push(best.cost);
+			moves.push(best.move);
 		}
+		least.push(costs);
+		by.push(moves);
 	}
 	const times: ({ readonly start: number; readonly end: number } | undefined)[] = said.map(() => undefined);
 	for (let i = s.length, j = h.length; i + j > 0; ) {
-		const [di, dj] = by[i]?.[j] ?? [1, 1];
+		const [di, dj] = by[i]?.[j] as readonly [number, number];
 		if (di > 0 && dj > 0) {
-			const [start, end] = [heard[j - dj]?.start ?? 0, heard[j - 1]?.end ?? 0];
+			const [start, end] = [(heard[j - dj] as Heard).start, (heard[j - 1] as Heard).end];
 			// Script words heard as one word share its time by their letters.
 			const letters = s.slice(i - di, i).map((word) => Math.max(1, word.length));
 			const total = letters.reduce((sum, each) => sum + each, 0);

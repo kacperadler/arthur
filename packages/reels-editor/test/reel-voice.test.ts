@@ -3,7 +3,7 @@ import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
-import { align, reelVoice } from "../src/reel-voice.ts";
+import { align, distance, reelVoice } from "../src/reel-voice.ts";
 import { DEFAULTS, reelsEditor } from "../src/reels-editor.ts";
 
 // `arthur reel voice` against the fake host, with a fake `nice`, `ffprobe` and `ffmpeg` alone on PATH, and the test as the speak
@@ -41,6 +41,7 @@ let media;
 try { media = JSON.parse(fs.readFileSync(input, "utf8")); } catch { process.stderr.write(input + ": Invalid data found when processing input\\n"); process.exit(1); }
 // A hang is real: timeoutSeconds kills it through the host's own runner; the test kills its orphan.
 if (media.hang) setTimeout(() => {}, 30000);
+else if (media.exit) process.exit(media.exit);
 else {
 	const tempo = Number(args[args.indexOf("-af") + 1].replace("atempo=", ""));
 	fs.writeFileSync(args.at(-1), JSON.stringify({ streams: ["audio"], seconds: media.seconds / tempo, words: media.words.map(([start, end, text]) => [start / tempo, end / tempo, text]) }));
@@ -48,7 +49,7 @@ else {
 `;
 
 type Out = { readonly code: number; readonly out: string; readonly err: string };
-type Sound = { readonly seconds?: number; readonly words: readonly (readonly [number, number, string])[]; readonly hang?: boolean };
+type Sound = { readonly seconds?: number; readonly words: readonly (readonly [number, number, string])[]; readonly hang?: boolean; readonly exit?: number };
 
 // The plugin set up with `options`; the test as speak and listen unless `off` names them; `spoken` is what speak says next.
 async function load(t: TestContext, options: Readonly<Record<string, unknown>> = {}, off: readonly ("speak" | "listen")[] = []) {
@@ -113,6 +114,11 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 
 const refused = (line: string): Out => ({ code: 1, out: "", err: `refused: ${line}` });
 
+test("distance: letter edits over the longer word's length", () => {
+	const rows: readonly [string, string, number][] = [["abc", "abc", 0], ["", "abc", 1], ["abc", "ab", 1 / 3], ["ab", "ac", 0.5], ["ab", "ba", 1], ["kitten", "sitting", 3 / 7], ["upword", "upward", 1 / 6]];
+	for (const [a, b, expected] of rows) assert.equal(distance(a, b), expected, `${a} ${b}`);
+});
+
 test("align keeps the script's words, each timed by the heard word the fewest edits away; one heard for none shares its neighbours' gap", () => {
 	const rows: readonly [string, string, readonly [number, number, string][], number, readonly [string, number, number][]][] = [
 		["identical words", "light up word", [[0.2, 0.4, "light"], [0.4, 0.6, "up"], [0.6, 1, "word"]], 2, [["light", 0.2, 0.4], ["up", 0.4, 0.6], ["word", 0.6, 1]]],
@@ -159,11 +165,12 @@ test("voice from text: speak says it, ffmpeg sets its speed under nice into voic
 
 test("a recording: without text its heard words are the words, with text the script's are aligned to them; speak never asked", async (t) => {
 	const { reel, make, file, folder, words, said, heard } = await load(t);
-	const recording = file(".mp3", { streams: ["audio"], seconds: 2, words: [[0.2, 0.6, "Hello"], [0.7, 1.1, "upward"], [1.1, 1.3, "."]] });
+	const recording = file(".mp3", { streams: ["audio"], seconds: 2, words: [[0.2, 0.6, "Hello"], [0.7, 1.1, "upward"], [1.1, 1.3, "."], [1.3, 1.6, "2"]] });
 	await make({ voice: { file: recording }, language: "en" });
-	assert.deepEqual(await reel("voice", "launch"), { code: 0, out: `reel launch voice made: ${join(folder, "voice.wav")}, 2 s, 2 words\nHello@0.2 upward@0.7`, err: "" });
+	assert.deepEqual(await reel("voice", "launch"), { code: 0, out: `reel launch voice made: ${join(folder, "voice.wav")}, 2 s, 3 words\nHello@0.2 upward@0.7 2@1.3`, err: "" });
 	assert.deepEqual(heard[0]?.ask, { words: true, language: "en" });
-	assert.deepEqual(words().words, [{ word: "Hello", start: 0.2, end: 0.6 }, { word: "upward", start: 0.7, end: 1.1 }], "a heard word of punctuation only is no word");
+	const digits = { word: "2", start: 1.3, end: 1.6 };
+	assert.deepEqual(words().words, [{ word: "Hello", start: 0.2, end: 0.6 }, { word: "upward", start: 0.7, end: 1.1 }, digits], "a heard word of punctuation only is no word; one of digits is");
 	await make({ voice: { file: recording, text: "Hello up word." }, language: "en" });
 	assert.equal((await reel("voice", "launch")).out.split("\n")[1], "Hello@0.2 up@0.7 word.@0.83");
 	assert.deepEqual(said, []);
@@ -204,6 +211,8 @@ test("speak's and listen's refusals and their plugins not enabled are passed thr
 	state.spoken = "not a sound";
 	const ogg = join(speakFolder, "5.ogg");
 	assert.deepEqual(await reel("voice", "launch"), refused(`${ogg}: ffmpeg: ${ogg}: Invalid data found when processing input`));
+	state.spoken = { words: [], exit: 3 };
+	assert.deepEqual(await reel("voice", "launch"), refused(`${join(speakFolder, "6.ogg")}: ffmpeg: exited with code 3`), "nothing on stderr: its exit code");
 	state.spoken = { words: [] };
 	assert.deepEqual(await reel("voice", "launch"), refused(`${voice}: ffprobe finds no duration in it`));
 	assert.deepEqual(left(), ["spec.json"]);

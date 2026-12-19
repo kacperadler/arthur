@@ -54,7 +54,10 @@ export function keyFrames(timed: readonly Cut[]): number[] {
 export function film(folder: string, timed: readonly Cut[], ass: string): { readonly inputs: string[]; readonly graph: string } {
 	const inputs = timed.flatMap(({ scene }) => (scene.picture === undefined ? ["-i", join(folder, scene.clip ?? "")] : ["-loop", "1", "-framerate", `${FPS}`, "-i", join(folder, scene.picture)]));
 	const parts = timed.map(({ scene, frames }, i) => {
-		const zoom = `zoompan=z='1+0.1*in/${frames}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=${FPS}`;
+		// The zoom 1 + 0.1*in/frames, `in` counting from 1: each corner (1 - 1/zoom)/2 of a side in, placed to a 256th of a pixel,
+		// where zoompan's window moved by whole pixels and shook (AR0828).
+		const s = `0.05*in/(${frames}+0.1*in)`;
+		const zoom = `perspective=x0='W*${s}':y0='H*${s}':x1='W-W*${s}':y1='H*${s}':x2='W*${s}':y2='H-H*${s}':x3='W-W*${s}':y3='H-H*${s}':interpolation=cubic:eval=frame`;
 		const shape = scene.picture === undefined ? `setpts=PTS-STARTPTS,${COVER},fps=${FPS},tpad=stop=-1:stop_mode=clone` : `${COVER},${zoom}`;
 		return `[${i}:v]${shape},trim=end_frame=${frames},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v${i}]`;
 	});

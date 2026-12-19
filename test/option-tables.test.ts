@@ -44,6 +44,8 @@ import { orchestration } from "@arthur/orchestration";
 import * as orchestrationFile from "@arthur/orchestration/options";
 import { projects } from "@arthur/projects";
 import * as projectsFile from "@arthur/projects/options";
+import { reelsEditor } from "@arthur/reels-editor";
+import * as reelsEditorFile from "@arthur/reels-editor/options";
 import { resources } from "@arthur/resources";
 import * as resourcesFile from "@arthur/resources/options";
 import { schedule } from "@arthur/schedule";
@@ -89,6 +91,7 @@ const PLUGINS: Readonly<Record<string, readonly [OptionsFile, Plugin]>> = {
 	nvm: [nvmFile, nvm()],
 	orchestration: [orchestrationFile, orchestration()],
 	projects: [projectsFile, projects({ folders: [] })],
+	"reels-editor": [reelsEditorFile, reelsEditor()],
 	resources: [resourcesFile, resources({})],
 	schedule: [scheduleFile, schedule()],
 	session: [sessionFile, session()],
@@ -123,6 +126,8 @@ const TOOLS: Readonly<Record<string, readonly string[]>> = {
 	models: ["curl"],
 
 	orchestration: ["tmux"],
+
+	"reels-editor": ["ffmpeg"],
 
 	speak: ["ffmpeg"],
 

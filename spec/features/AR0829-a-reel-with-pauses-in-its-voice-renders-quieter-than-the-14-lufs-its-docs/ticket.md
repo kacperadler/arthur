@@ -42,3 +42,4 @@ Out:
 
 - 2026-12-19: Source: the first real reel's render on 2026-12-19, -15.3 LUFS
 - 2026-12-19: Ticket approved by the owner: AR0829, a rendered reel at -14 LUFS, after AR0828; the owner: "AR-D886: approve" (AR-D886)
+- 2026-12-19: reels-editor's line budget raised from 836 to 843 (+7): it was full after AR0828, and the sound's measuring pass and its reader are the change this ticket asks for

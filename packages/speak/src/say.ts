@@ -12,8 +12,8 @@ import { missing, voiceFile } from "./speak-tools.ts";
 // A letter only Polish writes, or one of its commonest words that has none: the text is Polish, else English.
 const POLISH = /[ąćęłńóśźż]|\b(?:nie|tak|jest|czy|dla|oraz|przez|tylko|jeszcze|teraz)\b/i;
 
-// The voice note's path, or a rejection with why there is none.
-export type Say = (text: string) => Promise<string>;
+// The voice note's path, or a rejection with why there is none; `language` given picks the voice in place of the text's (AR0826).
+export type Say = (text: string, language?: Language) => Promise<string>;
 
 export function speaker(host: Pick<Host, "folder" | "jobs">, options: SpeakOptions): Say {
 	const { folder } = host;
@@ -21,10 +21,10 @@ export function speaker(host: Pick<Host, "folder" | "jobs">, options: SpeakOptio
 		const done = await host.jobs.run("local", argv, options.timeoutSeconds, input);
 		if (done.code !== 0) throw new Error(`${argv[0]}: ${done.stderr.trim().split("\n").at(-1)?.trim() || `exited with code ${done.code ?? "on a signal"}`}`);
 	};
-	const one = async (text: string): Promise<string> => {
+	const one = async (text: string, given: Language | undefined): Promise<string> => {
 		if (text.trim() === "") throw new Error("the text is empty");
 		if (text.length > options.maxChars) throw new Error(`the text has ${text.length} characters, over maxChars ${options.maxChars}`);
-		const language: Language = POLISH.test(text) ? "pl" : "en";
+		const language: Language = given ?? (POLISH.test(text) ? "pl" : "en");
 		const voice = options.voices[language];
 		if (voice === undefined) throw new Error(`no voice for ${language} in voices`);
 		const absent = missing(options, folder, language);
@@ -43,8 +43,8 @@ export function speaker(host: Pick<Host, "folder" | "jobs">, options: SpeakOptio
 	};
 	// The queue: each text starts once the one before it ended, whatever that one answered.
 	let last: Promise<unknown> = Promise.resolve();
-	return (text) => {
-		const run = last.then(() => one(text));
+	return (text, language) => {
+		const run = last.then(() => one(text, language));
 		last = run.catch(() => {});
 		return run;
 	};

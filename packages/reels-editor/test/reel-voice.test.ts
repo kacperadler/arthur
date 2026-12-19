@@ -62,10 +62,10 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 		chmodSync(join(bin, name), 0o755);
 	}
 	const state: { spoken: Sound | string; speak?: Error; listen?: Error } = { spoken: { seconds: 1.5, words: [[0.21, 0.46, "Cześć,"], [0.5, 0.7, "tu"], [0.75, 1.2, "Arthur."]] } };
-	const [said, heard]: [string[], { path: string; ask: unknown; there: boolean }[]] = [[], []];
+	const [said, heard]: [[string, unknown][], { path: string; ask: unknown; there: boolean }[]] = [[], []];
 	if (!off.includes("speak"))
-		fake.provide("speak.say", async (text: string) => {
-			said.push(text);
+		fake.provide("speak.say", async (text: string, ask: unknown) => {
+			said.push([text, ask]);
 			if (state.speak !== undefined) throw state.speak;
 			const path = join(speakFolder, `${said.length}.ogg`);
 			writeFileSync(path, typeof state.spoken === "string" ? state.spoken : JSON.stringify(state.spoken));
@@ -148,7 +148,7 @@ test("voice from text: speak says it, ffmpeg sets its speed under nice into voic
 	const { reel, make, calls, folder, left, words, said, heard, speakFolder } = await load(t);
 	await make();
 	assert.deepEqual(await reel("voice", "launch"), { code: 0, out: `reel launch voice made: ${join(folder, "voice.wav")}, 1.5 s, 3 words\nCześć,@0.21 tu@0.5 Arthur.@0.75`, err: "" });
-	assert.deepEqual(said, ["Cześć, tu Arthur."]);
+	assert.deepEqual(said, [["Cześć, tu Arthur.", { language: "pl" }]]);
 	const [ffmpeg] = calls("ffmpeg");
 	const temporary = ffmpeg?.args.at(-1) ?? "";
 	assert.match(temporary, new RegExp(`^${folder}/\\.voice\\.\\d+\\.wav$`), "made under a temporary name in the reel's folder");
@@ -163,6 +163,15 @@ test("voice from text: speak says it, ffmpeg sets its speed under nice into voic
 		words: [{ word: "Cześć,", start: 0.21, end: 0.46 }, { word: "tu", start: 0.5, end: 0.7 }, { word: "Arthur.", start: 0.75, end: 1.2 }],
 	});
 	assert.deepEqual(left(), ["spec.json", "voice.wav", "words.json"], "no temporary file left");
+});
+
+test("the spec's language picks speak's voice, also for a Polish script without a Polish letter or word", async (t) => {
+	const { reel, make, said } = await load(t);
+	for (const [text, language] of [["Zobacz to, Arthur pokazuje trzy rzeczy.", "pl"], ["Cześć, tu Arthur.", "en"]]) {
+		await make({ voice: { text }, language });
+		assert.equal((await reel("voice", "launch")).code, 0);
+	}
+	assert.deepEqual(said, [["Zobacz to, Arthur pokazuje trzy rzeczy.", { language: "pl" }], ["Cześć, tu Arthur.", { language: "en" }]]);
 });
 
 test("a recording: without text its heard words are the words, with text the script's are aligned to them; speak never asked", async (t) => {

@@ -55,9 +55,9 @@ async function load(options: Readonly<Record<string, unknown>> = {}, tools?: rea
 	for (const voice of VOICES) for (const file of [`${voice}.onnx`, `${voice}.onnx.json`]) writeFileSync(join(fake.host.folder, "voices", file), "voice");
 	const bin = fakes(tools);
 	await fake.setup(speak(options as never));
-	const asked = (text: unknown) => fake.call<Promise<string>>("speak.say", text);
-	// One text, or with `all` several at once, asked with the fakes on PATH.
-	const say = (text: unknown) => onPath(bin.dir, () => asked(text));
+	const asked = (text: unknown, ...ask: unknown[]) => fake.call<Promise<string>>("speak.say", text, ...ask);
+	// One text, or with `all` several at once, asked with the fakes on PATH; `ask` the second argument, when given.
+	const say = (text: unknown, ...ask: unknown[]) => onPath(bin.dir, () => asked(text, ...ask));
 	const all = (texts: readonly string[]) => onPath(bin.dir, () => Promise.all(texts.map((text) => asked(text).then((path) => path.endsWith(".ogg"), (error: Error) => error.message))));
 	const left = () => readdirSync(fake.host.folder).filter((name) => name !== "voices").sort();
 	return { fake, ...bin, say, all, left };
@@ -133,6 +133,32 @@ test("the language: each Polish letter, in either case, and each Polish word as 
 	const { say } = await load({ voices: { en: VOICES[1] } });
 	for (const said of [..."ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "nie", "Tak", "JEST", "czy", "dla", "oraz", "przez", "tylko", "jeszcze", "teraz", "AR0081: tak."]) await assert.rejects(say(said), { message: "no voice for pl in voices" }, said);
 	for (const said of ["takes", "Jester", "dlast", "nieve", "a", "z"]) assert.ok((await say(said)).endsWith(".ogg"), said);
+});
+
+test("speak.say's { language } picks the voice in place of the text's; anything else as the second argument is refused before anything runs", async () => {
+	const { say, calls, fake } = await load();
+	const rows: readonly [string, unknown, string][] = [
+		["Zobacz to, Arthur pokazuje trzy rzeczy.", { language: "pl" }, "pl_PL-gosia-medium"],
+		["Cześć, tu Arthur.", { language: "en" }, "en_US-lessac-medium"],
+		["Zobacz to.", {}, "en_US-lessac-medium"],
+		["Tak.", { language: undefined }, "pl_PL-gosia-medium"],
+		["Tak.", undefined, "pl_PL-gosia-medium"],
+	];
+	for (const [text, ask, voice] of rows)
+		assert.equal(readFileSync(await say(text, ask), "utf8"), `ogg:${join(fake.host.folder, "voices", `${voice}.onnx`)}|${text}\n`, `${text} ${JSON.stringify(ask)}`);
+	const before = calls().length;
+	const refusals: readonly [unknown, string][] = [
+		[null, "expected { language? } as the second argument, got null"],
+		["pl", 'expected { language? } as the second argument, got "pl"'],
+		[["pl"], "expected { language? } as the second argument, got a list"],
+		[{ language: "de" }, 'language: expected pl or en, got "de"'],
+		[{ language: "PL" }, 'language: expected pl or en, got "PL"'],
+		[{ language: "pl", voice: "x" }, "unknown key voice in the second argument; keys: language"],
+	];
+	for (const [ask, why] of refusals) await assert.rejects(say("Tak.", ask), { message: `speak.say: ${why}` }, JSON.stringify(ask));
+	assert.equal(calls().length, before, "nothing ran for a refused second argument");
+	const english = await load({ voices: { en: VOICES[1] } });
+	await assert.rejects(english.say("Hello.", { language: "pl" }), { message: "no voice for pl in voices" }, "a language given without a voice");
 });
 
 test("piper or ffmpeg failing, or a run past timeoutSeconds, rejects naming the tool and why, leaves no file, and the queue goes on", async () => {

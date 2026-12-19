@@ -80,7 +80,7 @@ Refused, exit code 1, on stderr, nothing written:
 
 `arthur reel voice <name>` makes the reel's voice in three steps, then keeps the script's words with the voice's times:
 
-1. The sound: with `voice: { text }`, the speak plugin says the text (`speak.say`, `packages/speak/docs/speak.md`; Piper picks the voice by the text's language) and its voice note stays in `.arthur/speak/`; with `voice: { file }`, the copy of the recording.
+1. The sound: with `voice: { text }`, the speak plugin says the text in the spec's `language` (`speak.say` with `{ language }`, `packages/speak/docs/speak.md`; Piper speaks it with the voice of that language, whatever letters the text holds) and its voice note stays in `.arthur/speak/`; with `voice: { file }`, the copy of the recording.
 2. ffmpeg sets it to the spec's `speed` with `atempo` into `voice.wav`, 48 kHz mono, under a temporary name first; ffprobe reads its length. A voice longer than `maxSeconds` (default 90) at that speed is refused here, before listen runs. Both run under `nice -n 10`, killed after `timeoutSeconds` (default 600).
 3. The listen plugin times its words (`listen.transcribe` with `{ words: true, language }`, the spec's `language`; `packages/listen/docs/listen.md`). A heard word of punctuation only is no word.
 

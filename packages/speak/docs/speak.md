@@ -18,15 +18,16 @@ Each is checked at load; a wrong one refuses the start, `speak.<key>: expected <
 
 ## `speak.say`
 
-`host.call("speak.say", text)` answers a promise of the absolute path of a new voice note in `.arthur/speak/`, `<uuid>.ogg`, for `text`; the plugin writes nothing anywhere else.
+`host.call("speak.say", text)` answers a promise of the absolute path of a new voice note in `.arthur/speak/`, `<uuid>.ogg`, for `text`; the plugin writes nothing anywhere else. An optional second argument, `{ language }`, `pl` or `en`, names the text's language (AR0826): `host.call("speak.say", text, { language: "pl" })`.
 
-1. The language: Polish when the text holds a Polish letter (`ą ć ę ł ń ó ś ź ż`) or one of the words `nie`, `tak`, `jest`, `czy`, `dla`, `oraz`, `przez`, `tylko`, `jeszcze`, `teraz`, in any case; English otherwise. The voice is the one `voices` names for it.
+1. The language: the one `{ language }` names when given; else Polish when the text holds a Polish letter (`ą ć ę ł ń ó ś ź ż`) or one of the words `nie`, `tak`, `jest`, `czy`, `dla`, `oraz`, `przez`, `tylko`, `jeszcze`, `teraz`, in any case; English otherwise. The voice is the one `voices` names for it.
 2. piper reads the text on its stdin and speaks it with that voice into `.arthur/speak/<uuid>.wav` (`piper --model <voice> --output_file <wav>`).
 3. ffmpeg makes that WAV a mono 48 kHz Opus file at 32 kb/s, `.arthur/speak/<uuid>.ogg`, the shape Telegram plays as a voice note. The WAV is removed, whatever happened, and so is a half-written OGG.
 
 One text at a time: a queue in the order they were asked, so two replies at once are spoken one after the other. A text that fails or is refused never stops the queue. The promise rejects, nothing run, for:
 
 - a text longer than `maxChars`: `the text has <n> characters, over maxChars <maxChars>`; a blank one: `the text is empty`; anything but a text: `speak.say: expected a text, got <value>`;
+- a second argument other than `{ language? }`: `speak.say: expected { language? } as the second argument, got <value>`, `speak.say: unknown key <key> in the second argument; keys: language`, or `speak.say: language: expected pl or en, got <value>`;
 - a language `voices` gives no voice: `no voice for <pl | en> in voices`;
 - `piper`, the voice's model, its config or `ffmpeg` missing: `piper not found on PATH; see arthur doctor`, `no file <path>; see arthur doctor`, or `ffmpeg not found on PATH; see arthur doctor`;
 

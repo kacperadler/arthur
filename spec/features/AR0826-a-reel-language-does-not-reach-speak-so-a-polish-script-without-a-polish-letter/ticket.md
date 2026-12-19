@@ -44,3 +44,4 @@ Out:
 
 - 2026-12-19: Source: F1 of AR0818
 - 2026-12-19: Ticket approved by the owner: AR0826, a reel spoken in the language its spec names; the owner: "AR-D883 yes" (AR-D883)
+- 2026-12-19: speak's line budget raised from 248 to 259 (+11): it was full, and the check of speak.say's second argument (one import, a 10-line checkAsk, the shape of listen's AR0816 check) is the change this ticket asks for; its Scope allows no other cut in speak

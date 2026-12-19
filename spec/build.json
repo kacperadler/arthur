@@ -6637,8 +6637,15 @@
   {
     "id": "AR0826",
     "title": "A reel language does not reach speak, so a Polish script without a Polish letter is spoken with the English voice",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0826-a-reel-language-does-not-reach-speak-so-a-polish-script-without-a-polish-letter/ticket.md",
-    "updated": "2026-12-19T17:11:39.748Z"
+    "updated": "2026-12-19T17:11:48.162Z"
+  },
+  {
+    "id": "AR0827",
+    "title": "The owner config loads reels-editor and speak, and Piper speaks on this server, so arthur reel makes a reel from a script",
+    "status": "planning",
+    "path": "spec/features/AR0827-the-owner-config-loads-reels-editor-and-speak-and-piper-speaks-on-this-server-so/ticket.md",
+    "updated": "2026-12-19T17:12:57.089Z"
   }
 ]

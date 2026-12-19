@@ -6548,9 +6548,9 @@
   {
     "id": "AR0815",
     "title": "Plan: a reels-editor plugin that makes short vertical videos from a script, with captions, voice and sound, previewed before the render",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0815-plan-a-reels-editor-plugin-that-makes-short-vertical-videos-from-a-script-with/ticket.md",
-    "updated": "2026-12-18T14:07:06.968Z"
+    "updated": "2026-12-19T14:14:26.357Z"
   },
   {
     "id": "AR0816",

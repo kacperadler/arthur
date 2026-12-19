@@ -43,3 +43,4 @@ Out:
 ## Decisions
 
 - 2026-12-19: Source: F1 of AR0818
+- 2026-12-19: Ticket approved by the owner: AR0826, a reel spoken in the language its spec names; the owner: "AR-D883 yes" (AR-D883)

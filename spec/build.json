@@ -6637,8 +6637,8 @@
   {
     "id": "AR0826",
     "title": "A reel language does not reach speak, so a Polish script without a Polish letter is spoken with the English voice",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0826-a-reel-language-does-not-reach-speak-so-a-polish-script-without-a-polish-letter/ticket.md",
-    "updated": "2026-12-19T11:55:12.002Z"
+    "updated": "2026-12-19T17:11:39.748Z"
   }
 ]

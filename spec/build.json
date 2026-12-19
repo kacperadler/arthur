@@ -6623,8 +6623,8 @@
   {
     "id": "AR0824",
     "title": "The owner config loads the develop plugin, so arthur plugin new and arthur eval exist on this server",
-    "status": "planning",
+    "status": "done",
     "path": "spec/features/AR0824-the-owner-config-loads-the-develop-plugin-so-arthur-plugin-new-and-arthur-eval/ticket.md",
-    "updated": "2026-12-19T08:25:22.396Z"
+    "updated": "2026-12-19T08:28:13.953Z"
   }
 ]

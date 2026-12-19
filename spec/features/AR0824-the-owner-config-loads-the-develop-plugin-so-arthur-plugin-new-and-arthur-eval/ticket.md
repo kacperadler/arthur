@@ -40,3 +40,4 @@ Out:
 ## Decisions
 
 - 2026-12-19: Source: F1 of AR0817; the owner asked for it on 2026-12-19 ("Add develop")
+- 2026-12-19: Ticket approved by the owner: AR0824, load the develop plugin in the owner config; the owner: "AR-D882 yes" (AR-D882)

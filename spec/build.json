@@ -6626,5 +6626,12 @@
     "status": "done",
     "path": "spec/features/AR0824-the-owner-config-loads-the-develop-plugin-so-arthur-plugin-new-and-arthur-eval/ticket.md",
     "updated": "2026-12-19T08:28:13.953Z"
+  },
+  {
+    "id": "AR0825",
+    "title": "claude -p inside a job fails with an expired OAuth token, since the job cannot write the refreshed token into the home folder",
+    "status": "planning",
+    "path": "spec/features/AR0825-claude-p-inside-a-job-fails-with-an-expired-oauth-token-since-the-job-cannot/ticket.md",
+    "updated": "2026-12-19T08:59:48.835Z"
   }
 ]

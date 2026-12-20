@@ -6671,5 +6671,12 @@
     "status": "planning",
     "path": "spec/features/AR0830-a-job-of-a-bun-or-npm-project-downloads-every-package-again-since-its-install/ticket.md",
     "updated": "2026-12-20T16:51:09.066Z"
+  },
+  {
+    "id": "AR0831",
+    "title": "Plan: an umami plugin that reads the owner self-hosted Umami analytics and gives the coordinator and project agents the numbers to analyse",
+    "status": "planning",
+    "path": "spec/features/AR0831-plan-an-umami-plugin-that-reads-the-owner-self-hosted-umami-analytics-and-gives/ticket.md",
+    "updated": "2026-12-20T19:00:05.388Z"
   }
 ]

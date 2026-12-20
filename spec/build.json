@@ -6678,5 +6678,12 @@
     "status": "planning",
     "path": "spec/features/AR0831-plan-an-umami-plugin-that-reads-the-owner-self-hosted-umami-analytics-and-gives/ticket.md",
     "updated": "2026-12-20T19:00:05.388Z"
+  },
+  {
+    "id": "AR0832",
+    "title": "The project role still says the marketing agent works with drafts and tickets until a marketing plugin lands",
+    "status": "planning",
+    "path": "spec/features/AR0832-the-project-role-still-says-the-marketing-agent-works-with-drafts-and-tickets/ticket.md",
+    "updated": "2026-12-20T19:13:57.004Z"
   }
 ]

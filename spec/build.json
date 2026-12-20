@@ -6689,9 +6689,9 @@
   {
     "id": "AR0833",
     "title": "umami T1: the umami plugin, its options, a GET-only client, its doctor lines and arthur umami sites",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0833-umami-t1-the-umami-plugin-its-options-a-get-only-client-its-doctor-lines-and/ticket.md",
-    "updated": "2026-12-20T20:18:56.599Z"
+    "updated": "2026-12-20T20:53:13.429Z"
   },
   {
     "id": "AR0834",

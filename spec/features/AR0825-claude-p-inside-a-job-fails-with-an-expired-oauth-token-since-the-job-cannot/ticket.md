@@ -42,3 +42,4 @@ Out:
 ## Decisions
 
 - 2026-12-19: Source: a project agent's report of 2026-12-19
+- 2026-12-20: Ticket approved by the owner: AR0825, a job may write only the Claude Code refresh lock and token file under ~/.claude, budget $10.48, started after the usage window resets ~23.12; the owner: "AR-D887 approve" (AR-D887)

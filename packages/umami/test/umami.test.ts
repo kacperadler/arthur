@@ -35,9 +35,12 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 		(error: Error) => error,
 	);
 	assert.doesNotMatch(error.message, /\n/);
-	assert.ok(!error.message.includes(TOKEN), `the key appears in: ${error.message}`);
+	for (const part of [TOKEN, TOKEN.slice(0, 12), TOKEN.slice(-12)]) assert.ok(!error.message.includes(part), `the key appears in: ${error.message}`);
 	return error.message;
 }
+
+// The key with `mark` inside it, after its first 10 characters.
+const inside = (mark: string) => `${TOKEN.slice(0, 10)}${mark}${TOKEN.slice(10)}`;
 
 test("a url: https anywhere, under a path too; http only on loopback, a private or a Tailscale address; refused otherwise, never shown", () => {
 	const at = (url: unknown) => checkOptions({ instances: [{ url, tokenEnv: "ARTHUR_UMAMI_TOKEN" }] });
@@ -108,8 +111,13 @@ test("the client sends only GET to <url>/api/..., the key as a Bearer header; ea
 	await fails("me", { status: 403, body: { error: { message: "Forbidden", code: "forbidden", status: 403 } } }, "instance client: 403: the key's user may not read the key's user: Forbidden");
 	await fails("me", { status: 404, body: { error: { message: "Not found", code: "not-found", status: 404 } } }, "instance client: 404: the key's user not found");
 	await fails("me", { status: 500, body: { error: { message: `Server error\nfor ${TOKEN}`, code: "server-error", status: 500 } } }, "instance client: 500 for the key's user: Server error for [token]");
+	// A control or direction character inside the key, dropped as the line is cleaned, must not rebuild it.
+	for (const mark of ["\u0001", "\u007f", "\u009b", "\u202e", "\u2066"])
+		await fails("me", { status: 500, body: { error: { message: `echo ${inside(mark)}`, code: "server-error", status: 500 } } }, "instance client: 500 for the key's user: echo [token]");
 	const said = "500 for the key's user: ";
 	await fails("me", { status: 500, body: { error: { message: "y".repeat(400), code: "server-error", status: 500 } } }, `instance client: ${said}${"y".repeat(300 - said.length)}`);
+	// The key across the cut at 300 is hidden first, so no part of it is left.
+	await fails("me", { status: 500, body: { error: { message: `${"y".repeat(290 - said.length)}${TOKEN}`, code: "server-error", status: 500 } } }, `instance client: ${said}${"y".repeat(290 - said.length)}[token]`);
 	await fails("me", { status: 502, body: "" }, "instance client: 502 for the key's user: Bad Gateway");
 	await fails("me", "not-json", "instance client: the answer for the key's user is not JSON");
 	await fails("me", { redirect: `${elsewhere.url}/api/me` }, `instance client: ${fake.url} answered the key's user with a redirect, which is not followed: the key goes only to the configured url`);
@@ -125,8 +133,8 @@ test("the client sends only GET to <url>/api/..., the key as a Bearer header; ea
 });
 
 test("doctor: per instance the heartbeat and the key's user with its role, an admin's key named; per project its website; none critical", async (t) => {
-	const viewer = await fakeUmami(t, { websites: [{ id: SHOP, name: "Shop", domain: "shop.example" }] });
-	const admin = await fakeUmami(t, { user: { username: "owner\u001b[2J", role: "admin" } });
+	const viewer = await fakeUmami(t, { websites: [{ id: SHOP, name: "Shop", domain: `shop.example ${inside("\u2069")}` }] });
+	const admin = await fakeUmami(t, { user: { username: `owner\u001b[2J\u202e ${inside("\u0007")}`, role: "admin" } });
 	const instances = [{ url: viewer.url, tokenEnv: "ARTHUR_UMAMI_TOKEN" }, { name: "client", url: admin.url, tokenEnv: "ARTHUR_UMAMI_TOKEN" }];
 	const projects = [
 		{ name: "shop", pieces: umami.project({ website: SHOP }) },
@@ -146,8 +154,8 @@ test("doctor: per instance the heartbeat and the key's user with its role, an ad
 	const lines = await doctor();
 	assert.deepEqual(lines, [
 		"umami ((unnamed)): ok (user arthur, view-only)",
-		"umami (client): ok (user owner[2J, admin: this key may also change Umami; a view-only user is recommended)",
-		"umami site (shop): ok (Shop, shop.example)",
+		"umami (client): ok (user owner[2J [token], admin: this key may also change Umami; a view-only user is recommended)",
+		"umami site (shop): ok (Shop, shop.example [token])",
 		"umami site (lost): missing: instance (unnamed): 401 for website 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d: the key in ARTHUR_UMAMI_TOKEN was refused, or its user may not read it: Unauthorized",
 		"umami site (gone): missing: instance client has no website 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
 	]);

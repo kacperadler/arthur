@@ -33,7 +33,8 @@ export async function get(instance: Instance, path: string, query: Readonly<Reco
 	const { label, tokenEnv, token, base, timeoutSeconds } = instance;
 	const url = new URL(`${base}/api/${path}`);
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-	const fail = (said: string) => new Error(`instance ${label}: ${said.replaceAll(token, "[token]").replace(/\s+/g, " ").replace(CONTROL, "").slice(0, 300)}`);
+	// The key is hidden after the text is cleaned, so a control character inside it cannot hide it and then rebuild it.
+	const fail = (said: string) => new Error(`instance ${label}: ${said.replace(/\s+/g, " ").replace(CONTROL, "").replaceAll(token, "[token]").slice(0, 300)}`);
 	let response: Response;
 	let body: string;
 	try {
@@ -67,11 +68,13 @@ export function field(item: unknown, key: string): unknown {
 	return typeof item === "object" && item !== null && key in item ? (item as Readonly<Record<string, unknown>>)[key] : undefined;
 }
 
-// Control characters, which could drive the terminal: dropped from every line printed.
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+// Control characters, which could drive the terminal, and Unicode's direction marks and line separators, which could reorder
+// or split what it shows: dropped from every line printed.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 
-// Umami's text as one line that may be printed, at most 120 characters, control characters dropped; `unknown` for a value
+// Umami's text as one line that may be printed: cleaned, the instance's key `token` written `[token]`, then cut at 120
+// characters, so neither a control character inside the key nor the cut lets any of it through; `unknown` for a value
 // that is no text or number, so a key a later Umami drops prints, not crashes.
-export function text(value: unknown): string {
-	return typeof value === "string" || typeof value === "number" ? String(value).replace(CONTROL, "").slice(0, 120) : "unknown";
+export function text(value: unknown, token: string): string {
+	return typeof value === "string" || typeof value === "number" ? String(value).replace(CONTROL, "").replaceAll(token, "[token]").slice(0, 120) : "unknown";
 }

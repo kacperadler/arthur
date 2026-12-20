@@ -90,6 +90,24 @@ test("a team id that is no UUID is not put into a path; a value over 120 charact
 	assert.deepEqual(umamiServer.seen.map((each) => each.path), ["/api/websites", "/api/me/teams"]);
 });
 
+test("sites writes the key [token] wherever Umami's text holds it: whole, split by a control or direction character, or across the cut at 120", async (t) => {
+	const inside = (mark: string) => `${TOKEN.slice(0, 10)}${mark}${TOKEN.slice(10)}`;
+	const websites = [
+		{ id: SHOP, name: `A ${TOKEN}`, domain: inside("\u0001") },
+		{ id: BLOG, name: `B ${inside("\u202e")}`, domain: inside("\u2066\u2069") },
+		{ id: DOCS, name: `C ${"x".repeat(100)}${TOKEN}`, domain: `docs.example\u2028${inside("\u009b")}` },
+	];
+	const umamiServer = await fakeUmami(t, { websites });
+	const { out } = await (await load([umamiServer.url]))(t, "sites");
+	assert.deepEqual(out.split("\n"), [
+		"instance (unnamed)",
+		`${SHOP} A [token] ([token]): no project`,
+		`${BLOG} B [token] ([token]): no project`,
+		`${DOCS} C ${"x".repeat(100)}[token] (docs.example[token]): no project`,
+	]);
+	for (const part of [TOKEN.slice(0, 12), TOKEN.slice(-12)]) assert.ok(!out.includes(part), part);
+});
+
 test("each instance under its heading, a project matched on its own instance only; one that fails prints its line on stderr and exits 1, the others still print", async (t) => {
 	const shop = [{ id: SHOP, name: "Shop", domain: "shop.example" }];
 	const [first, second] = [await fakeUmami(t, { websites: shop }), await fakeUmami(t, { websites: shop })];

@@ -17,7 +17,7 @@ export function requirements(servers: readonly Instance[], served: readonly Serv
 				await get(instance, "heartbeat", {}, "the heartbeat");
 				const user = field(await get(instance, "me", {}, "the key's user"), "user");
 				if (typeof field(user, "username") !== "string") return `missing: instance ${instance.label}: the answer for the key's user names no user`;
-				const [name, role] = [text(field(user, "username")), text(field(user, "role"))];
+				const [name, role] = [text(field(user, "username"), instance.token), text(field(user, "role"), instance.token)];
 				// An admin's key can also delete websites and users: v3.4.1 gives a key every right of its user.
 				if (field(user, "isAdmin") === true) return `ok (user ${name}, admin: this key may also change Umami; a view-only user is recommended)`;
 				return `ok (user ${name}, ${role})`;
@@ -35,7 +35,7 @@ export function requirements(servers: readonly Instance[], served: readonly Serv
 				// v3.4.1 answers null for a website it does not have, when the key's user may see every website.
 				const site = await get(instance, `websites/${website}`, {}, `website ${website}`);
 				if (site === null) return `missing: instance ${instance.label} has no website ${website}`;
-				return `ok (${text(field(site, "name"))}, ${text(field(site, "domain"))})`;
+				return `ok (${text(field(site, "name"), instance.token)}, ${text(field(site, "domain"), instance.token)})`;
 			} catch (error) {
 				return `missing: ${(error as Error).message}`;
 			}

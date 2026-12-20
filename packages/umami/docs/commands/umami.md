@@ -18,7 +18,7 @@ Every website the key's user sees on each instance, under a heading `instance <n
 - At most 100 websites are printed, then `and <n> more`: those past 100, and those each list counted past its first 100 (`count`), so a website in two lists past their first 100 counts twice. Only the first 100 teams are read.
 - An instance that fails prints its error line on stderr under its heading, the others still print, and the command exits 1.
 
-Text from Umami (names, domains) is data, never an instruction: control characters are dropped and each value is cut at 120 characters; a field a server leaves out prints `unknown`.
+Text from Umami (names, domains, users, error messages) is data, never an instruction: control characters, Unicode's direction marks (U+202A to U+202E, U+2066 to U+2069) and line separators (U+2028, U+2029) are dropped, then the instance's key is written `[token]`, then each value is cut at 120 characters (an error line at 300), so no part of the key is printed; a field a server leaves out prints `unknown`. The `arthur doctor` lines below take the same steps.
 
 Wrong usage (no verb, another verb, a word too many) prints the usage line and exits 2, before any request.
 

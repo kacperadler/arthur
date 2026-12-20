@@ -23,7 +23,7 @@ export async function umamiCommand(servers: readonly Instance[], served: readonl
 	for (const [index, instance] of servers.entries()) {
 		console.log(`${index > 0 ? "\n" : ""}instance ${instance.label}`);
 		try {
-			for (const line of await sites(instance, served)) console.log(line.replaceAll(instance.token, "[token]"));
+			for (const line of await sites(instance, served)) console.log(line);
 		} catch (error) {
 			console.error((error as Error).message);
 			code = 1;
@@ -45,14 +45,15 @@ async function sites(instance: Instance, served: readonly Served[]): Promise<str
 	let more = 0;
 	for (const page of pages) {
 		const data = list(page);
-		for (const site of data) if (!found.has(text(field(site, "id")))) found.set(text(field(site, "id")), site);
+		for (const site of data) if (!found.has(text(field(site, "id"), instance.token))) found.set(text(field(site, "id"), instance.token), site);
 		const count = field(page, "count");
 		more += typeof count === "number" && count > data.length ? count - data.length : 0;
 	}
 	if (found.size === 0 && more === 0) return ["no websites"];
 	const lines = [...found].map(([id, site]) => {
 		const names = served.filter((each) => each.instance === instance && each.website.toLowerCase() === id.toLowerCase()).map((each) => each.name);
-		return { name: text(field(site, "name")), line: `${id} ${text(field(site, "name"))} (${text(field(site, "domain"))}): ${names.length === 0 ? "no project" : `project ${names.join(", ")}`}` };
+		const [name, domain] = [text(field(site, "name"), instance.token), text(field(site, "domain"), instance.token)];
+		return { name, line: `${id} ${name} (${domain}): ${names.length === 0 ? "no project" : `project ${names.join(", ")}`}` };
 	});
 	const shown = lines.toSorted((a, b) => a.name.localeCompare(b.name)).slice(0, PAGE);
 	more += lines.length - shown.length;

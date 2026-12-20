@@ -1,0 +1,11 @@
+{
+  "name": "@arthur/umami",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/umami.ts",
+    "./options": "./src/umami-options.ts"
+  }
+}

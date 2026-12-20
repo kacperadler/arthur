@@ -58,6 +58,8 @@ import { stats } from "@arthur/stats";
 import * as statsFile from "@arthur/stats/options";
 import { telegram } from "@arthur/telegram";
 import * as telegramFile from "@arthur/telegram/options";
+import { umami } from "@arthur/umami";
+import * as umamiFile from "@arthur/umami/options";
 import { uptime } from "@arthur/uptime";
 import * as uptimeFile from "@arthur/uptime/options";
 import { video } from "@arthur/video";
@@ -98,6 +100,7 @@ const PLUGINS: Readonly<Record<string, readonly [OptionsFile, Plugin]>> = {
 	speak: [speakFile, speak()],
 	stats: [statsFile, stats()],
 	telegram: [telegramFile, telegram({ bots: [] })],
+	umami: [umamiFile, umami({ instances: [] })],
 	uptime: [uptimeFile, uptime()],
 	video: [videoFile, video()],
 	youtrack: [youtrackFile, youtrack({ instances: [] })],

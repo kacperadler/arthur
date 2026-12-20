@@ -24,7 +24,8 @@ export function umami(options: UmamiOptions): Plugin {
 		check: checkOptions,
 		// A refusal names the project and the key, never the value given.
 		piece(value, options) {
-			const { instance, website, ...rest } = (typeof value === "object" && value !== null && !Array.isArray(value) ? value : {}) as Readonly<Record<string, unknown>>;
+			// A value that is no object has no `website`, so it is refused below.
+			const { instance, website, ...rest } = (value ?? {}) as Readonly<Record<string, unknown>>;
 			if (Object.keys(rest).length > 0 || typeof website !== "string" || (instance !== undefined && typeof instance !== "string")) return "expected { instance?, website }, each a string";
 			if (!UUID.test(website)) return "website is not an Umami website id: a UUID, as arthur umami sites prints it";
 			const names = (options as UmamiOptions).instances.map((each) => each.name);

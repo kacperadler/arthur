@@ -41,9 +41,9 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 
 test("a url: https anywhere, under a path too; http only on loopback, a private or a Tailscale address; refused otherwise, never shown", () => {
 	const at = (url: unknown) => checkOptions({ instances: [{ url, tokenEnv: "ARTHUR_UMAMI_TOKEN" }] });
-	for (const url of ["https://analytics.example.com", "https://host.example/umami/", "http://127.0.0.1:3000", "http://localhost:3000", "http://10.0.0.5", "http://192.168.1.10", "http://100.64.1.2", "http://umami.tail1234.ts.net", "http://[::1]:3000"])
+	for (const url of ["https://analytics.example.com", "https://host.example/umami/", "http://127.0.0.1:3000", "http://localhost:3000", "http://10.0.0.5", "http://192.168.1.10", "http://100.64.1.2", "http://100.127.255.255", "http://umami.tail1234.ts.net", "http://[::1]:3000"])
 		assert.deepEqual(at(url), [], url);
-	for (const url of ["http://analytics.example.com", "http://203.0.113.5:3000", "http://100.100.100.200", "https://me:s3cr3t@analytics.example.com", "https://me@analytics.example.com", "https://analytics.example.com/?token=s3cr3t", "https://analytics.example.com/#s3cr3t", "ftp://analytics.example.com", ""]) {
+	for (const url of ["http://analytics.example.com", "http://203.0.113.5:3000", "http://100.63.255.255", "http://100.128.0.1", "http://100.100.100.200", "https://me:s3cr3t@analytics.example.com", "https://me@analytics.example.com", "https://analytics.example.com/?token=s3cr3t", "https://analytics.example.com/#s3cr3t", "ftp://analytics.example.com", ""]) {
 		assert.deepEqual(at(url), [{ path: "instances[0].url", problem: URL_PROBLEM }], url);
 		assert.ok(!JSON.stringify(at(url)).includes("s3cr3t"), url);
 	}
@@ -54,6 +54,7 @@ test("instances: at least one, at most one without a name, each name once, no ot
 	const unnamed = { url: "https://a.example", tokenEnv: "ARTHUR_UMAMI_TOKEN" };
 	const client = { name: "client", url: "https://b.example", tokenEnv: "ARTHUR_UMAMI_CLIENT_TOKEN" };
 	assert.deepEqual(checkOptions({ instances: [unnamed, client], timeoutSeconds: 600 }), []);
+	assert.deepEqual(checkOptions({ instances: [unnamed], timeoutSeconds: 0.5 }), []);
 	assert.deepEqual(checkOptions({ instances: [unnamed, { ...unnamed }] }), [{ path: "instances[1]", problem: "instances[0] has no name either; at most one instance is unnamed" }]);
 	assert.deepEqual(checkOptions({ instances: [client, unnamed, { ...client }] }), [{ path: "instances[2].name", problem: "client is the name of instances[0] too" }]);
 	assert.deepEqual(checkOptions({ instances: [{ ...client, name: "Client" }] }), [{ path: "instances[0].name", problem: 'expected lowercase letters, digits and single dashes, from a letter, got "Client"' }]);
@@ -81,8 +82,9 @@ test("a project's piece: a website UUID on an instance umami has, nothing else; 
 	const loadWith = (piece: unknown, options: UmamiOptions = { instances }) => load(options, { projects: [{ name: "shop", pieces: { umami: piece } }] });
 	await loadWith({ instance: "client", website: SHOP });
 	await loadWith({ instance: "client", website: SHOP.toUpperCase() });
+	await loadWith({ instance: "client", website: "00000000-0000-4000-8000-000000000000" });
 	const refused = (problem: string) => `project shop: umami.project(...): ${problem}`;
-	for (const piece of [SHOP, null, [], { website: 1 }, { instance: 2, website: SHOP }, { instance: "client", website: SHOP, url: "https://x" }])
+	for (const piece of [SHOP, null, undefined, 5, [], { website: 1 }, { instance: 2, website: SHOP }, { instance: "client", website: SHOP, url: "https://x" }])
 		assert.equal(await refusal(loadWith(piece)), refused("expected { instance?, website }, each a string"), JSON.stringify(piece));
 	for (const website of ["shop", "", `${SHOP}0`, SHOP.slice(1), SHOP.replaceAll("-", ""), `${SHOP.slice(0, -1)}g`, `../${SHOP}`])
 		assert.equal(await refusal(loadWith({ instance: "client", website })), refused("website is not an Umami website id: a UUID, as arthur umami sites prints it"), website);
@@ -106,6 +108,8 @@ test("the client sends only GET to <url>/api/..., the key as a Bearer header; ea
 	await fails("me", { status: 403, body: { error: { message: "Forbidden", code: "forbidden", status: 403 } } }, "instance client: 403: the key's user may not read the key's user: Forbidden");
 	await fails("me", { status: 404, body: { error: { message: "Not found", code: "not-found", status: 404 } } }, "instance client: 404: the key's user not found");
 	await fails("me", { status: 500, body: { error: { message: `Server error\nfor ${TOKEN}`, code: "server-error", status: 500 } } }, "instance client: 500 for the key's user: Server error for [token]");
+	const said = "500 for the key's user: ";
+	await fails("me", { status: 500, body: { error: { message: "y".repeat(400), code: "server-error", status: 500 } } }, `instance client: ${said}${"y".repeat(300 - said.length)}`);
 	await fails("me", { status: 502, body: "" }, "instance client: 502 for the key's user: Bad Gateway");
 	await fails("me", "not-json", "instance client: the answer for the key's user is not JSON");
 	await fails("me", { redirect: `${elsewhere.url}/api/me` }, `instance client: ${fake.url} answered the key's user with a redirect, which is not followed: the key goes only to the configured url`);
@@ -130,7 +134,15 @@ test("doctor: per instance the heartbeat and the key's user with its role, an ad
 		{ name: "gone", pieces: umami.project({ instance: "client", website: BLOG }) },
 		{ name: "blog", pieces: {} },
 	];
-	const { doctor } = await load({ instances }, { projects });
+	const { fake, doctor } = await load({ instances }, { projects });
+	const fix = "follow the setup steps of packages/umami/docs/umami.md, then run arthur doctor";
+	assert.deepEqual(
+		(fake.collect<Requirement[]>("doctor")[0] ?? []).map(({ name, costs, fix }) => [name, costs, fix]).slice(1, 3),
+		[
+			["umami (client)", "arthur umami cannot read this instance's websites", fix],
+			["umami site (shop)", "arthur umami cannot read shop's website", fix],
+		],
+	);
 	const lines = await doctor();
 	assert.deepEqual(lines, [
 		"umami ((unnamed)): ok (user arthur, view-only)",

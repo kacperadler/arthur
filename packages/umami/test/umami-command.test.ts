@@ -90,10 +90,15 @@ test("a team id that is no UUID is not put into a path; a value over 120 charact
 	assert.deepEqual(umamiServer.seen.map((each) => each.path), ["/api/websites", "/api/me/teams"]);
 });
 
-test("each instance under its heading; one that fails prints its line on stderr and exits 1, the others still print", async (t) => {
-	const [first, second] = [await fakeUmami(t, { websites: [{ id: SHOP, name: "Shop", domain: "shop.example" }] }), await fakeUmami(t)];
+test("each instance under its heading, a project matched on its own instance only; one that fails prints its line on stderr and exits 1, the others still print", async (t) => {
+	const shop = [{ id: SHOP, name: "Shop", domain: "shop.example" }];
+	const [first, second] = [await fakeUmami(t, { websites: shop }), await fakeUmami(t, { websites: shop })];
+	const projects = [{ name: "shop", pieces: umami.project({ instance: "client1", website: SHOP }) }];
+	const run = await load([first.url, second.url], { projects });
+	assert.deepEqual(await run(t, "sites"), { code: 0, out: `instance (unnamed)\n${SHOP} Shop (shop.example): no project\n\ninstance client1\n${SHOP} Shop (shop.example): project shop`, err: "" });
 	first.scripted.set("me/teams", { status: 500, body: { error: { message: "Server error", code: "server-error", status: 500 } } });
-	assert.deepEqual(await (await load([first.url, second.url]))(t, "sites"), { code: 1, out: "instance (unnamed)\n\ninstance client1\nno websites", err: "instance (unnamed): 500 for the key's teams: Server error" });
+	second.scripted.set("websites", { status: 200, body: { count: 0, data: [], orderBy: "name", page: 1, pageSize: 100, search: null } });
+	assert.deepEqual(await run(t, "sites"), { code: 1, out: "instance (unnamed)\n\ninstance client1\nno websites", err: "instance (unnamed): 500 for the key's teams: Server error" });
 });
 
 test("sites is refused for a project's agent and a role agent, before any request; the coordinator and the owner's shell run it; wrong usage exits 2", async (t) => {

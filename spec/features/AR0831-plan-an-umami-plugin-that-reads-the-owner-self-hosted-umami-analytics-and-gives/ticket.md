@@ -48,3 +48,4 @@ Out:
 ## Decisions
 
 - 2026-12-20: Source: the owner asked on Discord: "i have self hosted umami, can we add plugin to arthur for this? for getting data and analizye it?"
+- 2026-12-20: Plan approved by the owner: plan.md at ca44c84b; the owner: "AR-D888 yes" (AR-D888)

@@ -6675,9 +6675,9 @@
   {
     "id": "AR0831",
     "title": "Plan: an umami plugin that reads the owner self-hosted Umami analytics and gives the coordinator and project agents the numbers to analyse",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0831-plan-an-umami-plugin-that-reads-the-owner-self-hosted-umami-analytics-and-gives/ticket.md",
-    "updated": "2026-12-20T19:00:05.388Z"
+    "updated": "2026-12-20T19:19:57.279Z"
   },
   {
     "id": "AR0832",

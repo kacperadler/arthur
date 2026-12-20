@@ -6664,5 +6664,12 @@
     "after": [
       "AR0828"
     ]
+  },
+  {
+    "id": "AR0830",
+    "title": "A job of a Bun or npm project downloads every package again, since its install cache starts empty",
+    "status": "planning",
+    "path": "spec/features/AR0830-a-job-of-a-bun-or-npm-project-downloads-every-package-again-since-its-install/ticket.md",
+    "updated": "2026-12-20T16:51:09.066Z"
   }
 ]

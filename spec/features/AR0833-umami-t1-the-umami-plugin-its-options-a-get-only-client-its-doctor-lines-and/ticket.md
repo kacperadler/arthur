@@ -40,3 +40,4 @@ Out:
 ## Decisions
 
 - 2026-12-20: Source: T1 of the AR0831 plan (plan.md at ca44c84b), approved by the owner (AR-D888).
+- 2026-12-20: Ticket approved by the owner: AR0833, umami T1 of the AR0831 plan, budget $16.60; the owner: "AR-D889 yes" (AR-D889)

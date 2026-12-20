@@ -6685,5 +6685,42 @@
     "status": "planning",
     "path": "spec/features/AR0832-the-project-role-still-says-the-marketing-agent-works-with-drafts-and-tickets/ticket.md",
     "updated": "2026-12-20T19:13:57.004Z"
+  },
+  {
+    "id": "AR0833",
+    "title": "umami T1: the umami plugin, its options, a GET-only client, its doctor lines and arthur umami sites",
+    "status": "planning",
+    "path": "spec/features/AR0833-umami-t1-the-umami-plugin-its-options-a-get-only-client-its-doctor-lines-and/ticket.md",
+    "updated": "2026-12-20T19:20:34.529Z"
+  },
+  {
+    "id": "AR0834",
+    "title": "umami T2: arthur umami stats, date ranges in the configured time zone, and who may run it",
+    "status": "planning",
+    "path": "spec/features/AR0834-umami-t2-arthur-umami-stats-date-ranges-in-the-configured-time-zone-and-who-may/ticket.md",
+    "updated": "2026-12-20T19:20:35.162Z",
+    "after": [
+      "AR0833"
+    ]
+  },
+  {
+    "id": "AR0835",
+    "title": "umami T3: arthur umami metrics and pageviews",
+    "status": "planning",
+    "path": "spec/features/AR0835-umami-t3-arthur-umami-metrics-and-pageviews/ticket.md",
+    "updated": "2026-12-20T19:20:35.756Z",
+    "after": [
+      "AR0834"
+    ]
+  },
+  {
+    "id": "AR0836",
+    "title": "umami T4: arthur umami report and a Monday traffic section in the morning report",
+    "status": "planning",
+    "path": "spec/features/AR0836-umami-t4-arthur-umami-report-and-a-monday-traffic-section-in-the-morning-report/ticket.md",
+    "updated": "2026-12-20T19:20:36.347Z",
+    "after": [
+      "AR0835"
+    ]
   }
 ]

@@ -1802,3 +1802,5 @@
 {"record":"answer","id":"AR-D890","time":"2026-12-21T15:17:17+01:00","decided":"Ticket approved by the owner: AR0834, umami T2 of the AR0831 plan, budget $16.60","picked":1,"words":"AR-D890 approve","message":57485}
 {"record":"answer","id":"AR-D891","time":"2026-12-21T15:17:18+01:00","decided":"Ticket approved by the owner: AR0835, umami T3 of the AR0831 plan, budget $16.60","picked":1,"words":"AR-D891 approve","message":57485}
 {"record":"answer","id":"AR-D892","time":"2026-12-21T15:17:19+01:00","decided":"Ticket approved by the owner: AR0836, umami T4 of the AR0831 plan, budget $16.60","picked":1,"words":"AR-D892 approve","message":57485}
+{"record":"answer","id":"AR-D896","time":"2026-12-21T15:17:41+01:00","decided":"Ticket approved by the owner: AR0838, Chatterbox T1 of the AR0837 plan, budget $16.60, after the usage reset","picked":1,"words":"AR-D896 yes","message":57501}
+{"record":"answer","id":"AR-D897","time":"2026-12-21T15:17:42+01:00","decided":"Ticket approved by the owner: AR0839, Chatterbox T2 of the AR0837 plan, budget $16.60, after AR0838 merges","picked":1,"words":"AR-D897 yes","message":57501}

@@ -6733,16 +6733,16 @@
   {
     "id": "AR0838",
     "title": "Chatterbox T1: speak gets Chatterbox as a second engine, picked per call, capped and checked by arthur doctor",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0838-chatterbox-t1-speak-gets-chatterbox-as-a-second-engine-picked-per-call-capped/ticket.md",
-    "updated": "2026-12-21T08:36:53.444Z"
+    "updated": "2026-12-21T14:17:42.319Z"
   },
   {
     "id": "AR0839",
     "title": "Chatterbox T2: reels-editor engine option, so arthur reel voice speaks with Chatterbox when the config says so",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0839-chatterbox-t2-reels-editor-engine-option-so-arthur-reel-voice-speaks-with/ticket.md",
-    "updated": "2026-12-21T08:36:54.462Z",
+    "updated": "2026-12-21T14:17:43.556Z",
     "after": [
       "AR0838"
     ]

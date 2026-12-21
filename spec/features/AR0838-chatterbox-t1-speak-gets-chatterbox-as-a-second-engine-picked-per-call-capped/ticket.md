@@ -41,4 +41,5 @@ Out:
 - Running the real model in a test.
 
 ## Decisions
+- 2026-12-21: Ticket approved by the owner: AR0838, Chatterbox T1 of the AR0837 plan, budget $16.60, after the usage reset; the owner: "AR-D896 yes" (AR-D896)
 

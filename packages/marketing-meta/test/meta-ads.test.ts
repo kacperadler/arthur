@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, TOKEN, usageHeader } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, type FakeAccount, fakeGraph, graphError, PAGE, PAGE_TOKEN, STORED_BALANCE, type Scripted, TOKEN, usageHeader } from "./fake-graph.ts";
 
 // `arthur meta ads status|targeting` on the fake host, against the fake Marketing API answering in the shape Meta's
 // v27.0 documentation shows (spec/roadmap.md, entry 125): the ads token goes only in the Authorization header, and
@@ -73,19 +73,54 @@ test("ads status prints the ads token, the account, its money, the payment metho
 	assert.ok(!out.includes(ADS_TOKEN) && !out.includes(TOKEN), "no token in the output");
 });
 
-test("ads status says what the ads token lacks and when it is invalid, shows a prepaid account by its balance, and names a missing payment method", async (t) => {
+test("ads status says what the ads token lacks and when it is invalid, and names a missing payment method", async (t) => {
 	const lacking = await fakeGraph(t, { adsToken: { is_valid: false, scopes: ["ads_read", "pages_show_list"] } });
 	const one = await load(t, lacking.url);
 	assert.equal((await one("shop", "ads", "status")).out.split("\n")[0], "instance (unnamed): ads token invalid (is_valid false), expires never, permissions missing ads_management, pages_read_engagement, instagram_basic");
-	// AR-D803: a prepaid account with no spending limit is limited by its balance, never "no spending limit".
-	const prepaid = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0", is_prepay_account: true, balance: "15000", funding_source: undefined } });
-	const two = await load(t, prepaid.url);
-	const lines = (await two("shop", "ads", "status")).out.split("\n");
-	assert.equal(lines[2], "prepaid, balance 150 PLN (is_prepay_account), spent 350 PLN");
-	assert.equal(lines[3], "payment method: none: ads would get no delivery, add one in Billing");
-	const bare = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0" } });
-	const three = await load(t, bare.url);
-	assert.equal((await three("shop", "ads", "status")).out.split("\n")[2], "no spending limit, spent 350 PLN");
+	const unpaid = await fakeGraph(t, { account: { ...ACCOUNT, funding_source: undefined } });
+	const two = await load(t, unpaid.url);
+	assert.equal((await two("shop", "ads", "status")).out.split("\n")[3], "payment method: none: ads would get no delivery, add one in Billing");
+});
+
+test("ads status and the doctor show a prepaid account's funds left from funding_source_details, with a spending limit or without (AR0840)", async (t) => {
+	const FUNDS = "prepaid funds Available balance (PLN434.94) (funding_source_details)";
+	const REFUSED = graphError(403, 200, "(#200) Requires the MANAGE task on the ad account");
+	const cases: readonly (readonly [string, Partial<FakeAccount>, Scripted | undefined, string])[] = [
+		["prepaid with a limit", { spend_cap: "50000", amount_spent: "6506", is_prepay_account: true, funding_source_details: STORED_BALANCE }, undefined, `spending limit 500 PLN, ${FUNDS}, spent 65.06 PLN`],
+		["prepaid without a limit", { spend_cap: "0", is_prepay_account: true, funding_source_details: STORED_BALANCE }, undefined, `${FUNDS}, spent 350 PLN`],
+		["a limit, not prepaid", {}, undefined, "spending limit 2000 PLN, spent 350 PLN"],
+		["neither a limit nor prepaid", { spend_cap: "0" }, undefined, "no spending limit, spent 350 PLN"],
+		["prepaid, the funds field missing", { spend_cap: "0", is_prepay_account: true }, { status: 200, body: { id: ACCOUNT.id } }, "prepaid funds unknown: Meta's answer has no funding_source_details.display_string, spent 350 PLN"],
+		["prepaid, a blank display string", { is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: " " } }, undefined, "spending limit 2000 PLN, prepaid funds unknown: Meta's answer has no funding_source_details.display_string, spent 350 PLN"],
+		// Meta's text is printed without its control characters (C0 and C1), its ends trimmed; one of only those is none.
+		["prepaid, control characters in the display string", { spend_cap: "0", is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: "\u001bAvailable balance\u0085 (PLN434.94)\u0007\n" } }, undefined, `${FUNDS}, spent 350 PLN`],
+		["prepaid, a padded display string", { spend_cap: "0", is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: "  Available balance (PLN434.94)  " } }, undefined, `${FUNDS}, spent 350 PLN`],
+		["prepaid, only control characters", { is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: "\u001b\u0007\u009b" } }, undefined, "spending limit 2000 PLN, prepaid funds unknown: Meta's answer has no funding_source_details.display_string, spent 350 PLN"],
+		[
+			"prepaid, a display string that is no text",
+			{ is_prepay_account: true },
+			{ status: 200, body: { funding_source_details: { ...STORED_BALANCE, display_string: 43494 }, id: ACCOUNT.id } },
+			"spending limit 2000 PLN, prepaid funds unknown: Meta's answer has no funding_source_details.display_string, spent 350 PLN",
+		],
+		[
+			"prepaid, the funds refused",
+			{ is_prepay_account: true },
+			REFUSED,
+			`spending limit 2000 PLN, prepaid funds unreadable: instance (unnamed): may not read the prepaid funds of shop (error 200): (#200) Requires the MANAGE task on the ad account; the token lacks the MANAGE task on the ad account; ${RENEW} with it, spent 350 PLN`,
+		],
+	];
+	for (const [name, account, script, money] of cases) {
+		const graph = await fakeGraph(t, { account: { ...ACCOUNT, ...account } });
+		if (script !== undefined) graph.scripted.set("ad-account-funds", script);
+		const run = await load(t, graph.url);
+		const { code, out } = await run("shop", "ads", "status");
+		assert.deepEqual([code, out.split("\n")[2]], [0, money], name);
+		const asked = graph.seen.filter(({ query }) => query.fields === "funding_source_details");
+		assert.deepEqual(asked.map(({ path, auth }) => [path, auth]), account.is_prepay_account === true ? [[`/v27.0/${ACCOUNT.id}`, `Bearer ${ADS_TOKEN}`]] : [], `${name}: the funds are asked only of a prepaid account`);
+		const [requirements = []] = run.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
+		const doctor = money.startsWith("no spending limit") ? "missing: no spending limit: set one in Billing, Meta stops all delivery at it" : `ok (PLN, ${money}, payment method on file)`;
+		assert.equal(await requirements[4]?.check(), doctor, name);
+	}
 });
 
 test("ads status lists the campaigns Arthur keeps with each one's state, and names an unreadable record", async (t) => {
@@ -214,11 +249,11 @@ test("the doctor checks the ads token and the account: no payment method and no 
 	const [missing = []] = two.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
 	assert.equal(await missing[3]?.check(), `missing: the ads token in ARTHUR_MARKETING_META_ADS_TOKEN is invalid (is_valid false); ${RENEW}`);
 	assert.equal(await missing[4]?.check(), "missing: no payment method: ads would get no delivery, add one in Billing; no spending limit: set one in Billing, Meta stops all delivery at it");
-	const prepaid = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0", is_prepay_account: true, balance: "15000" }, adsToken: { scopes: ["ads_management"] } });
+	const prepaid = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0", is_prepay_account: true, funding_source_details: STORED_BALANCE }, adsToken: { scopes: ["ads_management"] } });
 	const three = await load(t, prepaid.url);
 	const [paid = []] = three.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
 	assert.equal(await paid[3]?.check(), `missing: the ads token lacks ads_read, pages_show_list, pages_read_engagement, instagram_basic; ${RENEW}`);
-	assert.equal(await paid[4]?.check(), "ok (PLN, prepaid, balance 150 PLN (is_prepay_account), spent 350 PLN, payment method on file)");
+	assert.equal(await paid[4]?.check(), "ok (PLN, prepaid funds Available balance (PLN434.94) (funding_source_details), spent 350 PLN, payment method on file)");
 	// An instance without adsTokenEnv has no ads token line, and the account line says what to add.
 	const bare = await load(t, graph.url, { instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }] });
 	const [none = []] = bare.fake.collect<readonly { name: string; check(): Promise<string> }[]>("doctor");

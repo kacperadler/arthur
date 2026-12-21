@@ -14,7 +14,7 @@ export const MINOR: Readonly<Record<string, number>> = { EUR: 100, GBP: 100, PLN
 
 // What the ad account is read with (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account, 2026-12-14;
 // the two minimums, which entry 126's money checks read, 2026-12-15).
-const FIELDS = "name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,balance,account_status,min_campaign_group_spend_cap,min_daily_budget";
+const FIELDS = "name,currency,timezone_name,spend_cap,amount_spent,funding_source,is_prepay_account,account_status,min_campaign_group_spend_cap,min_daily_budget";
 
 // The permissions of the doc page's ads setup the ads token lacks.
 export const lacksAds = (scopes: readonly string[]): string[] => ADS_PERMISSIONS.filter((permission) => !scopes.includes(permission));
@@ -40,11 +40,25 @@ export async function readAccount(instance: Instance, account: string, project: 
 	return answer;
 }
 
-// The spending limit as one phrase: Meta's spend_cap of 0 means none, and a prepaid account counts as limited by its
-// balance (AR-D803, is_prepay_account).
-function limit(answer: unknown, currency: string): string {
-	if (Number(field(answer, "spend_cap") ?? 0) > 0) return `spending limit ${amount(field(answer, "spend_cap"), currency)}`;
-	return field(answer, "is_prepay_account") === true ? `prepaid, balance ${amount(field(answer, "balance"), currency)} (is_prepay_account)` : "no spending limit";
+// The money as one phrase: the spending limit (Meta's spend_cap of 0 means none) and a prepaid account's funds, each
+// when there is one, both together (AR0840); a prepaid account counts as limited by its funds (AR-D803, is_prepay_account).
+async function money(instance: Instance, account: string, project: string, answer: unknown, currency: string): Promise<string> {
+	const cap = Number(field(answer, "spend_cap") ?? 0) > 0 ? [`spending limit ${amount(field(answer, "spend_cap"), currency)}`] : [];
+	const prepaid = field(answer, "is_prepay_account") === true ? [await funds(instance, account, project)] : [];
+	return [...cap, ...prepaid].join(", ") || "no spending limit";
+}
+
+// A prepaid account's funds left. Meta's ad account reference (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account,
+// read 2026-12-21) gives them no amount field of their own: `balance` is the "Bill amount due"; `funding_source_details`,
+// the payment method, whose TYPE list holds 20 = STORED_BALANCE, has DISPLAY_STRING, "How the payment method is shown",
+// printed as Meta wrote it. That field needs the MANAGE task, so it is read alone: its refusal leaves the rest readable.
+async function funds(instance: Instance, account: string, project: string): Promise<string> {
+	const read = await call(adsView(instance), account, { fields: "funding_source_details" }, `the prepaid funds of ${project}`, "the MANAGE task on the ad account")
+		.catch((error: Error) => error);
+	if (read instanceof Error) return `prepaid funds unreadable: ${read.message}`;
+	const shown = field(field(read, "funding_source_details"), "display_string");
+	const clean = typeof shown === "string" ? text(shown).trim() : "";
+	return clean === "" ? "prepaid funds unknown: Meta's answer has no funding_source_details.display_string" : `prepaid funds ${clean} (funding_source_details)`;
 }
 
 const paid = (answer: unknown) => field(answer, "funding_source") !== undefined;
@@ -60,7 +74,7 @@ export async function adsStatus(folder: string, instance: Instance, piece: MetaP
 	const answer = await readAccount(instance, ads.account, project);
 	const currency = text(field(answer, "currency"));
 	lines.push(`account ${ads.account}: ${text(field(answer, "name"))}, currency ${currency}, time zone ${text(field(answer, "timezone_name"))}`);
-	lines.push(`${limit(answer, currency)}, spent ${amount(field(answer, "amount_spent"), currency)}`);
+	lines.push(`${await money(instance, ads.account, project, answer, currency)}, spent ${amount(field(answer, "amount_spent"), currency)}`);
 	lines.push(paid(answer) ? "payment method: on file (funding_source)" : "payment method: none: ads would get no delivery, add one in Billing");
 	return [...lines, ...campaigns(folder, project)];
 }
@@ -97,7 +111,7 @@ export async function targeting(instance: Instance, piece: MetaPiece, project: s
 const FIX = "the ads setup of packages/marketing-meta/docs/marketing-meta.md, then arthur doctor";
 
 // The `arthur doctor` lines of entry 125: per instance with an ads token its health, per project with ads its account
-// (no payment method and no spending limit each named; a prepaid account with no limit is ok, AR-D803).
+// (no payment method and no spending limit each named; a prepaid account with no limit is ok, AR-D803, its funds shown, AR0840).
 export function adsRequirements(servers: readonly Instance[], served: readonly Served[]): Requirement[] {
 	const tokens = servers.filter((instance) => instance.ads !== undefined).map((instance): Requirement => ({
 		name: `meta ads token (${instance.label})`,
@@ -118,13 +132,15 @@ export function adsRequirements(servers: readonly Instance[], served: readonly S
 		fix: FIX,
 		async check() {
 			try {
-				const answer = await readAccount(instance, adsOf(instance, piece, name).account, name);
+				const account = adsOf(instance, piece, name).account;
+				const answer = await readAccount(instance, account, name);
 				const currency = text(field(answer, "currency"));
+				const limit = await money(instance, account, name, answer, currency);
 				const short = [
 					...(paid(answer) ? [] : ["no payment method: ads would get no delivery, add one in Billing"]),
-					...(limit(answer, currency) === "no spending limit" ? ["no spending limit: set one in Billing, Meta stops all delivery at it"] : []),
+					...(limit === "no spending limit" ? ["no spending limit: set one in Billing, Meta stops all delivery at it"] : []),
 				];
-				return short.length === 0 ? `ok (${currency}, ${limit(answer, currency)}, spent ${amount(field(answer, "amount_spent"), currency)}, payment method on file)` : `missing: ${short.join("; ")}`;
+				return short.length === 0 ? `ok (${currency}, ${limit}, spent ${amount(field(answer, "amount_spent"), currency)}, payment method on file)` : `missing: ${short.join("; ")}`;
 			} catch (error) {
 				return `missing: ${(error as Error).message}`;
 			}

@@ -6,7 +6,7 @@ import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import type { Kept } from "../src/ads-campaign.ts";
 import { ADS_RENEWAL } from "../src/graph-api.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, SHARING_REFUSED, TOKEN } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, SHARING_REFUSED, STORED_BALANCE, TOKEN } from "./fake-graph.ts";
 
 // `arthur meta ads create|show|discard|start` on the fake host, against the fake Marketing API answering in the
 // shape Meta's v27.0 documentation shows (spec/roadmap.md, entry 126): every object created PAUSED with the
@@ -464,8 +464,8 @@ test("start refuses a hash that differs from the owner's yes, a decision the log
 		`ad account ${ACCOUNT.id} has no spending limit and is not prepaid (is_prepay_account): set one in Billing, where Meta stops all delivery, then start again`,
 	);
 	assert.deepEqual(bare.seen.filter((each) => each.method === "POST"), [], "nothing goes ACTIVE without a limit");
-	// A prepaid account with no spending limit counts as limited by its balance and starts.
-	const prepaid = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0", is_prepay_account: true, balance: "15000" } });
+	// A prepaid account with no spending limit counts as limited by its funds and starts.
+	const prepaid = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0", is_prepay_account: true, funding_source_details: STORED_BALANCE } });
 	const funded = await load(t, prepaid.url);
 	await funded.run("ads", "create", PATH);
 	assert.equal((await funded.run("ads", "start", "spring", "--decision", "SH-D3")).code, 0, "a prepaid account with no spending limit starts");

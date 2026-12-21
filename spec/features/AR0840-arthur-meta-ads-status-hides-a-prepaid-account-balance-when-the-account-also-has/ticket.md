@@ -38,4 +38,5 @@ Out:
 - A notice when the funds run low: a new behaviour, its own ticket if the owner wants one.
 
 ## Decisions
+- 2026-12-21: Ticket approved by the owner: AR0840, arthur meta ads status shows a prepaid account funds left, budget $9.87, started now; the owner: "AR-D898 yes" (AR-D898)
 

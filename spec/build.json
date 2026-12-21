@@ -6753,5 +6753,12 @@
     "status": "merged",
     "path": "spec/features/AR0840-arthur-meta-ads-status-hides-a-prepaid-account-balance-when-the-account-also-has/ticket.md",
     "updated": "2026-12-21T12:20:56.594Z"
+  },
+  {
+    "id": "AR0841",
+    "title": "The doctor says ok while a prepaid ad account funds cannot be read",
+    "status": "planning",
+    "path": "spec/features/AR0841-the-doctor-says-ok-while-a-prepaid-ad-account-funds-cannot-be-read/ticket.md",
+    "updated": "2026-12-21T14:18:00.656Z"
   }
 ]

@@ -1,0 +1,106 @@
+{
+	"how": "the keys of each answer at every depth; a list holds its first item's keys, any other value null. Each shape is the example answer of the route's page on docs.umami.is, read on the recorded day, and the owner's server runs Umami v3.4.1, whose source at that tag the sources name for what the documentation leaves out.",
+	"recorded": "2026-12-20",
+	"sources": {
+		"heartbeat": "GET /api/heartbeat, measured on the owner's server on 2026-12-20 (AR0831's plan): 200 {\"ok\":true}; src/app/api/heartbeat/route.ts at v3.4.1, which reads no key",
+		"me": "https://docs.umami.is/docs/api-reference/get-me.md, the 200 example; plus `token`, which v3.4.1 answers for an API key: src/app/api/me/route.ts returns the whole auth of src/lib/auth.ts checkApiKeyAuth, { token, user, authType: 'api-key', apiKey }, so the key comes back in the answer",
+		"websites": "https://docs.umami.is/docs/api-reference/list-websites.md, the 200 example (GET /api/websites)",
+		"me-teams": "https://docs.umami.is/docs/api-reference/get-my-teams.md, the 200 example (GET /api/me/teams)",
+		"team-websites": "https://docs.umami.is/docs/api-reference/get-team-websites.md, the 200 example (GET /api/teams/{teamId}/websites)",
+		"website": "https://docs.umami.is/docs/api-reference/get-website.md, the 200 example (GET /api/websites/{websiteId}); v3.4.1 answers null for an id it does not have to a user who may see it (getWebsite), and 401 to one who may not (canViewSharedWebsite)",
+		"error": "src/lib/response.ts at v3.4.1, unauthorized(): 401 {\"error\":{\"message\":\"Unauthorized\",\"code\":\"unauthorized\",\"status\":401}}, measured on the owner's server for /api/me and /api/websites without a key; the documentation's 401 example has the same keys"
+	},
+	"shapes": {
+		"heartbeat": { "ok": null },
+		"me": {
+			"token": null,
+			"apiKey": { "id": null, "name": null },
+			"authType": null,
+			"passwordChangeRequired": null,
+			"shareToken": { "boardId": null, "linkId": null, "linkIds": null, "parameters": { "allowFilter": null, "theme": null }, "pixelId": null, "pixelIds": null, "shareType": null, "websiteId": null, "websiteIds": null },
+			"twoFactorSetupPending": null,
+			"user": { "id": null, "isAdmin": null, "role": null, "username": null }
+		},
+		"websites": {
+			"count": null,
+			"data": [
+				{
+					"createdAt": null,
+					"createdBy": null,
+					"deletedAt": null,
+					"domain": null,
+					"id": null,
+					"name": null,
+					"recorderEnabled": null,
+					"replayConfig": { "blockSelector": null, "heatmapEnabled": null, "heatmapSampleRate": null, "maskLevel": null, "maxDuration": null, "replayEnabled": null, "sampleRate": null },
+					"resetAt": null,
+					"shareId": null,
+					"teamId": null,
+					"updatedAt": null,
+					"user": { "id": null, "username": null },
+					"userId": null
+				}
+			],
+			"orderBy": null,
+			"page": null,
+			"pageSize": null,
+			"search": null
+		},
+		"me-teams": {
+			"count": null,
+			"data": [{ "createdAt": null, "deletedAt": null, "id": null, "logoUrl": null, "name": null, "twoFactorRequired": null, "updatedAt": null, "accessCode": null }],
+			"isCapped": null,
+			"orderBy": null,
+			"page": null,
+			"pageSize": null,
+			"search": null,
+			"sortDescending": null
+		},
+		"team-websites": {
+			"count": null,
+			"data": [
+				{
+					"createdAt": null,
+					"createdBy": null,
+					"deletedAt": null,
+					"domain": null,
+					"id": null,
+					"name": null,
+					"recorderEnabled": null,
+					"replayConfig": null,
+					"resetAt": null,
+					"teamId": null,
+					"updatedAt": null,
+					"userId": null,
+					"createUser": { "id": null, "username": null },
+					"shareId": null,
+					"team": { "members": [{ "role": null, "userId": null }] },
+					"user": { "id": null, "username": null }
+				}
+			],
+			"isCapped": null,
+			"orderBy": null,
+			"page": null,
+			"pageSize": null,
+			"search": null,
+			"sortDescending": null
+		},
+		"website": {
+			"createdAt": null,
+			"createdBy": null,
+			"deletedAt": null,
+			"domain": null,
+			"id": null,
+			"name": null,
+			"recorderEnabled": null,
+			"replayConfig": { "blockSelector": null, "heatmapEnabled": null, "heatmapSampleRate": null, "maskLevel": null, "maxDuration": null, "replayEnabled": null, "sampleRate": null },
+			"resetAt": null,
+			"shareId": null,
+			"teamId": null,
+			"updatedAt": null,
+			"user": { "id": null, "username": null },
+			"userId": null
+		},
+		"error": { "error": { "message": null, "code": null, "status": null } }
+	}
+}

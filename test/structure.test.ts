@@ -63,6 +63,8 @@ const BUDGETS = {
 
 	telegram: 707,
 
+	umami: 650,
+
 	uptime: 383,
 
 	video: 197,

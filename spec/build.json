@@ -6834,5 +6834,22 @@
     "after": [
       "AR0848"
     ]
+  },
+  {
+    "id": "AR0850",
+    "title": "Role agents: who owns a job, who is woken, who answers where (roadmap 117)",
+    "status": "planning",
+    "path": "spec/features/AR0850-role-agents-who-owns-a-job-who-is-woken-who-answers-where-roadmap-117/ticket.md",
+    "updated": "2026-12-21T20:41:51.211Z"
+  },
+  {
+    "id": "AR0851",
+    "title": "Role agents talk to each other: arthur agent tell reaches a project role agent, with a hop limit (roadmap 118)",
+    "status": "planning",
+    "path": "spec/features/AR0851-role-agents-talk-to-each-other-arthur-agent-tell-reaches-a-project-role-agent/ticket.md",
+    "updated": "2026-12-21T20:41:51.686Z",
+    "after": [
+      "AR0850"
+    ]
   }
 ]

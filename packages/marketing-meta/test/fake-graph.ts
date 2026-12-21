@@ -22,8 +22,10 @@ export type FakePost = { readonly id: string; readonly created_time: string; rea
 export type FakeScheduled = { readonly id: string; readonly message?: string; readonly scheduled_publish_time: number; readonly attachments?: { readonly data: readonly { readonly target: { readonly id: string } }[] } };
 export type FakeMedia = { readonly id: string; readonly caption?: string; readonly timestamp: string; readonly permalink: string };
 // The ad account (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account):
-// `funding_source` left undefined is an account without a payment method, as Meta leaves the field out.
-export type FakeAccount = { readonly id: string; readonly name: string; readonly currency: string; readonly timezone_name: string; readonly spend_cap: string; readonly amount_spent: string; readonly funding_source?: string; readonly is_prepay_account: boolean; readonly balance: string; readonly account_status: number; readonly min_campaign_group_spend_cap: string; readonly min_daily_budget: number };
+// `funding_source` left undefined is an account without a payment method, as Meta leaves the field out;
+// `funding_source_details` its FundingSourceDetails, answered alone to `fields=funding_source_details` (AR0840).
+export type FakeFunds = { readonly id: string; readonly display_string: string; readonly type: number };
+export type FakeAccount = { readonly id: string; readonly name: string; readonly currency: string; readonly timezone_name: string; readonly spend_cap: string; readonly amount_spent: string; readonly funding_source?: string; readonly funding_source_details: FakeFunds; readonly is_prepay_account: boolean; readonly account_status: number; readonly min_campaign_group_spend_cap: string; readonly min_daily_budget: number };
 // debug_token's answer, where a test turns the token bad: is_valid, when it ends (0: never) and what it may do.
 export type FakeToken = { readonly is_valid?: boolean; readonly expires_at?: number; readonly scopes?: readonly string[] };
 // What a route answers in place of its own: a status, body and headers, a redirect to `location`, text that is not
@@ -52,7 +54,9 @@ export const IMAGES = [
 	{ height: 1080, source: `https://scontent.xx.fbcdn.net/v/t39.30808-6/${PHOTO}_n.jpg?oh=00_AfWideSig0x5ecret&oe=6790A1B2`, width: 1440 },
 ];
 
-export const ACCOUNT: FakeAccount = { id: "act_1029384756", name: "Acme Ads", currency: "PLN", timezone_name: "Europe/Warsaw", spend_cap: "200000", amount_spent: "35000", funding_source: "2318987224863360", is_prepay_account: false, balance: "0", account_status: 1, min_campaign_group_spend_cap: "10000", min_daily_budget: 100 };
+export const ACCOUNT: FakeAccount = { id: "act_1029384756", name: "Acme Ads", currency: "PLN", timezone_name: "Europe/Warsaw", spend_cap: "200000", amount_spent: "35000", funding_source: "2318987224863360", funding_source_details: { id: "2318987224863360", display_string: "Visa *1234", type: 1 }, is_prepay_account: false, account_status: 1, min_campaign_group_spend_cap: "10000", min_daily_budget: 100 };
+// A prepaid account's payment method, its stored balance (TYPE 20); the display string is a sample, Meta's text.
+export const STORED_BALANCE: FakeFunds = { id: "2318987224863361", display_string: "Available balance (PLN434.94)", type: 20 };
 
 // Targeting matches (https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/targeting-search;
 // the audience bounds and description: the detailed-targeting page's response fields).
@@ -100,7 +104,7 @@ const CURSORS = { before: "NDMyNzQyODI3OTQw", after: "MTAxNTExOTQ1MjAwNzI5NDE=" 
 // another account, and `bareSchedule`: a scheduled photo answered as Meta answered the owner's Page (AR0802), its photo id
 // alone, its post (SCHEDULED) then among the scheduled posts; `scripted` what a route answers instead of its own, by route
 // name (debug_token, debug_token_ads, page, published_posts, scheduled_posts, post, instagram, media, content_publishing_limit,
-// photos, feed, delete, ad-account, targeting-interest, targeting-place, post-insights, instagram-media-insights, entry 126's campaign-create,
+// photos, feed, delete, ad-account, ad-account-funds, targeting-interest, targeting-place, post-insights, instagram-media-insights, entry 126's campaign-create,
 // adset-create, adimage-create, creative-create, ad-create, campaign-read, campaign-adsets, campaign-ads, creative-read,
 // object-update, campaign-delete, and entry 124's photo, container-create, container, media-publish, media-node,
 // media-delete); `seen`: every request, in order.
@@ -175,8 +179,9 @@ export async function fakeGraph(
 		if (path === page.instagram?.id) return ["instagram", { username: page.instagram.username, id: page.instagram.id }];
 		if (method === "GET" && path === `${page.instagram?.id}/media`) return ["media", { data: media, paging: paging(media, `${page.instagram?.id}/media`) }];
 		if (path === `${page.instagram?.id}/content_publishing_limit`) return ["content_publishing_limit", { data: [{ quota_usage: quotaUsed, config: { quota_total: 100, quota_duration: 86400 } }] }];
+		if (path === account.id && query.fields === "funding_source_details") return ["ad-account-funds", { funding_source_details: account.funding_source_details, id: account.id }];
 		if (path === account.id)
-			return ["ad-account", { name: account.name, account_status: account.account_status, amount_spent: account.amount_spent, balance: account.balance, currency: account.currency, ...(account.funding_source === undefined ? {} : { funding_source: account.funding_source }), is_prepay_account: account.is_prepay_account, min_campaign_group_spend_cap: account.min_campaign_group_spend_cap, min_daily_budget: account.min_daily_budget, spend_cap: account.spend_cap, timezone_name: account.timezone_name, id: account.id }];
+			return ["ad-account", { name: account.name, account_status: account.account_status, amount_spent: account.amount_spent, currency: account.currency, ...(account.funding_source === undefined ? {} : { funding_source: account.funding_source }), is_prepay_account: account.is_prepay_account, min_campaign_group_spend_cap: account.min_campaign_group_spend_cap, min_daily_budget: account.min_daily_budget, spend_cap: account.spend_cap, timezone_name: account.timezone_name, id: account.id }];
 		if (path === "search" && query.type === "adinterest") return ["targeting-interest", { data: interests, paging: paging(interests, "search") }];
 		if (path === "search" && query.type === "adgeolocation") return ["targeting-place", { data: places, paging: paging(places, "search") }];
 		const node = path.replace(/\/insights$/, "");
@@ -304,7 +309,7 @@ export async function fakeGraph(
 				return response.end();
 			}
 			if (script !== undefined) return answer(script.status, script.body, script.headers);
-			const ads = ["ad-account", "targeting-interest", "targeting-place", "debug_token_ads", "campaign-create", "adset-create", "adimage-create", "creative-create", "ad-create", "campaign-read", "campaign-adsets", "campaign-ads", "creative-read", "object-update", "campaign-delete"];
+			const ads = ["ad-account", "ad-account-funds", "targeting-interest", "targeting-place", "debug_token_ads", "campaign-create", "adset-create", "adimage-create", "creative-create", "ad-create", "campaign-read", "campaign-adsets", "campaign-ads", "creative-read", "object-update", "campaign-delete"];
 			const wants = ads.includes(name) ? adsKey : key;
 			if (auth !== `Bearer ${wants}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
 			if (name === "debug_token" && query.input_token !== key) return answer(400, graphError(400, 100, "Invalid parameter").body);

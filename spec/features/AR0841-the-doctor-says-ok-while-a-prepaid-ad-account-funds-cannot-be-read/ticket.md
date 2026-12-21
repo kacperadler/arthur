@@ -43,4 +43,5 @@ Out:
 - The wording of other refusals in `graph-api.ts`: only this read's next step changes, inside `meta-ads.ts`.
 
 ## Decisions
+- 2026-12-21: Ticket approved by the owner: AR0841, the doctor warns when a prepaid ad account funds cannot be read, budget $9.87, after the usage reset; the owner: "AR-D899 yes" (AR-D899)
 

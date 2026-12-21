@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-21
+
+#### Added
+
+- AR0833 umami T1: the umami plugin, its options, a GET-only client, its doctor lines and arthur umami sites (06cbaf1d)
+
 ### 2026-12-19
 
 #### Added

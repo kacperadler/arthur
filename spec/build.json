@@ -6689,9 +6689,9 @@
   {
     "id": "AR0833",
     "title": "umami T1: the umami plugin, its options, a GET-only client, its doctor lines and arthur umami sites",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0833-umami-t1-the-umami-plugin-its-options-a-get-only-client-its-doctor-lines-and/ticket.md",
-    "updated": "2026-12-20T21:08:52.477Z"
+    "updated": "2026-12-21T08:37:52.470Z"
   },
   {
     "id": "AR0834",
@@ -6726,8 +6726,25 @@
   {
     "id": "AR0837",
     "title": "Plan: Chatterbox as a second speak voice, so a reel speaks Polish in the darkman voice clone the owner picked",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0837-plan-chatterbox-as-a-second-speak-voice-so-a-reel-speaks-polish-in-the-darkman/ticket.md",
-    "updated": "2026-12-21T07:52:41.238Z"
+    "updated": "2026-12-21T08:36:47.890Z"
+  },
+  {
+    "id": "AR0838",
+    "title": "Chatterbox T1: speak gets Chatterbox as a second engine, picked per call, capped and checked by arthur doctor",
+    "status": "planning",
+    "path": "spec/features/AR0838-chatterbox-t1-speak-gets-chatterbox-as-a-second-engine-picked-per-call-capped/ticket.md",
+    "updated": "2026-12-21T08:36:53.444Z"
+  },
+  {
+    "id": "AR0839",
+    "title": "Chatterbox T2: reels-editor engine option, so arthur reel voice speaks with Chatterbox when the config says so",
+    "status": "planning",
+    "path": "spec/features/AR0839-chatterbox-t2-reels-editor-engine-option-so-arthur-reel-voice-speaks-with/ticket.md",
+    "updated": "2026-12-21T08:36:54.462Z",
+    "after": [
+      "AR0838"
+    ]
   }
 ]

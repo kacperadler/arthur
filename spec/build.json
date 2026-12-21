@@ -6767,5 +6767,72 @@
     "status": "planning",
     "path": "spec/features/AR0842-a-voice-reply-that-quotes-a-polish-word-is-spoken-whole-in-the-polish-voice/ticket.md",
     "updated": "2026-12-21T15:14:00.359Z"
+  },
+  {
+    "id": "AR0843",
+    "title": "marketing-meta: each ad stats and the project outcome (roadmap 127)",
+    "status": "planning",
+    "path": "spec/features/AR0843-marketing-meta-each-ad-stats-and-the-project-outcome-roadmap-127/ticket.md",
+    "updated": "2026-12-21T15:23:13.988Z"
+  },
+  {
+    "id": "AR0844",
+    "title": "marketing-meta: arthur meta ads history, every past campaign of an ad account with its spend and results over a date range",
+    "status": "planning",
+    "path": "spec/features/AR0844-marketing-meta-arthur-meta-ads-history-every-past-campaign-of-an-ad-account-with/ticket.md",
+    "updated": "2026-12-21T15:23:14.457Z",
+    "after": [
+      "AR0843"
+    ]
+  },
+  {
+    "id": "AR0845",
+    "title": "marketing-meta: changes on the owner word, and the money watch (roadmap 128)",
+    "status": "planning",
+    "path": "spec/features/AR0845-marketing-meta-changes-on-the-owner-word-and-the-money-watch-roadmap-128/ticket.md",
+    "updated": "2026-12-21T15:23:14.926Z",
+    "after": [
+      "AR0844"
+    ]
+  },
+  {
+    "id": "AR0846",
+    "title": "marketing-meta: judging the ads, proposals, the daily report and /ads (roadmap 129)",
+    "status": "planning",
+    "path": "spec/features/AR0846-marketing-meta-judging-the-ads-proposals-the-daily-report-and-ads-roadmap-129/ticket.md",
+    "updated": "2026-12-21T15:23:15.404Z",
+    "after": [
+      "AR0845"
+    ]
+  },
+  {
+    "id": "AR0847",
+    "title": "marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133)",
+    "status": "planning",
+    "path": "spec/features/AR0847-marketing-meta-video-drafts-and-facebook-reels-on-the-owner-word-roadmap-133/ticket.md",
+    "updated": "2026-12-21T15:23:15.877Z",
+    "after": [
+      "AR0846"
+    ]
+  },
+  {
+    "id": "AR0848",
+    "title": "marketing-meta: Instagram Reels (roadmap 134)",
+    "status": "planning",
+    "path": "spec/features/AR0848-marketing-meta-instagram-reels-roadmap-134/ticket.md",
+    "updated": "2026-12-21T15:23:16.352Z",
+    "after": [
+      "AR0847"
+    ]
+  },
+  {
+    "id": "AR0849",
+    "title": "marketing-meta: Stories on Facebook and Instagram (roadmap 135)",
+    "status": "planning",
+    "path": "spec/features/AR0849-marketing-meta-stories-on-facebook-and-instagram-roadmap-135/ticket.md",
+    "updated": "2026-12-21T15:23:16.825Z",
+    "after": [
+      "AR0848"
+    ]
   }
 ]

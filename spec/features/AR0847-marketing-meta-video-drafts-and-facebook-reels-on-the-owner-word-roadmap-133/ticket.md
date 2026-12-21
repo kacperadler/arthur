@@ -1,0 +1,38 @@
+# AR0847 - marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133)
+
+```json
+{
+  "id": "AR0847",
+  "title": "marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133)",
+  "date": "2026-12-21"
+}
+```
+
+## Description
+
+Roadmap entry 133: a draft may be a short vertical video with its cover, and goes on the project's Facebook Page as a Reel, published, scheduled, unscheduled or deleted only on the owner's recorded decision over the exact video and text, as roadmap 123's posts. The owner no longer uploads each Reel by hand.
+
+## Goal
+
+Roadmap 133 in `spec/roadmap.md` (the AR0791 plan, Approach: Meta's side, and Drafts, the key, the writes), word for word: what it Delivers and its Done means are this ticket's.
+
+- Kind: feat
+
+## Done means
+
+- Roadmap 133's Delivers, built, and each edge case of its Done means tested against the fake host and the plugin's fake Graph and Marketing APIs, the shapes file gaining each route it calls, each read from Meta's reference pages with the date.
+- Every write refused without the owner's own decision over the draft's key; a draft marked `--ai` says so on Meta.
+- The docs describe the new commands and the owner's smoke run.
+- No money moves in any test, and the worker never calls the real Meta API.
+- `npm run check`, `npm test` and `npm run mutate` pass on the clean tip.
+
+## Scope
+
+In:
+- `packages/marketing-meta/src/`, `packages/marketing-meta/test/`, `packages/marketing-meta/docs/`.
+- The plugin's line budget in `test/structure.test.ts`, its raise recorded below (roadmap 133 gives no figure: the measured size, said in the outcome).
+
+Out:
+- Instagram Reels (roadmap 134, AR0848) and Stories (roadmap 135, AR0849).
+
+## Decisions

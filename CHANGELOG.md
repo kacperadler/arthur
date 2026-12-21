@@ -10,6 +10,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0833 umami T1: the umami plugin, its options, a GET-only client, its doctor lines and arthur umami sites (06cbaf1d)
 
+#### Fixed
+
+- AR0840 arthur meta ads status hides a prepaid account balance when the account also has a spending limit (51ca9efe)
+
 ### 2026-12-19
 
 #### Added

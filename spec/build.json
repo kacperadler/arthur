@@ -6750,8 +6750,8 @@
   {
     "id": "AR0840",
     "title": "arthur meta ads status hides a prepaid account balance when the account also has a spending limit",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0840-arthur-meta-ads-status-hides-a-prepaid-account-balance-when-the-account-also-has/ticket.md",
-    "updated": "2026-12-21T11:32:07.049Z"
+    "updated": "2026-12-21T11:58:01.704Z"
   }
 ]

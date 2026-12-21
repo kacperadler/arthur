@@ -46,4 +46,5 @@ Out:
 
 ## Decisions
 - 2026-12-21: Reels speak with the Chatterbox darkman clone; AR0837 plans how; the owner: "Darkman sounds best I think" (AR-D894)
+- 2026-12-21: Plan approved by the owner: plan.md at b872df50; the owner: "AR-D895 yes" (AR-D895)
 

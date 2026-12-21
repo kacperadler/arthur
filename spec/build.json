@@ -6644,9 +6644,9 @@
   {
     "id": "AR0827",
     "title": "The owner config loads reels-editor and speak, and Piper speaks on this server, so arthur reel makes a reel from a script",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0827-the-owner-config-loads-reels-editor-and-speak-and-piper-speaks-on-this-server-so/ticket.md",
-    "updated": "2026-12-19T17:15:11.210Z"
+    "updated": "2026-12-21T15:13:59.876Z"
   },
   {
     "id": "AR0828",
@@ -6760,5 +6760,12 @@
     "status": "planned",
     "path": "spec/features/AR0841-the-doctor-says-ok-while-a-prepaid-ad-account-funds-cannot-be-read/ticket.md",
     "updated": "2026-12-21T14:23:02.380Z"
+  },
+  {
+    "id": "AR0842",
+    "title": "A voice reply that quotes a Polish word is spoken whole in the Polish voice",
+    "status": "planning",
+    "path": "spec/features/AR0842-a-voice-reply-that-quotes-a-polish-word-is-spoken-whole-in-the-polish-voice/ticket.md",
+    "updated": "2026-12-21T15:14:00.359Z"
   }
 ]

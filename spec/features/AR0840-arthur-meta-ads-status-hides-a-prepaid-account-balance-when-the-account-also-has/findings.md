@@ -12,3 +12,12 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: Meta's ad account reference (read 2026-12-21) documents no amount field for a prepaid account's funds: `balance` is the "Bill amount due", and `funding_source_details` carries only DISPLAY_STRING ("How the payment method is shown") and TYPE (20 = STORED_BALANCE). AR0840 prints that DISPLAY_STRING; that it holds the funds left on a prepaid account is not in the reference, only in the field's purpose. The same reference asks for the MANAGE task on the ad account to read `funding_source_details`, while setup step 4 assigns the system user the ad account with "manage campaigns"; whether that grants MANAGE is not checked here. If it does not, `arthur meta ads status` prints `prepaid funds unreadable: ...` (the rest of the line and the start check stay as they were, as the field is read in a request of its own).
 - Suggestion: the owner runs `arthur meta ads status` on the prepaid account once; if the line says `unreadable`, step 4 of the ads setup names the ad account task that grants MANAGE; if the text Meta shows holds no amount, a ticket picks another source. Nothing else changes.
 - Status: open
+
+## F2. The doctor says ok while a prepaid account's funds cannot be read
+
+- Kind: ux
+- Found by: 2026-12-21-review-3fce25ce (review), 2026-12-21
+- Where: `packages/marketing-meta/src/meta-ads.ts:143`
+- What: a prepaid account whose `funding_source_details` Meta refuses gets `ok (PLN, prepaid funds unreadable: <the refusal>, spent ..., payment method on file)` from `arthur doctor`: an ok line holding a refusal. AR-D803 counts the account as limited by its funds either way, so delivery is bounded; only the view of the funds is lost.
+- Suggestion: the owner decides whether unreadable funds are a doctor `missing:` (the line then names the MANAGE task), or stay ok as now. Nothing else changes.
+- Status: open

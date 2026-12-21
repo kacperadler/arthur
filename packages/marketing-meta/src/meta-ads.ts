@@ -57,8 +57,8 @@ async function funds(instance: Instance, account: string, project: string): Prom
 		.catch((error: Error) => error);
 	if (read instanceof Error) return `prepaid funds unreadable: ${read.message}`;
 	const shown = field(field(read, "funding_source_details"), "display_string");
-	if (typeof shown !== "string" || shown.trim() === "") return "prepaid funds unknown: Meta's answer has no funding_source_details.display_string";
-	return `prepaid funds ${text(shown.trim())} (funding_source_details)`;
+	const clean = typeof shown === "string" ? text(shown).trim() : "";
+	return clean === "" ? "prepaid funds unknown: Meta's answer has no funding_source_details.display_string" : `prepaid funds ${clean} (funding_source_details)`;
 }
 
 const paid = (answer: unknown) => field(answer, "funding_source") !== undefined;

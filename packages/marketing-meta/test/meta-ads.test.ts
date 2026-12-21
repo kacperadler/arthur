@@ -92,6 +92,16 @@ test("ads status and the doctor show a prepaid account's funds left from funding
 		["neither a limit nor prepaid", { spend_cap: "0" }, undefined, "no spending limit, spent 350 PLN"],
 		["prepaid, the funds field missing", { spend_cap: "0", is_prepay_account: true }, { status: 200, body: { id: ACCOUNT.id } }, "prepaid funds unknown: Meta's answer has no funding_source_details.display_string, spent 350 PLN"],
 		["prepaid, a blank display string", { is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: " " } }, undefined, "spending limit 2000 PLN, prepaid funds unknown: Meta's answer has no funding_source_details.display_string, spent 350 PLN"],
+		// Meta's text is printed without its control characters (C0 and C1), its ends trimmed; one of only those is none.
+		["prepaid, control characters in the display string", { spend_cap: "0", is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: "\u001bAvailable balance\u0085 (PLN434.94)\u0007\n" } }, undefined, `${FUNDS}, spent 350 PLN`],
+		["prepaid, a padded display string", { spend_cap: "0", is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: "  Available balance (PLN434.94)  " } }, undefined, `${FUNDS}, spent 350 PLN`],
+		["prepaid, only control characters", { is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: "\u001b\u0007\u009b" } }, undefined, "spending limit 2000 PLN, prepaid funds unknown: Meta's answer has no funding_source_details.display_string, spent 350 PLN"],
+		[
+			"prepaid, a display string that is no text",
+			{ is_prepay_account: true },
+			{ status: 200, body: { funding_source_details: { ...STORED_BALANCE, display_string: 43494 }, id: ACCOUNT.id } },
+			"spending limit 2000 PLN, prepaid funds unknown: Meta's answer has no funding_source_details.display_string, spent 350 PLN",
+		],
 		[
 			"prepaid, the funds refused",
 			{ is_prepay_account: true },

@@ -36,3 +36,4 @@ Out:
 - Video drafts, Reels and Stories (roadmap 133 to 135, AR0847 to AR0849).
 
 ## Decisions
+- 2026-12-22: Ticket approved by the owner: AR0846, judging the ads, proposals, the daily report and /ads (roadmap 129), budget $16.60, started after the weekly usage reset; the owner: "AR-D902 yes, AR-D904 yes, AR-D905 yes - but start after weekly reset" (AR-D905)

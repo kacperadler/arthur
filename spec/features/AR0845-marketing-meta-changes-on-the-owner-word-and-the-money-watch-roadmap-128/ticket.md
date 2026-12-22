@@ -36,3 +36,4 @@ Out:
 - Judging the ads and proposals (roadmap 129, AR0846).
 
 ## Decisions
+- 2026-12-22: Ticket approved by the owner: AR0845, ad changes on the owner word and the money watch (roadmap 128), budget $16.60, started after the weekly usage reset; the owner: "AR-D902 yes, AR-D904 yes, AR-D905 yes - but start after weekly reset" (AR-D904)

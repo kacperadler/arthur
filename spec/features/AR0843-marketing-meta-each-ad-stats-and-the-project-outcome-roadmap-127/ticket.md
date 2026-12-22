@@ -37,3 +37,4 @@ Out:
 - Campaigns Arthur did not create and past date ranges of the whole account: AR0844.
 
 ## Decisions
+- 2026-12-22: Ticket approved by the owner: AR0843, each ad stats beside the project sign-ups (roadmap 127), budget $16.60, started after the weekly usage reset; the owner: "AR-D902 yes, AR-D904 yes, AR-D905 yes - but start after weekly reset" (AR-D902)

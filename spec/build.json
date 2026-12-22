@@ -6851,5 +6851,26 @@
     "after": [
       "AR0850"
     ]
+  },
+  {
+    "id": "AR0852",
+    "title": "A reel whose voice runs past its scenes is cut at the film end, and neither the sheet nor the render says so",
+    "status": "planning",
+    "path": "spec/features/AR0852-a-reel-whose-voice-runs-past-its-scenes-is-cut-at-the-film-end-and-neither-the/ticket.md",
+    "updated": "2026-12-22T01:17:15.280Z"
+  },
+  {
+    "id": "AR0853",
+    "title": "dokploy and marketing-meta mask the token before they drop control characters, so a server text can rebuild a token in the error line",
+    "status": "planning",
+    "path": "spec/features/AR0853-dokploy-and-marketing-meta-mask-the-token-before-they-drop-control-characters-so/ticket.md",
+    "updated": "2026-12-22T01:17:15.768Z"
+  },
+  {
+    "id": "AR0854",
+    "title": "The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami",
+    "status": "planning",
+    "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
+    "updated": "2026-12-22T01:17:16.243Z"
   }
 ]

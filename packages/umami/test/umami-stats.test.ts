@@ -182,6 +182,7 @@ test("a project without a piece is refused naming its project file", async (t) =
 test("wrong usage of stats exits 2, before any request", async (t) => {
 	const { first, run } = await load(t);
 	const wrong = ["stats shop", "stats --days", "stats --days 1 --days 2", "stats --limit 1", "stats --days -1", "stats --days 1 --from 2026-12-01", "stats --days 1 --to 2026-12-01", "stats --to 2026-12-01", "stats --compare week", "stats --from=2026-12-01"];
+	assert.equal(USAGE, "usage: arthur umami sites\n       arthur umami stats [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--compare prev|yoy] [--project <name>]");
 	for (const args of wrong) assert.deepEqual(await run(args), { code: 2, out: "", err: USAGE }, args);
 	assert.deepEqual(first.seen, []);
 });

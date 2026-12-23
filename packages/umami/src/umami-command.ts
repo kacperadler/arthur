@@ -50,7 +50,7 @@ export async function umamiCommand(clock: Clock, servers: readonly Instance[], s
 function flags(words: readonly string[]): Asked | undefined {
 	const given = new Map<string, string>();
 	for (let index = 0; index < words.length; index += 2) {
-		const [flag = "", value] = words.slice(index, index + 2);
+		const flag = words[index] ?? "", value = words[index + 1];
 		if (!FLAGS.includes(flag) || given.has(flag) || value === undefined || value.startsWith("-")) return undefined;
 		given.set(flag, value);
 	}

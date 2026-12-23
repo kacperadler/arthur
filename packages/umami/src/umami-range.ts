@@ -12,8 +12,8 @@ const MOST_DAYS = 366;
 // `--days`, or `--from` and `--to`, as the call gave them; neither is the last 7 whole days up to yesterday.
 export function range(time: Clock, { days, from, to }: { readonly days?: string; readonly from?: string; readonly to?: string }): Range {
 	const today = time.local().date;
-	const count = days === undefined ? DEFAULT_DAYS : /^\d+$/.test(days) ? Number(days) : 0;
-	if (count < 1 || count > MOST_DAYS) throw new Error(`--days is a whole number from 1 to ${MOST_DAYS}`);
+	if (days !== undefined && !(/^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= MOST_DAYS)) throw new Error(`--days is a whole number from 1 to ${MOST_DAYS}`);
+	const count = Number(days ?? DEFAULT_DAYS);
 	const first = from === undefined ? shift(today, -count) : day("--from", from);
 	const last = to === undefined ? shift(today, -1) : day("--to", to);
 	if (first > today || last > today) throw new Error(`${first > today ? "--from" : "--to"} is in the future: today is ${today} in ${time.timeZone}`);
@@ -33,9 +33,10 @@ function day(flag: string, value: string): string {
 }
 
 // The first instant of `date` in `timeZone`: its midnight, or where the clock lands when a DST jump skips it. The core's
-// clock gives the next "00:00" after an instant, and two days before `date` is before it in every zone.
+// clock gives the next "00:00" after an instant; no zone is a whole day ahead of UTC, so the day before at 00:00 UTC is
+// before `date` everywhere.
 function start(date: string, timeZone: string): number {
-	let at = Date.parse(date) - 2 * DAY;
+	let at = Date.parse(date) - DAY;
 	const zone = clock(timeZone, undefined, () => new Date(at));
 	while (zone.local(new Date(at)).date < date) at = zone.next("00:00").getTime();
 	return at;

@@ -37,3 +37,4 @@ Out:
 
 ## Decisions
 - 2026-12-22: Ticket approved by the owner: AR0845, ad changes on the owner word and the money watch (roadmap 128), budget $16.60, started after the weekly usage reset; the owner: "AR-D902 yes, AR-D904 yes, AR-D905 yes - but start after weekly reset" (AR-D904)
+- 2026-12-23: Line budget of `marketing-meta` raised 2228 to 2563 (+335, estimated about 150): about 270 of the lines are the three new files `ads-changes.ts`, `ads-watch.ts` and `ads-add.ts`. One file outside the Scope, `packages/orchestration/docs/commands/decision.md`, names the ad changes as `outside` writes. (coordinator, from the worker's report)

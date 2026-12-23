@@ -39,4 +39,4 @@ Out:
 
 - 2026-12-20: Source: T3 of the AR0831 plan (plan.md at ca44c84b), approved by the owner (AR-D888).
 - 2026-12-21: Ticket approved by the owner: AR0835, umami T3 of the AR0831 plan, budget $16.60; the owner: "AR-D891 approve" (AR-D891)
-- 2026-12-23: Built on 5bb72061. Beyond the Scope: the umami line of `packages/orchestration/roles/coordinator.md` and `roles/project.md` names the two new commands and what of their output is data; `umami-command.ts`, `umami-range.ts` and `umami.ts` run and share the ranges. No line budget raised (umami 542 of 650).
+- 2026-12-23: Built on 5bb72061. Beyond the Scope: the umami line of `packages/orchestration/roles/coordinator.md` and `roles/project.md` names the two new commands and what of their output is data; `umami-command.ts`, `umami-range.ts` and `umami.ts` run and share the ranges. No line budget raised (umami 572 of 650, as `test/structure.ts` counts by width).

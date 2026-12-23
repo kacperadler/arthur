@@ -6879,9 +6879,9 @@
   {
     "id": "AR0855",
     "title": "A job that prints its environment puts the long-lived Claude token unmasked in its log, and a message that quotes it goes to the channels",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0855-a-job-that-prints-its-environment-puts-the-long-lived-claude-token-unmasked-in/ticket.md",
-    "updated": "2026-12-23T11:49:26.103Z",
+    "updated": "2026-12-23T11:57:25.774Z",
     "after": [
       "AR0825"
     ]

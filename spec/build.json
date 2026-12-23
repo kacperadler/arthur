@@ -6733,9 +6733,9 @@
   {
     "id": "AR0838",
     "title": "Chatterbox T1: speak gets Chatterbox as a second engine, picked per call, capped and checked by arthur doctor",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0838-chatterbox-t1-speak-gets-chatterbox-as-a-second-engine-picked-per-call-capped/ticket.md",
-    "updated": "2026-12-23T11:16:29.941Z"
+    "updated": "2026-12-23T14:14:51.191Z"
   },
   {
     "id": "AR0839",

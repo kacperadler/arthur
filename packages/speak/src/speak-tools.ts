@@ -109,7 +109,7 @@ function look(chatterbox: Chatterbox): { readonly answer: string; readonly fix?:
 	if (said === "no-chatterbox") return missed("no chatterbox-tts in the venv", install);
 	if (said === "no-pkg_resources") return missed("no pkg_resources for the watermarker: setuptools 81 or later", `${pip} 'setuptools<81'`);
 	if (said === "no-model") return missed("no cached model (about 3.0 GB)", `${quoted(python)} -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as M; M.from_pretrained(device='cpu')"`);
-	if (!said.startsWith("ok ")) return missed(`python failed: ${ran.error?.message ?? (ran.stderr?.trim().split("\n").at(-1) || `exited with code ${ran.status}`)}`, install);
+	if (!said.startsWith("ok ")) return missed(`python failed: ${ran.error?.message ?? (ran.stderr?.trim().split("\n").at(-1) || `exited with code ${ran.status}`)}`, ran.signal ? `see why it does not answer in 8 s: ${quoted(python)} -I -c 'import pkg_resources, huggingface_hub'` : install);
 	for (const need of around(chatterbox)) {
 		const why = need.absent();
 		if (why !== undefined) return missed(why, need.fix);

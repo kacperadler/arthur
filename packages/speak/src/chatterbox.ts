@@ -26,7 +26,7 @@ torchaudio.save(wav, torch.cat(parts, dim=1), model.sr)
 const LINE = 300;
 const SENTENCE_END = /[.!?…]["'”’“»)\]]* /g;
 
-// `text` in lines of at most 300 characters, each cut at its last sentence end, else at its last space, else mid-word.
+// `text` in lines of at most 300 characters, each cut at its last sentence end, else at its last space, else mid-word, between two characters.
 export function textLines(text: string): string[] {
 	const lines: string[] = [];
 	let rest = text.replace(/\s+/g, " ").trim();
@@ -35,7 +35,7 @@ export function textLines(text: string): string[] {
 		const head = rest.slice(0, LINE + 1);
 		const sentence = [...head.matchAll(SENTENCE_END)].at(-1);
 		const space = head.lastIndexOf(" ");
-		const cut = sentence !== undefined ? sentence.index + sentence[0].length - 1 : space > 0 ? space : LINE;
+		const cut = sentence !== undefined ? sentence.index + sentence[0].length - 1 : space > 0 ? space : rest.codePointAt(LINE - 1)! > 0xffff ? LINE - 1 : LINE;
 		lines.push(rest.slice(0, cut));
 		rest = rest.slice(cut).trimStart();
 	}

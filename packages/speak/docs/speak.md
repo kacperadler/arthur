@@ -54,7 +54,7 @@ speak({ chatterbox: { python: "/home/you/.local/share/chatterbox/.venv/bin/pytho
 Install, once: a venv with `chatterbox-tts` 0.1.7 and PyTorch for the CPU (about 1.6 GB), then the model in Hugging Face's cache (about 3.0 GB). setuptools stays under 81: from 81 on, the watermarker's import of `pkg_resources` fails.
 
 ```sh
-cd ~/.local/share && mkdir -p chatterbox && cd chatterbox
+mkdir -p ~/.local/share/chatterbox && cd ~/.local/share/chatterbox
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
 uv pip install --python .venv/bin/python chatterbox-tts==0.1.7 'setuptools<81'
@@ -68,7 +68,7 @@ How it runs:
 - It runs at nice 10 and offline (`HF_HUB_OFFLINE=1`): the model is the cached one, and nothing is sent anywhere.
 - **Cost.** About 10 times the length of the voice on 4 cores (a 60 s voice takes about 10 min), about 26 times on 2; its memory peaked at 6.6 GiB. A long text may need a larger `chatterbox.timeoutSeconds`, and a shell that waits for it its own long timeout.
 - **Watermark.** Chatterbox marks every voice it makes with Resemble's inaudible watermark (PerTh); the program refuses to run without it. The mark survives the Opus voice note.
-- **AI label.** A voice it speaks is made by AI: mark what you publish with it (`arthur meta draft new --ai`; `arthur reel render` prints `--ai` for any voice this plugin said).
+- **AI label.** A voice it speaks is made by AI (Meta asks that AI-made content be marked): mark what you publish with it. For a reel, `arthur reel render` prints its `arthur meta draft new` line with `--ai` for any voice this plugin said; that line needs roadmap 133, which is not built yet, so until then mark the post as AI-made where you publish it.
 
 It fails, once it ran, with `chatterbox: <the last line it printed on stderr>` (without one, `chatterbox: exited with code <n>`), `chatterbox: timed out after <chatterbox.timeoutSeconds> s`, or `chatterbox: killed (over memory <memory>, or a signal)`. No WAV or voice note is left.
 
@@ -90,7 +90,7 @@ With the `chatterbox` option, one more, `chatterbox`, not critical, costing `spe
 - `no chatterbox-tts in the venv`; fix: the two installs.
 - `no pkg_resources for the watermarker: setuptools 81 or later`; fix: `uv pip install --python <python> 'setuptools<81'`.
 - `no cached model (about 3.0 GB)`; fix: the download line above.
-- `python failed: <why>`: the look into the venv did not answer; fix: the two installs.
+- `python failed: <why>`: the look into the venv did not answer; fix: the two installs, or, for one killed (after 8 s), the command that shows why it hangs, `<python> -I -c 'import pkg_resources, huggingface_hub'`.
 - `no file <reference>`; fix: put the clip there.
 - `systemd-run not found on PATH`; fix: Linux with a systemd user manager.
 

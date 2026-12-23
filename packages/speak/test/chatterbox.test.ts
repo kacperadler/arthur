@@ -55,7 +55,8 @@ if (tool === "python" && args[2].includes("snapshot_download")) {
 	else if (text.includes("chatterbox-fails")) fail("Sampling:   5%\\rSampling:   6%\\rRuntimeError: out of tea\\n", 1);
 	else if (text.includes("chatterbox-raises")) fail("Traceback (most recent call last):\\nValueError: Unsupported language_id\\n", 1);
 	else if (text.includes("chatterbox-silent")) process.exit(3);
-	else if (text.includes("chatterbox-killed")) { process.stderr.write("Sampling:   5%\\n"); process.kill(process.pid, "SIGKILL"); }
+	// A killed run whose own lines hold the time limit's words, not last: still killed.
+	else if (text.includes("chatterbox-killed")) { process.stderr.write("timed out after 1 s\\nSampling:   5%\\n"); process.kill(process.pid, "SIGKILL"); }
 	else setTimeout(() => { fs.writeFileSync(wav, said); log("end"); }, text.includes("slow") ? 300 : 0);
 }
 `;
@@ -154,6 +155,9 @@ test("textLines: at most 300 characters a line, cut at the last sentence end, el
 	assert.deepEqual(textLines(`a ${"b".repeat(298)} tail`), [`a ${"b".repeat(298)}`, "tail"]);
 	assert.deepEqual(textLines(`${"a".repeat(301)} tail`), ["a".repeat(300), "a tail"]);
 	assert.deepEqual(textLines(`a ${"b".repeat(300)}`), ["a", "b".repeat(300)], "a space at the second character is a cut too");
+	// An emoji is two code units: a mid-word cut never parts them, whether one straddles the 300th or ends on it.
+	assert.deepEqual(textLines(`a${"😀".repeat(200)}`), [`a${"😀".repeat(149)}`, "😀".repeat(51)]);
+	assert.deepEqual(textLines("😀".repeat(200)), ["😀".repeat(150), "😀".repeat(50)]);
 	assert.deepEqual(textLines("  One.\n\nTwo\u2028three.\r\n"), ["One. Two three."]);
 });
 
@@ -182,12 +186,23 @@ test("refused before anything runs, each naming why: another engine, another key
 	executable(python, fakeOf("python", dir));
 	rmSync(reference);
 	await refused(chatterbox, `no file ${reference}; see arthur doctor`);
+	mkdirSync(reference);
+	await refused(chatterbox, `no file ${reference}; see arthur doctor`);
+	rmSync(reference, { recursive: true });
 	writeFileSync(reference, "clip");
-	rmSync(join(dir, "systemd-run"));
-	await refused(chatterbox, "systemd-run not found on PATH; see arthur doctor");
-	executable(join(dir, "systemd-run"), SYSTEMD_RUN);
-	rmSync(join(dir, "ffmpeg"));
-	await refused(chatterbox, "ffmpeg not found on PATH; see arthur doctor");
+	// Each tool on PATH must be a file that runs: not one without the right, not a folder of its name.
+	for (const [tool, content] of [["systemd-run", SYSTEMD_RUN], ["ffmpeg", fakeOf("ffmpeg", dir)]] as const) {
+		const path = join(dir, tool);
+		const missing = `${tool} not found on PATH; see arthur doctor`;
+		chmodSync(path, 0o644);
+		await refused(chatterbox, missing);
+		rmSync(path);
+		await refused(chatterbox, missing);
+		mkdirSync(path);
+		await refused(chatterbox, missing);
+		rmSync(path, { recursive: true });
+		executable(path, content);
+	}
 	assert.deepEqual([calls(), scope(), left()], [[], [], []]);
 
 	const without = fakeHost({ name: "speak" });
@@ -290,6 +305,15 @@ test("arthur doctor's chatterbox line, only with the option: the versions, or th
 	writeFileSync(python, "#!/no/such/interpreter\n");
 	const [unstarted] = await line();
 	assert.ok(String(unstarted).startsWith("missing: python failed: spawnSync "), String(unstarted));
+	// A hung python is killed before the doctor's own 10 s, which a blocked event loop cannot enforce, one ignoring SIGTERM too.
+	writeFileSync(python, "#!/bin/sh\ntrap '' TERM\nexec /bin/sleep 20\n");
+	const started = Date.now();
+	await missing(`python failed: spawnSync ${python} ETIMEDOUT`, `see why it does not answer in 8 s: '${python}' -I -c 'import pkg_resources, huggingface_hub'`);
+	assert.ok(Date.now() - started < 10_000, "killed within the doctor's limit");
+	const [odd] = (await needs({ chatterbox: { python: join(dir, "it's", "bin", "python"), reference } })).filter((each) => each.name === "chatterbox");
+	assert.ok(odd);
+	await odd.check();
+	assert.ok(odd.fix.startsWith(`uv venv --python 3.11 '${dir}/it'\\''s' && uv pip install --python '${dir}/it'\\''s/bin/python' `), "a quote in a path is quoted for the shell");
 	rmSync(python);
 	await missing(`no executable python at ${python}`, `uv venv --python 3.11 '${join(dir, "venv")}' && ${install}`);
 	const [broken] = (await needs({ chatterbox: null })).filter((each) => each.name === "chatterbox");

@@ -1,4 +1,6 @@
 import type { Host } from "@arthur/core/plugin";
+import { addAd } from "./ads-add.ts";
+import { changeCommand } from "./ads-changes.ts";
 import { campaignCommand } from "./ads-commands.ts";
 import { statsOfAds } from "./ads-stats.ts";
 import { draftCommand } from "./draft-command.ts";
@@ -9,42 +11,20 @@ import { deleteCommand } from "./meta-delete.ts";
 import { instagramUser, type MetaPiece, type Project, publishingLimit, readPage } from "./meta-page.ts";
 import { statsCommand } from "./meta-stats.ts";
 import { expiry, missing, tokenHealth } from "./meta-token.ts";
+import { SPEC, USAGE } from "./meta-usage.ts";
 import { writeCommand } from "./meta-writes.ts";
 
-// `arthur meta` (spec/roadmap.md, entries 122 to 127): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
-// campaigns (ads create, show, discard, start and each ad's stats) and
+// `arthur meta` (spec/roadmap.md, entries 122 to 128): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
+// campaigns (ads create, show, discard, start, add, pause, resume, budget, end and each ad's stats) and
 // the writes to Facebook and Instagram, each only on the owner's
 // recorded decision: docs/commands/meta.md. A project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) runs it only for its own project; the
 // coordinator only for a project without its own agent (AR0780); the owner's shell for any; inside a job the CLI refuses it before it acts, and a job's
 // process never reads the token. Every refusal of the call's words comes before the first request. No `paging.next` URL, which may hold the token, is
 // printed or followed: only a campaign's read-back pages, by the `after` cursor on the configured server; every printed line writes each token `[token]`.
-
-export const USAGE = [
-	"usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled|stats [--network facebook|instagram] [--limit <n>]",
-	"       arthur meta ads status|ads targeting interest|place <words>|ads create <brief path>|ads show <campaign>|ads discard <campaign>|ads start <campaign> [--decision <id>]|ads stats [<campaign>] [--days <n>]",
-	"       arthur meta drafts|draft new --networks <nets> --text-file <f> [--picture <jpeg>] [--alt <text>]|draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>] [--alt <text>]|draft show <n>|draft drop <n>",
-	"       arthur meta publish <n>|schedule <n> --at <time>|unschedule <n>|delete facebook|instagram <post id>, each [--decision <id>]",
-	"       each [--project <name>]",
-].join("\n");
+// The verbs' words and the usage lines are meta-usage.ts's.
 
 // How many posts `posts` shows without `--limit` and at most (the Page feed's cap); the last days `ads stats` shows, and at most.
 const [SHOWN, MOST, DAYS, MOST_DAYS] = [10, 100, 7, 90];
-
-// Each verb's flags, those it cannot go without, and how many bare words it takes (`most`: up to that many).
-const SPEC: Readonly<Record<string, { readonly flags: readonly string[]; readonly need?: readonly string[]; readonly words: number; readonly most?: number }>> = {
-	...Object.fromEntries(["status", "scheduled", "drafts", "ads status"].map((verb) => [verb, { flags: [], words: 0 }])),
-	"ads targeting": { flags: [], words: 2, most: Number.POSITIVE_INFINITY },
-	"ads stats": { flags: ["--days"], words: 0, most: 1 },
-	...Object.fromEntries(["draft show", "draft drop"].map((verb) => [verb, { flags: [], words: 1 }])),
-	...Object.fromEntries(["publish", "unschedule"].map((verb) => [verb, { flags: ["--decision"], words: 1 }])),
-	...Object.fromEntries(["ads create", "ads show", "ads discard"].map((verb) => [verb, { flags: [], words: 1 }])),
-	"ads start": { flags: ["--decision"], words: 1 },
-	...Object.fromEntries(["posts", "stats"].map((verb) => [verb, { flags: ["--network", "--limit"], words: 0 }])),
-	"draft new": { flags: ["--networks", "--text-file", "--picture", "--alt"], need: ["--networks", "--text-file"], words: 0 },
-	"draft edit": { flags: ["--networks", "--text-file", "--picture", "--alt"], words: 1 },
-	schedule: { flags: ["--at", "--decision"], need: ["--at"], words: 1 },
-	delete: { flags: ["--decision"], words: 2 },
-};
 
 // Writes its output; a refusal throws one line, wrong usage is exit code 2.
 export async function metaCommand(host: Host, servers: readonly Instance[], projects: readonly Project[], actors: () => readonly unknown[], args: readonly string[], name: string | undefined): Promise<number> {
@@ -99,8 +79,13 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 		for (const line of lines) print(line);
 		return code;
 	}
-	if (["ads create", "ads show", "ads discard", "ads start"].includes(verb)) {
-		const { code, lines } = await campaignCommand(host, instance, piece, target, checkout, verb, words, flags);
+	const changes = ["ads pause", "ads resume", "ads budget", "ads end"];
+	if (["ads create", "ads show", "ads discard", "ads start", "ads add", ...changes].includes(verb)) {
+		const { code, lines } = await (verb === "ads add"
+			? addAd(host, instance, piece, target, words, flags)
+			: changes.includes(verb)
+				? changeCommand(host, instance, piece, target, verb, words, flags)
+				: campaignCommand(host, instance, piece, target, checkout, verb, words, flags));
 		for (const line of lines) print(line);
 		return code;
 	}

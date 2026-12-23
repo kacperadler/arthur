@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AdSet, type Brief, most, readBrief } from "./ads-brief.ts";
+import { type AdSet, type Brief, type BriefAd, most, readBrief } from "./ads-brief.ts";
 import { adsView, field, type Instance, send, text } from "./graph-api.ts";
 import { adsOf, amount, MINOR, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
@@ -12,8 +12,8 @@ import type { MetaPiece } from "./meta-page.ts";
 // changed after creation began is refused, the way out being discard and create again. docs/commands/meta.md.
 
 export type Ids = { campaign?: string; readonly adSets: Record<string, string>; readonly images: Record<string, string>; readonly creatives: Record<string, string>; readonly ads: Record<string, string> };
-// `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists.
-export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started"; readonly ids: Ids };
+// `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists, `ended` after `ads end`, for good.
+export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started" | "ended"; readonly ids: Ids };
 
 export const whereCampaign = (folder: string, project: string, name: string): string => join(folder, "ads", project, name);
 
@@ -33,13 +33,18 @@ export function readKept(folder: string, project: string, name: string): Kept | 
 	try {
 		const parsed = JSON.parse(readFileSync(path, "utf8")) as Kept;
 		const maps = [parsed.ids?.adSets, parsed.ids?.images, parsed.ids?.creatives, parsed.ids?.ads];
-		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) ? parsed : undefined;
+		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started", "ended"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) ? parsed : undefined;
 	} catch (error) {
 		// Anything else that throws (a hand edit, a broken write) left `kept` unassigned, the broken-record line below.
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
 	}
 	if (kept === undefined) throw new Error(`campaign ${project}/${name} has a broken record: ${path} is not what arthur meta wrote; fix or remove it`);
 	return kept;
+}
+
+// The state written over the record as it is now, so an ad another command added meanwhile is kept.
+export function setState(folder: string, project: string, name: string, kept: Kept, state: Kept["state"]): void {
+	writeKept(folder, project, name, { ...(readKept(folder, project, name) ?? kept), state });
 }
 
 // Meta's targeting of one ad set: the ages, the places and interests by their ids, and the placements, unless "auto"
@@ -75,23 +80,41 @@ export function checkMoney(brief: Brief, account: unknown, cap: number, currency
 // The creative's UTM tags, set by the plugin itself so the project's own count always matches the ads.
 export const tags = (campaign: string, ad: string): string => `utm_source=meta&utm_medium=paid&utm_campaign=${campaign}&utm_content=${ad}`;
 
+type Made = (edge: string, form: Readonly<Record<string, string | Buffer>>, what: string) => Promise<string>;
+
+// One object made under the ad account, answered with its id.
+export const maker = (view: Instance, account: string): Made => async (edge, form, what) => text(field(await send(view, "POST", `${account}/${edge}`, form, what, "ads_management"), "id"));
+
+// POST /act_<id>/adimages takes the JPEG as base64 `bytes` and answers its `hash`, which the creatives name.
+export async function upload(view: Instance, account: string, bytes: Buffer, what: string): Promise<string> {
+	const answer = await send(view, "POST", `${account}/adimages`, { bytes: bytes.toString("base64") }, what, "ads_management");
+	return text(field(field(field(answer, "images"), "bytes"), "hash"));
+}
+
+// An ad creative's form: the Page, its Instagram account, the link data with the picture's hash, and the UTM tags.
+export function creativeForm(piece: MetaPiece, campaign: string, ad: Omit<BriefAd, "adSet" | "picture">, image: string): Readonly<Record<string, string>> {
+	const link = { message: ad.text, link: ad.link, ...(ad.headline === undefined ? {} : { name: ad.headline }), image_hash: image, ...(ad.button === undefined ? {} : { call_to_action: { type: ad.button } }) };
+	const spec = { page_id: piece.page, ...(piece.instagram === undefined ? {} : { instagram_user_id: piece.instagram }), link_data: link };
+	return { name: ad.name, object_story_spec: JSON.stringify(spec), url_tags: tags(campaign, ad.name) };
+}
+
 // `arthur meta ads create <brief path>`: the brief and the money checked, then the campaign, its ad sets, pictures,
 // creatives and ads created in that order, every one PAUSED; nothing here or in the record ever starts delivery.
 export async function create(folder: string, instance: Instance, piece: MetaPiece, project: string, checkout: string, path: string): Promise<string[]> {
 	const ads = adsOf(instance, piece, project);
 	const brief = readBrief(checkout, path);
 	const kept = readKept(folder, project, brief.name) ?? { brief: path, hash: brief.hash, state: "creating" as const, ids: { adSets: {}, images: {}, creatives: {}, ads: {} } };
-	if (kept.state === "started") throw new Error(`campaign ${project}/${brief.name} was started already; a new campaign needs a new name`);
+	if (kept.state === "started" || kept.state === "ended") throw new Error(`campaign ${project}/${brief.name} was started already; a new campaign needs a new name`);
 	if (kept.hash !== brief.hash) throw new Error(`the brief changed after creation began: arthur meta ads discard ${brief.name}, then create again`);
 	if (kept.state === "paused") return [`campaign ${project}/${brief.name} is created already, every object paused; arthur meta ads show ${brief.name} prints it`];
 	const account = await readAccount(instance, ads.account, project);
 	const currency = text(field(account, "currency"));
 	checkMoney(brief, account, ads.capPerCampaign, currency, project);
 	const view = adsView(instance);
+	const made = maker(view, ads.account);
 	const minor = (value: number) => String(Math.round(value * (MINOR[currency] ?? 100)));
 	const keep = () => writeKept(folder, project, brief.name, kept);
 	keep();
-	const made = async (edge: string, form: Readonly<Record<string, string | Buffer>>, what: string) => text(field(await send(view, "POST", `${ads.account}/${edge}`, form, what, "ads_management"), "id"));
 	if (kept.ids.campaign === undefined) {
 		// Meta requires it since v24 when the budgets are the ad sets' (AR0813); false: each spends exactly its own budget.
 		kept.ids.campaign = await made("campaigns", { name: brief.name, objective: brief.objective, special_ad_categories: JSON.stringify(brief.special), status: "PAUSED", spend_cap: minor(ads.capPerCampaign), is_adset_budget_sharing_enabled: "false" }, `the campaign ${project}/${brief.name}`);
@@ -108,15 +131,11 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 		keep();
 	}
 	for (const [picture, bytes] of [...brief.pictures].filter(([picture]) => kept.ids.images[picture] === undefined)) {
-		// POST /act_<id>/adimages takes the JPEG as base64 `bytes` and answers its `hash`, which the creatives name.
-		const answer = await send(view, "POST", `${ads.account}/adimages`, { bytes: bytes.toString("base64") }, `the picture ${picture} of ${project}/${brief.name}`, "ads_management");
-		kept.ids.images[picture] = text(field(field(field(answer, "images"), "bytes"), "hash"));
+		kept.ids.images[picture] = await upload(view, ads.account, bytes, `the picture ${picture} of ${project}/${brief.name}`);
 		keep();
 	}
 	for (const ad of brief.ads.filter((ad) => kept.ids.creatives[ad.name] === undefined)) {
-		const link = { message: ad.text, link: ad.link, ...(ad.headline === undefined ? {} : { name: ad.headline }), image_hash: kept.ids.images[ad.picture] ?? "", ...(ad.button === undefined ? {} : { call_to_action: { type: ad.button } }) };
-		const spec = { page_id: piece.page, ...(piece.instagram === undefined ? {} : { instagram_user_id: piece.instagram }), link_data: link };
-		kept.ids.creatives[ad.name] = await made("adcreatives", { name: ad.name, object_story_spec: JSON.stringify(spec), url_tags: tags(brief.name, ad.name) }, `the creative ${ad.name} of ${project}/${brief.name}`);
+		kept.ids.creatives[ad.name] = await made("adcreatives", creativeForm(piece, brief.name, ad, kept.ids.images[ad.picture] ?? ""), `the creative ${ad.name} of ${project}/${brief.name}`);
 		keep();
 	}
 	for (const ad of brief.ads.filter((ad) => kept.ids.ads[ad.name] === undefined)) {

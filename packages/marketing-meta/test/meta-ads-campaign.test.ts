@@ -395,7 +395,7 @@ test("ads start sends nothing without --decision and prints the exact ask line; 
 	graph.seen.length = 0;
 	assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D8")), "campaign shop/spring is started already");
 	assert.equal(await refusal(run("ads", "create", PATH)), "campaign shop/spring was started already; a new campaign needs a new name");
-	assert.equal(await refusal(run("ads", "discard", "spring")), "campaign shop/spring was started: discard deletes only a campaign never started; pausing a started one comes with roadmap entry 128");
+	assert.equal(await refusal(run("ads", "discard", "spring")), "campaign shop/spring was started: discard deletes only a campaign never started; arthur meta ads end spring pauses it for good");
 	assert.deepEqual([graph.seen.filter((each) => each.method !== "GET"), uses], [[], []], "no decision is used and nothing changes on Meta");
 });
 

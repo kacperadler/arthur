@@ -34,7 +34,9 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	const results = { actions: [{ action_type: "link_click", value: "30" }], cost_per_action_type: [{ action_type: "link_click", value: "0.41" }] };
 	const row = { ad: "a1", spend: "12.34", impressions: "1200", reach: "900", frequency: "1.333333", inline_link_clicks: "31", inline_link_click_ctr: "2.583333", cost_per_inline_link_click: "0.398065", ...results };
 	const insights = [{ ...row, date: "2026-12-20" }, { ...row, date: "2026-12-21" }, row, { ...row, ad: "a2" }];
-	const full = await fakeGraph(t, { posts, scheduled, media, insights });
+	// Entry 128's: a disapproved ad with its feedback, and what two ad sets spent.
+	const review = { global: { "Personal attributes": "Your ad asserts a personal attribute." }, placement_specific: { instagram: { "Text on image": "Too much text." } } };
+	const full = await fakeGraph(t, { posts, scheduled, media, insights, effective: { a1: "DISAPPROVED" }, feedback: { a1: review }, spend: { warsaw: "12.34", krakow: "1" } });
 	// A scheduled photo as Meta answered it on a live Page (AR0802): the photo id alone.
 	const later = await fakeGraph(t, { bareSchedule: true });
 	const bad = await fakeGraph(t, { token: { is_valid: false, expires_at: 1765584000 } });
@@ -118,6 +120,11 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 		["creative-create", creative],
 		["creative-read", await get(full.url, `${idOf(creative)}?fields=name,object_story_spec,url_tags`, ADS_TOKEN)],
 		["object-update", await post(idOf(ad), { status: "ACTIVE" })],
+		["ad-read", await get(full.url, `${idOf(ad)}?fields=name,status,effective_status,adset_id,creative,ad_review_feedback`, ADS_TOKEN)],
+		["campaign-ads-watch", await get(full.url, `${idOf(campaign)}/ads?limit=1&fields=name,effective_status,ad_review_feedback`, ADS_TOKEN)],
+		["campaign-insights-spend", await get(full.url, `${idOf(campaign)}/insights?date_preset=maximum&fields=spend,account_currency`, ADS_TOKEN)],
+		["campaign-insights-adset", await get(full.url, `${idOf(campaign)}/insights?date_preset=maximum&level=adset&limit=1&fields=adset_id,spend`, ADS_TOKEN)],
+		["campaign-update", await post(idOf(campaign), { status: "ACTIVE" })],
 		["campaign-delete", await (await fetch(`${full.url}/${idOf(campaign)}`, { method: "DELETE", headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()],
 	];
 	assert.deepEqual(Object.keys(shapes).toSorted(), routes.map(([name]) => name).toSorted(), "every recorded route is answered, every answered route recorded");

@@ -39,6 +39,19 @@ export function fileInside(checkout: string, given: string, what: string): Buffe
 // The most the campaign can spend: each ad set's total, or its daily budget times the campaign's days.
 export const most = (brief: Brief): number => brief.adSets.reduce((sum, set) => sum + (set.budget.total ?? (set.budget.daily ?? 0) * brief.days), 0);
 
+// What is wrong with an ad's headline, link or button, and with its picture's bytes: the brief's ads and `ads add`'s alike.
+export function adFault(headline: unknown, link: unknown, button: unknown): string | undefined {
+	if (headline !== undefined && (typeof headline !== "string" || headline.trim() === "")) return "headline is not a line of text";
+	if (typeof link !== "string" || !link.startsWith("https://") || !URL.canParse(link)) return "link is not an https URL";
+	if (button !== undefined && (typeof button !== "string" || !/^[A-Z_]{2,30}$/.test(button))) return "button is not one of Meta's call-to-action types, written as SIGN_UP is";
+	return undefined;
+}
+
+export function pictureFault(image: Buffer): string | undefined {
+	if (!(image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff)) return "is not a JPEG (its first bytes are not a JPEG's)";
+	return image.length > 8 * MB ? `is ${(image.length / MB).toFixed(1)} MB; at most 8 MB` : undefined;
+}
+
 // The brief as written, or one line naming the brief and the first thing wrong with it.
 export function readBrief(checkout: string, path: string): Brief {
 	const bytes = fileInside(checkout, path, "the brief");
@@ -101,18 +114,17 @@ export function readBrief(checkout: string, path: string): Brief {
 		const ad = record(value, ["name", "adSet", "text", "headline", "picture", "link", "button"], at);
 		if (!adSets.some((set) => set.name === ad.adSet)) bad(`${at}.adSet names no ad set of the brief`);
 		if (typeof ad.text !== "string" || ad.text.trim() === "") bad(`${at}.text is not the ad's text`);
-		if (ad.headline !== undefined && (typeof ad.headline !== "string" || ad.headline.trim() === "")) bad(`${at}.headline is not a line of text`);
-		if (typeof ad.link !== "string" || !ad.link.startsWith("https://") || !URL.canParse(ad.link)) bad(`${at}.link is not an https URL`);
-		if (ad.button !== undefined && (typeof ad.button !== "string" || !/^[A-Z_]{2,30}$/.test(ad.button))) bad(`${at}.button is not one of Meta's call-to-action types, written as SIGN_UP is`);
+		const fault = adFault(ad.headline, ad.link, ad.button);
+		if (fault !== undefined) bad(`${at}.${fault}`);
 		if (typeof ad.picture !== "string") bad(`${at}.picture is not a path`);
 		const picture = ad.picture as string;
 		if (!pictures.has(picture)) {
 			const image = fileInside(checkout, picture, `${at}.picture`);
-			if (!(image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff)) bad(`${at}.picture ${picture} is not a JPEG (its first bytes are not a JPEG's)`);
-			if (image.length > 8 * MB) bad(`${at}.picture ${picture} is ${(image.length / MB).toFixed(1)} MB; at most 8 MB`);
+			const wrong = pictureFault(image);
+			if (wrong !== undefined) bad(`${at}.picture ${picture} ${wrong}`);
 			pictures.set(picture, image);
 		}
-		return { name: named(ad.name, `${at}.name`), adSet: ad.adSet as string, text: ad.text, ...(ad.headline === undefined ? {} : { headline: ad.headline as string }), picture, link: ad.link, ...(ad.button === undefined ? {} : { button: ad.button as string }) };
+		return { name: named(ad.name, `${at}.name`), adSet: ad.adSet as string, text: ad.text, ...(ad.headline === undefined ? {} : { headline: ad.headline as string }), picture, link: ad.link as string, ...(ad.button === undefined ? {} : { button: ad.button as string }) };
 	});
 	if (new Set(ads.map((ad) => ad.name)).size !== ads.length) bad("two ads share a name");
 	return { name, objective: top.objective as string, special: special as string[], start, end, days, adSets, ads, pictures, hash: createHash("sha256").update(bytes).digest("hex").slice(0, 12) };

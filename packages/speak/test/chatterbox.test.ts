@@ -104,6 +104,11 @@ async function load(chatterbox: Readonly<Record<string, unknown>> = {}, more: Re
 	return { ...box, fake, asked, say, left };
 }
 
+test("systemd-run and ffmpeg are found in any folder of PATH", async () => {
+	const { dir, asked } = await load();
+	assert.ok((await onPath(`${temporaryFolder()}:${dir}`, () => asked("Hello."))).endsWith(".ogg"));
+});
+
 test("speak.say with engine chatterbox: the venv's python under systemd's caps, the text on its stdin, then ffmpeg's voice note; the WAV is removed", async () => {
 	const { say, scope, calls, python, reference, left } = await load();
 	const path = await say("Hello there.");

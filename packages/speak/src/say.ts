@@ -14,8 +14,8 @@ import { missing, missingChatterbox, voiceFile } from "./speak-tools.ts";
 const POLISH = /[ąćęłńóśźż]|\b(?:nie|tak|jest|czy|dla|oraz|przez|tylko|jeszcze|teraz)\b/i;
 
 // The voice note's path, or a rejection with why there is none; `language` given picks the voice in place of the text's
-// (AR0826), `engine` who speaks it, piper when left out.
-export type Say = (text: string, ask?: { readonly language?: Language | undefined; readonly engine?: Engine | undefined }) => Promise<string>;
+// (AR0826), `engine` who speaks it, piper when undefined.
+export type Say = (text: string, ask: { readonly language: Language | undefined; readonly engine: Engine | undefined }) => Promise<string>;
 
 export function speaker(host: Pick<Host, "folder" | "jobs">, options: SpeakOptions): Say {
 	const { folder } = host;
@@ -40,7 +40,7 @@ export function speaker(host: Pick<Host, "folder" | "jobs">, options: SpeakOptio
 			return (wav) => chatterboxWav(host.jobs, chatterbox, language, text, wav);
 		},
 	};
-	const one = async (text: string, { language: asked, engine = "piper" }: NonNullable<Parameters<Say>[1]>): Promise<string> => {
+	const one = async (text: string, { language: asked, engine = "piper" }: Parameters<Say>[1]): Promise<string> => {
 		if (text.trim() === "") throw new Error("the text is empty");
 		if (text.length > options.maxChars) throw new Error(`the text has ${text.length} characters, over maxChars ${options.maxChars}`);
 		const speak = engines[engine](text, asked ?? (POLISH.test(text) ? "pl" : "en"));
@@ -58,7 +58,7 @@ export function speaker(host: Pick<Host, "folder" | "jobs">, options: SpeakOptio
 	};
 	// The queue: each text starts once the one before it ended, whatever that one answered.
 	let last: Promise<unknown> = Promise.resolve();
-	return (text, ask = {}) => {
+	return (text, ask) => {
 		const run = last.then(() => one(text, ask));
 		last = run.catch(() => {});
 		return run;

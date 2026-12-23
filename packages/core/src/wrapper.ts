@@ -104,7 +104,7 @@ async function run(home: string, id: string, agent: string, place: Parameters<ty
 		if (which === "stop" && playing && (child?.exitCode !== null || child.signalCode !== null)) return note("arthur stop: the agent had ended already");
 		why = which;
 		note(`${what}: stopping the ${playing ? "agent" : "install"}`);
-		if (child?.pid !== undefined) stopping = stopGroup(child.pid, id, note);
+		if (child?.pid !== undefined) stopping = stopGroup(child.pid, id, note, hide);
 	};
 	process.on("SIGTERM", () => watching.check() ?? halt("stop")); // Once the scope counts an out-of-memory kill, systemd's stop of the scope, not `arthur stop`.
 	guard(() => appendFileSync(join(folder, "log"), "")); // The one use that creates `log`.
@@ -129,7 +129,7 @@ async function run(home: string, id: string, agent: string, place: Parameters<ty
 		note(`agent: ${agent} ${argv.join(" ")}`);
 		let command: [string, string[]];
 		try { command = sandboxed(writable(folder, place, extensions), secrets, agent, note, "the agent", unsandboxed === "true")(argv); } catch (error) { failure = error as Error; return [null, null]; } // `no sandbox: ...` starts no agent.
-		const stream = agentStream(), errors = namedChunks(hide, (text) => save("log", text, true));
+		const stream = agentStream(hide), errors = namedChunks(hide, (text) => save("log", text, true));
 		const closed = Promise.withResolvers<[number | null, NodeJS.Signals | null]>();
 		const running = oomFirst(() => spawn(...command, { cwd: worktree, env: { ...process.env, ...unsigned(process.env), GIT_NO_REPLACE_OBJECTS: "1", ...agentCaches(join(folder, "cache")), ARTHUR_JOB: folder }, stdio: ["ignore", "pipe", "pipe"], detached: true }));
 		[child, playing] = [running, true];

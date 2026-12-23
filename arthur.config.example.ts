@@ -319,7 +319,8 @@ export default defineConfig({
 		// status|posts|scheduled` (roadmap 122); drafts, and each Facebook and Instagram publish, schedule, unschedule or delete,
 		// only on the owner's recorded decision (roadmap 123 and 124; `arthur run` publishes an Instagram slot). `arthur meta stats`
 		// and the ads reads, `arthur meta ads status|targeting` (roadmap 125); a campaign from a brief, `arthur meta ads
-		// create|show|discard`, and `ads start` only on the owner's recorded decision (roadmap 126). One instance per Meta app
+		// create|show|discard`, and `ads start` only on the owner's recorded decision (roadmap 126); each ad's stats,
+		// `arthur meta ads stats`, beside the sign-ups of the piece's `ads.outcomes` command (roadmap 127). One instance per Meta app
 		// of the owner; each holds a long-lived
 		// Page token in the variable its tokenEnv names, the unnamed one's in ARTHUR_MARKETING_META_TOKEN, a named one's in
 		// ARTHUR_MARKETING_META_<INSTANCE>_TOKEN; adsTokenEnv, optional, names the system user's ads token the same way

@@ -8,6 +8,7 @@
 		"me-teams": "https://docs.umami.is/docs/api-reference/get-my-teams.md, the 200 example (GET /api/me/teams)",
 		"team-websites": "https://docs.umami.is/docs/api-reference/get-team-websites.md, the 200 example (GET /api/teams/{teamId}/websites)",
 		"website": "https://docs.umami.is/docs/api-reference/get-website.md, the 200 example (GET /api/websites/{websiteId}); v3.4.1 answers null for an id it does not have to a user who may see it (getWebsite), and 401 to one who may not (canViewSharedWebsite)",
+		"stats": "https://docs.umami.is/docs/api-reference/get-website-stats.md, the 200 example (GET /api/websites/{websiteId}/stats), read 2026-12-23; src/app/api/websites/[websiteId]/stats/route.ts at v3.4.1 answers the same keys",
 		"error": "src/lib/response.ts at v3.4.1, unauthorized(): 401 {\"error\":{\"message\":\"Unauthorized\",\"code\":\"unauthorized\",\"status\":401}}, measured on the owner's server for /api/me and /api/websites without a key; the documentation's 401 example has the same keys"
 	},
 	"shapes": {
@@ -101,6 +102,7 @@
 			"user": { "id": null, "username": null },
 			"userId": null
 		},
+		"stats": { "bounces": null, "comparison": { "bounces": null, "pageviews": null, "totaltime": null, "visitors": null, "visits": null }, "pageviews": null, "totaltime": null, "visitors": null, "visits": null },
 		"error": { "error": { "message": null, "code": null, "status": null } }
 	}
 }

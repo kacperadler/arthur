@@ -90,13 +90,17 @@ export async function adsStatus(folder: string, instance: Instance, piece: MetaP
 	return [...lines, ...campaigns(folder, project)];
 }
 
-// The campaigns Arthur keeps for the project and each one's state, from the records ads-campaign.ts writes.
-function campaigns(folder: string, project: string): string[] {
+// The names of the campaigns Arthur keeps for the project, from the records ads-campaign.ts writes.
+export function keptNames(folder: string, project: string): string[] {
 	const place = join(folder, "ads", project);
-	const kept = existsSync(place) ? readdirSync(place, { withFileTypes: true }).filter((entry) => entry.isDirectory()) : [];
-	const lines = kept.map(({ name }) => {
+	return existsSync(place) ? readdirSync(place, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name) : [];
+}
+
+// Each one's state, as `ads status` lists it.
+function campaigns(folder: string, project: string): string[] {
+	const lines = keptNames(folder, project).map((name) => {
 		try {
-			return `campaign ${name}: ${text(field(JSON.parse(readFileSync(join(place, name, "campaign.json"), "utf8")), "state"))}`;
+			return `campaign ${name}: ${text(field(JSON.parse(readFileSync(join(folder, "ads", project, name, "campaign.json"), "utf8")), "state"))}`;
 		} catch {
 			return `campaign ${name}: unreadable record (campaign.json)`;
 		}

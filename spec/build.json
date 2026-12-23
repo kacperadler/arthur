@@ -6791,9 +6791,9 @@
   {
     "id": "AR0845",
     "title": "marketing-meta: changes on the owner word, and the money watch (roadmap 128)",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0845-marketing-meta-changes-on-the-owner-word-and-the-money-watch-roadmap-128/ticket.md",
-    "updated": "2026-12-23T15:31:46.169Z",
+    "updated": "2026-12-23T16:41:31.139Z",
     "after": [
       "AR0843"
     ]
@@ -6916,5 +6916,16 @@
     "status": "planning",
     "path": "spec/features/AR0859-the-ads-outcomes-command-runs-a-script-of-the-repository-outside-the-job-sandbox/ticket.md",
     "updated": "2026-12-23T12:27:26.685Z"
+  },
+  {
+    "id": "AR0860",
+    "title": "arthur meta ads: a failed read of the ads silences the money notices, and starting a campaign again turns on ads the owner paused",
+    "status": "planning",
+    "path": "spec/features/AR0860-arthur-meta-ads-a-failed-read-of-the-ads-silences-the-money-notices-and-starting/ticket.md",
+    "updated": "2026-12-23T16:41:52.304Z",
+    "after": [
+      "AR0845",
+      "AR0858"
+    ]
   }
 ]

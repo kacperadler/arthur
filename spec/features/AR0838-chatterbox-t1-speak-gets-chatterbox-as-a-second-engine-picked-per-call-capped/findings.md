@@ -13,3 +13,13 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Suggestion: `-p RuntimeMaxSec=<timeoutSeconds>` on the scope (systemd.scope, 244 and later); AR0838's Done means fixes the argv, so it was left. Removing a WAV left so stays out.
 - Budget: 1.5
 - Status: open
+
+## F2. A mutation run can leave a file in the checkout, written by speak's fake piper
+
+- Kind: test
+- Found by: 2026-12-23-worker-be764015 (worker), 2026-12-23
+- Where: `packages/speak/test/speak.test.ts:26`
+- What: the fake `piper` writes to `args[args.indexOf("--output_file") + 1]`. A mutant of `say.ts` that loses `--output_file` makes that `args[0]`, so a file named `--model` is written in the worktree, untracked (seen after `npm run mutate -- --max 400`).
+- Suggestion: resolve the path in the fake's own folder, as `chatterbox.test.ts` does; AR0838's Done means keeps the Piper tests unchanged, so it was left.
+- Budget: 0.5
+- Status: open

@@ -6,11 +6,11 @@ import { descendants, processTable } from "./process-table.ts";
 
 export const GRACE_SECONDS = 5;
 
-// `group` is the agent's pid, which leads its group; `note` writes a line of the job's log.
-export async function stopGroup(group: number, id: string, note: (line: string) => void): Promise<void> {
+// `group` is the agent's pid, which leads its group; `note` writes a line of the job's log; `hide` names values in a stray's command line before the cut.
+export async function stopGroup(group: number, id: string, note: (line: string) => void, hide: (text: string) => string): Promise<void> {
 	const strays = new Map<number, string>();
 	const look = () => {
-		for (const entry of descendants(processTable(), group)) if (entry.pgid !== group) strays.set(entry.pid, entry.args);
+		for (const entry of descendants(processTable(), group)) if (entry.pgid !== group) strays.set(entry.pid, hide(entry.args));
 	};
 	look();
 	if (signal(-group, "SIGTERM") && !(await gone(group))) {

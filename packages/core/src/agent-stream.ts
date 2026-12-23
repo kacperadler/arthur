@@ -32,8 +32,8 @@ type Raw = {
 	};
 };
 
-// Takes stdout in chunks of any size: a line waits, however long, until its line break or the end.
-export function agentStream(): { push(chunk: string): AgentEvent[]; end(): AgentEvent[] } {
+// Takes stdout in chunks of any size: a line waits, however long, until its line break or the end. `hide` names values before `detail` is cut (AR0855).
+export function agentStream(hide: (text: string) => string = (text) => text): { push(chunk: string): AgentEvent[]; end(): AgentEvent[] } {
 	let buffer = "";
 	const take = (line: string): AgentEvent[] => {
 		const trimmed = line.trim();
@@ -45,7 +45,7 @@ export function agentStream(): { push(chunk: string): AgentEvent[]; end(): Agent
 			return [{ kind: "line", line: trimmed }];
 		}
 		if (typeof event !== "object" || event === null || Array.isArray(event)) return [{ kind: "line", line: trimmed }];
-		return interpret(event as Raw);
+		return interpret(event as Raw, hide);
 	};
 	return {
 		push(chunk) {
@@ -63,12 +63,12 @@ export function agentStream(): { push(chunk: string): AgentEvent[]; end(): Agent
 	};
 }
 
-function interpret(event: Raw): AgentEvent[] {
+function interpret(event: Raw, hide: (text: string) => string): AgentEvent[] {
 	const [name = "", id = ""] = [event.toolName, event.toolCallId].map((each) => (typeof each === "string" ? each : ""));
 	if (event.type === "tool_execution_start") {
 		const { i: _intent, ...args } = event.args ?? {};
 		const detail = String(args.command ?? args.path ?? args.pattern ?? "");
-		return [{ kind: "tool", id, name, detail: detail.replace(/\s+/g, " ").slice(0, 100), call: `${name} ${JSON.stringify(args)}` }];
+		return [{ kind: "tool", id, name, detail: hide(detail).replace(/\s+/g, " ").slice(0, 100), call: `${name} ${JSON.stringify(args)}` }];
 	}
 	if (event.type === "tool_execution_end") return [{ kind: "tool-end", id, failed: event.isError === true }];
 	if (event.type === "turn_start") return [{ kind: "turn" }];

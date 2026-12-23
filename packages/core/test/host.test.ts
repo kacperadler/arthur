@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { LoadedConfig } from "../src/config.ts";
 import type { Shell } from "../src/env.ts";
+import { readEvents } from "../src/event-log.ts";
 import { loadPlugins } from "../src/host.ts";
 import type { Host, Plugin } from "../src/plugin.ts";
-import { temporaryFolder } from "../src/testing.ts";
+import { fakeAgent, temporaryFolder, until } from "../src/testing.ts";
 
 // A loaded config with its own home folder and no env file.
 function config(plugins: readonly unknown[]): LoadedConfig {
@@ -87,6 +88,48 @@ test("hide names every value of the env file, a disabled plugin's, no plugin's a
 	const [shell, text] = [{ ARTHUR_TELEGRAM_BOT_TOKEN: "from-the-shell" }, "overridden-1 disabled-one no-plugin-one from-the-shell"];
 	assert.equal((await loadPlugins(loaded, shell)).hide(text), "ARTHUR_TELEGRAM_BOT_TOKEN ARTHUR_SIGNAL_ACCOUNT ARTHUR_LOOSE_KEY ARTHUR_TELEGRAM_BOT_TOKEN");
 	assert.equal((await loadPlugins(loaded, shell, undefined, "2026-10-30-worker-0a1b2c3d")).hide(text), "overridden-1 disabled-one no-plugin-one ARTHUR_TELEGRAM_BOT_TOKEN");
+});
+
+test("the shell's Claude token is named and among host.secrets, outside a job and in one; unset or empty, nothing changes", async () => {
+	const hosts: Host[] = [];
+	const loaded = config([fake([], "orchestration", { setup: (host) => void hosts.push(host) })]);
+	writeFileSync(loaded.core.envFile, "ARTHUR_LOOSE_KEY=no-plugin-one\n");
+	const [name, token] = ["CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-made-up-token"];
+	const load = async (shell: Shell, job?: string) => {
+		hosts.length = 0;
+		const { hide } = await loadPlugins(loaded, shell, undefined, job);
+		return [hosts[0]?.secrets, hide(`${token} and ${name}`)];
+	};
+	assert.deepEqual(await load({ [name]: token }), [["no-plugin-one", token].toSorted((a, b) => b.length - a.length), `${name} and ${name}`]);
+	assert.deepEqual(await load({ [name]: token }, "2026-10-30-worker-0a1b2c3d"), [[token], `${name} and ${name}`]);
+	for (const shell of [{}, { [name]: "" }]) assert.deepEqual(await load(shell), [["no-plugin-one"], `${token} and ${name}`]);
+});
+
+test("a job spawned by a host whose environment holds the Claude token writes its variable's name in the record and the events, never the token", async (t) => {
+	const name = "CLAUDE_CODE_OAUTH_TOKEN";
+	const token = `sk-ant-oat01-${"c3D4".repeat(24)}`;
+	const before = process.env[name];
+	process.env[name] = token;
+	t.after(() => void (before === undefined ? delete process.env[name] : (process.env[name] = before)));
+	// It prints its environment and quotes the token in its final message.
+	const played = fakeAgent({ steps: [{ message: `Blocked: user is ${token} still valid?` }] });
+	const agent = join(temporaryFolder(), "omp");
+	writeFileSync(agent, `#!/bin/sh\nenv | grep '^${name}='\nexec '${played}' "$@"\n`, { mode: 0o755 });
+	const base = config([fake([], "orchestration")]);
+	const root = dirname(base.path);
+	writeFileSync(join(root, ".gitignore"), ".arthur/\n");
+	for (const args of [["init", "--quiet", "--initial-branch=main"], ["add", ".gitignore"], ["commit", "--quiet", "-m", "first"]]) execFileSync("git", ["-C", root, ...args]);
+	const loaded = { ...base, core: { ...base.core, agent: { command: agent } } };
+	const { jobs, emit } = await loadPlugins(loaded);
+	const job = await jobs.spawn({ task: `Call the API with ${token}.` });
+	await until("job-ended", () => readEvents(loaded.core.home, 1).find((event) => event.name === "job-ended"));
+	emit("said", { text: `the token is ${token}` });
+	const record = (file: string) => readFileSync(join(loaded.core.home, "jobs", job.id, file), "utf8");
+	assert.deepEqual([record("task"), record("reason"), record("result")], [`Call the API with ${name}.`, `user: is ${name} still valid?`, `Blocked: user is ${name} still valid?`]);
+	assert.match(record("log"), new RegExp(`\n${name}=${name}\n`));
+	assert.deepEqual(readEvents(loaded.core.home, 1).find((event) => event.name === "said")?.data, { text: `the token is ${name}` });
+	const written = readdirSync(loaded.core.home, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
+	assert.deepEqual(written.filter((file) => readFileSync(file, "utf8").includes(token.slice(0, 20))), []);
 });
 
 test("under umask 022 the load leaves the home its user's alone: one made 0755 earlier is 0700 before any plugin's setup", async (t) => {

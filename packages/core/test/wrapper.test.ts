@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -423,4 +424,26 @@ test("a record deleted while the job runs stops every process the agent started,
 	await until("the wrapper's end", () => !alive(wrapper));
 	await until("the end of the agent's child", () => !alive(child));
 	assert.equal(existsSync(folder), false, "nothing written into the record");
+});
+
+test("the Claude token of the wrapper's environment never lands in the record or an event, printed, in a tool call's cut line or quoted at the end: its variable's name does", async (t) => {
+	const name = "CLAUDE_CODE_OAUTH_TOKEN";
+	// As long as a real one, so a tool call's line, cut at 100 characters, would cut inside it.
+	const token = `sk-ant-oat01-${randomBytes(70).toString("base64url")}`;
+	const before = process.env[name];
+	process.env[name] = token;
+	t.after(() => void (before === undefined ? delete process.env[name] : (process.env[name] = before)));
+	const played = fakeAgent({ steps: [{ tool: "bash", args: { command: `curl -H 'Authorization: Bearer ${token}' https://api.example.com` } }, { message: `Blocked: user is ${token} still valid?` }] });
+	const agent = join(temporaryFolder(), "omp");
+	writeFileSync(agent, `#!/bin/sh\nenv | grep '^${name}='\nenv | grep '^${name}=' >&2\nexec '${played}' "$@"\n`, { mode: 0o755 });
+	const { home, jobs } = setup(agent);
+	const job = await jobs.spawn({ task: "Print the environment." });
+	const { data, record } = await ended(home, job.id);
+	assert.deepEqual([record.state, record.reason, record.result], ["blocked", `user: is ${name} still valid?`, `Blocked: user is ${name} still valid?`]);
+	assert.deepEqual(data, { id: job.id, kind: "worker", project: "acme", state: "blocked", reason: `user: is ${name} still valid?` });
+	const log = record.log ?? "";
+	assert.equal(log.match(new RegExp(`^${name}=${name}$`, "gm"))?.length, 2, "printed on stdout and on stderr");
+	assert.match(log, new RegExp(`\nbash curl -H 'Authorization: Bearer ${name}' https://api\\.example\\.com\n`));
+	const written = readdirSync(home, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
+	assert.deepEqual(written.filter((file) => readFileSync(file, "utf8").includes(token.slice(0, 20))), []);
 });

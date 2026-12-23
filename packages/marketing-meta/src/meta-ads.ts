@@ -140,7 +140,7 @@ export function adsRequirements(servers: readonly Instance[], served: readonly S
 	}));
 	const accounts = served.filter(({ piece }) => piece.ads !== undefined).map(({ name, instance, piece }): Requirement => ({
 		name: `meta ads account (${name})`,
-		costs: `arthur meta ads cannot read ${name}'s ad account, and no campaign of it can start (entry 126)`,
+		costs: `arthur meta ads cannot read all of ${name}'s ad account, or no campaign of it can start or deliver (entry 126)`,
 		fix: FIX,
 		async check() {
 			try {

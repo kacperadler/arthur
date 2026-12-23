@@ -43,8 +43,8 @@ A replay of the same week, with the prefix cached: about $310 when each turn add
 - What the agent was last sent is read from its conversation or kept so that a turn omp prepared twice, cancelled or dropped never leaves the agent with a missing change (omp's docs: the handler may run again for the same message, and only the accepted attempt's message is kept).
 - When the context command fails, the agent is told as today, and the next good turn sends the full state.
 - The roles `coordinator.md` and `project.md` and the docs say where the context now stands, and that the latest message on a part is the one that holds.
-- A run on the real omp: one conversation of at least 5 turns, minutes apart, the board changed between them, shows the cache write of each turn after the first near the size of what was added, not of the conversation. The numbers go in the final message, beside the same run on main. If the job cannot do it, the coordinator runs it before the merge.
-- A week after the merge, the coordinator compares `.arthur/stats/sessions/` with the table above.
+- A run on the real omp: one conversation of at least 5 turns, minutes apart, the board changed between them, shows the cache write of each turn after the first near the size of what was added, not of the conversation. The final message gives the cache write of each turn on main and on the branch, side by side, from the same script of turns. If the job cannot do it, the coordinator runs it. The owner gets these numbers before the merge, which waits for his word.
+- A week after the merge, the coordinator sends the owner the table above again, from `.arthur/stats/sessions/`, and looks at Sonnet 5.6 for the coordinator again (AR-D919).
 - `npm run check`, `npm test` and `npm run mutate` pass on the clean tip.
 
 ## Scope
@@ -53,7 +53,8 @@ In:
 - `packages/orchestration/src/context-extension.ts` and `context.ts` (and the context command, if it prints the two parts apart).
 - `packages/core/src/fake-agent.ts`: the fake omp keeps a `message` that `before_agent_start` returns.
 - `packages/orchestration/test/context.test.ts`, `project-agents.test.ts`, `role-agents.test.ts`.
-- `packages/orchestration/roles/coordinator.md`, `roles/project.md`, `docs/commands/coordinator.md`, and `docs/plugin-api.md` where it describes `coordinator.context`.
+- The coordinator's and the project agent's role files in the orchestration package's `roles/`. Their full paths are left out on purpose: a changed role that the Scope does not name by path never merges by `--auto`, so this merge waits for the owner.
+- `packages/orchestration/docs/commands/coordinator.md`, and `docs/plugin-api.md` where it describes `coordinator.context`.
 
 Out:
 - When a conversation is compacted (`compactOn`, `compactAtPercent`) and which model an agent runs on: the owner's own decisions.
@@ -63,3 +64,6 @@ Out:
 ## Decisions
 
 - 2026-12-23: Source: the owner asked on Discord to measure this and, if confirmed, to make this ticket; nothing is implemented until he approves it.
+- 2026-12-23: Ticket approved by the owner: AR0856, the changing context leaves the system prompt so the prompt cache holds, budget $42.38; first in the arthur queue; the real omp numbers go to him before the merge; the owner: "AR-D917 yes, AR-D918 yes." (AR-D917)
+- 2026-12-23: compactOn both at 15% of the context window until AR0856 is merged, then back to compactOn schedule in the same restart; the owner: "AR-D917 yes, AR-D918 yes." (AR-D918)
+- 2026-12-23: The coordinator stays on Opus 5.6; a week after AR0856 is merged he gets the same table and Sonnet 5.6 is looked at again; the owner: "The coordinator stays on Opus. A week after the merge, send me the same table as today and look at Sonnet 5.6 again." (AR-D919)

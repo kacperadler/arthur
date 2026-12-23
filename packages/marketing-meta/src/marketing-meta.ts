@@ -7,12 +7,12 @@ import { API_URL, checkOptions } from "./meta-options.ts";
 import { checkAds, type MetaPiece, type Project, type Served } from "./meta-page.ts";
 import { dailyCheck } from "./meta-token.ts";
 
-// The marketing-meta plugin (spec/roadmap.md, entries 122 to 126): a project's Facebook Page and the Instagram account
+// The marketing-meta plugin (spec/roadmap.md, entries 122 to 127): a project's Facebook Page and the Instagram account
 // linked to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv` names, the
 // system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the published and the
 // scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts, writes to Facebook and
-// Instagram and creates, shows and starts a project's ad campaigns, each write and each start only on the owner's
-// recorded decision of kind `outside`; the ads' stats and changes come with 127 to 129. docs/marketing-meta.md,
+// Instagram, creates, shows and starts a project's ad campaigns, each write and each start only on the owner's recorded
+// decision of kind `outside`, and reads each ad's stats; changes come with 128, judging with 129. docs/marketing-meta.md,
 // docs/commands/meta.md. It needs the project list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string; readonly adsTokenEnv?: string };

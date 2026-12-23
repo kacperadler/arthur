@@ -96,21 +96,35 @@ export const usageHeader = (minutes: number) => ({
 	"x-business-use-case-usage": JSON.stringify({ [PAGE.id]: [{ type: "pages", call_count: 100, total_cputime: 25, total_time: 25, estimated_time_to_regain_access: minutes }] }),
 });
 
+// One insights row Meta holds for the ad of this name, `date` its day of a time_increment=1 read and left out the row
+// of the whole range (all_days): the metrics as the Ad Account Insights reference types them, numeric strings and
+// lists of AdsActionStats. Meta has no row for an ad or a day with no delivery, and leaves out an empty list.
+export type FakeInsight = {
+	readonly ad: string; readonly date?: string; readonly spend: string; readonly impressions: string; readonly reach: string; readonly frequency: string;
+	readonly inline_link_clicks: string; readonly inline_link_click_ctr: string; readonly cost_per_inline_link_click?: string;
+	readonly actions?: readonly { readonly action_type: string; readonly value: string }[]; readonly cost_per_action_type?: readonly { readonly action_type: string; readonly value: string }[];
+};
+
 const CURSORS = { before: "NDMyNzQyODI3OTQw", after: "MTAxNTExOTQ1MjAwNzI5NDE=" };
+
+// An answer holds the fields the request names, and the id Meta always adds to a node; a request naming none gets the
+// whole row, as the campaign tests read one.
+const only = (row: Readonly<Record<string, unknown>>, fields: string | undefined): Readonly<Record<string, unknown>> => (fields === undefined ? row : Object.fromEntries([...fields.split(","), "id"].flatMap((name) => (name in row ? [[name, row[name]]] : []))));
 
 // The fake, with the `page` it serves, its published `posts`, `scheduled` posts, Instagram `media`, the posts already
 // published today (`quotaUsed`), the `token`'s and the `adsToken`'s health, the ad `account`, the targeting `interests`
 // and `places`, the `statuses` a container answers read after read (the last one kept), the `others`, media of
 // another account, and `bareSchedule`: a scheduled photo answered as Meta answered the owner's Page (AR0802), its photo id
-// alone, its post (SCHEDULED) then among the scheduled posts; `scripted` what a route answers instead of its own, by route
+// alone, its post (SCHEDULED) then among the scheduled posts; `insights`, the rows Meta holds (FakeInsight), and
+// `effective`, an ad's effective_status by its name, else CAMPAIGN_PAUSED until its campaign is ACTIVE; `scripted` what a route answers instead of its own, by route
 // name (debug_token, debug_token_ads, page, published_posts, scheduled_posts, post, instagram, media, content_publishing_limit,
 // photos, feed, delete, ad-account, ad-account-funds, targeting-interest, targeting-place, post-insights, instagram-media-insights, entry 126's campaign-create,
 // adset-create, adimage-create, creative-create, ad-create, campaign-read, campaign-adsets, campaign-ads, creative-read,
-// object-update, campaign-delete, and entry 124's photo, container-create, container, media-publish, media-node,
-// media-delete); `seen`: every request, in order.
+// object-update, campaign-delete, entry 127's campaign-adsets-stats, campaign-ads-stats, campaign-insights-daily, campaign-insights,
+// and entry 124's photo, container-create, container, media-publish, media-node, media-delete); `seen`: every request, in order.
 export async function fakeGraph(
 	t: TestContext,
-	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN, statuses = ["FINISHED"] as readonly string[], others = [] as readonly string[], bareSchedule = false } = {},
+	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN, statuses = ["FINISHED"] as readonly string[], others = [] as readonly string[], bareSchedule = false, insights = [] as readonly FakeInsight[], effective = {} as Readonly<Record<string, string>> } = {},
 ) {
 	const scripted = new Map<string, Scripted>();
 	const seen: Seen[] = [];
@@ -258,23 +272,41 @@ export async function fakeGraph(
 		const campaign = made.campaigns.find((each) => each.id === path);
 		if (method === "GET" && campaign !== undefined)
 			return ["campaign-read", { name: campaign.name ?? "", objective: campaign.objective ?? "", status: campaign.status ?? "PAUSED", special_ad_categories: JSON.parse(campaign.special_ad_categories ?? "[]") as unknown, spend_cap: campaign.spend_cap ?? "0", id: campaign.id ?? "" }];
-		const edge = /^(\d+)\/(adsets|ads)$/.exec(path);
-		if (edge !== null && made.campaigns.some((each) => each.id === edge[1])) {
+		const edge = /^(\d+)\/(adsets|ads|insights)$/.exec(path);
+		const owner = made.campaigns.find((each) => each.id === edge?.[1]);
+		if (edge !== null && owner !== undefined) {
+			const held = made.adsets.filter((set) => set.campaign_id === edge[1]);
+			const mine = made.ads.filter((ad) => held.some((set) => set.id === ad.adset_id));
+			if (edge[2] === "insights") {
+				const { since, until } = JSON.parse(query.time_range ?? "{}") as { since: string; until: string };
+				const daily = query.time_increment === "1";
+				const data = insights
+					.filter((each) => (daily ? each.date !== undefined && each.date >= since && each.date <= until : each.date === undefined))
+					.flatMap(({ ad: name, date, ...numbers }) => {
+						const ad = mine.find((each) => each.name === name);
+						if (ad === undefined) return [];
+						const row = { ad_id: ad.id, ad_name: ad.name, adset_id: ad.adset_id, optimization_goal: held.find((set) => set.id === ad.adset_id)?.optimization_goal, ...numbers };
+						return [{ ...only(row, query.fields), date_start: date ?? since, date_stop: date ?? until }];
+					});
+				return [daily ? "campaign-insights-daily" : "campaign-insights", paged(data, path)];
+			}
+			// `ads stats` asks fewer fields than `ads show`, the start time among them in the form Meta answers a datetime.
+			const stats = query.fields?.includes("effective_status") === true || query.fields?.includes("optimization_goal,start_time") === true ? "-stats" : "";
 			if (edge[2] === "adsets") {
-				const data = made.adsets.filter((set) => set.campaign_id === edge[1]).map((set) => ({
-					name: set.name ?? "", status: set.status ?? "PAUSED", daily_budget: set.daily_budget ?? "0", lifetime_budget: set.lifetime_budget ?? "0", start_time: set.start_time ?? "", end_time: set.end_time ?? "",
+				const data = held.map((set) => ({
+					name: set.name ?? "", status: set.status ?? "PAUSED", daily_budget: set.daily_budget ?? "0", lifetime_budget: set.lifetime_budget ?? "0", start_time: stats === "" ? (set.start_time ?? "") : (set.start_time ?? "").replace("Z", "+0000"), end_time: set.end_time ?? "",
 					targeting: JSON.parse(set.targeting ?? "{}") as unknown, optimization_goal: set.optimization_goal ?? "", billing_event: set.billing_event ?? "", bid_strategy: set.bid_strategy ?? "",
 					dsa_payor: set.dsa_payor ?? "", dsa_beneficiary: set.dsa_beneficiary ?? "", id: set.id ?? "",
 				}));
-				return ["campaign-adsets", paged(data, path)];
+				return [`campaign-adsets${stats}`, paged(data.map((row) => only(row, query.fields)), path)];
 			}
-			const sets = made.adsets.filter((set) => set.campaign_id === edge[1]).map((set) => set.id);
-			const data = made.ads.filter((ad) => sets.includes(ad.adset_id ?? "")).map((ad) => {
+			const data = mine.map((ad) => {
 				// The stored `creative` field is the JSON the plugin sent: { creative_id }.
 				const sent = JSON.parse(ad.creative ?? "{}") as { creative_id?: string };
-				return { name: ad.name ?? "", status: ad.status ?? "PAUSED", adset_id: ad.adset_id ?? "", creative: { id: sent.creative_id ?? "" }, preview_shareable_link: `https://www.facebook.com/ads/experience/confirmation?experience_id=${ad.id}`, id: ad.id ?? "" };
+				const status = ad.status ?? "PAUSED";
+				return { name: ad.name ?? "", status, effective_status: effective[ad.name ?? ""] ?? (owner.status === "ACTIVE" ? status : "CAMPAIGN_PAUSED"), adset_id: ad.adset_id ?? "", creative: { id: sent.creative_id ?? "" }, preview_shareable_link: `https://www.facebook.com/ads/experience/confirmation?experience_id=${ad.id}`, id: ad.id ?? "" };
 			});
-			return ["campaign-ads", paged(data, path)];
+			return [`campaign-ads${stats}`, paged(data.map((row) => only(row, query.fields)), path)];
 		}
 		const creative = made.creatives.find((each) => each.id === path);
 		if (method === "GET" && creative !== undefined)
@@ -309,7 +341,7 @@ export async function fakeGraph(
 				return response.end();
 			}
 			if (script !== undefined) return answer(script.status, script.body, script.headers);
-			const ads = ["ad-account", "ad-account-funds", "targeting-interest", "targeting-place", "debug_token_ads", "campaign-create", "adset-create", "adimage-create", "creative-create", "ad-create", "campaign-read", "campaign-adsets", "campaign-ads", "creative-read", "object-update", "campaign-delete"];
+			const ads = ["ad-account", "ad-account-funds", "targeting-interest", "targeting-place", "debug_token_ads", "campaign-create", "adset-create", "adimage-create", "creative-create", "ad-create", "campaign-read", "campaign-adsets", "campaign-ads", "creative-read", "object-update", "campaign-delete", "campaign-adsets-stats", "campaign-ads-stats", "campaign-insights-daily", "campaign-insights"];
 			const wants = ads.includes(name) ? adsKey : key;
 			if (auth !== `Bearer ${wants}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
 			if (name === "debug_token" && query.input_token !== key) return answer(400, graphError(400, 100, "Invalid parameter").body);

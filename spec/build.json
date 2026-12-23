@@ -6630,9 +6630,9 @@
   {
     "id": "AR0825",
     "title": "claude -p inside a job fails with an expired OAuth token, since the job cannot write the refreshed token into the home folder",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0825-claude-p-inside-a-job-fails-with-an-expired-oauth-token-since-the-job-cannot/ticket.md",
-    "updated": "2026-12-23T08:10:10.585Z"
+    "updated": "2026-12-23T09:07:35.672Z"
   },
   {
     "id": "AR0826",
@@ -6875,5 +6875,15 @@
     "status": "planning",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
     "updated": "2026-12-22T01:17:16.243Z"
+  },
+  {
+    "id": "AR0855",
+    "title": "A job that prints its environment puts the long-lived Claude token unmasked in its log, and a message that quotes it goes to the channels",
+    "status": "planning",
+    "path": "spec/features/AR0855-a-job-that-prints-its-environment-puts-the-long-lived-claude-token-unmasked-in/ticket.md",
+    "updated": "2026-12-23T09:07:51.858Z",
+    "after": [
+      "AR0825"
+    ]
   }
 ]

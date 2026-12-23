@@ -6630,9 +6630,9 @@
   {
     "id": "AR0825",
     "title": "claude -p inside a job fails with an expired OAuth token, since the job cannot write the refreshed token into the home folder",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0825-claude-p-inside-a-job-fails-with-an-expired-oauth-token-since-the-job-cannot/ticket.md",
-    "updated": "2026-12-20T16:41:18.076Z"
+    "updated": "2026-12-23T09:18:35.100Z"
   },
   {
     "id": "AR0826",
@@ -6696,9 +6696,9 @@
   {
     "id": "AR0834",
     "title": "umami T2: arthur umami stats, date ranges in the configured time zone, and who may run it",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0834-umami-t2-arthur-umami-stats-date-ranges-in-the-configured-time-zone-and-who-may/ticket.md",
-    "updated": "2026-12-21T14:17:17.788Z",
+    "updated": "2026-12-23T11:32:40.029Z",
     "after": [
       "AR0833"
     ]
@@ -6733,9 +6733,9 @@
   {
     "id": "AR0838",
     "title": "Chatterbox T1: speak gets Chatterbox as a second engine, picked per call, capped and checked by arthur doctor",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0838-chatterbox-t1-speak-gets-chatterbox-as-a-second-engine-picked-per-call-capped/ticket.md",
-    "updated": "2026-12-21T14:17:42.319Z"
+    "updated": "2026-12-23T11:16:29.941Z"
   },
   {
     "id": "AR0839",
@@ -6757,9 +6757,9 @@
   {
     "id": "AR0841",
     "title": "The doctor says ok while a prepaid ad account funds cannot be read",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0841-the-doctor-says-ok-while-a-prepaid-ad-account-funds-cannot-be-read/ticket.md",
-    "updated": "2026-12-21T14:23:02.380Z"
+    "updated": "2026-12-23T09:14:19.109Z"
   },
   {
     "id": "AR0842",
@@ -6771,9 +6771,9 @@
   {
     "id": "AR0843",
     "title": "marketing-meta: each ad stats and the project outcome (roadmap 127)",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0843-marketing-meta-each-ad-stats-and-the-project-outcome-roadmap-127/ticket.md",
-    "updated": "2026-12-22T07:57:36.767Z",
+    "updated": "2026-12-23T12:26:54.725Z",
     "after": [
       "AR0841"
     ]
@@ -6875,5 +6875,46 @@
     "status": "planning",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
     "updated": "2026-12-22T01:17:16.243Z"
+  },
+  {
+    "id": "AR0855",
+    "title": "A job that prints its environment puts the long-lived Claude token unmasked in its log, and a message that quotes it goes to the channels",
+    "status": "merged",
+    "path": "spec/features/AR0855-a-job-that-prints-its-environment-puts-the-long-lived-claude-token-unmasked-in/ticket.md",
+    "updated": "2026-12-23T11:57:25.774Z",
+    "after": [
+      "AR0825"
+    ]
+  },
+  {
+    "id": "AR0856",
+    "title": "The coordinator and project agents write their whole conversation to the prompt cache again on every turn, since the changing context sits in the system prompt",
+    "status": "in-progress",
+    "path": "spec/features/AR0856-the-coordinator-and-project-agents-write-their-whole-conversation-to-the-prompt/ticket.md",
+    "updated": "2026-12-23T10:44:08.465Z"
+  },
+  {
+    "id": "AR0857",
+    "title": "A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked",
+    "status": "planning",
+    "path": "spec/features/AR0857-a-job-transcript-in-its-record-keeps-the-long-lived-claude-token-unmasked-though/ticket.md",
+    "updated": "2026-12-23T11:49:45.552Z"
+  },
+  {
+    "id": "AR0858",
+    "title": "arthur meta ads stats: sign-ups counted for the wrong ad, and an outcomes error or a visitor text printed as it is",
+    "status": "planning",
+    "path": "spec/features/AR0858-arthur-meta-ads-stats-sign-ups-counted-for-the-wrong-ad-and-an-outcomes-error-or/ticket.md",
+    "updated": "2026-12-23T12:27:26.195Z",
+    "after": [
+      "AR0845"
+    ]
+  },
+  {
+    "id": "AR0859",
+    "title": "The ads outcomes command runs a script of the repository outside the job sandbox",
+    "status": "planning",
+    "path": "spec/features/AR0859-the-ads-outcomes-command-runs-a-script-of-the-repository-outside-the-job-sandbox/ticket.md",
+    "updated": "2026-12-23T12:27:26.685Z"
   }
 ]

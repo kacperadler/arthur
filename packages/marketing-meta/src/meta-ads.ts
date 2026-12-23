@@ -42,24 +42,35 @@ export async function readAccount(instance: Instance, account: string, project: 
 
 // The money as one phrase: the spending limit (Meta's spend_cap of 0 means none) and a prepaid account's funds, each
 // when there is one, both together (AR0840); a prepaid account counts as limited by its funds (AR-D803, is_prepay_account).
-async function money(instance: Instance, account: string, project: string, answer: unknown, currency: string): Promise<string> {
+// `unshown` is what the doctor says instead of ok when Meta gave no funds of a prepaid account (AR0841).
+type Money = { readonly phrase: string; readonly unshown?: string };
+
+async function money(instance: Instance, account: string, project: string, answer: unknown, currency: string): Promise<Money> {
 	const cap = Number(field(answer, "spend_cap") ?? 0) > 0 ? [`spending limit ${amount(field(answer, "spend_cap"), currency)}`] : [];
-	const prepaid = field(answer, "is_prepay_account") === true ? [await funds(instance, account, project)] : [];
-	return [...cap, ...prepaid].join(", ") || "no spending limit";
+	const left = field(answer, "is_prepay_account") === true ? await funds(instance, account, project) : undefined;
+	return { phrase: [...cap, ...(left === undefined ? [] : [left.phrase])].join(", ") || "no spending limit", unshown: left?.unshown };
 }
 
 // A prepaid account's funds left. Meta's ad account reference (https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account,
 // read 2026-12-21) gives them no amount field of their own: `balance` is the "Bill amount due"; `funding_source_details`,
 // the payment method, whose TYPE list holds 20 = STORED_BALANCE, has DISPLAY_STRING, "How the payment method is shown",
 // printed as Meta wrote it. That field needs the MANAGE task, so it is read alone: its refusal leaves the rest readable.
-async function funds(instance: Instance, account: string, project: string): Promise<string> {
+async function funds(instance: Instance, account: string, project: string): Promise<Money> {
 	const read = await call(adsView(instance), account, { fields: "funding_source_details" }, `the prepaid funds of ${project}`, "the MANAGE task on the ad account")
 		.catch((error: Error) => error);
-	if (read instanceof Error) return `prepaid funds unreadable: ${read.message}`;
+	if (read instanceof Error) {
+		const phrase = `prepaid funds unreadable: ${read.message}`;
+		// A new token grants no task, so the doctor names the assignment; the cut drops that advice even when the message's length limit shortened it.
+		return { phrase, unshown: read.cause === "denied" ? `${phrase.split("; the token lacks")[0]}; ${ASSIGN_MANAGE}` : phrase };
+	}
 	const shown = field(field(read, "funding_source_details"), "display_string");
 	const clean = typeof shown === "string" ? text(shown).trim() : "";
-	return clean === "" ? "prepaid funds unknown: Meta's answer has no funding_source_details.display_string" : `prepaid funds ${clean} (funding_source_details)`;
+	if (clean !== "") return { phrase: `prepaid funds ${clean} (funding_source_details)` };
+	const phrase = "prepaid funds unknown: Meta's answer has no funding_source_details.display_string";
+	return { phrase, unshown: phrase };
 }
+
+const ASSIGN_MANAGE = "in Business Settings assign the system user the ad account with the task that grants MANAGE";
 
 const paid = (answer: unknown) => field(answer, "funding_source") !== undefined;
 
@@ -74,18 +85,22 @@ export async function adsStatus(folder: string, instance: Instance, piece: MetaP
 	const answer = await readAccount(instance, ads.account, project);
 	const currency = text(field(answer, "currency"));
 	lines.push(`account ${ads.account}: ${text(field(answer, "name"))}, currency ${currency}, time zone ${text(field(answer, "timezone_name"))}`);
-	lines.push(`${await money(instance, ads.account, project, answer, currency)}, spent ${amount(field(answer, "amount_spent"), currency)}`);
+	lines.push(`${(await money(instance, ads.account, project, answer, currency)).phrase}, spent ${amount(field(answer, "amount_spent"), currency)}`);
 	lines.push(paid(answer) ? "payment method: on file (funding_source)" : "payment method: none: ads would get no delivery, add one in Billing");
 	return [...lines, ...campaigns(folder, project)];
 }
 
-// The campaigns Arthur keeps for the project and each one's state, from the records ads-campaign.ts writes.
-function campaigns(folder: string, project: string): string[] {
+// The names of the campaigns Arthur keeps for the project, from the records ads-campaign.ts writes.
+export function keptNames(folder: string, project: string): string[] {
 	const place = join(folder, "ads", project);
-	const kept = existsSync(place) ? readdirSync(place, { withFileTypes: true }).filter((entry) => entry.isDirectory()) : [];
-	const lines = kept.map(({ name }) => {
+	return existsSync(place) ? readdirSync(place, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name) : [];
+}
+
+// Each one's state, as `ads status` lists it.
+function campaigns(folder: string, project: string): string[] {
+	const lines = keptNames(folder, project).map((name) => {
 		try {
-			return `campaign ${name}: ${text(field(JSON.parse(readFileSync(join(place, name, "campaign.json"), "utf8")), "state"))}`;
+			return `campaign ${name}: ${text(field(JSON.parse(readFileSync(join(folder, "ads", project, name, "campaign.json"), "utf8")), "state"))}`;
 		} catch {
 			return `campaign ${name}: unreadable record (campaign.json)`;
 		}
@@ -111,7 +126,8 @@ export async function targeting(instance: Instance, piece: MetaPiece, project: s
 const FIX = "the ads setup of packages/marketing-meta/docs/marketing-meta.md, then arthur doctor";
 
 // The `arthur doctor` lines of entry 125: per instance with an ads token its health, per project with ads its account
-// (no payment method and no spending limit each named; a prepaid account with no limit is ok, AR-D803, its funds shown, AR0840).
+// (no payment method and no spending limit each named; a prepaid account with no limit is ok, AR-D803, its funds shown,
+// AR0840; one whose funds Meta does not give is missing, AR0841).
 export function adsRequirements(servers: readonly Instance[], served: readonly Served[]): Requirement[] {
 	const tokens = servers.filter((instance) => instance.ads !== undefined).map((instance): Requirement => ({
 		name: `meta ads token (${instance.label})`,
@@ -128,19 +144,20 @@ export function adsRequirements(servers: readonly Instance[], served: readonly S
 	}));
 	const accounts = served.filter(({ piece }) => piece.ads !== undefined).map(({ name, instance, piece }): Requirement => ({
 		name: `meta ads account (${name})`,
-		costs: `arthur meta ads cannot read ${name}'s ad account, and no campaign of it can start (entry 126)`,
+		costs: `arthur meta ads cannot read all of ${name}'s ad account, or no campaign of it can start or deliver (entry 126)`,
 		fix: FIX,
 		async check() {
 			try {
 				const account = adsOf(instance, piece, name).account;
 				const answer = await readAccount(instance, account, name);
 				const currency = text(field(answer, "currency"));
-				const limit = await money(instance, account, name, answer, currency);
+				const { phrase, unshown } = await money(instance, account, name, answer, currency);
 				const short = [
 					...(paid(answer) ? [] : ["no payment method: ads would get no delivery, add one in Billing"]),
-					...(limit === "no spending limit" ? ["no spending limit: set one in Billing, Meta stops all delivery at it"] : []),
+					...(phrase === "no spending limit" ? ["no spending limit: set one in Billing, Meta stops all delivery at it"] : []),
+					...(unshown === undefined ? [] : [unshown]),
 				];
-				return short.length === 0 ? `ok (${currency}, ${limit}, spent ${amount(field(answer, "amount_spent"), currency)}, payment method on file)` : `missing: ${short.join("; ")}`;
+				return short.length === 0 ? `ok (${currency}, ${phrase}, spent ${amount(field(answer, "amount_spent"), currency)}, payment method on file)` : `missing: ${short.join("; ")}`;
 			} catch (error) {
 				return `missing: ${(error as Error).message}`;
 			}

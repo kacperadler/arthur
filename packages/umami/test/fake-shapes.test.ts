@@ -40,6 +40,7 @@ test("every route of the fake Umami answers with the keys the documentation's ex
 		["me-teams", await get("/api/me/teams?pageSize=100")],
 		["team-websites", await get(`/api/teams/${team.id}/websites?pageSize=100`)],
 		["website", await get(`/api/websites/${websites[1]?.id}`)],
+		["stats", await get(`/api/websites/${websites[1]?.id}/stats?startAt=0&endAt=1`)],
 		["error", await get("/api/me", "umami_wrong")],
 	];
 	assert.deepEqual(routes.map(([name, [status]]) => [name, status]), [...routes.slice(0, -1).map(([name]) => [name, 200]), ["error", 401]]);

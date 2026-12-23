@@ -38,3 +38,4 @@ Out:
 
 ## Decisions
 - 2026-12-22: Ticket approved by the owner: AR0843, each ad stats beside the project sign-ups (roadmap 127), budget $16.60, started after the weekly usage reset; the owner: "AR-D902 yes, AR-D904 yes, AR-D905 yes - but start after weekly reset" (AR-D902)
+- 2026-12-23: Line budget: marketing-meta's line budget in test/structure.test.ts rises by 180, from 2048 to 2228, for `ads stats` and the outcomes command; the ticket estimated about 120.

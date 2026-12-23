@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
-import { parseEnvFile } from "./env.ts";
+import { parseEnvFile, type Shell } from "./env.ts";
 
 // The one place a secret's value becomes its variable's name (AR0518), before Arthur writes it: in a job's record and log, the
 // event log (so every notice and channel message made of an event), a channel's reply to a phone command, and every text the CLI
@@ -38,10 +38,10 @@ export function namedChunks(hide: Hide, write: (text: string) => void): { push(c
 	};
 }
 
-// Every value of the env files `files`, whatever its name, and `named`: the wrapper's (`hidden`, job-sandbox.ts) and the loading process's
-// (host.ts) both name the env file whole; a path that is no file (the `~/.ssh` folder, a file gone) names nothing.
-export function envFileNames(files: readonly string[], named: Readonly<Record<string, string>> = {}): Hide {
-	return secretNames([...files.filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile()).flatMap((file) => [...parseEnvFile(readFileSync(file, "utf8"), file).values]), ...Object.entries(named)]);
+// Every value of the env files `files`, whatever its name, `named`, and `environment`'s Claude token, which no file Arthur reads holds (AR0855):
+// the wrapper's (`hidden`, job-sandbox.ts) and the loading process's (host.ts) name the env file whole; a path that is no file (a folder, gone) names nothing.
+export function envFileNames(files: readonly string[], named: Readonly<Record<string, string>> = {}, environment: Shell = process.env): Hide {
+	return secretNames([...files.filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile()).flatMap((file) => [...parseEnvFile(readFileSync(file, "utf8"), file).values]), ...Object.entries(named), ["CLAUDE_CODE_OAUTH_TOKEN", environment.CLAUDE_CODE_OAUTH_TOKEN ?? ""]]);
 }
 
 // Every text and every byte this process writes to stdout and stderr from here on, a value two writes split excepted; an

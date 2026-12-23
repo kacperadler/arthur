@@ -38,7 +38,7 @@ import type { Channels, Chat } from "./send-command.ts";
 // (plugin-range.ts), and each plugin's (`arthur doctor`); `emit` logs and delivers an event of the core's;
 // `append` only logs one, for `arthur run` to deliver, the next one if it ends (`command-ran`); `channels` asks every channel's
 // `channel.send` and the chat of this process's session, orchestration's answer to `actor.chat` (`arthur send`); `hide` names
-// the env file's values, outside a job, and the plugins' (secret-names.ts); `stuck` every plugin's `messages.stuck` lines (`/jobs`).
+// the env file's values, outside a job, the plugins' and the Claude token (secret-names.ts); `stuck` every plugin's `messages.stuck` lines (`/jobs`).
 export type LoadedPlugins = { readonly plugins: readonly Plugin[]; readonly warnings: readonly string[]; readonly jobs: JobRunner; readonly board: Board; readonly follow: Bus["follow"]; readonly project: (name: string) => unknown; readonly autopilot: (request: AutopilotRequest) => unknown; readonly owner: (asked: OwnerRequest) => unknown; readonly doctor: () => Promise<DoctorLine[]>; readonly emit: (name: string, data: unknown) => void; readonly append: (name: string, data: unknown) => void; readonly channels: Channels; readonly hide: Hide; readonly stuck: () => string[] };
 export type AutopilotRequest = { readonly id: string; readonly budgetUsd?: number };
 // As `decision.owner` takes it: the decision's id, what it lets through, its kind, ticket and use; it answers "" or the refusal.
@@ -57,7 +57,7 @@ export async function loadPlugins(config: LoadedConfig, shell: Shell = process.e
 	const checked = await checkPlugins(config);
 	const record = join(config.core.home, "jobs", job ?? "", "project");
 	const own = job === undefined ? undefined : { id: job, project: existsSync(record) ? readFileSync(record, "utf8").trim() : "" };
-	const { values, warnings, unset } = resolveEnv(config, shell, job !== undefined), hide = envFileNames(job === undefined ? [config.core.envFile] : [], Object.assign({}, ...Object.values(values))), secrets = [...new Set(hide.values)];
+	const { values, warnings, unset } = resolveEnv(config, shell, job !== undefined), hide = envFileNames(job === undefined ? [config.core.envFile] : [], Object.assign({}, ...Object.values(values)), shell), secrets = [...new Set(hide.values)];
 	const skipped = new Set<string>();
 	for (const plugin of checked) if (unset.has(plugin.name) || plugin.requires?.some((name) => skipped.has(name))) skipped.add(plugin.name);
 	const sorted = checked.filter((plugin) => !skipped.has(plugin.name));

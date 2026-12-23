@@ -20,11 +20,9 @@ export async function campaignCommand(host: Host, instance: Instance, piece: Met
 	const ads = adsOf(instance, piece, project);
 	if (verb === "ads create") return { code: 0, lines: await create(host.folder, instance, piece, project, checkout, words[0] ?? "") };
 	const name = words[0] ?? "";
-	if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) throw new Error(`${name} is not a campaign name; arthur meta ads status lists them`);
-	const kept = readKept(host.folder, project, name);
-	if (kept === undefined) throw new Error(`project ${project} has no campaign ${name}; arthur meta ads create <brief> makes one, arthur meta ads status lists them`);
+	const kept = keptCampaign(host.folder, project, name);
 	if (verb === "ads discard") return discard(host.folder, instance, project, name, kept);
-	if (kept.state === "creating") throw new Error(`campaign ${project}/${name} is not finished creating: run arthur meta ads create ${kept.brief} again, or discard it`);
+	if (kept.state === "creating") throw new Error(unfinished(kept, project, name));
 	if (verb === "ads start" && kept.state === "started") throw new Error(`campaign ${project}/${name} is started already`);
 	const back = await readBack(adsView(instance), kept, project, name);
 	const key = `meta ads start ${project}/${name} ${hashOfBack(back)}`;
@@ -39,6 +37,16 @@ export async function campaignCommand(host: Host, instance: Instance, piece: Met
 	return start(host, instance, ads.account, project, name, kept, key, flags);
 }
 
+// The record of the campaign the owner or an agent named, or one line saying what to run instead.
+export function keptCampaign(folder: string, project: string, name: string): Kept {
+	if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) throw new Error(`${name} is not a campaign name; arthur meta ads status lists them`);
+	const kept = readKept(folder, project, name);
+	if (kept === undefined) throw new Error(`project ${project} has no campaign ${name}; arthur meta ads create <brief> makes one, arthur meta ads status lists them`);
+	return kept;
+}
+
+export const unfinished = (kept: Kept, project: string, name: string): string => `campaign ${project}/${name} is not finished creating: run arthur meta ads create ${kept.brief} again, or discard it`;
+
 // `discard` deletes a campaign never started, on Meta first, then the record; it is also the way out of a record
 // whose brief changed or whose creation will not be finished.
 async function discard(folder: string, instance: Instance, project: string, name: string, kept: Kept): Promise<Done> {
@@ -48,27 +56,27 @@ async function discard(folder: string, instance: Instance, project: string, name
 	return { code: 0, lines: [`campaign ${project}/${name} discarded${kept.ids.campaign === undefined ? "" : ` and deleted on Meta (${kept.ids.campaign})`}`] };
 }
 
-// Every item of a campaign's edge, 25 a page: `paging.next` is asked on the configured server by its `after` cursor, never at its URL (it may hold the token).
-// The record's `most` items fill `most + 1` pages at most (the last may come empty): a page past those is refused, so the read always ends.
-async function every(view: Instance, path: string, fields: string, what: string, most: number): Promise<readonly unknown[]> {
+// Every item of a campaign's edge, a page at a time: `paging.next` is asked on the configured server by its `after` cursor, never at its URL (it may hold the token).
+// The caller's `most` items fill `most + 1` pages at most (the last may come empty): a page past those is refused, so the read always ends.
+export async function every(view: Instance, path: string, query: Readonly<Record<string, string>>, what: string, most: number): Promise<readonly unknown[]> {
 	const list: unknown[] = [];
 	for (let page = 0, after = ""; page <= most; page++) {
-		const answer = await call(view, path, { fields, ...(after === "" ? {} : { after }) }, what, "ads_read");
+		const answer = await call(view, path, { ...query, ...(after === "" ? {} : { after }) }, what, "ads_read");
 		list.push(...(Array.isArray(field(answer, "data")) ? (field(answer, "data") as readonly unknown[]) : []));
 		const next = field(field(field(answer, "paging"), "cursors"), "after");
 		if (field(field(answer, "paging"), "next") === undefined || typeof next !== "string") return list;
 		after = next;
 	}
-	throw new Error(`${what}: Meta named a page past ${most + 1}, more than the record's ${most} can fill; nothing is shown or sent`);
+	throw new Error(`${what}: Meta named a page past ${most + 1}, more than ${most} items can fill; nothing is shown or sent`);
 }
 
 // Everything read back from Meta, never from the brief or the record: what the owner decides on is what Meta holds.
 async function readBack(view: Instance, kept: Kept, project: string, name: string): Promise<Back> {
 	const id = kept.ids.campaign ?? "";
 	const campaign = await call(view, id, { fields: "name,objective,status,special_ad_categories,spend_cap" }, `campaign ${project}/${name}`, "ads_read");
-	const sets = await every(view, `${id}/adsets`, "name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary", `the ad sets of ${project}/${name}`, Object.keys(kept.ids.adSets).length);
+	const sets = await every(view, `${id}/adsets`, { fields: "name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary" }, `the ad sets of ${project}/${name}`, Object.keys(kept.ids.adSets).length);
 	const ads: { ad: unknown; creative: unknown }[] = [];
-	for (const ad of await every(view, `${id}/ads`, "name,status,adset_id,creative,preview_shareable_link", `the ads of ${project}/${name}`, Object.keys(kept.ids.ads).length))
+	for (const ad of await every(view, `${id}/ads`, { fields: "name,status,adset_id,creative,preview_shareable_link" }, `the ads of ${project}/${name}`, Object.keys(kept.ids.ads).length))
 		ads.push({ ad, creative: await call(view, text(field(field(ad, "creative"), "id")), { fields: "name,object_story_spec,url_tags" }, `the creative of ${text(field(ad, "name"))} in ${project}/${name}`, "ads_read") });
 	return { campaign, sets, ads };
 }

@@ -6716,9 +6716,9 @@
   {
     "id": "AR0836",
     "title": "umami T4: arthur umami report and a Monday traffic section in the morning report",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0836-umami-t4-arthur-umami-report-and-a-monday-traffic-section-in-the-morning-report/ticket.md",
-    "updated": "2026-12-21T14:17:20.287Z",
+    "updated": "2026-12-23T23:25:47.747Z",
     "after": [
       "AR0835"
     ]
@@ -6740,9 +6740,9 @@
   {
     "id": "AR0839",
     "title": "Chatterbox T2: reels-editor engine option, so arthur reel voice speaks with Chatterbox when the config says so",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0839-chatterbox-t2-reels-editor-engine-option-so-arthur-reel-voice-speaks-with/ticket.md",
-    "updated": "2026-12-21T14:17:43.556Z",
+    "updated": "2026-12-23T23:25:48.942Z",
     "after": [
       "AR0838"
     ]

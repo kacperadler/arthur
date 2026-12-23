@@ -167,18 +167,20 @@ systemd reads neither `~/.bashrc` nor a glob such as `~/.nvm/versions/node/*`. W
 
 ```sh
 mkdir -p ~/.config
-printf 'PATH=%s:%s/.local/bin:/usr/local/bin:/usr/bin:/bin\n' "$(dirname "$(which node)")" "$HOME" > ~/.config/arthur.env
-cat ~/.config/arthur.env
+touch ~/.config/arthur.env
+sed -i -e '/^PATH=/d' -e '$a\' ~/.config/arthur.env
+printf 'PATH=%s:%s/.local/bin:/usr/local/bin:/usr/bin:/bin\n' "$(dirname "$(which node)")" "$HOME" >> ~/.config/arthur.env
+grep '^PATH=' ~/.config/arthur.env
 ```
 
-It prints something like `PATH=/home/<user>/.nvm/versions/node/v24.21.0/bin:/home/<user>/.local/bin:/usr/local/bin:/usr/bin:/bin`. Run the `printf` again after `nvm install` switches Node to a new version, then restart the service.
+It prints something like `PATH=/home/<user>/.nvm/versions/node/v24.21.0/bin:/home/<user>/.local/bin:/usr/local/bin:/usr/bin:/bin`. Run these lines again after `nvm install` switches Node to a new version, then restart the service; they replace the `PATH` line and keep every other one.
 
 A tool a project's jobs need, such as `bun` for its install, goes on this `PATH` (`~/.local/bin` is on it); on another machine, at the top of `~/.bashrc` (step 3 of [Another machine for jobs](deploy.md#another-machine-for-jobs)). With the nvm plugin, a project's Node version comes from its `.nvmrc`: each of its jobs and their install run on the Node nvm installed for that version, on each machine (`nvm()` in the plugin list before `projects`, else the load is refused; `packages/nvm/docs/nvm.md`).
 
 **Check:** with nothing but that file's `PATH`, both are found:
 
 ```sh
-env -i "$(cat ~/.config/arthur.env)" sh -c 'node --version && omp --version'
+env -i "$(grep '^PATH=' ~/.config/arthur.env)" sh -c 'node --version && omp --version'
 ```
 
 It prints the two versions of step 2, such as `v24.21.0` and `omp/18.3.0`.
@@ -228,6 +230,26 @@ sudo systemctl daemon-reload
 - `loginctl show-user "$USER" -p Linger` prints `Linger=yes`;
 - `systemctl show "user@$(id -u)" -p Restart` prints `Restart=always`;
 - `journalctl --user -u arthur -n 20` shows `arthur run: pid <pid> started <plugins>`.
+
+### A login for `claude -p` in jobs (optional)
+
+Only jobs that run `claude -p` need this. A job cannot refresh the login in `~/.claude` ([why](deploy.md#threat-model)), so once that login's access token expires, within hours, a job's `claude -p` answers `401 OAuth access token has expired` until a `claude` outside a job refreshes it. A long-lived token lasts a year and needs no refresh. On any machine with Claude Code and a browser, with a Pro, Max, Team or Enterprise plan, run once:
+
+```sh
+claude setup-token
+```
+
+It prints the token after you approve in the browser and saves it nowhere. On the VPS, add the line `CLAUDE_CODE_OAUTH_TOKEN=<token>` to `~/.config/arthur.env`, the env file the service reads (step 8), not `~/.config/arthur/.env` (step 6), whose values jobs never get. Make the file yours alone, add the line in an editor, so the token stays out of your shell history, and restart `arthur run`:
+
+```sh
+chmod 600 ~/.config/arthur.env
+nano ~/.config/arthur.env
+systemctl --user restart arthur
+```
+
+A job gets the environment of the process that spawns it: the jobs the running service and its coordinator start have the token, an `arthur spawn` you type in your own shell does not. It covers this machine only; a job on another machine has that machine's environment and login. `claude -p --bare` does not read it.
+
+After a year `claude -p` in jobs answers 401 again, so note the date. To renew, run `claude setup-token` again, replace the line and restart `arthur run`.
 
 ## 10. CPU, memory and signals for the jobs
 

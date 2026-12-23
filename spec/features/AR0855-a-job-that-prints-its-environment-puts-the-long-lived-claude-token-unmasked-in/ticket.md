@@ -41,3 +41,4 @@ Out:
 ## Decisions
 
 - 2026-12-23: Source: AR0825's finding F1, by its worker 2026-12-23-worker-6fe09877.
+- 2026-12-23: Ticket approved by the owner: AR0855, the long-lived Claude token is masked in job logs, events and channel messages, budget $8.64; the owner: "AR-D916 yes" (AR-D916)

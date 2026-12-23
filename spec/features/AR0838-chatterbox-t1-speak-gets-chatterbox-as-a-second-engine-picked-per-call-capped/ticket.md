@@ -43,3 +43,5 @@ Out:
 ## Decisions
 - 2026-12-21: Ticket approved by the owner: AR0838, Chatterbox T1 of the AR0837 plan, budget $16.60, after the usage reset; the owner: "AR-D896 yes" (AR-D896)
 
+- 2026-12-23: Line budget: speak's line budget in test/structure.test.ts rises by 212, from 259 to 471, as measured; the plan estimated about 380. The runner is 61 lines; the options, refusals and doctor check with its two Python programs are the rest.
+- 2026-12-23: speak.say takes (text, { language?, engine? }) in place of (text, { language? }); engine is piper (default) or chatterbox (docs/plugin-api.md, "Changes since entry 51").

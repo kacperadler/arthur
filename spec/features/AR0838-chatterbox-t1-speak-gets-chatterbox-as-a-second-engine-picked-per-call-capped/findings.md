@@ -12,7 +12,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: `chatterbox.timeoutSeconds` is a timer in the process that calls `speak.say` (`execute`), and the scope's argv names no time limit of its own. When that process is killed (a shell's own timeout on `arthur reel voice`), the timer goes with it; [INFERENCE: not run] the python keeps running to its end, about 10 min a reel at 4 cores, and its WAV stays in `.arthur/speak/`.
 - Suggestion: `-p RuntimeMaxSec=<timeoutSeconds>` on the scope (systemd.scope, 244 and later); AR0838's Done means fixes the argv, so it was left. Removing a WAV left so stays out.
 - Budget: 1.5
-- Status: open
+- Status: deferred (client summary)
 
 ## F2. A mutation run can leave a file in the checkout, written by speak's fake piper
 
@@ -22,4 +22,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: the fake `piper` writes to `args[args.indexOf("--output_file") + 1]`. A mutant of `say.ts` that loses `--output_file` makes that `args[0]`, so a file named `--model` is written in the worktree, untracked (seen after `npm run mutate -- --max 400`).
 - Suggestion: resolve the path in the fake's own folder, as `chatterbox.test.ts` does; AR0838's Done means keeps the Piper tests unchanged, so it was left.
 - Budget: 0.5
-- Status: open
+- Status: deferred (client summary)

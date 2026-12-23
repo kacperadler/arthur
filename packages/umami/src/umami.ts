@@ -4,10 +4,11 @@ import { umamiCommand } from "./umami-command.ts";
 import { requirements } from "./umami-doctor.ts";
 import { checkOptions, TIMEOUT_SECONDS } from "./umami-options.ts";
 
-// The umami plugin (AR0833, T1 of the AR0831 plan): the owner's self-hosted Umami servers as instances, each read with an
-// API key of the user Arthur reads as, and each project's `umami.project({ instance?, website })` naming its website.
-// `arthur umami sites` lists the websites; `arthur doctor` checks each key and each website. It never writes to Umami.
-// docs/umami.md, docs/commands/umami.md. It needs the project list: `projects` first.
+// The umami plugin (AR0833 and AR0834, T1 and T2 of the AR0831 plan): the owner's self-hosted Umami servers as instances,
+// each read with an API key of the user Arthur reads as, and each project's `umami.project({ instance?, website })` naming
+// its website. `arthur umami sites` lists the websites, `arthur umami stats` shows a project's numbers; `arthur doctor`
+// checks each key and each website. It never writes to Umami. docs/umami.md, docs/commands/umami.md. It needs the project
+// list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly url: string; readonly tokenEnv: string };
 // A project's piece: its Umami website, on the instance it names, else the unnamed one.
@@ -43,8 +44,11 @@ export function umami(options: UmamiOptions): Plugin {
 				return piece === undefined || instance === undefined ? [] : [{ name, instance, website: piece.website }];
 			});
 			const doc = new URL("../docs/commands/umami.md", import.meta.url);
-			host.commands.register({ name: "umami", doc, run: ({ args }) => umamiCommand(servers, served, () => host.collect("actor"), args) });
+			// The first project is the main one, which a call without `--project` means.
+			host.commands.register({ name: "umami", doc, run: ({ args, project }) => umamiCommand(host.clock, servers, served, list?.[0]?.name, () => host.collect("actor"), args, project) });
 			host.provide("doctor", () => requirements(servers, served));
+			// Built every turn, so no call to Umami.
+			host.provide("coordinator.context", () => "`arthur umami stats` shows a project's website visitors, visits and pageviews (`arthur umami --help`).");
 		},
 	};
 }

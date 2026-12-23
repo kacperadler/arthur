@@ -30,7 +30,11 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 		{ id: `${PAGE.id}_1075688055815001`, message: "Spring post", scheduled_publish_time: 1798848000, attachments: { data: [{ target: { id: "1063068125" } }] } },
 	];
 	const media = [{ id: "17895695668004550", caption: "Bronzed fonzes #sale", timestamp: "2026-12-09T22:36:43+0000", permalink: "https://www.instagram.com/p/CMebAChB/" }];
-	const full = await fakeGraph(t, { posts, scheduled, media });
+	// Entry 127's insights rows, two a read, so the first page at limit=1 carries `paging.next`.
+	const results = { actions: [{ action_type: "link_click", value: "30" }], cost_per_action_type: [{ action_type: "link_click", value: "0.41" }] };
+	const row = { ad: "a1", spend: "12.34", impressions: "1200", reach: "900", frequency: "1.333333", inline_link_clicks: "31", inline_link_click_ctr: "2.583333", cost_per_inline_link_click: "0.398065", ...results };
+	const insights = [{ ...row, date: "2026-12-20" }, { ...row, date: "2026-12-21" }, row, { ...row, ad: "a2" }];
+	const full = await fakeGraph(t, { posts, scheduled, media, insights });
 	// A scheduled photo as Meta answered it on a live Page (AR0802): the photo id alone.
 	const later = await fakeGraph(t, { bareSchedule: true });
 	const bad = await fakeGraph(t, { token: { is_valid: false, expires_at: 1765584000 } });
@@ -69,6 +73,7 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	// A second ad set and ad, so the edges' first page at limit=1 is not their last and carries `paging.next`.
 	const second = await post(`${ACCOUNT.id}/adsets`, { name: "krakow", campaign_id: idOf(campaign), daily_budget: "1000", status: "PAUSED" });
 	await post(`${ACCOUNT.id}/ads`, { name: "a2", adset_id: idOf(second), creative: JSON.stringify({ creative_id: idOf(creative) }), status: "PAUSED" });
+	const insightsOf = (increment: string) => `${idOf(campaign)}/insights?level=ad&limit=1&time_increment=${increment}&time_range=${encodeURIComponent('{"since":"2026-12-20","until":"2026-12-23"}')}&fields=ad_id,ad_name,adset_id,spend,impressions,reach,frequency,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions,cost_per_action_type,optimization_goal`;
 	const routes: [string, unknown][] = [
 		["instagram-container", await get(full.url, `${CONTAINER}?fields=status_code,status`)],
 		["instagram-container-create", await act(`${PAGE.instagram?.id}/media`, "POST", container)],
@@ -104,6 +109,10 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 		["adset-create", adset],
 		["campaign-adsets", await get(full.url, `${idOf(campaign)}/adsets?limit=1&fields=name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary`, ADS_TOKEN)],
 		["campaign-ads", await get(full.url, `${idOf(campaign)}/ads?limit=1&fields=name,status,adset_id,creative,preview_shareable_link`, ADS_TOKEN)],
+		["campaign-adsets-stats", await get(full.url, `${idOf(campaign)}/adsets?limit=1&fields=optimization_goal,start_time`, ADS_TOKEN)],
+		["campaign-ads-stats", await get(full.url, `${idOf(campaign)}/ads?limit=1&fields=name,adset_id,effective_status`, ADS_TOKEN)],
+		["campaign-insights", await get(full.url, insightsOf("all_days"), ADS_TOKEN)],
+		["campaign-insights-daily", await get(full.url, insightsOf("1"), ADS_TOKEN)],
 		["campaign-create", campaign],
 		["campaign-read", await get(full.url, `${idOf(campaign)}?fields=name,objective,status,special_ad_categories,spend_cap`, ADS_TOKEN)],
 		["creative-create", creative],

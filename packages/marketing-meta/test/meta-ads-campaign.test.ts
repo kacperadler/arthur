@@ -546,11 +546,11 @@ test("start refuses ad sets or ads on Meta other than the record's, one missing,
 	for (const [what, cursor, seen] of [["cursors taking turns", turns, [undefined, "A", "B"]], ["a fresh cursor each page", () => `f${++fresh}`, [undefined, "f1", "f2"]]] as const) {
 		graph.scripted.set("campaign-ads", { pages: ({ after }) => ({ data: after === undefined ? ads : [], paging: { cursors: { before: "c0", after: cursor(after) }, next } }) });
 		graph.seen.length = 0;
-		assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), "the ads of shop/spring: Meta named a page past 3, more than the record's 2 can fill; nothing is shown or sent", what);
+		assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), "the ads of shop/spring: Meta named a page past 3, more than 2 items can fill; nothing is shown or sent", what);
 		assert.deepEqual([afters(), graph.seen.filter((each) => each.method === "POST"), uses], [seen, [], []], `${what}: three pages asked, nothing sent`);
 	}
 	graph.scripted.set("campaign-adsets", { pages: ({ after }) => ({ data: after === undefined ? sets : [], paging: { cursors: { before: "c0", after: turns(after) }, next } }) });
-	assert.equal(await refusal(run("ads", "show", "spring")), "the ad sets of shop/spring: Meta named a page past 3, more than the record's 2 can fill; nothing is shown or sent");
+	assert.equal(await refusal(run("ads", "show", "spring")), "the ad sets of shop/spring: Meta named a page past 3, more than 2 items can fill; nothing is shown or sent");
 	graph.scripted.delete("campaign-adsets");
 	// A `next` without an `after` cursor ends the read at that page: the campaign as created, the ask line.
 	graph.scripted.set("campaign-ads", { status: 200, body: { data: ads, paging: { cursors: { before: "c0" }, next } } });

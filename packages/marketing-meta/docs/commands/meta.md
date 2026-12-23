@@ -3,16 +3,16 @@
 Usage:
 
 - `arthur meta status`; `arthur meta posts [--network facebook|instagram] [--limit <n>]`; `arthur meta scheduled`; `arthur meta stats [--network facebook|instagram] [--limit <n>]`
-- `arthur meta ads status`; `arthur meta ads targeting interest|place <words>`; `arthur meta ads create <brief path>`; `arthur meta ads show <campaign>`; `arthur meta ads discard <campaign>`; `arthur meta ads start <campaign> [--decision <id>]`; `arthur meta ads stats [<campaign>] [--days <n>]`
+- `arthur meta ads status`; `arthur meta ads targeting interest|place <words>`; `arthur meta ads create <brief path>`; `arthur meta ads show <campaign>`; `arthur meta ads discard <campaign>`; `arthur meta ads start <campaign> [--decision <id>]`; `arthur meta ads stats [<campaign>] [--days <n>]`; `arthur meta ads report [<campaign>]`
 - `arthur meta ads pause <campaign> <ad>`; `arthur meta ads resume <campaign> <ad>`; `arthur meta ads budget <campaign> <ad set> <amount>`; `arthur meta ads end <campaign>`, each `[--decision <id>]`
 - `arthur meta ads add <campaign> <ad set> --name <n> --text-file <f> --picture <jpeg> --link <url> [--headline <line>] [--button <type>]`
 - `arthur meta drafts`; `arthur meta draft new --networks <nets> --text-file <f> [--picture <jpeg>] [--alt <text>]`; `arthur meta draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>] [--alt <text>]`; `arthur meta draft show <n>`; `arthur meta draft drop <n>`
 - `arthur meta publish <n>`; `arthur meta schedule <n> --at <time>`; `arthur meta unschedule <n>`; `arthur meta delete facebook|instagram <post id>`, each `[--decision <id>]`
 - each `[--project <name>]`
 
-Comes with the `marketing-meta` plugin (spec/roadmap.md, entries 122 to 128). Answered without the model.
+Comes with the `marketing-meta` plugin (spec/roadmap.md, entries 122 to 129). Answered without the model.
 
-The `marketing-meta` plugin reads and writes a project's Facebook Page and the Instagram account linked to it, through Meta's Graph API v27.0: the Page the project's piece, `marketingMeta.project({ instance?, page, instagram?, ads? })`, names, on the instance it names, else the unnamed one. Entry 122 reads; entry 123 adds drafts and Facebook's publish, schedule, unschedule and delete, each only on the owner's recorded decision; entry 124 adds Instagram's, on the same keys and decisions, an Instagram slot published by `arthur run` when due; entry 125 adds `stats` and the ads reads (`ads status`, `ads targeting`); entry 126 adds the campaigns: a brief checked and created paused, shown as Meta holds it, started only on the owner's decision; entry 127 adds each ad's stats beside the project's own sign-ups (`ads stats`); entry 128 the changes of a running campaign, each only on the owner's decision (`ads pause|resume|budget|end`), a new paused ad (`ads add`) and `arthur run`'s hourly watch of the money spent; the judging comes with 129.
+The `marketing-meta` plugin reads and writes a project's Facebook Page and the Instagram account linked to it, through Meta's Graph API v27.0: the Page the project's piece, `marketingMeta.project({ instance?, page, instagram?, ads? })`, names, on the instance it names, else the unnamed one. Entry 122 reads; entry 123 adds drafts and Facebook's publish, schedule, unschedule and delete, each only on the owner's recorded decision; entry 124 adds Instagram's, on the same keys and decisions, an Instagram slot published by `arthur run` when due; entry 125 adds `stats` and the ads reads (`ads status`, `ads targeting`); entry 126 adds the campaigns: a brief checked and created paused, shown as Meta holds it, started only on the owner's decision; entry 127 adds each ad's stats beside the project's own sign-ups (`ads stats`); entry 128 the changes of a running campaign, each only on the owner's decision (`ads pause|resume|budget|end`), a new paused ad (`ads add`) and `arthur run`'s hourly watch of the money spent; entry 129 the verdicts and proposals (`ads report`), the daily report and `/ads` (`arthur ads --help`).
 
 Who may run it: a project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) only for its own project; another project's is refused (`arthur meta: the agent of project <p> may not act on <q>: a project's agent acts on its own project alone`). The coordinator only for a project without its own agent (no `chat` in its `orchestration.project(...)`): for a project with one, every command is refused before anything is asked of Meta (`arthur meta: project <p> has its own agent; only agent:<p> runs arthur meta for it`), since the owner's Meta accounts are that agent's alone. The owner's own shell, outside every session, runs it for any project. Inside a job the command is refused before it acts (`arthur meta: refused inside a job <id>: ...`), and a job's CLI reads no env file, so the token is not there either.
 
@@ -75,6 +75,42 @@ ad a1: ACTIVE
 - **The results** are what the ad's ad set optimizes for: `LANDING_PAGE_VIEWS` the `landing_page_view` entry of `actions`, `LINK_CLICKS` the `link_click` one, each with its `cost_per_action_type`; `REACH` the `reach` field, with the spend per 1000 reached. Any other goal (set by hand on Meta) says `results unknown for the goal <goal>`.
 - **Sign-ups**: when the piece's `ads` names `outcomes`, a command of the project such as `["node", "scripts/signups.ts"]`, the plugin runs it once a campaign, with no shell, in the project's checkout, with only `PATH` and `HOME` in its environment (a script that needs a database URL reads it from its own file), adding `--since <first day> --until <today>`, both days inclusive, and waits 60 s. It must print one JSON object and nothing else, `{ "<utm_content>": <whole number>, ... }`; `utm_content` is the ad's name. Each ad's line since the start gets `sign-ups <n>` (0 for a name the object lacks), and names no ad of the campaign has are listed after it. A command that is not found, fails, takes over 60 s or prints anything else (a negative or fractional count too) gives one line, `sign-ups unavailable: <why>: <the first line it printed>`, and no count. The command's answer is by `utm_content` alone, so two campaigns with an ad of the same name each show the sign-ups of both over their own days: give ads names no other campaign of the project uses.
 
+
+## The report (entry 129)
+
+`ads report [<campaign>]` says which ads work and proposes changes; without `<campaign>`, every `started` campaign of the project. The phone command `/ads [project]` and the daily report send the same (`arthur ads --help`). It only reads: the reads of `ads stats` over the whole run, and the sign-ups. Nothing is changed on Meta; each proposal is a command of "Changing a campaign", which asks the owner for that exact change.
+
+```
+campaign shop/spring: since 2026-12-20, through 2026-12-23 (Europe/Warsaw), spent 96 PLN of its cap of 600 PLN (capPerCampaign)
+proposals:
+- pause ad a2 of ad set warsaw: cost per sign-up 16 PLN, 1.60 times the ad set's median 10 PLN
+  arthur meta ads pause spring a2 --project shop
+ad set warsaw:
+- ad a1 (ACTIVE): good: cost per sign-up 4 PLN, 0.40 times the ad set's median 10 PLN; spend 32 PLN, impressions 2000, days of delivery 4, sign-ups 8
+- ...
+```
+
+**Least data before it judges an ad**, all three: 3 days of delivery (days with at least one impression, today included), 1000 impressions, and a spend since the start of at least twice the ad set's current cost per outcome (the ad set's spend divided by its outcomes), so an ad with none has had the money for two. Below that the ad is `too early`, naming what it lacks. An ad set with no outcome at all has no cost to measure by: its ads are `too early` until one of them has one.
+
+**The number compared:** cost per sign-up (spend divided by the sign-ups of the ad's `utm_content`, matched by the ad's name as `ads stats` does) when the piece names `outcomes`; else cost per result of the ad set's goal, and the report says `by Meta's results only` (an ad set with a goal Arthur never sets gets `no verdict`). When the `outcomes` command fails, no ad is called good or weak and no pause or budget move is proposed: `sign-ups unavailable`, and `ads stats` says why (the command's own output is not repeated here).
+
+**Verdicts**, within one ad set, whose ads share an audience and a budget, against the median cost of its ads with enough data and at least one outcome:
+
+- `good`: at most 0.8 times the median;
+- `weak`: at least 1.5 times the median, or no outcome after spending at least twice the ad set's cost per outcome;
+- `middling`: between the two;
+- `no comparison`: the only ad of its ad set, or the only one with enough data (unless it has no outcome, which is `weak` all the same).
+
+An ad that delivered also gets a note for a frequency above 3 (`seen too often`) and a click-through rate below 0.5%.
+
+**Proposals** of a `started` campaign, each with its reason in numbers and its command:
+
+- **end the campaign** (`ads end`), alone, when every judged ad (`good`, `middling` or `weak`) is weak, or it spent its `capPerCampaign`;
+- **pause a weak ad** (`ads pause`) that is `ACTIVE`, the dearest first, never the ad set's last `ACTIVE` ad: Meta keeps the budget on the ad set, so its share goes to the others;
+- **a new ad** (`ads add`, its name, text, picture and link to be written) in an ad set left with one `ACTIVE` ad;
+- **move budget between ad sets** (two `ads budget` commands, the lower one first) when one's cost per outcome is at most two thirds of another's: 20% of the dearer one's remaining budget (a total budget less its spend, a daily one times the days left, today counted whole) goes to the cheaper, the total unchanged (a daily budget moves whole minor units a day, so the total may end a little lower). Only between ad sets that keep an `ACTIVE` ad, have at least one ad with enough data and at least one outcome; by Meta's results only, only between ad sets of one goal. One move a report, from the dearest to the cheapest. Nothing is proposed that `ads budget` or Meta would refuse: a daily share below the account's `min_daily_budget`, a total budget below 110% of the ad set's spend, or one that would pass the cap.
+
+A resume is never proposed. An ad set past its end date gets no pause, new ad or budget move; a campaign with no `ACTIVE` ad says `no running ad`; a campaign `paused` or `ended` in Arthur's record shows its verdicts with no proposals. An ad or ad set added in Ads Manager, which Arthur's record lacks, is judged under Meta's name and gets no command. With several campaigns, one that Meta refuses gets one line with the refusal and the others are shown.
 
 ## Changing a campaign (entry 128)
 

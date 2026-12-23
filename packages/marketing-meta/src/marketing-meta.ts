@@ -1,4 +1,5 @@
 import type { Plugin } from "@arthur/core/plugin";
+import { adsCommand, dailyReport } from "./ads-send.ts";
 import { spendWatch } from "./ads-watch.ts";
 import type { Instance } from "./graph-api.ts";
 import { slotSweeper } from "./instagram-slots.ts";
@@ -8,17 +9,18 @@ import { API_URL, checkOptions } from "./meta-options.ts";
 import { checkAds, type MetaPiece, type Project, type Served } from "./meta-page.ts";
 import { dailyCheck } from "./meta-token.ts";
 
-// The marketing-meta plugin (spec/roadmap.md, entries 122 to 128): a project's Facebook Page and the Instagram account
+// The marketing-meta plugin (spec/roadmap.md, entries 122 to 129): a project's Facebook Page and the Instagram account
 // linked to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv` names, the
 // system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the published and the
 // scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts, writes to Facebook and
 // Instagram, creates, shows, starts and changes a project's ad campaigns, each write, start and change only on the owner's
-// recorded decision of kind `outside`, and reads each ad's stats; `arthur run` watches the money spent; judging comes
-// with 129. docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
+// recorded decision of kind `outside`, reads each ad's stats and judges the ads; `arthur run` watches the money spent and,
+// at `ads.reportAt`, sends the daily ads report; `/ads` answers it on the phone. docs/marketing-meta.md,
+// docs/commands/meta.md. It needs the project list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string; readonly adsTokenEnv?: string };
 
-export type MarketingMetaOptions = { readonly enabled?: boolean; readonly instances: readonly InstanceOptions[]; readonly apiUrl?: string };
+export type MarketingMetaOptions = { readonly enabled?: boolean; readonly instances: readonly InstanceOptions[]; readonly apiUrl?: string; readonly ads?: { readonly reportAt: string } };
 
 // A day in milliseconds: how often `start()` reads each token's health; an hour: each started campaign's spend; a minute:
 // how often it sweeps the Instagram slots.
@@ -35,6 +37,7 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 		module: import.meta.url,
 		options,
 		requires: ["projects"],
+		after: ["schedule"],
 		check: checkOptions,
 		// A refusal names the project and the key, never a value.
 		piece(value, options) {
@@ -50,7 +53,7 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 			return undefined;
 		},
 		setup(host) {
-			const { instances, apiUrl = API_URL } = host.options as MarketingMetaOptions;
+			const { instances, apiUrl = API_URL, ads } = host.options as MarketingMetaOptions;
 			const parsed = new URL(apiUrl);
 			const base = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
 			servers = instances.map((each, index) => server(host.env, each, index, base));
@@ -62,6 +65,11 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 			});
 			const doc = new URL("../docs/commands/meta.md", import.meta.url);
 			host.commands.register({ name: "meta", doc, run: ({ args, project }) => metaCommand(host, servers, projects, () => host.collect("actor"), args, project) });
+			host.commands.register(adsCommand(host, servers, projects));
+			if (ads !== undefined) {
+				const entry = { id: "ads-report", at: ads.reportAt, option: "ads.reportAt", run: dailyReport(host, served, projects) };
+				if (host.collect("schedule.register", host.name, [entry]).length === 0) throw new Error("ads.reportAt needs the schedule plugin, which runs the daily ads report; add schedule() to the config's plugins, or leave ads out");
+			}
 			host.provide("doctor", () => requirements(servers, served));
 			look = () => void dailyCheck(servers, () => host.clock.now(), (text) => void host.events.emit("notice", { text }));
 			// Sweeps that overlap take each slot once: under the draft's lock it is `publishing` before the first request.

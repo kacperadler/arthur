@@ -26,10 +26,17 @@ const INSTANCE: Readonly<Record<string, ValueOption>> = {
 };
 
 const instanceList: Check = (value) => (Array.isArray(value) && value.length > 0 ? undefined : "a list of at least one instance");
+const time: Check = (value) => (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? undefined : '"HH:MM", 00:00 to 23:59');
+
 
 export const table: OptionTable = {
 	instances: { about: "The Meta apps, each { name?, tokenEnv, adsTokenEnv? }; at most one without a name", check: instanceList, each: INSTANCE },
 	apiUrl: { about: "The Graph API's address; a test points it at its fake", default: API_URL, check: address },
+	ads: {
+		about: "The daily ads report, a schedule entry; arthur meta ads report and /ads give it on demand all the same",
+		default: "none: no daily report",
+		fields: { reportAt: { about: "When each project with a running campaign gets it, in core.timeZone", check: time } },
+	},
 };
 
 export function checkOptions(options: Options): OptionProblem[] {
@@ -38,6 +45,14 @@ export function checkOptions(options: Options): OptionProblem[] {
 		.map((key) => ({ path: key, problem: `unknown option; options: ${Object.keys(table).join(", ")}` }));
 	const { instances, apiUrl } = options;
 	if (apiUrl !== undefined && address(apiUrl) !== undefined) problems.push({ path: "apiUrl", problem: `expected ${address(apiUrl)}, got ${describe(apiUrl)}` });
+	const ads = options.ads as Readonly<Record<string, unknown>> | null | undefined;
+	if (ads !== undefined) {
+		if (typeof ads !== "object" || ads === null || Array.isArray(ads)) problems.push({ path: "ads", problem: `expected { reportAt }, got ${describe(ads)}` });
+		else {
+			for (const key of Object.keys(ads)) if (key !== "reportAt") problems.push({ path: `ads.${key}`, problem: "unknown key; keys: reportAt" });
+			if (time(ads.reportAt) !== undefined) problems.push({ path: "ads.reportAt", problem: `expected ${time(ads.reportAt)}, got ${describe(ads.reportAt)}` });
+		}
+	}
 	if (!Array.isArray(instances) || instances.length === 0)
 		return [...problems, { path: "instances", problem: `expected ${instanceList(instances)}, got ${Array.isArray(instances) ? "an empty list" : describe(instances)}` }];
 	const names = new Map<unknown, number>();

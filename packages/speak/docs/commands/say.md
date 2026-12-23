@@ -2,7 +2,7 @@
 
 Usage: `arthur say <text> [--out <file>]`.
 
-A text spoken on this server by Piper into a voice note, an OGG/Opus file, never in the cloud (the speak plugin, AR0553; docs/speak.md). It goes through `speak.say`, so through the same queue, `voices`, `maxChars` and `timeoutSeconds` as the coordinator's reply to a voice note: one text at a time in this process. The words after `say` are one text, joined by spaces; quote it to keep its punctuation from the shell.
+A text spoken on this server by Piper into a voice note, an OGG/Opus file, never in the cloud (the speak plugin, AR0553; docs/speak.md). It goes through `speak.say`, so through the same queue, `voices`, `maxChars` and `timeoutSeconds` as the coordinator's reply to a voice note: one text at a time in this process. It is always Piper, with the `chatterbox` option set too. The words after `say` are one text, joined by spaces; quote it to keep its punctuation from the shell.
 
 ```
 $ arthur say 'Gotowe, AR0081 już scalone.'

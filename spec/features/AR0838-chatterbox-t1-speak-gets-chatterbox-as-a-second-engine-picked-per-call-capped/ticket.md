@@ -45,3 +45,4 @@ Out:
 
 - 2026-12-23: Line budget: speak's line budget in test/structure.test.ts rises by 212, from 259 to 471, as measured; the plan estimated about 380. The runner is 61 lines; the options, refusals and doctor check with its two Python programs are the rest.
 - 2026-12-23: speak.say takes (text, { language?, engine? }) in place of (text, { language? }); engine is piper (default) or chatterbox (docs/plugin-api.md, "Changes since entry 51").
+- 2026-12-23: Merge AR0838 (Chatterbox as a second voice engine for speak); the owner: "AR-D923 yes, merge it." (AR-D923)

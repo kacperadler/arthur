@@ -1,18 +1,19 @@
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import type { Host } from "@arthur/core/plugin";
-import { create, type Kept, readKept, whereCampaign, writeKept } from "./ads-campaign.ts";
+import { create, type Kept, readKept, setState, whereCampaign } from "./ads-campaign.ts";
 import { adsView, call, field, type Instance, send, text } from "./graph-api.ts";
 import { adsOf, amount, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
+import { type Done, gate } from "./meta-writes.ts";
 
 // `arthur meta ads create|show|discard|start` (spec/roadmap.md, entry 126): show reads every object back from Meta and
 // prints the key, `meta ads start <project>/<campaign>` with a hash of what Meta holds; start refuses ad sets or ads
 // other than the record's, sends nothing without the owner's `outside` decision for that exact key (`decision.owner`,
 // used once), and refuses an account with neither a spending limit nor is_prepay_account true (AR-D803: a prepaid
-// account counts as limited by its balance); discard deletes only a campaign never started.
+// account counts as limited by its balance); discard deletes only a campaign never started. ads-changes.ts (entry 128)
+// keys its changes on the same lines of what Meta holds.
 
-type Done = { readonly code: number; readonly lines: readonly string[] };
 type Back = { readonly campaign: unknown; readonly sets: readonly unknown[]; readonly ads: readonly { readonly ad: unknown; readonly creative: unknown }[] };
 
 // The lines to print and the exit code; a refusal throws one line. The caller checked the verb, words and flags.
@@ -23,12 +24,15 @@ export async function campaignCommand(host: Host, instance: Instance, piece: Met
 	const kept = keptCampaign(host.folder, project, name);
 	if (verb === "ads discard") return discard(host.folder, instance, project, name, kept);
 	if (kept.state === "creating") throw new Error(unfinished(kept, project, name));
-	if (verb === "ads start" && kept.state === "started") throw new Error(`campaign ${project}/${name} is started already`);
+	if (verb === "ads start" && kept.state === "ended") throw new Error(`campaign ${project}/${name} is ended: it is never started again; a new campaign needs a new name`);
 	const back = await readBack(adsView(instance), kept, project, name);
+	// A record says `started` once the campaign's ACTIVE was sent; one Meta does not show ACTIVE may be started again, on a new yes.
+	const running = kept.state === "started" && field(back.campaign, "status") === "ACTIVE";
+	if (verb === "ads start" && running) throw new Error(`campaign ${project}/${name} is started already`);
 	const key = `meta ads start ${project}/${name} ${hashOfBack(back)}`;
 	if (verb === "ads show") {
 		const currency = text(field(await readAccount(instance, ads.account, project), "currency"));
-		return { code: 0, lines: [...shown(back, kept, project, name, currency), `key: ${key}`] };
+		return { code: 0, lines: [...shown(back, kept, project, name, currency), ...(running || kept.state === "ended" ? [] : [`key: ${key}`])] };
 	}
 	// `start` turns on the record's ad sets and ads: exactly those must be the ones read back, shown and keyed.
 	const read = [...back.sets, ...back.ads.map(({ ad }) => ad)].map((each) => String(field(each, "id"))).toSorted();
@@ -50,7 +54,7 @@ export const unfinished = (kept: Kept, project: string, name: string): string =>
 // `discard` deletes a campaign never started, on Meta first, then the record; it is also the way out of a record
 // whose brief changed or whose creation will not be finished.
 async function discard(folder: string, instance: Instance, project: string, name: string, kept: Kept): Promise<Done> {
-	if (kept.state === "started") throw new Error(`campaign ${project}/${name} was started: discard deletes only a campaign never started; pausing a started one comes with roadmap entry 128`);
+	if (kept.state === "started" || kept.state === "ended") throw new Error(`campaign ${project}/${name} was started: discard deletes only a campaign never started${kept.state === "started" ? `; arthur meta ads end ${name} pauses it for good` : ""}`);
 	if (kept.ids.campaign !== undefined) await send(adsView(instance), "DELETE", kept.ids.campaign, {}, `the campaign ${project}/${name}`, "ads_management");
 	rmSync(whereCampaign(folder, project, name), { recursive: true, force: true });
 	return { code: 0, lines: [`campaign ${project}/${name} discarded${kept.ids.campaign === undefined ? "" : ` and deleted on Meta (${kept.ids.campaign})`}`] };
@@ -70,14 +74,25 @@ export async function every(view: Instance, path: string, query: Readonly<Record
 	throw new Error(`${what}: Meta named a page past ${most + 1}, more than ${most} items can fill; nothing is shown or sent`);
 }
 
+// What a key hashes of each object, as Meta holds it, and what each is read with.
+export const CAMPAIGN_FIELDS = "name,objective,status,special_ad_categories,spend_cap";
+export const SET_FIELDS = "name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary";
+export const CREATIVE_FIELDS = "name,object_story_spec,url_tags";
+const one = (item: unknown, keys: readonly string[]) => keys.map((key) => JSON.stringify(field(item, key) ?? "")).join("|");
+export const campaignLine = (campaign: unknown): string => `campaign:${one(campaign, ["objective", "special_ad_categories", "status", "spend_cap"])}`;
+export const setLine = (set: unknown): string => `adset:${one(set, SET_FIELDS.split(","))}`;
+export const adLine = (ad: unknown, creative: unknown): string =>
+	`ad:${one(ad, ["name", "status", "adset_id"])}|${one(field(field(creative, "object_story_spec"), "link_data"), ["message", "name", "link", "image_hash", "call_to_action"])}|${one(creative, ["url_tags"])}`;
+export const digest = (lines: readonly string[]): string => createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 12);
+
 // Everything read back from Meta, never from the brief or the record: what the owner decides on is what Meta holds.
 async function readBack(view: Instance, kept: Kept, project: string, name: string): Promise<Back> {
 	const id = kept.ids.campaign ?? "";
-	const campaign = await call(view, id, { fields: "name,objective,status,special_ad_categories,spend_cap" }, `campaign ${project}/${name}`, "ads_read");
-	const sets = await every(view, `${id}/adsets`, { fields: "name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary" }, `the ad sets of ${project}/${name}`, Object.keys(kept.ids.adSets).length);
+	const campaign = await call(view, id, { fields: CAMPAIGN_FIELDS }, `campaign ${project}/${name}`, "ads_read");
+	const sets = await every(view, `${id}/adsets`, { fields: SET_FIELDS }, `the ad sets of ${project}/${name}`, Object.keys(kept.ids.adSets).length);
 	const ads: { ad: unknown; creative: unknown }[] = [];
 	for (const ad of await every(view, `${id}/ads`, { fields: "name,status,adset_id,creative,preview_shareable_link" }, `the ads of ${project}/${name}`, Object.keys(kept.ids.ads).length))
-		ads.push({ ad, creative: await call(view, text(field(field(ad, "creative"), "id")), { fields: "name,object_story_spec,url_tags" }, `the creative of ${text(field(ad, "name"))} in ${project}/${name}`, "ads_read") });
+		ads.push({ ad, creative: await call(view, text(field(field(ad, "creative"), "id")), { fields: CREATIVE_FIELDS }, `the creative of ${text(field(ad, "name"))} in ${project}/${name}`, "ads_read") });
 	return { campaign, sets, ads };
 }
 
@@ -85,13 +100,7 @@ async function readBack(view: Instance, kept: Kept, project: string, name: strin
 // spend_cap; every ad set field read back but its id; each ad's name, status and ad set; each creative's text, headline, link,
 // url_tags, button and image hash. A change on Meta between the show and the yes makes another key, which decision.owner refuses.
 function hashOfBack({ campaign, sets, ads }: Back): string {
-	const one = (item: unknown, keys: readonly string[]) => keys.map((key) => JSON.stringify(field(item, key) ?? "")).join("|");
-	const lines = [
-		`campaign:${one(campaign, ["objective", "special_ad_categories", "status", "spend_cap"])}`,
-		...sets.map((set) => `adset:${one(set, ["name", "status", "daily_budget", "lifetime_budget", "start_time", "end_time", "targeting", "optimization_goal", "billing_event", "bid_strategy", "dsa_payor", "dsa_beneficiary"])}`).toSorted(),
-		...ads.map(({ ad, creative }) => `ad:${one(ad, ["name", "status", "adset_id"])}|${one(field(field(creative, "object_story_spec"), "link_data"), ["message", "name", "link", "image_hash", "call_to_action"])}|${one(creative, ["url_tags"])}`).toSorted(),
-	];
-	return createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 12);
+	return digest([campaignLine(campaign), ...sets.map(setLine).toSorted(), ...ads.map(({ ad, creative }) => adLine(ad, creative)).toSorted()]);
 }
 
 // What `ads show` prints, every value as Meta returned it; the doc page tells the agent to send the owner each
@@ -120,11 +129,8 @@ function shown({ campaign, sets, ads }: Back, kept: Kept, project: string, name:
 // `start`: nothing without the owner's decision for this exact key; with it, the hash was read back already, the
 // decision is checked and used once, the account must still have a limit, and only then anything goes ACTIVE.
 async function start(host: Host, instance: Instance, account: string, project: string, name: string, kept: Kept, key: string, flags: ReadonlyMap<string, string>): Promise<Done> {
-	const id = flags.get("--decision");
-	if (id === undefined)
-		return { code: 1, lines: [`nothing sent: ${key} needs the owner's decision; ask him:`, `arthur decision ask --kind outside --what '${key}' --question '<what he decides>' --option '<the approval>' --project ${project}`, "then run it again with --decision <his answer's id>"] };
-	const why = host.call<string>("decision.owner", { id, what: key, kind: "outside", use: `meta ads start ${project}/${name}`, project });
-	if (why !== "") throw new Error(why);
+	const refused = gate(host, flags, project, key, `meta ads start ${project}/${name}`);
+	if (refused !== undefined) return refused;
 	// AR-D803: an account with a spending limit, or a prepaid one limited by its balance, may start; any other is refused.
 	const read = await readAccount(instance, account, project);
 	if (!(Number(field(read, "spend_cap") ?? 0) > 0) && field(read, "is_prepay_account") !== true)
@@ -132,7 +138,12 @@ async function start(host: Host, instance: Instance, account: string, project: s
 	const view = adsView(instance);
 	// The ads and ad sets go ACTIVE while the campaign is still paused, the campaign last: nothing delivers half set up.
 	for (const [what, ids] of [["ad", kept.ids.ads], ["ad set", kept.ids.adSets]] as const) for (const [each, one] of Object.entries(ids)) await send(view, "POST", one, { status: "ACTIVE" }, `the ${what} ${each} of ${project}/${name}`, "ads_management");
-	await send(view, "POST", kept.ids.campaign ?? "", { status: "ACTIVE" }, `campaign ${project}/${name}`, "ads_management");
-	writeKept(host.folder, project, name, { ...kept, state: "started" });
+	// Recorded `started` before the campaign goes ACTIVE: a POST Meta never answered may have gone through, and the money
+	// watch reads started campaigns; one Meta refused leaves the record as it was.
+	setState(host.folder, project, name, kept, "started");
+	await send(view, "POST", kept.ids.campaign ?? "", { status: "ACTIVE" }, `campaign ${project}/${name}`, "ads_management").catch((error: Error) => {
+		if (error.cause !== "unanswered") setState(host.folder, project, name, kept, kept.state);
+		throw error;
+	});
 	return { code: 0, lines: [`campaign ${project}/${name} started: its ads and ad sets went ACTIVE first, the campaign last; Meta now reviews each ad before it delivers`] };
 }

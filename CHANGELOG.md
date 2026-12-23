@@ -9,7 +9,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0834 umami T2: arthur umami stats, date ranges in the configured time zone, and who may run it (f7c2e032)
+- AR0835 umami T3: arthur umami metrics and pageviews (be47e4cf)
+- AR0838 Chatterbox T1: speak gets Chatterbox as a second engine, picked per call, capped and checked by arthur doctor (559d4fd7)
 - AR0843 marketing-meta: each ad stats and the project outcome (roadmap 127) (84b617ef)
+- AR0845 marketing-meta: changes on the owner word, and the money watch (roadmap 128) (a4899510)
 
 #### Fixed
 

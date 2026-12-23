@@ -27,6 +27,13 @@ const REPLAY = { blockSelector: null, heatmapEnabled: false, heatmapSampleRate: 
 // What `websites/<id>/stats` answers unless a test scripts its own.
 export const STATS = { pageviews: 420, visitors: 120, visits: 150, bounces: 60, totaltime: 14250, comparison: { pageviews: 400, visitors: 100, visits: 160, bounces: 80, totaltime: 19200 } };
 
+// What `websites/<id>/metrics` answers: the documented row, `t` among its keys, which v3.4.1's queries leave out. A city
+// comes with its country (getSessionMetrics), and every channel whatever `limit` says (getChannelMetrics).
+export const ROWS = [{ t: "2026-12-01T08:00:00Z", x: "/", y: 40 }, { t: "2026-12-01T09:00:00Z", x: "/pricing", y: 12 }];
+export const CITIES = [{ x: "Warsaw", y: 9, country: "PL" }, { x: "Warsaw", y: 2, country: "US" }];
+// What `websites/<id>/pageviews` answers without `compare`: only the days with events, as v3.4.1's queries group them.
+export const PAGEVIEWS = { pageviews: [{ x: "2026-12-16T00:00:00Z", y: 40 }, { x: "2026-12-19T00:00:00Z", y: 7 }], sessions: [{ x: "2026-12-16T00:00:00Z", y: 12 }] };
+
 function siteRecord(site: FakeSite, username: string) {
 	return { createdAt: DAY, createdBy: USER_ID, deletedAt: null, domain: site.domain, id: site.id, name: site.name, recorderEnabled: false, replayConfig: REPLAY, resetAt: null, shareId: null, teamId: site.teamId ?? null, updatedAt: DAY, user: { id: USER_ID, username }, userId: site.teamId === undefined ? USER_ID : null };
 }
@@ -89,13 +96,17 @@ export async function fakeUmami(t: TestContext, { websites = [] as readonly Fake
 			if (sees) return send(response, 200, siteRecord(site, user.username));
 			return admin ? send(response, 200, null) : send(response, 401, UNAUTHORIZED);
 		}
-		const stats = /^websites\/([^/]+)\/stats$/.exec(path);
-		if (stats !== null) {
-			// withDateRange (src/lib/schema.ts) refuses a call without its range.
-			if (!url.searchParams.has("startAt") || !url.searchParams.has("endAt")) return send(response, 400, { error: { message: "Bad request", code: "bad-request", status: 400 } });
-			const site = websites.find((each) => each.id === stats[1]);
+		const read = /^websites\/([^/]+)\/(stats|metrics|pageviews)$/.exec(path);
+		if (read !== null) {
+			// withDateRange (src/lib/schema.ts) refuses a call without its range, metrics' route one without its type.
+			if (!url.searchParams.has("startAt") || !url.searchParams.has("endAt") || (read[2] === "metrics" && !url.searchParams.has("type"))) return send(response, 400, { error: { message: "Bad request", code: "bad-request", status: 400 } });
+			const site = websites.find((each) => each.id === read[1]);
 			const sees = site !== undefined && (site.teamId === undefined || member(site.teamId) !== undefined);
-			return sees || admin ? send(response, 200, STATS) : send(response, 401, UNAUTHORIZED);
+			if (!sees && !admin) return send(response, 401, UNAUTHORIZED);
+			if (read[2] !== "metrics") return send(response, 200, read[2] === "stats" ? STATS : PAGEVIEWS);
+			const type = url.searchParams.get("type");
+			const rows = type === "city" ? CITIES : ROWS;
+			return send(response, 200, type === "channel" ? rows : rows.slice(0, Number(url.searchParams.get("limit") ?? 500)));
 		}
 		send(response, 404, { error: { message: "Not found", code: "not-found", status: 404 } });
 	});

@@ -320,7 +320,9 @@ export default defineConfig({
 		// only on the owner's recorded decision (roadmap 123 and 124; `arthur run` publishes an Instagram slot). `arthur meta stats`
 		// and the ads reads, `arthur meta ads status|targeting` (roadmap 125); a campaign from a brief, `arthur meta ads
 		// create|show|discard`, and `ads start` only on the owner's recorded decision (roadmap 126); each ad's stats,
-		// `arthur meta ads stats`, beside the sign-ups of the piece's `ads.outcomes` command (roadmap 127). One instance per Meta app
+		// `arthur meta ads stats`, beside the sign-ups of the piece's `ads.outcomes` command (roadmap 127); `ads
+		// pause|resume|budget|end`, each only on the owner's recorded decision, `ads add` for a new paused ad, and `arthur run`'s
+		// hourly watch of the money spent against `capPerCampaign` (roadmap 128). One instance per Meta app
 		// of the owner; each holds a long-lived
 		// Page token in the variable its tokenEnv names, the unnamed one's in ARTHUR_MARKETING_META_TOKEN, a named one's in
 		// ARTHUR_MARKETING_META_<INSTANCE>_TOKEN; adsTokenEnv, optional, names the system user's ads token the same way
@@ -396,6 +398,16 @@ export default defineConfig({
 			voices: { pl: "pl_PL-gosia-medium", en: "en_US-lessac-medium" }, // a Piper voice name (the file .arthur/speak/voices/<name>.onnx and its .onnx.json) or the absolute path of a .onnx file
 			maxChars: 1500, // a longer reply goes as text alone, with one line saying why
 			timeoutSeconds: 120, // piper or ffmpeg running longer on one reply is killed; the text goes alone, with one line saying why
+			// Chatterbox, a second engine a caller picks per call (`speak.say(text, { engine: "chatterbox" })`); the reply to a
+			// voice note and `arthur say` stay on Piper. It speaks in the voice of the clip `reference`, about 10 times slower than
+			// real time on 4 cores. Installed by hand, never downloaded; `arthur doctor` checks it (packages/speak/docs/speak.md).
+			// chatterbox: {
+			// 	python: "/home/you/.local/share/chatterbox/.venv/bin/python", // the python of its venv, an absolute path
+			// 	reference: "/home/you/arthur/.arthur/speak/voices/ref-darkman.wav", // the clip whose voice it speaks with, an absolute path
+			// 	cpu: 4, // the cores one text may use
+			// 	memory: "8G", // the memory one text may use, as systemd's MemoryMax, without swap
+			// 	timeoutSeconds: 1800, // one text running longer is killed
+			// },
 		}),
 
 		// Videos from any channel, cut on this server by ffmpeg; nothing leaves the server. The coordinator gets a few frames as PNG

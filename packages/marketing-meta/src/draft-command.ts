@@ -29,8 +29,8 @@ export function draftCommand(folder: string, piece: MetaPiece, project: string, 
 	return [`draft ${project}/${n} dropped`];
 }
 
-// The file a flag names, whole; a path that cannot be read is one line naming the flag, the path and the code.
-function bytesOf(flag: string, path: string): Buffer {
+// The file a flag names, whole; a path that cannot be read is one line naming the flag, the path and the code. `ads add` reads its files with it.
+export function bytesOf(flag: string, path: string): Buffer {
 	try {
 		return readFileSync(path);
 	} catch (error) {

@@ -39,7 +39,7 @@ const BUDGETS = {
 
 	manage: 1556,
 
-	"marketing-meta": 2228,
+	"marketing-meta": 2563,
 
 	models: 546,
 
@@ -57,7 +57,7 @@ const BUDGETS = {
 
 	session: 1062,
 
-	speak: 259,
+	speak: 471,
 
 	stats: 603,
 

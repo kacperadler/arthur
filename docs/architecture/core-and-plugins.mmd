@@ -16,7 +16,7 @@ flowchart TD
   subgraph MEDIA[Media]
     listen[listen<br/>whisper.cpp, on the CPU<br/>listen.transcribe]
     video[video<br/>ffmpeg: frames, sound track]
-    speak[speak<br/>Piper, on the CPU<br/>speak.say]
+    speak[speak<br/>Piper or Chatterbox, on the CPU<br/>speak.say]
     listen ~~~ video ~~~ speak
   end
 

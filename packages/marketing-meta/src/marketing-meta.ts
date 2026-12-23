@@ -1,4 +1,5 @@
 import type { Plugin } from "@arthur/core/plugin";
+import { spendWatch } from "./ads-watch.ts";
 import type { Instance } from "./graph-api.ts";
 import { slotSweeper } from "./instagram-slots.ts";
 import { metaCommand } from "./meta-command.ts";
@@ -7,24 +8,26 @@ import { API_URL, checkOptions } from "./meta-options.ts";
 import { checkAds, type MetaPiece, type Project, type Served } from "./meta-page.ts";
 import { dailyCheck } from "./meta-token.ts";
 
-// The marketing-meta plugin (spec/roadmap.md, entries 122 to 127): a project's Facebook Page and the Instagram account
+// The marketing-meta plugin (spec/roadmap.md, entries 122 to 128): a project's Facebook Page and the Instagram account
 // linked to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv` names, the
 // system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the published and the
 // scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts, writes to Facebook and
-// Instagram, creates, shows and starts a project's ad campaigns, each write and each start only on the owner's recorded
-// decision of kind `outside`, and reads each ad's stats; changes come with 128, judging with 129. docs/marketing-meta.md,
-// docs/commands/meta.md. It needs the project list: `projects` first.
+// Instagram, creates, shows, starts and changes a project's ad campaigns, each write, start and change only on the owner's
+// recorded decision of kind `outside`, and reads each ad's stats; `arthur run` watches the money spent; judging comes
+// with 129. docs/marketing-meta.md, docs/commands/meta.md. It needs the project list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string; readonly adsTokenEnv?: string };
 
 export type MarketingMetaOptions = { readonly enabled?: boolean; readonly instances: readonly InstanceOptions[]; readonly apiUrl?: string };
 
-// A day in milliseconds: how often `start()` reads each token's health; a minute: how often it sweeps the Instagram slots.
-const [DAY, MINUTE] = [24 * 60 * 60 * 1000, 60 * 1000];
+// A day in milliseconds: how often `start()` reads each token's health; an hour: each started campaign's spend; a minute:
+// how often it sweeps the Instagram slots.
+const [DAY, HOUR, MINUTE] = [24 * 60 * 60 * 1000, 60 * 60 * 1000, 60 * 1000];
 
 export function marketingMeta(options: MarketingMetaOptions): Plugin {
 	let servers: readonly Instance[] = [];
 	let look = () => {};
+	let spend = () => {};
 	let slots = () => {};
 	let timers: NodeJS.Timeout[] = [];
 	return {
@@ -64,13 +67,17 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 			// Sweeps that overlap take each slot once: under the draft's lock it is `publishing` before the first request.
 			const sweep = slotSweeper(host, served);
 			slots = () => void sweep().catch((error: Error) => console.error(`marketing-meta: the Instagram slot sweep failed: ${error.message}`));
+			const watch = spendWatch(host, served);
+			spend = () => void watch().catch((error: Error) => console.error(`marketing-meta: the money watch failed: ${error.message}`));
 		},
 		// Only `arthur run` runs it: the token's health once a day, a notice when it is invalid, lacks a permission, or
-		// ends within 14 days; the Instagram slots each minute, the due ones published (entry 124).
+		// ends within 14 days; each started campaign's spend and disapproved ads once an hour (entry 128); the Instagram
+		// slots each minute, the due ones published (entry 124).
 		start() {
 			look();
+			spend();
 			slots();
-			timers = [setInterval(look, DAY), setInterval(slots, MINUTE)];
+			timers = [setInterval(look, DAY), setInterval(spend, HOUR), setInterval(slots, MINUTE)];
 		},
 		stop() {
 			for (const timer of timers) clearInterval(timer);

@@ -22,7 +22,7 @@ The findings F1, F2, F3, F5, F6, F7 and F8 of AR0843 (`spec/features/AR0843-mark
 - F7: with no campaign named, one campaign Meta refuses hides the lines of every other (`statsOfAds` returns its lines only after the loop).
 - F8: at 60 s only the command itself is killed, so what a wrapper such as `npm run signups` started keeps running.
 - F2: `create` in `src/ads-campaign.ts` reads `kept.ids.<kind>[name] === undefined`, so an ad or ad set named `constructor` counts as created already and is skipped without a word.
-- F3: `spec/vision.md` still says roadmap 127 is to come.
+- F3: `spec/vision.md` still says roadmap 127 is to come, and 128, which AR0845 built (its finding F1).
 
 - Kind: fix
 
@@ -34,14 +34,14 @@ The findings F1, F2, F3, F5, F6, F7 and F8 of AR0843 (`spec/features/AR0843-mark
 - With no campaign named, a campaign Meta refuses gets one line with the refusal, and the others are printed; with a campaign named, the command still fails with it.
 - At 60 s everything the outcomes command started is ended; the test leaves a child behind and finds it gone, without killing it itself.
 - An ad and an ad set named `constructor` are created like any other.
-- Each behaviour above has a test that fails before the change. `docs/commands/meta.md` says all of it, and `spec/vision.md` says roadmap 127 is built.
+- Each behaviour above has a test that fails before the change. `docs/commands/meta.md` says all of it, and `spec/vision.md` says roadmap 127 and 128 are built.
 - The worker never calls the real Meta API. `npm run check`, `npm test` and `npm run mutate` pass on the clean tip.
 
 ## Scope
 
 In:
 - `packages/marketing-meta/src/`, `packages/marketing-meta/test/`, `packages/marketing-meta/docs/`.
-- `spec/vision.md`: only the words that say 127 is to come.
+- `spec/vision.md`: only the words that say 127 and 128 are to come.
 - The plugin's line budget in `test/structure.test.ts`, if it needs a raise.
 
 Out:
@@ -49,3 +49,4 @@ Out:
 - Running that command in a sandbox: AR0859.
 
 ## Decisions
+- 2026-12-23: Ticket approved by the owner: AR0858, each sign-up counts for one ad only, no output of a failing sign-ups command, visitor text cut, budget $9.87, after AR0846 merges; the owner: "AR-D921 yes, approve it." (AR-D921)

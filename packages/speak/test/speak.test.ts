@@ -84,7 +84,7 @@ test("options: the defaults hold with none given; each wrong one is refused nami
 	const voices = "voices: expected a record of pl, en or both, each a Piper voice name such as pl_PL-gosia-medium or the absolute path of a .onnx file, got";
 	for (const value of [{}, { de: "de_DE-thorsten-medium" }, { pl: "pl.onnx" }, { pl: "voices/pl" }, { pl: "/srv/pl.bin" }, { pl: "" }, { pl: 1 }, [], "pl_PL-gosia-medium", null])
 		assert.ok(paths({ voices: value })[0]?.startsWith(voices), JSON.stringify(value));
-	assert.deepEqual(paths({ nope: 1 }), ["nope: unknown option; options: voices, maxChars, timeoutSeconds"]);
+	assert.deepEqual(paths({ nope: 1 }), ["nope: unknown option; options: voices, maxChars, timeoutSeconds, chatterbox"]);
 });
 
 test("arthur.config.example.ts gives speak every option of its table, each at its default", () => {
@@ -93,7 +93,8 @@ test("arthur.config.example.ts gives speak every option of its table, each at it
 	assert.ok(call, "the example calls speak({ ... })");
 	const options = Function(`return (${call[1]});`)() as Record<string, unknown>;
 	assert.deepEqual(checkOptions(options), []);
-	assert.deepEqual(Object.keys(options), Object.keys(table));
+	// chatterbox, off while left out, is commented out there: chatterbox.test.ts reads it.
+	assert.deepEqual(Object.keys(options), Object.keys(table).filter((key) => key !== "chatterbox"));
 	assert.deepEqual(options, DEFAULTS);
 });
 
@@ -148,12 +149,12 @@ test("speak.say's { language } picks the voice in place of the text's; anything 
 		assert.equal(readFileSync(await say(text, ask), "utf8"), `ogg:${join(fake.host.folder, "voices", `${voice}.onnx`)}|${text}\n`, `${text} ${JSON.stringify(ask)}`);
 	const before = calls().length;
 	const refusals: readonly [unknown, string][] = [
-		[null, "expected { language? } as the second argument, got null"],
-		["pl", 'expected { language? } as the second argument, got "pl"'],
-		[["pl"], "expected { language? } as the second argument, got a list"],
+		[null, "expected { language?, engine? } as the second argument, got null"],
+		["pl", 'expected { language?, engine? } as the second argument, got "pl"'],
+		[["pl"], "expected { language?, engine? } as the second argument, got a list"],
 		[{ language: "de" }, 'language: expected pl or en, got "de"'],
 		[{ language: "PL" }, 'language: expected pl or en, got "PL"'],
-		[{ language: "pl", voice: "x" }, "unknown key voice in the second argument; keys: language"],
+		[{ language: "pl", voice: "x" }, "unknown key voice in the second argument; keys: language, engine"],
 	];
 	for (const [ask, why] of refusals) await assert.rejects(say("Tak.", ask), { message: `speak.say: ${why}` }, JSON.stringify(ask));
 	assert.equal(calls().length, before, "nothing ran for a refused second argument");

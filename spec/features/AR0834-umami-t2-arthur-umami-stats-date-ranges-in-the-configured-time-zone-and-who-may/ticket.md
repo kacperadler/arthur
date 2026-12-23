@@ -39,3 +39,4 @@ Out:
 
 - 2026-12-20: Source: T2 of the AR0831 plan (plan.md at ca44c84b), approved by the owner (AR-D888).
 - 2026-12-21: Ticket approved by the owner: AR0834, umami T2 of the AR0831 plan, budget $16.60; the owner: "AR-D890 approve" (AR-D890)
+- 2026-12-23: The project agents read the public landing page website in Umami; the owner: "AR-D914 landing" (AR-D914)

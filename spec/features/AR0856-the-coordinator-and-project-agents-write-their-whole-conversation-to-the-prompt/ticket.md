@@ -67,4 +67,4 @@ Out:
 - 2026-12-23: Ticket approved by the owner: AR0856, the changing context leaves the system prompt so the prompt cache holds, budget $42.38; first in the arthur queue; the real omp numbers go to him before the merge; the owner: "AR-D917 yes, AR-D918 yes." (AR-D917)
 - 2026-12-23: compactOn both at 15% of the context window until AR0856 is merged, then back to compactOn schedule in the same restart; the owner: "AR-D917 yes, AR-D918 yes." (AR-D918)
 - 2026-12-23: The coordinator stays on Opus 5.6; a week after AR0856 is merged he gets the same table and Sonnet 5.6 is looked at again; the owner: "The coordinator stays on Opus. A week after the merge, send me the same table as today and look at Sonnet 5.6 again." (AR-D919)
-- 2026-12-23: Line budgets raised by the branch (83d92154): orchestration 3542 to 3651, core/testing 461 to 500; the owner is told of both with the merge question.
+- 2026-12-23: Line budgets raised by the branch (83d92154, 1b9e449a): core 7736 to 7740, orchestration 3542 to 3651, core/testing 461 to 500; the owner is told of all three with the merge question.

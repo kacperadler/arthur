@@ -6740,9 +6740,9 @@
   {
     "id": "AR0839",
     "title": "Chatterbox T2: reels-editor engine option, so arthur reel voice speaks with Chatterbox when the config says so",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0839-chatterbox-t2-reels-editor-engine-option-so-arthur-reel-voice-speaks-with/ticket.md",
-    "updated": "2026-12-23T23:25:48.942Z",
+    "updated": "2026-12-23T23:49:20.222Z",
     "after": [
       "AR0838"
     ]

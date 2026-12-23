@@ -39,4 +39,5 @@ Out:
 
 ## Decisions
 - 2026-12-21: Ticket approved by the owner: AR0839, Chatterbox T2 of the AR0837 plan, budget $16.60, after AR0838 merges; the owner: "AR-D897 yes" (AR-D897)
+- 2026-12-24: The line budget of reels-editor goes from 843 to 849 in `test/structure.test.ts`, as measured (the ticket estimated about 855): the `engine` option and the voice part that names it.
 

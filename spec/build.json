@@ -6771,9 +6771,9 @@
   {
     "id": "AR0843",
     "title": "marketing-meta: each ad stats and the project outcome (roadmap 127)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0843-marketing-meta-each-ad-stats-and-the-project-outcome-roadmap-127/ticket.md",
-    "updated": "2026-12-23T09:21:28.699Z",
+    "updated": "2026-12-23T10:45:04.171Z",
     "after": [
       "AR0841"
     ]

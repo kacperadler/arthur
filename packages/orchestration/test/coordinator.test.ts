@@ -316,7 +316,7 @@ test("arthur attach with no session says so; a project without an agent is refus
 	assert.deepEqual(await command(fake, "coordinator", ["stop", "now"], lines), { code: 1, out: [], err: [`arthur coordinator stop: project now ${none}`] });
 	assert.deepEqual(await command(fake, "attach", ["now", "later"], lines), { code: 2, out: [], err: ["usage: arthur attach [<project>[/<agent>]]"] });
 	for (const args of [[], ["start"], ["stop", "now", "later"], ["context", "now", "later"]])
-		assert.deepEqual(await command(fake, "coordinator", args, lines), { code: 2, out: [], err: ["usage: arthur coordinator stop|context [<project>[/<agent>]]"] });
+		assert.deepEqual(await command(fake, "coordinator", args, lines), { code: 2, out: [], err: ["usage: arthur coordinator stop [<project>[/<agent>]] | context [<project>[/<agent>]] [--parts]"] });
 });
 
 // AR0517: tmux makes its socket 0660, so whoever enters its folder in the socket's group reaches the coordinator.

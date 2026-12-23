@@ -15,7 +15,7 @@ const BUDGETS = {
 
 	core: 7736,
 
-	"core/testing": 461,
+	"core/testing": 500,
 
 	delivery: 2658,
 
@@ -45,7 +45,7 @@ const BUDGETS = {
 
 	nvm: 98,
 
-	orchestration: 3542,
+	orchestration: 3651,
 
 	projects: 600,
 

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Command, Host } from "@arthur/core/plugin";
 import { coordinatorContext } from "./context.ts";
+import { printed } from "./context-message.ts";
 import { pane, STOPPED, tmux } from "./coordinator.ts";
 import type { Session } from "./sessions.ts";
 
@@ -51,14 +52,17 @@ export function coordinatorCommands(host: Host, list: readonly Session[]): Comma
 			name: "coordinator",
 			doc: new URL("../docs/commands/coordinator.md", import.meta.url),
 			run({ args }) {
-				const [verb, project, ...more] = args;
+				// `--parts`, the context extension's: the context as one line of JSON, the system prompt's part apart from what changes.
+				const parts = args[0] === "context" && args.at(-1) === "--parts";
+				const [verb, project, ...more] = parts ? args.slice(0, -1) : args;
 				const session = (verb !== "stop" && verb !== "context") || more.length > 0 ? undefined : named(`coordinator ${verb}`, project);
 				if (typeof session !== "object") {
-					console.error(session ?? "usage: arthur coordinator stop|context [<project>[/<agent>]]");
+					console.error(session ?? "usage: arthur coordinator stop [<project>[/<agent>]] | context [<project>[/<agent>]] [--parts]");
 					return session === undefined ? 2 : 1;
 				}
 				if (verb === "context") {
-					console.log(coordinatorContext(host, session.project === undefined ? { sessions: list } : { project: session.project, agent: session.agent }));
+					const context = coordinatorContext(host, session.project === undefined ? { sessions: list } : { project: session.project, agent: session.agent });
+					console.log(parts ? JSON.stringify(context) : printed(context));
 					return 0;
 				}
 				const records = session.project === undefined ? [] : host.jobs.list();

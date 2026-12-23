@@ -9,6 +9,7 @@ import { autopilot } from "./autopilot.ts";
 import { blockedNotice } from "./blocked-notice.ts";
 import { boardCommands } from "./board-commands.ts";
 import { coordinatorContext } from "./context.ts";
+import { printed } from "./context-message.ts";
 import { extensions, FRESH, supervise, tmux } from "./coordinator.ts";
 import { coordinatorCommands } from "./coordinator-commands.ts";
 import { decisionCommands } from "./decision-commands.ts";
@@ -168,7 +169,7 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			host.provide("coordinator.checkoutContext", (asked: { readonly [key in "root" | "at" | "context" | "agent"]?: unknown } = {}) => {
 				const { root, at, context, agent } = asked, lines = typeof context === "object" && context !== null && !Array.isArray(context) && Object.values(context).every((text) => typeof text === "string");
 				if (typeof root !== "string" || !(at instanceof Date) || !lines || (agent !== undefined && typeof agent !== "boolean")) throw new Error(`coordinator.checkoutContext: expected { root: a folder, at: a Date, context: { <plugin>: <text> }, agent?: a boolean }, got ${JSON.stringify(asked)}`);
-				return coordinatorContext(host, { checkout: { root, at, context: context as Record<string, string>, agent } });
+				return printed(coordinatorContext(host, { checkout: { root, at, context: context as Record<string, string>, agent } }));
 			});
 			for (const command of [...boardCommands(host), ...decisionCommands(host, sessions)]) host.commands.register(command);
 		},

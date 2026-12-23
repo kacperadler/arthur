@@ -74,7 +74,10 @@ async function load(t: TestContext, { graph: options = {}, start = true }: Setup
 	if (start) assert.equal((await run("ads", "start", "spring", "--decision", "SH-D0")).code, 0);
 	graph.seen.length = 0;
 	uses.length = 0;
-	const record = (): Kept => JSON.parse(readFileSync(join(fake.host.folder, "ads", "shop", "spring", "campaign.json"), "utf8")) as Kept;
+	const path = join(fake.host.folder, "ads", "shop", "spring", "campaign.json");
+	const record = (): Kept => JSON.parse(readFileSync(path, "utf8")) as Kept;
+	// Another process writing the record, as a second command would.
+	const rewrite = (change: (kept: Kept) => Kept) => writeFileSync(path, JSON.stringify(change(record())));
 	// The key the ask line names, which the owner's yes would approve.
 	const key = async (...args: string[]) => {
 		const { code, out } = await run("ads", ...args);
@@ -87,7 +90,8 @@ async function load(t: TestContext, { graph: options = {}, start = true }: Setup
 		writeFileSync(join(checkout, name), content);
 		return join(checkout, name);
 	};
-	return { graph, run, key, gate, uses, record, posts, read, file, checkout };
+	const setNow = fake.setNow.bind(fake);
+	return { graph, run, key, gate, uses, record, rewrite, setNow, posts, read, file, checkout };
 }
 
 // A refusal: one line, never a token.
@@ -362,4 +366,43 @@ test("wrong words on the change verbs exit 2 with the usage, before Meta is aske
 	for (const args of [["ads", "pause", "spring"], ["ads", "resume", "spring", "a1", "extra"], ["ads", "budget", "spring", "warsaw"], ["ads", "budget", "spring", "warsaw", "--5"], ["ads", "end"], ["ads", "end", "spring", "a1"], add, [...add, "--link", "https://acme.example/", "--decision", "SH-D1"]])
 		assert.equal((await run(...args)).code, 2, args.join(" "));
 	assert.deepEqual(graph.seen, []);
+});
+
+test("ads budget counts a daily budget for the days from the later of now and the start to the end, and an overspent total budget as nothing left", async (t) => {
+	const spend: Record<string, string> = {};
+	const { run, key, setNow } = await load(t, { graph: { spend } });
+	// Before the start all 14 days count: 400 + 14 * 14.28 = 599.92 fits, a grosz more a day does not.
+	setNow(new Date("2026-12-10T00:00:00Z"));
+	assert.match(await key("budget", "spring", "krakow", "14.28"), /\/krakow 14\.28 PLN /);
+	assert.match(await refusal(run("ads", "budget", "spring", "krakow", "14.29")), /could then spend 600\.06 PLN/);
+	// After the end no daily budget can spend: only warsaw's total is left to count.
+	setNow(new Date("2027-01-05T00:00:00Z"));
+	assert.match(await key("budget", "spring", "warsaw", "600"), /\/warsaw 600 PLN /);
+	// warsaw spent 420 of its 400: that is 420 spent and nothing more, not minus 20.
+	spend.warsaw = "420";
+	setNow(new Date("2026-12-22T12:00:00Z"));
+	assert.match(await key("budget", "spring", "krakow", "15"), /\/krakow 15 PLN /);
+	assert.match(await refusal(run("ads", "budget", "spring", "krakow", "15.01")), /could then spend 600\.12 PLN, 420 PLN spent already and 180\.12 PLN more/);
+});
+
+test("a change one command records while another waits for Meta is kept: an add never undoes an end, an end never loses an added ad", async (t) => {
+	const { run, graph, record, rewrite, file } = await load(t);
+	const [text, picture] = [file("new.txt", "New"), file("new.jpg", JPEG)];
+	graph.scripted.set("adimage-create", {
+		pages: () => {
+			rewrite((kept) => ({ ...kept, state: "ended" }));
+			return { images: { bytes: { hash: "h1" } } };
+		},
+	});
+	assert.equal((await run("ads", "add", "spring", "warsaw", "--name", "a3", "--text-file", text, "--picture", picture, "--link", "https://acme.example/")).code, 0);
+	assert.deepEqual([record().state, Object.keys(record().ids.ads)], ["ended", ["a1", "a2", "a3"]]);
+	rewrite((kept) => ({ ...kept, state: "started" }));
+	graph.scripted.set("campaign-update", {
+		pages: () => {
+			rewrite((kept) => ({ ...kept, ids: { ...kept.ids, ads: { ...kept.ids.ads, a4: "99" } } }));
+			return { success: true };
+		},
+	});
+	assert.equal((await run("ads", "end", "spring", "--decision", "SH-D1")).code, 0);
+	assert.deepEqual([record().state, Object.keys(record().ids.ads)], ["ended", ["a1", "a2", "a3", "a4"]]);
 });

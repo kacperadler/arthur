@@ -6801,9 +6801,9 @@
   {
     "id": "AR0846",
     "title": "marketing-meta: judging the ads, proposals, the daily report and /ads (roadmap 129)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0846-marketing-meta-judging-the-ads-proposals-the-daily-report-and-ads-roadmap-129/ticket.md",
-    "updated": "2026-12-22T07:57:37.857Z",
+    "updated": "2026-12-23T17:09:54.093Z",
     "after": [
       "AR0845"
     ]
@@ -6907,7 +6907,8 @@
     "path": "spec/features/AR0858-arthur-meta-ads-stats-sign-ups-counted-for-the-wrong-ad-and-an-outcomes-error-or/ticket.md",
     "updated": "2026-12-23T12:27:26.195Z",
     "after": [
-      "AR0845"
+      "AR0845",
+      "AR0846"
     ]
   },
   {

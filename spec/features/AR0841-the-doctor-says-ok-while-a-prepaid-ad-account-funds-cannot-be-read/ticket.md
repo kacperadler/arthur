@@ -45,3 +45,4 @@ Out:
 ## Decisions
 - 2026-12-21: Ticket approved by the owner: AR0841, the doctor warns when a prepaid ad account funds cannot be read, budget $9.87, after the usage reset; the owner: "AR-D899 yes" (AR-D899)
 
+- 2026-12-23: Line budget: marketing-meta's line budget in test/structure.test.ts rises by 14, from 2034 to 2048, for the doctor's `missing:` account line and the `cause: "denied"` of a permission refusal; the package was at exactly its budget before the ticket.

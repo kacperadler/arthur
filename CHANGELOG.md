@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-23
+
+#### Fixed
+
+- AR0841 The doctor says ok while a prepaid ad account funds cannot be read (9012501c)
+
 ### 2026-12-21
 
 #### Added

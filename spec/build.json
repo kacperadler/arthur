@@ -6757,9 +6757,9 @@
   {
     "id": "AR0841",
     "title": "The doctor says ok while a prepaid ad account funds cannot be read",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0841-the-doctor-says-ok-while-a-prepaid-ad-account-funds-cannot-be-read/ticket.md",
-    "updated": "2026-12-23T09:05:39.973Z"
+    "updated": "2026-12-23T09:14:19.109Z"
   },
   {
     "id": "AR0842",

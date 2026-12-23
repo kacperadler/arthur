@@ -43,7 +43,7 @@ A replay of the same week, with the prefix cached: about $310 when each turn add
 - What the agent was last sent is read from its conversation or kept so that a turn omp prepared twice, cancelled or dropped never leaves the agent with a missing change (omp's docs: the handler may run again for the same message, and only the accepted attempt's message is kept).
 - When the context command fails, the agent is told as today, and the next good turn sends the full state.
 - The roles `coordinator.md` and `project.md` and the docs say where the context now stands, and that the latest message on a part is the one that holds.
-- A run on the real omp, two agents' worth not needed: one conversation of at least 5 turns, minutes apart, the board changed between them, shows the cache write of each turn after the first near the size of what was added, not of the conversation. The numbers go in the final message, beside the same run on main. If the job cannot do it, the coordinator runs it before the merge.
+- A run on the real omp: one conversation of at least 5 turns, minutes apart, the board changed between them, shows the cache write of each turn after the first near the size of what was added, not of the conversation. The numbers go in the final message, beside the same run on main. If the job cannot do it, the coordinator runs it before the merge.
 - A week after the merge, the coordinator compares `.arthur/stats/sessions/` with the table above.
 - `npm run check`, `npm test` and `npm run mutate` pass on the clean tip.
 

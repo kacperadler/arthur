@@ -41,12 +41,13 @@ if (tool === "python" && args[2].includes("snapshot_download")) {
 	log("start");
 	const wav = fs.readFileSync(args[args.indexOf("-i") + 1], "utf8");
 	if (wav.includes("ffmpeg-fails")) { fs.writeFileSync(args.at(-1), "OggS half"); fail("Unknown encoder 'libopus'\\n", 8); }
-	fs.writeFileSync(args.at(-1), "ogg:" + wav);
+	fs.writeFileSync(path.resolve(dir, args.at(-1)), "ogg:" + wav);
 	log("end");
 } else {
 	const text = fs.readFileSync(0, "utf8");
 	log("start", { stdin: text });
-	const wav = tool === "piper" ? args[args.indexOf("--output_file") + 1] : args[5];
+	// Resolved in the fakes' own folder: a wrong argv (a mutant's) must not write into the checkout.
+	const wav = path.resolve(dir, String(tool === "piper" ? args[args.indexOf("--output_file") + 1] : args[5]));
 	const said = tool === "piper" ? "piper|" + text : "chatterbox|" + args[3] + "|" + args[4] + "|" + text;
 	if (/chatterbox-(fails|silent|hangs|killed)/.test(text)) fs.writeFileSync(wav, "RIFF half");
 	// A progress bar as tqdm draws one, with no newline after it.

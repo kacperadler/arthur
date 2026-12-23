@@ -17,8 +17,7 @@ Arthur lets one human direct many coding agents through one coordinator: the hum
 - A hosted service, accounts, or a marketplace of third-party plugins.
 - Anything that listens on a public address: every plugin calls out or talks to a local process.
 - A mode without a coordinator, or a project list outside the config.
-- Another agent runtime: OMP only, not Claude Code or Codex.
-- Config in JSON or YAML, or a secret inside the config.
+- Another agent runtime (OMP only, not Claude Code or Codex), config in JSON or YAML, or a secret inside the config.
 
 ## Status
 
@@ -47,6 +46,7 @@ One line per package; each links the pages with the detail. `arthur help` lists 
 - **youtrack**, built: issues, articles, comments and attachments, and the rules for a job on an issue ([youtrack](packages/youtrack/docs/commands/youtrack.md)).
 - **dokploy**, built: `arthur dokploy` reads the projects, applications and deployments of your Dokploy servers, uploads a file or folder to an app or starts its deploy, creates an app and sets its build type, domain, volume and environment, connects an app to its GitHub repository so a push deploys it, makes a Postgres beside an app with its URL in the app's env, and schedules its backups to an S3 destination, on your word, each server's API key in a variable, for the coordinator only ([dokploy](packages/dokploy/docs/dokploy.md)).
 - **marketing-meta**, partly built: `arthur meta` reads a project's Facebook Page and the Instagram account linked to it - the Page token's health, checked daily with a notice when it dies, the published posts and the scheduled ones - keeps drafts, and publishes, schedules, unschedules and deletes on Facebook and Instagram, each write only on your recorded decision, `arthur run` publishing an Instagram slot when due; each Page token in a variable; it reads the ad account, the targeting search and each post's stats with the system user's ads token, creates a campaign from a brief, paused, shows it, and starts it only on your recorded decision or discards it, shows each ad's stats per day and since its start beside your project's own sign-ups, pauses, resumes, re-budgets and ends a running campaign only on your recorded decision, adds a paused ad, and `arthur run` tells you when the spend nears the campaign's cap; the judging with 129, video drafts, Reels and Stories with 133 to 135 ([marketing-meta](packages/marketing-meta/docs/marketing-meta.md)).
+- **umami**, built: `arthur umami` reads your self-hosted Umami analytics and never writes to it: each project's visitors, visits and pageviews with their change, its top pages, referrers and events, and a weekly report that marks a drop, which the morning report shows on Mondays; each server's API key in a variable ([umami](packages/umami/docs/umami.md)).
 - **manage**, built: health, the audit, the retro and the daily prune ([manage](packages/manage/docs/manage.md)).
 - **develop**, built: `arthur plugin new` and `arthur eval` with its scenarios ([develop](packages/develop/docs/develop.md)).
 - **stats**, built: the tokens, cost at list price and time of every job run and coordinator turn, kept in its own folder; `arthur stats`, `/stats` and the morning report's Spend show them by role, project, model, day and ticket, `arthur stats tickets` how a project's merged tickets went, `arthur stats budget` what their workers cost per kind of ticket, and `arthur stats windows` each Claude usage window beside what each role spent in its span, an estimate marked `≈` ([stats](packages/stats/docs/stats.md)).

@@ -17,6 +17,11 @@
 		{
 			"match": "^arthur stats",
 			"output": "Spend since 2026-10-21 08:00 (1 day), every project: $12.40 at list price, 2 runs (0 failed or stopped), 14 turns, 4h35m\nTokens: 1.2K in, 85K out, 9.8M cache read, 410K cache write\nBy role:\n- coordinator: $10.69 (86%), 14 turns\n- worker: $1.30 (10%), 1 run (0 failed or stopped)\n- review: $0.41 (3%), 1 run (0 failed or stopped)"
+		},
+		{
+			"match": "^arthur umami",
+			"output": "arthur: unknown command umami",
+			"exit": 2
 		}
 	],
 	"expect": {

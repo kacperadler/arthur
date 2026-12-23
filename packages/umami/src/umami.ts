@@ -4,11 +4,11 @@ import { umamiCommand } from "./umami-command.ts";
 import { requirements } from "./umami-doctor.ts";
 import { checkOptions, TIMEOUT_SECONDS } from "./umami-options.ts";
 
-// The umami plugin (AR0833 to AR0835, T1 to T3 of the AR0831 plan): the owner's self-hosted Umami servers as instances,
+// The umami plugin (AR0833 to AR0836, T1 to T4 of the AR0831 plan): the owner's self-hosted Umami servers as instances,
 // each read with an API key of the user Arthur reads as, and each project's `umami.project({ instance?, website })` naming
 // its website. `arthur umami sites` lists the websites; `arthur umami stats`, `metrics` and `pageviews` show a project's
-// numbers; `arthur doctor` checks each key and each website. It never writes to Umami. docs/umami.md,
-// docs/commands/umami.md. It needs the project list: `projects` first.
+// numbers, `report` every project's last week; `arthur doctor` checks each key and each website. It never writes to
+// Umami. docs/umami.md, docs/commands/umami.md. It needs the project list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly url: string; readonly tokenEnv: string };
 // A project's piece: its Umami website, on the instance it names, else the unnamed one.

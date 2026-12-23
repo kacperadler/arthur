@@ -57,7 +57,7 @@ const BUDGETS = {
 
 	session: 1062,
 
-	speak: 259,
+	speak: 471,
 
 	stats: 603,
 

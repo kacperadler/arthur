@@ -395,6 +395,16 @@ export default defineConfig({
 			voices: { pl: "pl_PL-gosia-medium", en: "en_US-lessac-medium" }, // a Piper voice name (the file .arthur/speak/voices/<name>.onnx and its .onnx.json) or the absolute path of a .onnx file
 			maxChars: 1500, // a longer reply goes as text alone, with one line saying why
 			timeoutSeconds: 120, // piper or ffmpeg running longer on one reply is killed; the text goes alone, with one line saying why
+			// Chatterbox, a second engine a caller picks per call (`speak.say(text, { engine: "chatterbox" })`); the reply to a
+			// voice note and `arthur say` stay on Piper. It speaks in the voice of the clip `reference`, about 10 times slower than
+			// real time on 4 cores. Installed by hand, never downloaded; `arthur doctor` checks it (packages/speak/docs/speak.md).
+			// chatterbox: {
+			// 	python: "/home/you/.local/share/chatterbox/.venv/bin/python", // the python of its venv, an absolute path
+			// 	reference: "/home/you/arthur/.arthur/speak/voices/ref-darkman.wav", // the clip whose voice it speaks with, an absolute path
+			// 	cpu: 4, // the cores one text may use
+			// 	memory: "8G", // the memory one text may use, as systemd's MemoryMax, without swap
+			// 	timeoutSeconds: 1800, // one text running longer is killed
+			// },
 		}),
 
 		// Videos from any channel, cut on this server by ffmpeg; nothing leaves the server. The coordinator gets a few frames as PNG

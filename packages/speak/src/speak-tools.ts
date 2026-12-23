@@ -1,10 +1,12 @@
+import { spawnSync } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import type { Requirement } from "@arthur/core/plugin";
-import type { Language, SpeakOptions } from "./speak-options.ts";
+import type { Chatterbox, Language, SpeakOptions } from "./speak-options.ts";
 
 // What speaking needs on this server (AR0553): `piper` and `ffmpeg` on PATH and each voice's model with its config beside it.
-// `arthur doctor` lists them, none critical; a text is spoken only when none it needs is missing. docs/speak.md.
+// Chatterbox (AR0838), when its option is given: the venv's python with its packages and the cached model, the reference clip
+// and `systemd-run`. `arthur doctor` lists them, none critical; a text is spoken only when none it needs is missing. docs/speak.md.
 
 const COSTS = "a reply to a voice note goes as text alone, and arthur say refuses";
 // A voice name as rhasspy/piper-voices names it: `<language>_<REGION>-<speaker>-<quality>`, its folder on Hugging Face.
@@ -15,17 +17,18 @@ export const voiceFile = (voice: string, folder: string): string => (voice.start
 
 const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
+const executable = (path: string): boolean => {
+	try {
+		accessSync(path, constants.X_OK);
+		return isFile(path);
+	} catch {
+		return false;
+	}
+};
+
 // Whether an executable file `name` is in a folder of PATH, as the shell finds it.
-function onPath(name: string): boolean {
-	return (process.env.PATH ?? "").split(delimiter).some((dir) => {
-		try {
-			accessSync(join(dir || ".", name), constants.X_OK);
-			return isFile(join(dir || ".", name));
-		} catch {
-			return false;
-		}
-	});
-}
+const onPath = (name: string) => (process.env.PATH ?? "").split(delimiter).some((dir) => executable(join(dir || ".", name)));
+const ffmpeg = { name: "ffmpeg", absent: () => (onPath("ffmpeg") ? undefined : "ffmpeg not found on PATH"), fix: "sudo apt-get install -y ffmpeg" };
 
 // Each requirement for `languages`: `absent` says why it is missing, undefined when it is there.
 function needs(options: SpeakOptions, folder: string, languages: readonly Language[]) {
@@ -42,21 +45,98 @@ function needs(options: SpeakOptions, folder: string, languages: readonly Langua
 	return [
 		{ name: "piper", absent: () => (onPath("piper") ? undefined : "piper not found on PATH"), fix: "pipx install piper-tts (https://github.com/OHF-Voice/piper1-gpl), which puts piper on PATH" },
 		...voices,
-		{ name: "ffmpeg", absent: () => (onPath("ffmpeg") ? undefined : "ffmpeg not found on PATH"), fix: "sudo apt-get install -y ffmpeg" },
+		ffmpeg,
 	];
 }
 
-// Why `language` cannot be spoken, the first thing missing (`<why>; see arthur doctor`), or undefined.
-export function missing(options: SpeakOptions, folder: string, language: Language): string | undefined {
-	for (const need of needs(options, folder, [language])) {
-		const why = need.absent();
+// The reason of the first of `checks` that is missing, as a refusal says it.
+function first(checks: readonly { readonly absent: () => string | undefined }[]): string | undefined {
+	for (const check of checks) {
+		const why = check.absent();
 		if (why !== undefined) return `${why}; see arthur doctor`;
 	}
 	return undefined;
 }
 
+// Why `language` cannot be spoken by piper, the first thing missing (`<why>; see arthur doctor`), or undefined.
+export const missing = (options: SpeakOptions, folder: string, language: Language): string | undefined => first(needs(options, folder, [language]));
+
+const noPython = (python: string) => (executable(python) ? undefined : `no executable python at ${python}`);
+// Chatterbox's needs outside its python: the clip and systemd, which caps it.
+const around = ({ reference }: Chatterbox) => [
+	{ absent: () => (isFile(reference) ? undefined : `no file ${reference}`), fix: `put the clip whose voice Chatterbox speaks with at ${reference}` },
+	{ absent: () => (onPath("systemd-run") ? undefined : "systemd-run not found on PATH"), fix: "Chatterbox needs Linux with a systemd user manager, which has systemd-run" },
+];
+
+// Why Chatterbox cannot speak, without starting its python, or undefined.
+export const missingChatterbox = (chatterbox: Chatterbox): string | undefined => first([{ absent: () => noPython(chatterbox.python) }, ...around(chatterbox), ffmpeg]);
+
+// The doctor's look inside the venv, one line: `ok <versions>`, or what is missing. The files are those `from_pretrained` of
+// chatterbox-tts 0.1.7 loads: a cache without one of them is no model.
+export const PROBE = `import sys
+from importlib import metadata
+def missing(what):
+    print(what)
+    sys.exit()
+try:
+    chatterbox = metadata.version("chatterbox-tts")
+except metadata.PackageNotFoundError:
+    missing("no-chatterbox")
+try:
+    import pkg_resources
+except ImportError:
+    missing("no-pkg_resources")
+from huggingface_hub import snapshot_download
+try:
+    snapshot_download("ResembleAI/chatterbox", revision="main", local_files_only=True, allow_patterns=["ve.pt", "t3_mtl23ls_v2.safetensors", "s3gen.pt", "grapheme_mtl_merged_expanded_v1.json", "conds.pt", "Cangjie5_TC.json"])
+except Exception:
+    missing("no-model")
+print(f"ok chatterbox-tts {chatterbox}, torch {metadata.version('torch')}, setuptools {metadata.version('setuptools')}")
+`;
+
+const quoted = (text: string) => `'${String(text).replaceAll("'", "'\\''")}'`;
+
+// What the doctor finds first: `ok (<versions>)`, or why it is missing and the fix.
+function look(chatterbox: Chatterbox): { readonly answer: string; readonly fix?: string } {
+	const { python } = chatterbox;
+	const missed = (why: string, fix: string) => ({ answer: `missing: ${why}`, fix });
+	const pip = `uv pip install --python ${quoted(python)}`;
+	const install = `${pip} torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && ${pip} chatterbox-tts==0.1.7 'setuptools<81'`;
+	const noExecutable = noPython(python);
+	if (noExecutable !== undefined) return missed(noExecutable, `uv venv --python 3.11 ${quoted(dirname(dirname(String(python))))} && ${install}`);
+	const ran = spawnSync(python, ["-I", "-c", PROBE], { encoding: "utf8", timeout: 8000, killSignal: "SIGKILL" });
+	const said = ran.stdout?.trim().split("\n").at(-1) ?? "";
+	if (said === "no-chatterbox") return missed("no chatterbox-tts in the venv", install);
+	if (said === "no-pkg_resources") return missed("no pkg_resources for the watermarker: setuptools 81 or later", `${pip} 'setuptools<81'`);
+	if (said === "no-model") return missed("no cached model (about 3.0 GB)", `${quoted(python)} -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as M; M.from_pretrained(device='cpu')"`);
+	if (!said.startsWith("ok ")) return missed(`python failed: ${ran.error?.message ?? (ran.stderr?.trim().split("\n").at(-1) || `exited with code ${ran.status}`)}`, install);
+	for (const need of around(chatterbox)) {
+		const why = need.absent();
+		if (why !== undefined) return missed(why, need.fix);
+	}
+	return { answer: `ok (${said.slice("ok ".length)})` };
+}
+
+function chatterboxRequirement(chatterbox: Chatterbox): Requirement {
+	let fix = "";
+	return {
+		name: "chatterbox",
+		check: () => {
+			const found = look(chatterbox);
+			fix = found.fix ?? "";
+			return found.answer;
+		},
+		costs: "speak.say with engine chatterbox refuses",
+		// The fix of what this run's check found.
+		get fix() {
+			return fix;
+		},
+		critical: false,
+	};
+}
+
 export function requirements(options: SpeakOptions, folder: string): Requirement[] {
-	return needs(options, folder, ["pl", "en"]).map(({ name, absent, fix }) => ({
+	const piper = needs(options, folder, ["pl", "en"]).map(({ name, absent, fix }) => ({
 		name,
 		check: () => {
 			const why = absent();
@@ -66,4 +146,5 @@ export function requirements(options: SpeakOptions, folder: string): Requirement
 		fix,
 		critical: false,
 	}));
+	return options.chatterbox === undefined ? piper : [...piper, chatterboxRequirement(options.chatterbox)];
 }

@@ -478,6 +478,22 @@ test("the system prompt is byte for byte the same while the time, board, jobs, d
 	assert.notEqual((await read()).system, vision.system);
 });
 
+// AR0856: `--parts` prints JSON, which escapes a quote, a backslash and a control character: the env file's values are hidden there too.
+test("a secret with a quote, a backslash or a control character, in a vision or a ticket's title, reaches the agent as its variable's name", async () => {
+	const folder = configured();
+	const secrets = { ACME_QUOTE: 'pa"ss-word-1', ACME_SLASH: "pa\\ss-word-2", ACME_CONTROL: "pa\u0001ss\tword-3", ACME_PLAIN: "pass-word-4" };
+	const env = join(temporaryFolder(), "env");
+	writeFileSync(env, Object.entries(secrets).map(([name, value]) => `${name}=${value}\n`).join(""));
+	writeFileSync(join(folder, "arthur.config.ts"), readFileSync(join(folder, "arthur.config.ts"), "utf8").replace('timeZone: "UTC"', `timeZone: "UTC", envFile: ${JSON.stringify(env)}`));
+	writeFileSync(join(folder, "spec/vision.md"), `# Demo\n\nThe shop's keys are ${Object.values(secrets).join(" ")}.\n`);
+	writeFileSync(join(folder, "spec/build.json"), board(...Object.values(secrets).map((value) => `Rotate ${value} today`)));
+	const { turns } = await play(contextAgent([...TURN]), [process.execPath, CLI, "coordinator", "context"], { cwd: folder });
+	const [system = "", message = ""] = [turns[0]?.systemPrompt[1], turns[0]?.messages[0]?.content];
+	assert.ok(system.includes(`> The shop's keys are ${Object.keys(secrets).join(" ")}.`), system);
+	for (const name of Object.keys(secrets)) assert.ok(message.includes(`Rotate ${name} today`), message);
+	for (const value of Object.values(secrets)) assert.ok(!`${system}${message}`.includes(value), value);
+});
+
 // A ticket's title is a project's text: no line of the message, the first or a later change, may pass for a channel's mark.
 test("a ticket title that carries a mark reaches the message quoted, whole or as a change", async (t) => {
 	const { demo, context } = await setup(t, "2026-10-18T10:00:00Z");

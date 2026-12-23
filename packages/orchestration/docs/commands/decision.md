@@ -59,7 +59,7 @@ A crash between the log's line and the ticket's leaves the line out; the next `a
 
 ## Closing
 
-A question with no answer stays open and never expires: every turn's context lists it (below). A `close` record with its reason ends it once what it waits on is gone, written by the plugin itself: `job continued` when its job runs again, `job ended`, `ticket merged` or `ticket dropped`; or by `arthur decision close <id> <reason>`. An open or closed question is never a decision.
+A question with no answer stays open and never expires: the coordinator's context lists it (below). A `close` record with its reason ends it once what it waits on is gone, written by the plugin itself: `job continued` when its job runs again, `job ended`, `ticket merged` or `ticket dropped`; or by `arthur decision close <id> <reason>`. An open or closed question is never a decision.
 
 ## What reads it
 

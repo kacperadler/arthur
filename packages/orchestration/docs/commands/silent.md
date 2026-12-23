@@ -21,7 +21,7 @@ The mode never stays on past its end (AR0739: turned on for a night's work, it s
 - `arthur run` checks it in each sweep of the outbox (every 500 ms, `arthur coordinator --help`, "The coordinator's inbox"), before that sweep's replies. At the end or past it, the mode goes off as by `arthur silent off`, the state file and each session's `silent-ask` removed, and one `notice` goes to the owner, built without the model: `silent: off on its own, its end <HH:MM> on <day> <date> came (on since <HH:MM> on <day> <date>, for: <the work>); meanwhile: <what happened>`, the summary `off` answers (`nothing happened meanwhile` when there was none; `for: nothing named` when no work was given). The replies of that sweep and after are sent; what was held stays in `outbox/held/`.
 - The state file is taken by a rename before anyone tells: of the end and an `arthur silent off` at the same instant, one gets the state and tells what happened, and the other finds the mode off (`silent: off`, or no notice). A second sweep tells nothing more.
 - A grant ends with the mode: an ask is answered by recommendation only before the mode's end, also while `arthur run` is down and has not turned it off yet. A grant bounded only by `--usage` or `--tickets` so ends 24 hours after its `on`, unless that `on` gave an `--until`.
-- A state file that does not parse has no end to read and stays on until `arthur silent off` removes it; the context names it on every turn ("The state", below).
+- A state file that does not parse has no end to read and stays on until `arthur silent off` removes it; the context names it ("The state", below).
 
 ## Go with my recommendation
 

@@ -218,6 +218,26 @@ test("arthur stop kills a process that left the agent's group, even where no sco
 	assert.match(field(home, job.id, "log") ?? "", new RegExp(`\\] SIGKILL to ${pid}, which had left the agent's process group: sleep 300\\n`));
 });
 
+test("the line about a process that left the agent's group names the Claude token of its command line, and keeps no part of it", async (t) => {
+	bare(t);
+	const name = "CLAUDE_CODE_OAUTH_TOKEN";
+	const before = process.env[name];
+	process.env[name] = `sk-ant-oat01-${"a1B2".repeat(24)}`;
+	t.after(() => void (before === undefined ? delete process.env[name] : (process.env[name] = before)));
+	const folder = temporaryFolder();
+	reap(t, join(folder, "daemon"));
+	const daemon = `setsid sh -c 'echo $$ > "${folder}/daemon"; exec tail -F "$${name}"' </dev/null >/dev/null 2>&1 &`;
+	const { agent } = script((dir) => [daemon, `while [ ! -s '${folder}/daemon' ]; do sleep 0.02; done`, `while [ -d '${dir}' ]; do sleep 0.02; done`]);
+	const { home, jobs } = setup(agent);
+	const job = await jobs.spawn({ task: "Go." });
+	const pid = Number(await until("the daemon", () => read(join(folder, "daemon"))?.trim() || undefined));
+	await until("the daemon's command line", () => execFileSync("ps", ["-o", "args=", "-p", String(pid)], { encoding: "utf8" }).startsWith("tail -F "));
+	await running(home, job.id);
+	assert.equal(await stopJob(home, job.id, eventBus(home)), `${job.id}: stopped`);
+	await until("the daemon's end", () => !alive(pid));
+	assert.match(field(home, job.id, "log") ?? "", new RegExp(`\\] SIGKILL to ${pid}, which had left the agent's process group: tail -F ${name}\\n`));
+});
+
 test("a stop that comes while a limit stops the job leaves the limit's state, and the kind is not resumed at its budget", async () => {
 	const { agent, dir } = stubborn([`echo '${spent(1)}'`]);
 	const { home, jobs } = setup(agent);

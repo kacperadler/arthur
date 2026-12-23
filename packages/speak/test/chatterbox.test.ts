@@ -49,10 +49,11 @@ if (tool === "python" && args[2].includes("snapshot_download")) {
 	// Resolved in the fakes' own folder: a wrong argv (a mutant's) must not write into the checkout.
 	const wav = path.resolve(dir, String(tool === "piper" ? args[args.indexOf("--output_file") + 1] : args[5]));
 	const said = tool === "piper" ? "piper|" + text : "chatterbox|" + args[3] + "|" + args[4] + "|" + text;
-	if (/chatterbox-(fails|silent|hangs|killed)/.test(text)) fs.writeFileSync(wav, "RIFF half");
+	if (/chatterbox-(fails|raises|silent|hangs|killed)/.test(text)) fs.writeFileSync(wav, "RIFF half");
 	// A progress bar as tqdm draws one, with no newline after it.
 	if (text.includes("chatterbox-hangs")) { process.stderr.write("Sampling:   5%|5    | 49/1000"); setInterval(() => {}, 1000); }
 	else if (text.includes("chatterbox-fails")) fail("Sampling:   5%\\rSampling:   6%\\rRuntimeError: out of tea\\n", 1);
+	else if (text.includes("chatterbox-raises")) fail("Traceback (most recent call last):\\nValueError: Unsupported language_id\\n", 1);
 	else if (text.includes("chatterbox-silent")) process.exit(3);
 	else if (text.includes("chatterbox-killed")) { process.stderr.write("Sampling:   5%\\n"); process.kill(process.pid, "SIGKILL"); }
 	else setTimeout(() => { fs.writeFileSync(wav, said); log("end"); }, text.includes("slow") ? 300 : 0);
@@ -149,6 +150,10 @@ test("textLines: at most 300 characters a line, cut at the last sentence end, el
 	assert.deepEqual(textLines(`${"f".repeat(200)} v3.5${"g".repeat(200)}`), ["f".repeat(200), `v3.5${"g".repeat(200)}`], "a stop with no space after it ends no sentence");
 	assert.deepEqual(textLines("ab ".repeat(150)), ["ab ".repeat(100).trim(), "ab ".repeat(50).trim()]);
 	assert.deepEqual(textLines("z".repeat(650)), ["z".repeat(300), "z".repeat(300), "z".repeat(50)]);
+	// The 301st character decides: a space there ends a full line, past an earlier one; a 302nd never fits.
+	assert.deepEqual(textLines(`a ${"b".repeat(298)} tail`), [`a ${"b".repeat(298)}`, "tail"]);
+	assert.deepEqual(textLines(`${"a".repeat(301)} tail`), ["a".repeat(300), "a tail"]);
+	assert.deepEqual(textLines(`a ${"b".repeat(300)}`), ["a", "b".repeat(300)], "a space at the second character is a cut too");
 	assert.deepEqual(textLines("  One.\n\nTwo\u2028three.\r\n"), ["One. Two three."]);
 });
 
@@ -193,9 +198,9 @@ test("refused before anything runs, each naming why: another engine, another key
 
 test("chatterbox failing, hanging past its timeoutSeconds or killed rejects with its line, leaves no file, and the queue goes on", async () => {
 	const { dir, asked, left } = await load({ timeoutSeconds: 1, memory: "6G" }, { timeoutSeconds: 60 });
-	const texts = ["chatterbox-fails now", "chatterbox-silent now", "chatterbox-hangs now", "chatterbox-killed now", "ffmpeg-fails now", "Fine."];
+	const texts = ["chatterbox-fails now", "chatterbox-raises now", "chatterbox-silent now", "chatterbox-hangs now", "chatterbox-killed now", "ffmpeg-fails now", "Fine."];
 	const results = await onPath(dir, () => Promise.all(texts.map((text) => asked(text).then((path) => path.endsWith(".ogg"), (error: Error) => error.message))));
-	assert.deepEqual(results, ["chatterbox: RuntimeError: out of tea", "chatterbox: exited with code 3", "chatterbox: timed out after 1 s", "chatterbox: killed (over memory 6G, or a signal)", "ffmpeg: Unknown encoder 'libopus'", true]);
+	assert.deepEqual(results, ["chatterbox: RuntimeError: out of tea", "chatterbox: ValueError: Unsupported language_id", "chatterbox: exited with code 3", "chatterbox: timed out after 1 s", "chatterbox: killed (over memory 6G, or a signal)", "ffmpeg: Unknown encoder 'libopus'", true]);
 	assert.equal(left().length, 1, "only the last voice note stays: no WAV, no half OGG");
 });
 
@@ -261,6 +266,8 @@ test("arthur doctor's chatterbox line, only with the option: the versions, or th
 	const install = `${pip} torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && ${pip} chatterbox-tts==0.1.7 'setuptools<81'`;
 	const clip = `put the clip whose voice Chatterbox speaks with at ${reference}`;
 	assert.deepEqual(await line(), [`ok (${VERSIONS})`, "", false, costs]);
+	writeFileSync(join(dir, "probe"), `a library's line on stdout\nok ${VERSIONS}`);
+	assert.deepEqual(await line(), [`ok (${VERSIONS})`, "", false, costs], "the probe's last line answers");
 
 	rmSync(reference);
 	rmSync(join(dir, "systemd-run"));

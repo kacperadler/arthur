@@ -6928,5 +6928,12 @@
       "AR0845",
       "AR0858"
     ]
+  },
+  {
+    "id": "AR0861",
+    "title": "A machine-sync test misses the start of its fake copy now and then, fails, and hangs the whole test run",
+    "status": "planning",
+    "path": "spec/features/AR0861-a-machine-sync-test-misses-the-start-of-its-fake-copy-now-and-then-fails-and/ticket.md",
+    "updated": "2026-12-23T21:39:51.695Z"
   }
 ]

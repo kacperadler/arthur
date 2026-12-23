@@ -6630,9 +6630,9 @@
   {
     "id": "AR0825",
     "title": "claude -p inside a job fails with an expired OAuth token, since the job cannot write the refreshed token into the home folder",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0825-claude-p-inside-a-job-fails-with-an-expired-oauth-token-since-the-job-cannot/ticket.md",
-    "updated": "2026-12-23T09:07:35.672Z"
+    "updated": "2026-12-23T09:18:35.100Z"
   },
   {
     "id": "AR0826",

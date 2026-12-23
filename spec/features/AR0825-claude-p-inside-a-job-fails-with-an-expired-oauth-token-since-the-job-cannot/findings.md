@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/host.ts:60`, `packages/core/src/wrapper.ts:66`
 - What: `CLAUDE_CODE_OAUTH_TOKEN`, set in the service's environment as docs/setup.md, step 9, says, is inherited by every job. The values Arthur replaces by their names are those of `core.envFile` and of plugins' `...Env` variables (and, in a job, of the files it hides), by those lines, so a job that prints its environment puts the token as it is in its record's log, and a final message that quotes it goes on to the channels. Read from the code, not run.
 - Suggestion: name the value of `CLAUDE_CODE_OAUTH_TOKEN` as an env file's value is named, with a test on the job's log and the event log; the sandbox stays as it is.
-- Status: open
+- Status: deferred (client summary)

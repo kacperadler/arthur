@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0825 claude -p inside a job fails with an expired OAuth token, since the job cannot write the refreshed token into the home folder (b3ee8116)
 - AR0841 The doctor says ok while a prepaid ad account funds cannot be read (9012501c)
 
 ### 2026-12-21

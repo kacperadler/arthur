@@ -430,6 +430,7 @@ export default defineConfig({
 			font: "Montserrat", // the font family of the captions and titles, as `fc-list : family` names it
 			maxSeconds: 90, // the longest reel: its scenes' given seconds and its voice at its speed
 			timeoutSeconds: 600, // ffprobe or ffmpeg running longer on one step of a reel is killed
+			engine: "piper", // who says a voice from text: "piper", or "chatterbox" (speak's `chatterbox` option, about 10 times slower than real time on 4 cores)
 		}),
 
 		// Plugins for managing Arthur: the nightly audit, the weekly retro, health, pruning, stats.

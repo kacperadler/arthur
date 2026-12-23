@@ -13,9 +13,10 @@ export type Heard = { readonly start: number; readonly end: number; readonly tex
 type Made = { readonly voice: string; readonly seconds: number; readonly words: readonly Word[] };
 type Voices = Pick<Host, "folder" | "jobs" | "collect">;
 
-// What makes the voice: what it says or plays, its language and its speed. `words.json` keeps it, so a voice made from another
-// voice part is never taken for the reel's.
-export const voicePart = (spec: Spec | undefined) => (spec === undefined ? "" : JSON.stringify([spec.voice.text, spec.voice.file, spec.language, spec.speed]));
+// What makes the voice: what it says or plays, its language, its speed and, for a voice from text, Chatterbox when it says it;
+// Piper adds nothing. `words.json` keeps it, so a voice made from another voice part is never taken for the reel's.
+export const voicePart = (spec: Spec | undefined, engine: ReelOptions["engine"]) =>
+	spec === undefined ? "" : JSON.stringify([spec.voice.text, spec.voice.file, spec.language, spec.speed, ...(engine === "chatterbox" && spec.voice.file === undefined ? [engine] : [])]);
 
 // A word as alignment compares it: lower case, letters and digits only.
 const normal = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -129,7 +130,7 @@ async function make(host: Voices, options: ReelOptions, folder: string, spec: Sp
 	try {
 		const { text, file } = spec.voice;
 		const off = "the speak plugin is not enabled, so nothing says the script; enable it, or give the spec a recording as voice.file";
-		const source = file === undefined ? await ask<string>(host, "speak.say", off, text, { language: spec.language }) : join(folder, file);
+		const source = file === undefined ? await ask<string>(host, "speak.say", off, text, { language: spec.language, ...(options.engine === "chatterbox" && { engine: options.engine }) }) : join(folder, file);
 		await run(source, ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", source, "-vn", "-map", "0:a:0", "-af", `atempo=${spec.speed}`, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", temporary]);
 		const probed: { readonly format?: { readonly duration?: string } } = JSON.parse(await run(voice, ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", temporary]));
 		const seconds = Number(probed.format?.duration);
@@ -141,7 +142,7 @@ async function make(host: Voices, options: ReelOptions, folder: string, spec: Sp
 		const heard = transcript.segments.filter((each) => normal(each.text) !== "");
 		if (heard.length === 0) throw new Error(`${voice}: listen.transcribe hears no speech in it; listen to it, and check the spec's voice and language`);
 		const timed = text === undefined ? heard.map(({ text, start, end }) => ({ word: text, start, end })) : align(text, heard, seconds);
-		const made: Made = { voice: voicePart(spec), seconds, words: timed };
+		const made: Made = { voice: voicePart(spec, options.engine), seconds, words: timed };
 		writeFileSync(join(folder, `.words.json.${process.pid}`), `${JSON.stringify(made, null, "\t")}\n`);
 		renameSync(join(folder, `.words.json.${process.pid}`), words);
 		return made;
@@ -157,7 +158,7 @@ export async function reelVoice(host: Voices, options: ReelOptions, name: string
 	const folder = join(host.folder, name);
 	try {
 		const spec = readSpec(folder, name);
-		const kept = existsSync(join(folder, "voice.wav")) ? current(join(folder, "words.json"), voicePart(spec), options.maxSeconds) : undefined;
+		const kept = existsSync(join(folder, "voice.wav")) ? current(join(folder, "words.json"), voicePart(spec, options.engine), options.maxSeconds) : undefined;
 		const made = kept ?? (await make(host, options, folder, spec));
 		const count = `${made.words.length} word${made.words.length === 1 ? "" : "s"}`;
 		console.log(`reel ${name} voice ${kept === undefined ? "made" : "kept, its voice part unchanged"}: ${join(folder, "voice.wav")}, ${hundredth(made.seconds)} s, ${count}`);

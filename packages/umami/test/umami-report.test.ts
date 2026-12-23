@@ -130,5 +130,6 @@ test("without any website report says so and asks nothing; a word or a flag afte
 	assert.deepEqual(await none.run(), { code: 0, out: "no project has umami.project({ website }) in its file", err: "" });
 	const { server, run } = await load(t);
 	for (const args of ["report shop", "report --days 7", "report --from 2026-12-01"]) assert.deepEqual(await run(args), { code: 2, out: "", err: USAGE }, args);
+	assert.equal(USAGE.split("\n").at(-1), "       arthur umami report [--project <name>]");
 	assert.deepEqual([...none.server.seen, ...server.seen], []);
 });

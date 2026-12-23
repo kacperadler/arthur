@@ -55,11 +55,15 @@ export async function umamiCommand(clock: Clock, servers: readonly Instance[], s
 	}
 	// `report` without `--project` is every project's, an agent's its own; the other verbs read one, the main one without it.
 	const target = project ?? (verb === "report" ? agent : (main ?? ""));
-	if (agent !== undefined && target !== undefined && agent !== target) throw new Error(`the agent of project ${agent} may not read ${target}: a project's agent reads its own project alone`);
+	if (agent !== undefined && agent !== target) throw new Error(`the agent of project ${agent} may not read ${target}: a project's agent reads its own project alone`);
 	const site = served.find((each) => each.name === target);
-	if (target !== undefined && site === undefined) throw new Error(`project ${target} has no umami.project({ website }) in its file: add it to projects/${target}/project.config.ts`);
-	// Only `report` comes here without its flags or without a project.
-	if (asked === undefined || site === undefined) return report(clock, site === undefined ? served : [site]);
+	if (site === undefined) {
+		// Only `report` has no project, and then reads every one.
+		if (target === undefined) return report(clock, served);
+		throw new Error(`project ${target} has no umami.project({ website }) in its file: add it to projects/${target}/project.config.ts`);
+	}
+	// Only `report` comes here without flags.
+	if (asked === undefined) return report(clock, [site]);
 	const days = range(clock, asked);
 	const lines =
 		verb === "metrics" ? await metrics(clock, site, days, type ?? "", asked.value)

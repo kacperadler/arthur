@@ -38,3 +38,4 @@ Out:
 ## Decisions
 - 2026-12-22: Ticket approved by the owner: AR0846, judging the ads, proposals, the daily report and /ads (roadmap 129), budget $16.60, started after the weekly usage reset; the owner: "AR-D902 yes, AR-D904 yes, AR-D905 yes - but start after weekly reset" (AR-D905)
 - 2026-12-23: Line budget raised by the branch (54e1905f): marketing-meta 2563 to 2956 (+393; the roadmap estimated about 160), mostly the new files ads-judge.ts, ads-proposals.ts, ads-report.ts and ads-send.ts; the owner is told.
+- 2026-12-24: The fix of review 1 (40b2f453) raised it further: marketing-meta 2563 to 2970 (+407 in all).

@@ -9,6 +9,9 @@
 		"team-websites": "https://docs.umami.is/docs/api-reference/get-team-websites.md, the 200 example (GET /api/teams/{teamId}/websites)",
 		"website": "https://docs.umami.is/docs/api-reference/get-website.md, the 200 example (GET /api/websites/{websiteId}); v3.4.1 answers null for an id it does not have to a user who may see it (getWebsite), and 401 to one who may not (canViewSharedWebsite)",
 		"stats": "https://docs.umami.is/docs/api-reference/get-website-stats.md, the 200 example (GET /api/websites/{websiteId}/stats), read 2026-12-23; src/app/api/websites/[websiteId]/stats/route.ts at v3.4.1 answers the same keys",
+		"metrics": "https://docs.umami.is/docs/api-reference/get-website-metrics.md, the 200 example (GET /api/websites/{websiteId}/metrics), read 2026-12-23; v3.4.1's queries select x and y alone, not the example's t",
+		"city-metrics": "src/queries/sql/sessions/getSessionMetrics.ts at v3.4.1, read 2026-12-23: type city and region add country to x and y; the documentation shows no example of it",
+		"pageviews": "https://docs.umami.is/docs/api-reference/get-website-pageviews.md, the 200 example (GET /api/websites/{websiteId}/pageviews), read 2026-12-23; its compare, startDate and endDate are answered only to a call with compare (src/app/api/websites/[websiteId]/pageviews/route.ts at v3.4.1), which the plugin never sends",
 		"error": "src/lib/response.ts at v3.4.1, unauthorized(): 401 {\"error\":{\"message\":\"Unauthorized\",\"code\":\"unauthorized\",\"status\":401}}, measured on the owner's server for /api/me and /api/websites without a key; the documentation's 401 example has the same keys"
 	},
 	"shapes": {
@@ -103,6 +106,9 @@
 			"userId": null
 		},
 		"stats": { "bounces": null, "comparison": { "bounces": null, "pageviews": null, "totaltime": null, "visitors": null, "visits": null }, "pageviews": null, "totaltime": null, "visitors": null, "visits": null },
+		"metrics": [{ "t": null, "x": null, "y": null }],
+		"city-metrics": [{ "x": null, "y": null, "country": null }],
+		"pageviews": { "pageviews": [{ "x": null, "y": null }], "sessions": [{ "x": null, "y": null }] },
 		"error": { "error": { "message": null, "code": null, "status": null } }
 	}
 }

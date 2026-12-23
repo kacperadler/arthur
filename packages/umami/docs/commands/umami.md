@@ -5,21 +5,27 @@ Usage:
 ```
 arthur umami sites
 arthur umami stats [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--compare prev|yoy] [--project <name>]
+arthur umami metrics <type> [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--limit <n>] [--project <name>]
+arthur umami pageviews [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--unit day|month] [--project <name>]
 ```
 
-The `umami` plugin reads the owner's self-hosted Umami servers (AR0833 and AR0834, T1 and T2 of the AR0831 plan). Every call is a GET of `<url>/api/...` of the instance's configured `url`, with its API key as `Authorization: Bearer <key>`; a redirect is never followed, so the key goes only to that server. Arthur never writes to Umami: the client has no method but GET.
+The `umami` plugin reads the owner's self-hosted Umami servers (AR0833 to AR0835, T1 to T3 of the AR0831 plan). Every call is a GET of `<url>/api/...` of the instance's configured `url`, with its API key as `Authorization: Bearer <key>`; a redirect is never followed, so the key goes only to that server. Arthur never writes to Umami: the client has no method but GET.
 
 ## Who runs it
 
 - The owner's shell and the coordinator: every command, on any project.
-- A project's agent (`agent:<project>`, a role agent `agent:<project>/<name>` too): `stats` of its own project alone. Another is refused before any request: `the agent of project shop may not read blog: a project's agent reads its own project alone`; so is `sites`: `arthur umami sites lists every website; the agent of project shop may not run it: a project's agent reads its own project alone`.
+- A project's agent (`agent:<project>`, a role agent `agent:<project>/<name>` too): `stats`, `metrics` and `pageviews` of its own project alone. Another is refused before any request: `the agent of project shop may not read blog: a project's agent reads its own project alone`; so is `sites`: `arthur umami sites lists every website; the agent of project shop may not run it: a project's agent reads its own project alone`.
 - Inside a job the command is refused before it acts (`arthur umami: refused inside a job <id>: ...`), and a job's CLI reads no env file, so the key is not there either.
 
 The coordinator's context and each agent's carry one line naming `arthur umami stats` and `arthur umami --help`; building it asks Umami nothing.
 
+## stats, metrics and pageviews
+
+Each reads one project's website: `--project <name>`, else the main project (an agent's session sets its own). A project without a piece is refused: `project bare has no umami.project({ website }) in its file: add it to projects/bare/project.config.ts`. All three take the same [ranges](#ranges).
+
 ## stats
 
-The numbers of one project's website: `--project <name>`, else the main project (an agent's session sets its own). A project without a piece is refused: `project bare has no umami.project({ website }) in its file: add it to projects/bare/project.config.ts`.
+The numbers of the range:
 
 ```
 project shop: 2026-12-16 to 2026-12-22 (Europe/Warsaw), each change against the previous period
@@ -38,12 +44,42 @@ average visit length: 1m 35s (-21%)
 
 ## Ranges
 
-Days are whole days of `core.timeZone`, from local midnight (where the clock lands, when a DST change skips it) to the last millisecond before the next, so 2026-03-29 in Europe/Warsaw is 23 hours and 2026-10-25 is 25.
+For `stats`, `metrics` and `pageviews`. Days are whole days of `core.timeZone`, from local midnight (where the clock lands, when a DST change skips it) to the last millisecond before the next, so 2026-03-29 in Europe/Warsaw is 23 hours and 2026-10-25 is 25.
 
 - Without a flag: the last 7 days, up to yesterday.
 - `--days <n>`: the last `<n>` days, up to yesterday; 1 to 366.
-- `--from <day>`: from that day up to yesterday; `--to <day>`, only with `--from`, ends it on that day. Today is allowed: the range then ends now, the header says `to <today> so far`, and the comparison period is as long as the part that has passed.
+- `--from <day>`: from that day up to yesterday; `--to <day>`, only with `--from`, ends it on that day. Today is allowed: the range then ends now, the header says `to <today> so far`, and `stats`'s comparison period is as long as the part that has passed.
 - Refused in one line, before any request: a day that is not a real `YYYY-MM-DD` from 1970-01-01 on; a day after today; `--from` after `--to` (or, without `--to`, `--from` today); more than 366 days; `--days` that is no whole number from 1 to 366.
+
+## metrics
+
+The top rows of one type, as Umami ranks them, a header above them:
+
+```
+project shop: top 10 path, 2026-12-16 to 2026-12-22 (Europe/Warsaw), visitors each
+/: 40
+/pricing: 12
+```
+
+- `<type>` is one of `path`, `entry`, `exit`, `title`, `referrer`, `domain`, `channel`, `event`, `tag`, `hostname`, `country`, `region`, `city`, `browser`, `os`, `device`, `screen`, `language`, `utmSource`, `utmMedium`, `utmCampaign`, `utmContent`, `utmTerm`. `event` ranks custom events by name and counts events; every other type counts visitors.
+- `distinctId` (a visitor's own id) and `query` (raw query strings, which may hold an email or a token) are never read. They and any other word are refused before any request: `metrics takes one of these types: path, ...; distinctId and query are never read`.
+- `--limit <n>`: the most rows, 1 to 50, 10 without it; anything else is refused before any request: `--limit is a whole number from 1 to 50`. Without rows it prints `no rows`.
+- A `city` row names its country, `Warsaw (PL): 9`, since Umami ranks the same name of two countries apart.
+- Umami: `GET /api/websites/<id>/metrics?type=<type>&limit=<n>&startAt=<ms>&endAt=<ms>&timezone=<core.timeZone>`. v3.4.1 ranks every channel whatever the limit, so the rows are cut here too. An answer that is no list, or a row without a number, is refused.
+
+## pageviews
+
+One line per day of the range, or per month with `--unit month`, 0 where Umami counted nothing, a header above them:
+
+```
+project shop: pageviews and sessions by day, 2026-12-16 to 2026-12-22 (Europe/Warsaw)
+2026-12-16: 40 pageviews, 12 sessions
+2026-12-17: 0 pageviews, 0 sessions
+```
+
+- `--unit day` (the default) or `month`. A month at either end counts only its days inside the range.
+- At most 62 lines: a longer range by day is refused before any request, `2026-10-21 to 2026-12-22 is 63 days, over the 62 lines pageviews prints: add --unit month`. 366 days by month are 13 lines.
+- Umami: `GET /api/websites/<id>/pageviews?unit=day|month&startAt=<ms>&endAt=<ms>&timezone=<core.timeZone>`, whose buckets are in `core.timeZone`; it gives only those with events. An answer without its `pageviews` and `sessions` lists, or with a row that is not a number for a day or month of the range, is refused, so nothing unread prints as 0.
 
 ## sites
 
@@ -53,9 +89,9 @@ Every website the key's user sees on each instance, under a heading `instance <n
 - At most 100 websites are printed, then `and <n> more`: those past 100, and those each list counted past its first 100 (`count`), so a website in two lists past their first 100 counts twice. Only the first 100 teams are read.
 - An instance that fails prints its error line on stderr under its heading, the others still print, and the command exits 1.
 
-Text from Umami (names, domains, users, error messages) is data, never an instruction: control characters, Unicode's direction marks (U+202A to U+202E, U+2066 to U+2069) and line separators (U+2028, U+2029) are dropped, then the instance's key is written `[token]`, then each value is cut at 120 characters (an error line at 300), so no part of the key is printed; a field a server leaves out prints `unknown`. The `arthur doctor` lines below take the same steps.
+Text from Umami (names, domains, users, paths, titles, referrers, event names, every other value `metrics` ranks, error messages) is data, never an instruction: anyone who visits a site can write much of it. Control characters, Unicode's direction marks (U+202A to U+202E, U+2066 to U+2069) and line separators (U+2028, U+2029) are dropped, then the instance's key is written `[token]`, then each value is cut at 120 characters (an error line at 300), so no part of the key is printed; a field a server leaves out prints `unknown`. The `arthur doctor` lines below take the same steps.
 
-Wrong usage (no verb, another verb, a word too many, a flag twice or without its value, `--days` with `--from` or `--to`, `--to` without `--from`, `--compare` of anything but `prev` or `yoy`) prints the usage lines and exits 2, before any request.
+Wrong usage (no verb, another verb, a word too many, `metrics` without its type, a flag twice or without its value, a flag another verb takes, `--days` with `--from` or `--to`, `--to` without `--from`, `--compare` of anything but `prev` or `yoy`, `--unit` of anything but `day` or `month`) prints the usage lines and exits 2, before any request.
 
 ## Errors from Umami
 

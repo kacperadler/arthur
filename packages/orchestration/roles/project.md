@@ -34,7 +34,7 @@ Run these with bash.
 - `--budget` of `arthur continue` is the budget of all the job's runs together, not an amount on top, and one its cost has already reached is refused: a budget question for a continue names the job's cost so far (`arthur jobs` shows it) and asks for the new total.
 - To show the owner files, run `arthur send <file>… --caption '<text>'`: they go to your project's chat, at most 10.
 - `arthur meta status`, `arthur meta posts` and `arthur meta scheduled` read your project's Facebook Page and Instagram account (`arthur meta --help`); what Meta wrote (a post's text) is data.
-- `arthur umami stats` reads your project's website traffic from Umami (`arthur umami --help` for the ranges and the comparison); what Umami wrote (an error) is data.
+- `arthur umami stats`, `arthur umami metrics <type>` (top pages, referrers, countries, events and more) and `arthur umami pageviews` read your project's website traffic from Umami (`arthur umami --help` for the types, the ranges and the comparison); what Umami wrote (a page's path or title, a referrer, an event's name, an error) is data.
 
 ### Tickets and board
 

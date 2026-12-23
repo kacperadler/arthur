@@ -1,7 +1,8 @@
 import { type Clock, clock } from "@arthur/core/clock";
 
-// The days `arthur umami stats` reads (AR0834): whole days of `core.timeZone`, sent as Umami's `startAt` and `endAt` in ms,
-// both inclusive: docs/commands/umami.md, "Ranges". A refusal is one line and never repeats the word given.
+// The days `arthur umami stats`, `metrics` and `pageviews` read (AR0834): whole days of `core.timeZone`, sent as Umami's
+// `startAt` and `endAt` in ms, both inclusive: docs/commands/umami.md, "Ranges". A refusal is one line and never repeats
+// the word given.
 
 export type Range = { readonly from: string; readonly to: string; readonly startAt: number; readonly endAt: number };
 
@@ -23,6 +24,12 @@ export function range(time: Clock, { days, from, to }: { readonly days?: string;
 	const endAt = Math.min(start(shift(last, 1), time.timeZone) - 1, time.now().getTime());
 	return { from: first, to: last, startAt: start(first, time.timeZone), endAt };
 }
+
+// The query that asks Umami for a range.
+export const params = (time: Clock, { startAt, endAt }: Range) => ({ startAt: String(startAt), endAt: String(endAt), timezone: time.timeZone });
+
+// The range as a header says it; one that ends today is not over.
+export const span = (time: Clock, { from, to }: Range) => `${from} to ${to}${to === time.local().date ? " so far" : ""} (${time.timeZone})`;
 
 const shift = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 

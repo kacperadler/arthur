@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-23
 
+#### Added
+
+- AR0834 umami T2: arthur umami stats, date ranges in the configured time zone, and who may run it (f7c2e032)
+
 #### Fixed
 
 - AR0825 claude -p inside a job fails with an expired OAuth token, since the job cannot write the refreshed token into the home folder (b3ee8116)

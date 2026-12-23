@@ -103,7 +103,8 @@ async function request(instance: Instance, method: string, path: string, query: 
 	const verb = method === "GET" ? "read" : "write";
 	const [name, renew] = instance.word === "ads" ? ["ads token", ADS_RENEWAL] : ["Page token", RENEWAL];
 	if (code === 190) throw fail(`the ${name} in ${tokenEnv} was refused (error 190${typeof subcode === "number" ? `/${subcode}` : ""}) for ${what}: ${said}; ${renew}`);
-	if (typeof code === "number" && THROTTLED.includes(code)) throw fail(`rate limited (error ${code}) for ${what}: wait ${wait(response.headers)}, then try again: ${said}`, "throttled");
+	// The ad set's budget limit (four changes an hour, then an hour blocked: the Marketing API rate-limiting page) sends no header.
+	if (typeof code === "number" && THROTTLED.includes(code)) throw fail(`rate limited (error ${code}) for ${what}: wait ${subcode === 1487632 ? "an hour" : wait(response.headers)}, then try again: ${said}`, "throttled");
 	// Error 270: an app with development access to the Marketing API whose token's user is not admin of both the app
 	// and the ad account; the owner's way out is the doc page's switch to his own token (the AR0773 plan, Option 2).
 	if (code === 270) throw fail(`may not ${verb} ${what} (error 270): ${said}; the app has development access and the ads token's user is not admin of both the app and the ad account: assign the system user to both, or switch to your own token (the ads setup of packages/marketing-meta/docs/marketing-meta.md)`);

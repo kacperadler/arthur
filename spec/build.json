@@ -6879,9 +6879,9 @@
   {
     "id": "AR0855",
     "title": "A job that prints its environment puts the long-lived Claude token unmasked in its log, and a message that quotes it goes to the channels",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0855-a-job-that-prints-its-environment-puts-the-long-lived-claude-token-unmasked-in/ticket.md",
-    "updated": "2026-12-23T10:44:09.908Z",
+    "updated": "2026-12-23T11:49:26.103Z",
     "after": [
       "AR0825"
     ]
@@ -6892,5 +6892,12 @@
     "status": "in-progress",
     "path": "spec/features/AR0856-the-coordinator-and-project-agents-write-their-whole-conversation-to-the-prompt/ticket.md",
     "updated": "2026-12-23T10:44:08.465Z"
+  },
+  {
+    "id": "AR0857",
+    "title": "A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked",
+    "status": "planning",
+    "path": "spec/features/AR0857-a-job-transcript-in-its-record-keeps-the-long-lived-claude-token-unmasked-though/ticket.md",
+    "updated": "2026-12-23T11:49:45.552Z"
   }
 ]

@@ -6771,9 +6771,9 @@
   {
     "id": "AR0843",
     "title": "marketing-meta: each ad stats and the project outcome (roadmap 127)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0843-marketing-meta-each-ad-stats-and-the-project-outcome-roadmap-127/ticket.md",
-    "updated": "2026-12-22T07:57:36.767Z",
+    "updated": "2026-12-23T09:21:28.699Z",
     "after": [
       "AR0841"
     ]
@@ -6879,9 +6879,9 @@
   {
     "id": "AR0855",
     "title": "A job that prints its environment puts the long-lived Claude token unmasked in its log, and a message that quotes it goes to the channels",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0855-a-job-that-prints-its-environment-puts-the-long-lived-claude-token-unmasked-in/ticket.md",
-    "updated": "2026-12-23T09:19:10.512Z",
+    "updated": "2026-12-23T09:21:27.162Z",
     "after": [
       "AR0825"
     ]

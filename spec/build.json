@@ -6733,9 +6733,9 @@
   {
     "id": "AR0838",
     "title": "Chatterbox T1: speak gets Chatterbox as a second engine, picked per call, capped and checked by arthur doctor",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0838-chatterbox-t1-speak-gets-chatterbox-as-a-second-engine-picked-per-call-capped/ticket.md",
-    "updated": "2026-12-23T08:10:13.095Z"
+    "updated": "2026-12-23T10:44:11.431Z"
   },
   {
     "id": "AR0839",
@@ -6879,9 +6879,9 @@
   {
     "id": "AR0855",
     "title": "A job that prints its environment puts the long-lived Claude token unmasked in its log, and a message that quotes it goes to the channels",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0855-a-job-that-prints-its-environment-puts-the-long-lived-claude-token-unmasked-in/ticket.md",
-    "updated": "2026-12-23T09:21:27.162Z",
+    "updated": "2026-12-23T10:44:09.908Z",
     "after": [
       "AR0825"
     ]
@@ -6889,8 +6889,8 @@
   {
     "id": "AR0856",
     "title": "The coordinator and project agents write their whole conversation to the prompt cache again on every turn, since the changing context sits in the system prompt",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0856-the-coordinator-and-project-agents-write-their-whole-conversation-to-the-prompt/ticket.md",
-    "updated": "2026-12-23T10:39:47.812Z"
+    "updated": "2026-12-23T10:44:08.465Z"
   }
 ]

@@ -24,22 +24,24 @@ Evidence (2026-12-19, ~10:00 Warsaw):
 
 ## Done means
 
-- A job whose `~/.claude/.credentials.json` holds an expired access token runs `claude -p` and gets an answer: its `claude` takes the refresh lock and stores the refreshed token where the host's `claude` reads it, so the host keeps working after a job refreshed (a refresh token used once by a job and kept only in a copy would leave the host's stale).
-- A job still cannot write anything else under `~/.claude`: `settings.json`, `skills/`, `plugins/`, `projects/` and every other entry there stay refused, as today.
-- `packages/core/test/sandbox.test.ts` gets a test, with a fake home, that fails before the change and passes after: under the sandbox a job makes and removes the lock and replaces the credentials file the way `claude` does, and a write to that home's `.claude/settings.json` is refused.
-- The worker says how `claude` writes the credentials file (in place, or a temporary file renamed over it, which needs the folder) and why the grant it chose is the least that works.
+Changed on 2026-12-23 after AR-D915: no grant under `~/.claude` lets a job store a refreshed token without opening `settings.json` too, so jobs get a long-lived token and the sandbox stays as it is.
+
+- `docs/setup.md` says how to give jobs' `claude -p` a login that does not expire within hours: run `claude setup-token` once, put `CLAUDE_CODE_OAUTH_TOKEN=<token>` in the env file the service reads (`~/.config/arthur.env`), make that file readable by its owner alone (`chmod 600`), restart `arthur run`; the token lasts a year, and how to renew it. It is optional: only jobs that run `claude -p` need it.
+- `docs/deploy.md` says that this token reaches every job and each of its tool calls, and why a job is given no write under `~/.claude` instead: `claude` replaces its credentials file by a rename, which needs the whole folder, `settings.json` and its hooks included.
+- No page says or implies that a job can refresh the login in `~/.claude`.
+- No sandbox code changes, and no real token, login or credentials file is read, printed or used.
 
 ## Scope
 
 In:
-- `packages/core/src/job-sandbox.ts` (`writable`, or the Landlock rules it feeds if a grant on a file being replaced needs one).
-- `packages/core/test/sandbox.test.ts`.
-- `docs/` page on the job sandbox, if one lists what a job may write.
+- `docs/setup.md`, `docs/deploy.md`.
+- The docs page on the job sandbox, if one lists what a job may write.
 
 Out:
-- Exposing the credentials file's content to a job beyond what claude needs.
+- `packages/core/src/job-sandbox.ts`, any grant under `~/.claude`, and a separate login folder for jobs (options B, C and D of AR-D915).
 
 ## Decisions
 
 - 2026-12-19: Source: a project agent's report of 2026-12-19
 - 2026-12-20: Ticket approved by the owner: AR0825, a job may write only the Claude Code refresh lock and token file under ~/.claude, budget $10.48, started after the usage window resets ~23.12; the owner: "AR-D887 approve" (AR-D887)
+- 2026-12-23: Option A: jobs' claude uses a long-lived token the owner makes once with claude setup-token, in CLAUDE_CODE_OAUTH_TOKEN of the environment arthur run starts in; the sandbox stays as it is and nothing under ~/.claude becomes writable; AR0825 becomes a docs change; the owner: "g with recommendation" (AR-D915)

@@ -6791,9 +6791,9 @@
   {
     "id": "AR0845",
     "title": "marketing-meta: changes on the owner word, and the money watch (roadmap 128)",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0845-marketing-meta-changes-on-the-owner-word-and-the-money-watch-roadmap-128/ticket.md",
-    "updated": "2026-12-23T16:41:31.139Z",
+    "updated": "2026-12-23T16:49:23.944Z",
     "after": [
       "AR0843"
     ]

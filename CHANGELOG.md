@@ -10,6 +10,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0834 umami T2: arthur umami stats, date ranges in the configured time zone, and who may run it (f7c2e032)
 - AR0843 marketing-meta: each ad stats and the project outcome (roadmap 127) (84b617ef)
+- AR0845 marketing-meta: changes on the owner word, and the money watch (roadmap 128) (a4899510)
 
 #### Fixed
 

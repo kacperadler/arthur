@@ -118,8 +118,43 @@ test("ads status and the doctor show a prepaid account's funds left from funding
 		const asked = graph.seen.filter(({ query }) => query.fields === "funding_source_details");
 		assert.deepEqual(asked.map(({ path, auth }) => [path, auth]), account.is_prepay_account === true ? [[`/v27.0/${ACCOUNT.id}`, `Bearer ${ADS_TOKEN}`]] : [], `${name}: the funds are asked only of a prepaid account`);
 		const [requirements = []] = run.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
+		// Funds Meta does not give are `missing:` in the doctor (AR0841), tested below.
+		if (money.includes("prepaid funds un")) continue;
 		const doctor = money.startsWith("no spending limit") ? "missing: no spending limit: set one in Billing, Meta stops all delivery at it" : `ok (PLN, ${money}, payment method on file)`;
 		assert.equal(await requirements[4]?.check(), doctor, name);
+	}
+});
+
+test("the doctor's account line is missing when Meta gives no funds of a prepaid account, a refused permission naming the MANAGE task assignment (AR0841)", async (t) => {
+	const ASSIGN = "in Business Settings assign the system user the ad account with the task that grants MANAGE";
+	const UNKNOWN = "prepaid funds unknown: Meta's answer has no funding_source_details.display_string";
+	const MAY = "prepaid funds unreadable: instance (unnamed): may not read the prepaid funds of shop";
+	const SAID = "(#200) Requires the MANAGE task on the ad account";
+	const long = "x".repeat(300);
+	const cases: readonly (readonly [string, Partial<FakeAccount>, Scripted | undefined, string | RegExp])[] = [
+		["refused with 200", {}, graphError(403, 200, SAID), `missing: ${MAY} (error 200): ${SAID}; ${ASSIGN}`],
+		["refused with 299, no spending limit", { spend_cap: "0" }, graphError(403, 299, SAID), `missing: ${MAY} (error 299): ${SAID}; ${ASSIGN}`],
+		["refused with 10", {}, graphError(403, 10, SAID), `missing: ${MAY} (error 10): ${SAID}; ${ASSIGN}`],
+		["refused, no payment method either", { funding_source: undefined }, graphError(403, 200, SAID), `missing: no payment method: ads would get no delivery, add one in Billing; ${MAY} (error 200): ${SAID}; ${ASSIGN}`],
+		// The client cuts its message at 300 characters: the step is named all the same, and no new token.
+		["refused with a long reason", {}, graphError(403, 200, long), new RegExp(`^missing: ${MAY.replace(/[()]/g, "\\$&")} \\(error 200\\): x{200,}; ${ASSIGN}$`)],
+		["refused with a reason that cuts the next step", {}, graphError(403, 200, "y".repeat(100)), `missing: ${MAY} (error 200): ${"y".repeat(100)}; ${ASSIGN}`],
+		// Any other failure keeps its own next step.
+		["development access, error 270", {}, graphError(403, 270, "no"), /^missing: prepaid funds unreadable: .*\(error 270\): no; the app has development access(?!.*MANAGE)/],
+		["a dead token", {}, graphError(401, 190, "expired"), /^missing: prepaid funds unreadable: .*\(error 190\).*generate the system user's token anew(?!.*Business Settings)/],
+		["a throttle", {}, graphError(400, 80004, "slow down"), /^missing: prepaid funds unreadable: .*rate limited \(error 80004\)(?!.*Business Settings)/],
+		["another error", {}, graphError(400, 300, "odd"), "missing: prepaid funds unreadable: instance (unnamed): error 300 for the prepaid funds of shop: odd: A title: A message"],
+		["no display string", {}, { status: 200, body: { id: ACCOUNT.id } }, `missing: ${UNKNOWN}`],
+		["a blank display string, no spending limit", { spend_cap: "0", funding_source_details: { ...STORED_BALANCE, display_string: " " } }, undefined, `missing: ${UNKNOWN}`],
+	];
+	for (const [name, account, script, line] of cases) {
+		const graph = await fakeGraph(t, { account: { ...ACCOUNT, is_prepay_account: true, funding_source_details: STORED_BALANCE, ...account } });
+		if (script !== undefined) graph.scripted.set("ad-account-funds", script);
+		const run = await load(t, graph.url);
+		const [requirements = []] = run.fake.collect<readonly { check(): Promise<string> }[]>("doctor");
+		const said = (await requirements[4]?.check()) ?? "";
+		if (typeof line === "string") assert.equal(said, line, name);
+		else assert.match(said, line, name);
 	}
 });
 

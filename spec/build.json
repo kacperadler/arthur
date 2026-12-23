@@ -6630,9 +6630,9 @@
   {
     "id": "AR0825",
     "title": "claude -p inside a job fails with an expired OAuth token, since the job cannot write the refreshed token into the home folder",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0825-claude-p-inside-a-job-fails-with-an-expired-oauth-token-since-the-job-cannot/ticket.md",
-    "updated": "2026-12-20T16:41:18.076Z"
+    "updated": "2026-12-23T08:10:10.585Z"
   },
   {
     "id": "AR0826",
@@ -6696,9 +6696,9 @@
   {
     "id": "AR0834",
     "title": "umami T2: arthur umami stats, date ranges in the configured time zone, and who may run it",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0834-umami-t2-arthur-umami-stats-date-ranges-in-the-configured-time-zone-and-who-may/ticket.md",
-    "updated": "2026-12-21T14:17:17.788Z",
+    "updated": "2026-12-23T08:10:14.329Z",
     "after": [
       "AR0833"
     ]
@@ -6733,9 +6733,9 @@
   {
     "id": "AR0838",
     "title": "Chatterbox T1: speak gets Chatterbox as a second engine, picked per call, capped and checked by arthur doctor",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0838-chatterbox-t1-speak-gets-chatterbox-as-a-second-engine-picked-per-call-capped/ticket.md",
-    "updated": "2026-12-21T14:17:42.319Z"
+    "updated": "2026-12-23T08:10:13.095Z"
   },
   {
     "id": "AR0839",
@@ -6757,9 +6757,9 @@
   {
     "id": "AR0841",
     "title": "The doctor says ok while a prepaid ad account funds cannot be read",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0841-the-doctor-says-ok-while-a-prepaid-ad-account-funds-cannot-be-read/ticket.md",
-    "updated": "2026-12-21T14:23:02.380Z"
+    "updated": "2026-12-23T08:10:11.807Z"
   },
   {
     "id": "AR0842",

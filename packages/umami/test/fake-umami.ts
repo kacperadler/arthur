@@ -24,6 +24,9 @@ export const UNAUTHORIZED = { error: { message: "Unauthorized", code: "unauthori
 
 const REPLAY = { blockSelector: null, heatmapEnabled: false, heatmapSampleRate: 0, maskLevel: "moderate", maxDuration: 0, replayEnabled: false, sampleRate: 0 };
 
+// What `websites/<id>/stats` answers unless a test scripts its own.
+export const STATS = { pageviews: 420, visitors: 120, visits: 150, bounces: 60, totaltime: 14250, comparison: { pageviews: 400, visitors: 100, visits: 160, bounces: 80, totaltime: 19200 } };
+
 function siteRecord(site: FakeSite, username: string) {
 	return { createdAt: DAY, createdBy: USER_ID, deletedAt: null, domain: site.domain, id: site.id, name: site.name, recorderEnabled: false, replayConfig: REPLAY, resetAt: null, shareId: null, teamId: site.teamId ?? null, updatedAt: DAY, user: { id: USER_ID, username }, userId: site.teamId === undefined ? USER_ID : null };
 }
@@ -85,6 +88,14 @@ export async function fakeUmami(t: TestContext, { websites = [] as readonly Fake
 			const sees = site !== undefined && (site.teamId === undefined || member(site.teamId) !== undefined);
 			if (sees) return send(response, 200, siteRecord(site, user.username));
 			return admin ? send(response, 200, null) : send(response, 401, UNAUTHORIZED);
+		}
+		const stats = /^websites\/([^/]+)\/stats$/.exec(path);
+		if (stats !== null) {
+			// withDateRange (src/lib/schema.ts) refuses a call without its range.
+			if (!url.searchParams.has("startAt") || !url.searchParams.has("endAt")) return send(response, 400, { error: { message: "Bad request", code: "bad-request", status: 400 } });
+			const site = websites.find((each) => each.id === stats[1]);
+			const sees = site !== undefined && (site.teamId === undefined || member(site.teamId) !== undefined);
+			return sees || admin ? send(response, 200, STATS) : send(response, 401, UNAUTHORIZED);
 		}
 		send(response, 404, { error: { message: "Not found", code: "not-found", status: 404 } });
 	});

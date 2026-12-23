@@ -129,7 +129,7 @@ test("sites is refused for a project's agent and a role agent, before any reques
 	for (const actor of [{ actor: "coordinator", on: [] }, undefined]) assert.equal((await (await load([umamiServer.url], { actor }))(t, "sites")).code, 0, JSON.stringify(actor));
 	const run = await load([umamiServer.url]);
 	const seen = umamiServer.seen.length;
-	for (const args of [[], ["sites", "extra"], ["site"], ["stats"]]) assert.deepEqual(await run(t, ...args), { code: 2, out: "", err: USAGE }, args.join(" "));
+	for (const args of [[], ["sites", "extra"], ["site"], ["stats", "shop"]]) assert.deepEqual(await run(t, ...args), { code: 2, out: "", err: USAGE }, args.join(" "));
 	assert.equal(umamiServer.seen.length, seen, "wrong usage asks Umami nothing");
 	// A job never gets here: the CLI refuses a command registered without `inJob: true` before it runs (core's cli.ts).
 	assert.equal(run.command?.inJob, undefined);

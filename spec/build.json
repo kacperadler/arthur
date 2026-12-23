@@ -6903,9 +6903,9 @@
   {
     "id": "AR0858",
     "title": "arthur meta ads stats: sign-ups counted for the wrong ad, and an outcomes error or a visitor text printed as it is",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0858-arthur-meta-ads-stats-sign-ups-counted-for-the-wrong-ad-and-an-outcomes-error-or/ticket.md",
-    "updated": "2026-12-23T12:27:26.195Z",
+    "updated": "2026-12-23T20:47:02.267Z",
     "after": [
       "AR0845",
       "AR0846"
@@ -6921,9 +6921,9 @@
   {
     "id": "AR0860",
     "title": "arthur meta ads: a failed read of the ads silences the money notices, and starting a campaign again turns on ads the owner paused",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0860-arthur-meta-ads-a-failed-read-of-the-ads-silences-the-money-notices-and-starting/ticket.md",
-    "updated": "2026-12-23T16:41:52.304Z",
+    "updated": "2026-12-23T20:47:03.842Z",
     "after": [
       "AR0845",
       "AR0858"

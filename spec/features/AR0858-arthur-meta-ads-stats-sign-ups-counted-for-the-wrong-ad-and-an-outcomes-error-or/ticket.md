@@ -49,3 +49,4 @@ Out:
 - Running that command in a sandbox: AR0859.
 
 ## Decisions
+- 2026-12-23: Ticket approved by the owner: AR0858, each sign-up counts for one ad only, no output of a failing sign-ups command, visitor text cut, budget $9.87, after AR0846 merges; the owner: "AR-D921 yes, approve it." (AR-D921)

@@ -49,3 +49,4 @@ Out:
 - Judging the ads and proposals: AR0846.
 
 ## Decisions
+- 2026-12-23: Ticket approved by the owner: AR0860, the ad money notices always go out and paused ads stay paused on a second start, budget $9.87, after AR0858 merges; the owner: "AR-D924 yes, approve it" (AR-D924)

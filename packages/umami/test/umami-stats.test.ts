@@ -94,6 +94,8 @@ test("a range that cannot be read is refused in one line, before any request", a
 		["--from 2026-12-23", "a range without --to ends yesterday, before --from 2026-12-23: add --to 2026-12-23 to read today so far"],
 		["--from 2026-12-24", "--from is in the future: today is 2026-12-23 in Europe/Warsaw"],
 		["--from 2026-12-01 --to 2026-12-24", "--to is in the future: today is 2026-12-23 in Europe/Warsaw"],
+		// Today is not in the future, so the message names --to.
+		["--from 2026-12-23 --to 2026-12-24", "--to is in the future: today is 2026-12-23 in Europe/Warsaw"],
 		["--from 2025-12-21 --to 2026-12-22", "2025-12-21 to 2026-12-22 is over 366 days: give a later --from or an earlier --to"],
 		...["2026-2-01", "2026-02-30", "2026-13-01", "yesterday", "2026-12-01T00:00", "12026-12-01", "1969-12-31"].map((word): [string, string] => [`--from ${word}`, date("--from")]),
 		["--from 2026-12-01 --to tomorrow", date("--to")],
@@ -136,6 +138,11 @@ test("no visits divides by nothing; a change from nothing is n/a; no change is 0
 	const flat = { pageviews: 10, visitors: 999, visits: 10, bounces: 0, totaltime: 594 };
 	assert.deepEqual(await numbers({ ...flat, comparison: { ...flat, visitors: 1000 } }), ["visitors: 999 (0%)", "visits: 10 (0%)", "pageviews: 10 (0%)", "bounce rate: 0% (n/a)", "average visit length: 59s (0%)"]);
 	assert.equal((await numbers({ ...flat, totaltime: 600, comparison: flat }))[4], "average visit length: 1m 0s (+1%)");
+	// Every visit a bounce is 100%, two of three round up to 67%; minutes from two on.
+	const long = { pageviews: 3, visitors: 1006, visits: 10, bounces: 10, totaltime: 1780 };
+	assert.deepEqual(await numbers({ ...long, comparison: { ...long, visitors: 1000 } }), ["visitors: 1006 (+1%)", "visits: 10 (0%)", "pageviews: 3 (0%)", "bounce rate: 100% (0%)", "average visit length: 2m 58s (0%)"]);
+	const three = { ...long, visits: 3, bounces: 2, totaltime: 10_797 };
+	assert.deepEqual((await numbers({ ...three, comparison: three })).slice(3), ["bounce rate: 67% (0%)", "average visit length: 59m 59s (0%)"]);
 });
 
 test("an answer without a number, or an error from Umami, is one line naming the instance, the key never in it", async (t) => {

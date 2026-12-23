@@ -33,6 +33,7 @@ average visit length: 1m 35s (-21%)
 - The bounce rate is bounces per visit, the average visit length the total time per visit; without visits both are `n/a`.
 - Each change is in percent of the comparison period's value, the bounce rate's too (50% to 40% is `-20%`), rounded to a whole percent; `n/a` when that value is 0 or missing for want of visits.
 - `--compare prev` (the default): the period of the same length just before the range. Umami counts that length in whole minutes, so it runs into the range's first minute, and when a DST change falls between their starts it starts an hour off local midnight. `--compare yoy`: the same period a year before.
+- A website reset in Umami is counted only from the reset on (`setWebsiteDate`, v3.4.1), the previous period being as long as what was counted, while the header still names the days asked for.
 - Umami: `GET /api/websites/<id>/stats?startAt=<ms>&endAt=<ms>&timezone=<core.timeZone>&compare=prev|yoy`, whose `comparison` holds the other period's numbers. An answer without one of the numbers is refused: `instance (unnamed): the answer for website <id>'s stats holds no number visitors`.
 
 ## Ranges

@@ -41,12 +41,16 @@ test("every route of the fake Umami answers with the keys the documentation's ex
 		["team-websites", await get(`/api/teams/${team.id}/websites?pageSize=100`)],
 		["website", await get(`/api/websites/${websites[1]?.id}`)],
 		["stats", await get(`/api/websites/${websites[1]?.id}/stats?startAt=0&endAt=1`)],
+		["metrics", await get(`/api/websites/${websites[1]?.id}/metrics?type=path&startAt=0&endAt=1`)],
+		["city-metrics", await get(`/api/websites/${websites[1]?.id}/metrics?type=city&startAt=0&endAt=1`)],
+		["pageviews", await get(`/api/websites/${websites[1]?.id}/pageviews?startAt=0&endAt=1&unit=day`)],
 		["error", await get("/api/me", "umami_wrong")],
 	];
 	assert.deepEqual(routes.map(([name, [status]]) => [name, status]), [...routes.slice(0, -1).map(([name]) => [name, 200]), ["error", 401]]);
 	// Each list answers at least one item, so its keys are compared.
 	for (const [name, [, body]] of routes.filter(([name]) => name.includes("websites") || name === "me-teams"))
 		assert.ok(typeof body === "object" && body !== null && "data" in body && Array.isArray(body.data) && body.data.length > 0, name);
+	for (const [name, [, body]] of routes.filter(([name]) => name.endsWith("metrics"))) assert.ok(Array.isArray(body) && body.length > 0, name);
 	assert.deepEqual(
 		routes.flatMap(([name, [, got]]) => (name in shapes ? drift(got, shapes[name], name) : [`${name} not recorded`])),
 		[],

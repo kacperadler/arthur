@@ -3,24 +3,26 @@ import { describe } from "@arthur/core";
 import type { Plugin } from "@arthur/core/plugin";
 import { sayCommand } from "./say-command.ts";
 import { speaker } from "./say.ts";
-import { checkOptions, type Language, type SpeakOptions, speakOptions } from "./speak-options.ts";
+import { type Engine, checkOptions, type GivenOptions, type Language, speakOptions } from "./speak-options.ts";
 import { requirements } from "./speak-tools.ts";
 
-// The speak plugin (AR0553), the listen plugin's reverse: `speak.say` speaks a text on this server with Piper into an OGG/Opus
-// voice note in `.arthur/speak/`, which orchestration sends back for a reply to the owner's voice note; `arthur say` does the
-// same from the shell. docs/speak.md.
+// The speak plugin (AR0553), the listen plugin's reverse: `speak.say` speaks a text on this server with Piper, or Chatterbox
+// when asked, into an OGG/Opus voice note in `.arthur/speak/`, which orchestration sends back for a reply to the owner's voice
+// note; `arthur say` does the same from the shell, with Piper. docs/speak.md.
 
-// `speak.say`'s second argument, from another plugin: `{ language }`, pl or en, in place of the text's guessed one (AR0826).
-function checkAsk(ask: unknown): Language | undefined {
+// `speak.say`'s second argument, from another plugin: `{ language?, engine? }`, pl or en in place of the text's guessed one
+// (AR0826), piper (the default) or chatterbox (AR0838).
+function checkAsk(ask: unknown): { readonly language: Language | undefined; readonly engine: Engine | undefined } {
 	const refuse = (problem: string) => new Error(`speak.say: ${problem}`);
-	if (typeof ask !== "object" || ask === null || Array.isArray(ask)) throw refuse(`expected { language? } as the second argument, got ${describe(ask)}`);
-	const { language, ...rest } = ask as Record<string, unknown>;
-	if (Object.keys(rest).length > 0) throw refuse(`unknown key ${Object.keys(rest)[0]} in the second argument; keys: language`);
+	if (typeof ask !== "object" || ask === null || Array.isArray(ask)) throw refuse(`expected { language?, engine? } as the second argument, got ${describe(ask)}`);
+	const { language, engine, ...rest } = ask as Record<string, unknown>;
+	if (Object.keys(rest).length > 0) throw refuse(`unknown key ${Object.keys(rest)[0]} in the second argument; keys: language, engine`);
 	if (language !== undefined && language !== "pl" && language !== "en") throw refuse(`language: expected pl or en, got ${describe(language)}`);
-	return language;
+	if (engine !== undefined && engine !== "piper" && engine !== "chatterbox") throw refuse(`engine: expected piper or chatterbox, got ${describe(engine)}`);
+	return { language, engine };
 }
 
-export function speak(options: { readonly enabled?: boolean } & Partial<SpeakOptions> = {}): Plugin {
+export function speak(options: { readonly enabled?: boolean } & GivenOptions = {}): Plugin {
 	return {
 		name: "speak",
 		module: import.meta.url,

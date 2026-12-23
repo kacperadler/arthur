@@ -6706,9 +6706,9 @@
   {
     "id": "AR0835",
     "title": "umami T3: arthur umami metrics and pageviews",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0835-umami-t3-arthur-umami-metrics-and-pageviews/ticket.md",
-    "updated": "2026-12-23T13:56:32.839Z",
+    "updated": "2026-12-23T20:51:05.809Z",
     "after": [
       "AR0834"
     ]

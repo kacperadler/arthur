@@ -11,13 +11,17 @@ import type { Project, Served } from "./meta-page.ts";
 // One message, as board-commands and Telegram count it.
 const MESSAGE = 4096;
 
-// The report within `limit`, cut at a line, then the command that prints it whole.
+// The report within `limit`: as many whole lines as fit, then how many proposed commands were cut with the rest and the
+// command that prints it whole.
 export function cutReport(lines: readonly string[], limit: number, project: string): string {
 	const whole = lines.join("\n");
 	if (whole.length <= limit) return whole;
-	const note = `\n… cut; arthur meta ads report --project ${project} prints it whole`;
-	const room = whole.slice(0, limit - note.length + 1);
-	return `${room.slice(0, Math.max(0, room.lastIndexOf("\n")))}${note}`;
+	for (let kept = lines.length - 1; ; kept--) {
+		const lost = lines.slice(kept).filter((line) => line.startsWith("  arthur meta ads ")).length;
+		const note = `\n… cut${lost === 0 ? "" : `, ${lost} proposed command${lost === 1 ? "" : "s"} with it`}; arthur meta ads report --project ${project} prints it whole`;
+		const text = `${lines.slice(0, kept).join("\n")}${note}`;
+		if (text.length <= limit || kept === 0) return text;
+	}
 }
 
 export function adsCommand(host: Host, servers: readonly Instance[], projects: readonly Project[]): Command {

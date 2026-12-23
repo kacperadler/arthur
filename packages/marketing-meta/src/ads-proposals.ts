@@ -1,5 +1,5 @@
 import { daysLeft, leftOf } from "./ads-changes.ts";
-import { type Judged, judged } from "./ads-judge.ts";
+import { type Judged, judged, measureOf } from "./ads-judge.ts";
 import { field } from "./graph-api.ts";
 
 // What the ads report proposes (spec/roadmap.md, entry 129), each with its reason in numbers and its exact command: end
@@ -77,9 +77,11 @@ function move({ campaign, project, sets, unit, spent, cap, least, now, money }: 
 		const days = Math.round((Date.parse(String(field(from.held, "end_time"))) - Date.parse(String(field(from.held, "start_time")))) / DAY);
 		const could = sets.reduce((sum, set) => sum + leftOf(set.held, set === from ? lower : set === to ? higher : budget(set), set.spent, now), spent);
 		if (!(higher > budget(to) && could <= cap && (daily(from) ? lower : Math.round(lower / days)) >= least && (daily(from) || lower * 10 >= from.spent * 11))) continue;
+		const { per, times } = measureOf(unit, weak.set.goal);
+		const cost = (each: typeof weak) => money((each.paid / each.got) * times);
 		const change = (set: AdSetState, next: number) => `${set.name}'s ${daily(set) ? "daily" : "total"} budget ${money(budget(set))} to ${money(next)}`;
 		return [
-			`- move budget from ad set ${from.name} to ${to.name}: cost per ${unit} ${money(strong.paid / strong.got)} in ${to.name} against ${money(weak.paid / weak.got)} in ${from.name}; ${money(moved)} of the ${money(remaining)} ${from.name} has left (${SHARE * 100}%), the total unchanged: ${change(from, lower)}, then ${change(to, higher)}, in this order`,
+			`- move budget from ad set ${from.name} to ${to.name}: cost per ${per} ${cost(strong)} in ${to.name} against ${cost(weak)} in ${from.name}; ${money(moved)} of the ${money(remaining)} ${from.name} has left (${SHARE * 100}%), the total unchanged: ${change(from, lower)}, then ${change(to, higher)}, in this order`,
 			`  arthur meta ads budget ${campaign} ${from.name} ${lower / 100} --project ${project}`,
 			`  arthur meta ads budget ${campaign} ${to.name} ${higher / 100} --project ${project}`,
 		];

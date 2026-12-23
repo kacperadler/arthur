@@ -1,7 +1,7 @@
 import type { Host } from "@arthur/core/plugin";
 import { type Kept, readKept } from "./ads-campaign.ts";
 import { keptCampaign, unfinished } from "./ads-commands.ts";
-import { judge, type Judged } from "./ads-judge.ts";
+import { judge, type Judged, measureOf } from "./ads-judge.ts";
 import { type AdSetState, over, proposals } from "./ads-proposals.ts";
 import { adName, calendarOf, readRun, resultsOf } from "./ads-stats.ts";
 import { field, text } from "./graph-api.ts";
@@ -13,10 +13,12 @@ import type { Served } from "./meta-page.ts";
 // decision. ads-judge.ts judges, ads-proposals.ts proposes. docs/commands/meta.md, "The report".
 
 // The lines of one campaign, or of every started one without `name`; a campaign Meta refuses does not hide the others.
+// Every campaign's proposals come before any verdict, so a report cut to one message loses verdicts first.
 // `daily`: only campaigns still within their dates, and nothing at all when there is none.
 export async function adsReport(host: Host, { name: project, instance, piece }: Served, checkout: string, name: string | undefined, daily = false): Promise<string[]> {
 	const ads = adsOf(instance, piece, project);
 	const lines: string[] = [];
+	const verdicts: string[] = [];
 	const wanted: [string, Kept][] = [];
 	for (const each of name === undefined ? keptNames(host.folder, project) : [name]) {
 		try {
@@ -69,7 +71,7 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 					const unavailable = typeof run.counts === "string" ? "sign-ups unavailable" : unit === "result" && resultsOf(undefined, goal) === undefined ? `results unknown for the goal ${goal}` : undefined;
 					const recorded = Object.entries(kept.ids.adSets).find(([, each]) => each === id)?.[0];
 					const spent = run.whole.filter((row) => field(row, "adset_id") === id).reduce<number>((sum, row) => sum + minor(field(row, "spend")), 0);
-					return { name: recorded ?? text(field(held, "name")), recorded: recorded !== undefined, goal, held, spent, ads: judge(numbers, unit, money, unavailable) };
+					return { name: recorded ?? text(field(held, "name")), recorded: recorded !== undefined, goal, held, spent, ads: judge(numbers, measureOf(unit, goal), money, unavailable) };
 				});
 				const spent = run.whole.reduce<number>((sum, row) => sum + minor(field(row, "spend")), 0);
 				lines.push(`campaign ${which}: since ${run.since}, through ${calendar.today} (${calendar.zone}), spent ${money(spent)} of its cap of ${money(cap)} (capPerCampaign)`);
@@ -83,8 +85,8 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 					const proposed = proposals({ campaign, project, sets, unit, spent, cap, least: Number(field(calendar.account, "min_daily_budget") ?? 0), now, money });
 					lines.push(...(proposed.length === 0 ? ["proposals: none"] : ["proposals:", ...proposed]));
 				}
-				// The verdicts last: a report cut to one message keeps the proposals.
-				for (const set of sets) lines.push(`ad set ${set.name}:`, ...set.ads.map((ad) => adLine(ad, unit, money)));
+				const of = wanted.length > 1 ? ` of campaign ${which}` : "";
+				for (const set of sets) verdicts.push(`ad set ${set.name}${of}:`, ...set.ads.map((ad) => adLine(ad, unit, money)));
 			} catch (error) {
 				if (name !== undefined) throw error;
 				lines.push(`campaign ${which}: ${(error as Error).message}`);
@@ -92,7 +94,7 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 		}
 	}
 	if (lines.length === 0) return daily ? [] : [`project ${project} has no started campaign; arthur meta ads status lists the ones Arthur keeps`];
-	return lines.map((line) => instance.hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
+	return [...lines, ...verdicts].map((line) => instance.hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
 }
 
 // Without a verdict there is no count to show: the sign-ups are unavailable, or the goal's results unknown.

@@ -6696,9 +6696,9 @@
   {
     "id": "AR0834",
     "title": "umami T2: arthur umami stats, date ranges in the configured time zone, and who may run it",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0834-umami-t2-arthur-umami-stats-date-ranges-in-the-configured-time-zone-and-who-may/ticket.md",
-    "updated": "2026-12-23T09:00:19.109Z",
+    "updated": "2026-12-23T09:24:24.962Z",
     "after": [
       "AR0833"
     ]

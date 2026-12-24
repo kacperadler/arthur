@@ -46,3 +46,4 @@ Out:
 ## Decisions
 
 - 2026-12-24: Source: AR0846 review-2.md, finding 2 and its risk note.
+- 2026-12-24: Ticket approved by the owner: AR0862, mutate refuses a verdict when the unchanged tests already fail, budget $5.29; the owner: "AR-D927 yes" (AR-D927)

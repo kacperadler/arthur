@@ -96,7 +96,7 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 		writeFileSync(join(media, "spec.json"), JSON.stringify({ ...spec, ...given }));
 		assert.equal((await reel("spec", "launch", join(media, "spec.json"))).code, 0);
 		writeFileSync(join(folder, "voice.wav"), "a voice");
-		const part = voicePart(JSON.parse(readFileSync(join(folder, "spec.json"), "utf8")));
+		const part = voicePart(JSON.parse(readFileSync(join(folder, "spec.json"), "utf8")), options.engine === "chatterbox" ? "chatterbox" : "piper");
 		writeFileSync(join(folder, "words.json"), JSON.stringify({ voice: part, seconds: 3.5, words }));
 		const sheet = await reel("sheet", "launch");
 		assert.equal(sheet.code, 0, sheet.err);
@@ -202,12 +202,14 @@ test("watch.mp4, 720x1280 at CRF 28, made only for a reel over 20 MiB: not at ex
 	assert.deepEqual(left(), FILES, "the watch copy of the larger reel before goes");
 });
 
-test("--ai only for a voice the speak plugin said: none for a recording, with its script or without", async (t) => {
-	const { reel, make, media } = await load(t);
-	const line = async (voice: Readonly<Record<string, string>>) => (await reel("render", "launch", "--sheet", await make({ voice }))).out.split("\n").at(-1) ?? "";
-	assert.match(await line({ text: "Cześć, tu Arthur." }), / --ai --text-file <caption> --project <p>$/);
-	assert.match(await line({ file: media.recording, text: "Cześć, tu Arthur." }), /\.jpg --text-file <caption> --project <p>$/);
-	assert.match(await line({ file: media.recording }), /\.jpg --text-file <caption> --project <p>$/);
+test("--ai only for a voice the speak plugin said, by either engine: none for a recording, with its script or without", async (t) => {
+	for (const engine of ["piper", "chatterbox"]) {
+		const { reel, make, media } = await load(t, { engine });
+		const line = async (voice: Readonly<Record<string, string>>) => (await reel("render", "launch", "--sheet", await make({ voice }))).out.split("\n").at(-1) ?? "";
+		assert.match(await line({ text: "Cześć, tu Arthur." }), / --ai --text-file <caption> --project <p>$/, engine);
+		assert.match(await line({ file: media.recording, text: "Cześć, tu Arthur." }), /\.jpg --text-file <caption> --project <p>$/, engine);
+		assert.match(await line({ file: media.recording }), /\.jpg --text-file <caption> --project <p>$/, engine);
+	}
 });
 
 test("refused before any ffmpeg call: no key, or a key the inputs no longer match; another reel at work; nothing written", async (t) => {

@@ -37,7 +37,7 @@ async function render(t: TestContext, voice: string): Promise<{ readonly lufs: n
 	writeFileSync(join(media, "spec.json"), JSON.stringify({ voice: { text: "Cześć." }, language: "pl", speed: 1, scenes: [{ clip: join(media, "clip.mp4") }], captions: "fill", accent: "#FFCC00" }));
 	await reel("spec", "loud", join(media, "spec.json"));
 	writeFileSync(join(folder, "voice.wav"), readFileSync(join(media, "voice.wav")));
-	writeFileSync(join(folder, "words.json"), JSON.stringify({ voice: voicePart(JSON.parse(readFileSync(join(folder, "spec.json"), "utf8"))), seconds: 6, words: [] }));
+	writeFileSync(join(folder, "words.json"), JSON.stringify({ voice: voicePart(JSON.parse(readFileSync(join(folder, "spec.json"), "utf8")), "piper"), seconds: 6, words: [] }));
 	const logged: string[] = [];
 	t.mock.method(console, "log", (text: string) => logged.push(text));
 	await command?.run({ args: ["sheet", "loud"], project: undefined });

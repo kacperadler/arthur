@@ -12,7 +12,14 @@ const INSTANCES = [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }];
 const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN };
 
 test("checkOptions refuses an unknown option, a wrong instance list and a doubled or doubled-unnamed name, naming each path", () => {
-	assert.deepEqual(checkOptions({ instances: INSTANCES, nope: 1 }), [{ path: "nope", problem: "unknown option; options: instances, apiUrl" }]);
+	assert.deepEqual(checkOptions({ instances: INSTANCES, nope: 1 }), [{ path: "nope", problem: "unknown option; options: instances, apiUrl, ads" }]);
+	// Entry 129's daily report: { reportAt } alone, a time of day.
+	for (const reportAt of ["00:00", "09:00", "23:59"]) assert.deepEqual(checkOptions({ instances: INSTANCES, ads: { reportAt } }), [], reportAt);
+	for (const reportAt of ["24:00", "9:00", "09:60", "09:00 ", " 09:00", 9, undefined])
+		assert.deepEqual(checkOptions({ instances: INSTANCES, ads: { reportAt } }).map(({ path }) => path), ["ads.reportAt"], String(reportAt));
+	assert.deepEqual(checkOptions({ instances: INSTANCES, ads: {} }), [{ path: "ads.reportAt", problem: 'expected "HH:MM", 00:00 to 23:59, got nothing' }]);
+	assert.deepEqual(checkOptions({ instances: INSTANCES, ads: { reportAt: "09:00", at: 1 } }), [{ path: "ads.at", problem: "unknown key; keys: reportAt" }]);
+	for (const ads of [null, "09:00", ["09:00"]]) assert.deepEqual(checkOptions({ instances: INSTANCES, ads }).map(({ path, problem }) => [path, problem.startsWith("expected { reportAt }, got ")]), [["ads", true]], JSON.stringify(ads));
 	assert.deepEqual(checkOptions({}), [{ path: "instances", problem: "expected a list of at least one instance, got nothing" }]);
 	assert.deepEqual(checkOptions({ instances: [] }), [{ path: "instances", problem: "expected a list of at least one instance, got an empty list" }]);
 	assert.deepEqual(checkOptions({ instances: ["x"] }), [{ path: "instances[0]", problem: 'expected an instance { name?, tokenEnv, adsTokenEnv? }, got "x"' }]);

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { reelSheet } from "../src/reel-ffmpeg.ts";
 import { align, distance, reelVoice } from "../src/reel-voice.ts";
 import { DEFAULTS, reelsEditor } from "../src/reels-editor.ts";
 
@@ -172,6 +173,42 @@ test("the spec's language picks speak's voice, also for a Polish script without 
 		assert.equal((await reel("voice", "launch")).code, 0);
 	}
 	assert.deepEqual(said, [["Zobacz to, Arthur pokazuje trzy rzeczy.", { language: "pl" }], ["Cześć, tu Arthur.", { language: "en" }]]);
+});
+
+test("speak is asked for chatterbox only when the engine option says so", async (t) => {
+	for (const [engine, ask] of [["piper", { language: "pl" }], ["chatterbox", { language: "pl", engine: "chatterbox" }]] as const) {
+		const { reel, make, said, words } = await load(t, { engine });
+		await make();
+		assert.equal((await reel("voice", "launch")).code, 0);
+		assert.deepEqual(said, [["Cześć, tu Arthur.", ask]], engine);
+		assert.equal(words().voice, JSON.stringify(["Cześć, tu Arthur.", null, "pl", 1, ...(engine === "chatterbox" ? [engine] : [])]), engine);
+	}
+});
+
+test("a changed engine makes a voice from text again, and no sheet takes the other engine's voice; a recording's voice stays", async (t) => {
+	const { fake, ran, reel, make, file, folder, said, calls } = await load(t);
+	const at = (engine: "piper" | "chatterbox") => ran(() => reelVoice(fake.host, { ...DEFAULTS, engine }, "launch"));
+	const sheet = (engine: "piper" | "chatterbox") => ran(() => reelSheet(fake.host, { ...DEFAULTS, engine }, "launch"));
+	const stale = refused("reel launch has no voice made for its spec; run arthur reel voice launch first");
+	await make();
+	await reel("voice", "launch");
+	assert.deepEqual(await sheet("chatterbox"), stale, "a voice Piper made is not chatterbox's");
+	assert.match((await at("piper")).out, /^reel launch voice kept, /, "a words.json made by Piper is kept under piper");
+	assert.match((await at("chatterbox")).out, /^reel launch voice made: /, "and made again under chatterbox");
+	assert.deepEqual(await sheet("piper"), stale, "a voice chatterbox made is not Piper's");
+	assert.match((await at("chatterbox")).out, /^reel launch voice kept, /);
+	assert.match((await at("piper")).out, /^reel launch voice made: /);
+	assert.deepEqual(said.map(([, ask]) => ask), [{ language: "pl" }, { language: "pl", engine: "chatterbox" }, { language: "pl" }]);
+	const recording = file(".mp3", { streams: ["audio"], seconds: 1, words: [[0, 0.5, "Hej"]] });
+	for (const voice of [{ file: recording }, { file: recording, text: "Hej." }]) {
+		await make({ voice });
+		assert.match((await at("piper")).out, /^reel launch voice made: /);
+		const before = calls("ffmpeg").length;
+		assert.match((await at("chatterbox")).out, /^reel launch voice kept, /, "a recording ignores the engine");
+		assert.equal(calls("ffmpeg").length, before);
+	}
+	assert.equal(said.length, 3, "speak never asked for a recording");
+	assert.deepEqual(readdirSync(folder).filter((name) => name.startsWith("sheet") || name.startsWith("captions")), [], "a refused sheet writes nothing");
 });
 
 test("a recording: without text its heard words are the words, with text the script's are aligned to them; speak never asked", async (t) => {

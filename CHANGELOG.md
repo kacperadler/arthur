@@ -4,6 +4,13 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-24
+
+#### Added
+
+- AR0839 Chatterbox T2: reels-editor engine option, so arthur reel voice speaks with Chatterbox when the config says so (df086bd5)
+- AR0846 marketing-meta: judging the ads, proposals, the daily report and /ads (roadmap 129) (493ad530)
+
 ### 2026-12-23
 
 #### Added

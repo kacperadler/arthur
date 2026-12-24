@@ -74,7 +74,7 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 		writeFileSync(join(media, "spec.json"), JSON.stringify({ ...spec, ...given }));
 		assert.equal((await reel("spec", "launch", join(media, "spec.json"))).code, 0);
 		writeFileSync(join(folder, "voice.wav"), "a voice");
-		const part = voicePart(JSON.parse(readFileSync(join(folder, "spec.json"), "utf8")));
+		const part = voicePart(JSON.parse(readFileSync(join(folder, "spec.json"), "utf8")), "piper");
 		writeFileSync(join(folder, "words.json"), JSON.stringify({ voice: part, seconds: spoken.seconds, words: spoken.words ?? words }));
 	};
 	const calls = (tool: string): { args: string[]; pid?: number }[] =>

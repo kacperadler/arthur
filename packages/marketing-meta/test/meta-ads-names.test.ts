@@ -87,6 +87,16 @@ test("a campaign not finished creating holds its names, and going on with it is 
 	assert.equal(kept("spring").state, "paused");
 });
 
+test("an unfinished create begun before the names were kept holds them once it goes on, whatever Meta then answers", async (t) => {
+	const { graph, create, beside, kept } = await load(t);
+	graph.scripted.set("adset-create", graphError(400, 613, "Calls to this api have exceeded the rate limit."));
+	await assert.rejects(create("spring", ["a1"]), /rate limited/);
+	beside("spring", { ...kept("spring"), names: undefined });
+	await assert.rejects(create("spring", ["a1"]), /rate limited/);
+	assert.deepEqual(kept("spring").names, ["a1"]);
+	await assert.rejects(create("autumn", ["a1"]), { message: taken("spring", "a1") });
+});
+
 test("a record from before the names were kept holds those of its ads and creatives; a broken one refuses every new campaign", async (t) => {
 	const { graph, create, beside, record } = await load(t);
 	beside("older", bare({ ads: { a1: "1" } }));

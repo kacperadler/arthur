@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
@@ -267,15 +268,20 @@ test("an outcomes command that is not there, or may not be run, says so in one l
 	assert.equal(await why("scripts/signups.cjs"), `sign-ups unavailable: EACCES; ${BY_HAND}`);
 });
 
-test("at 60 s the outcomes command and everything it started is ended, wherever it went, and none of its output is printed", async (t) => {
+// The 60 s limit's own timer is held back for the test to fire; every other timer runs as asked.
+function heldLimit(t: TestContext): () => void {
 	const real = globalThis.setTimeout;
-	// The 60 s limit's own timer is held back and fired by the test; every other timer runs as asked.
-	let fire: (() => void) | undefined;
+	let held: (() => void) | undefined;
 	t.mock.method(globalThis, "setTimeout", ((run: () => void, ms?: number) => {
 		if (ms !== 60_000) return real(run, ms);
-		fire = run;
+		held = run;
 		return real(() => {}, 0);
 	}) as typeof setTimeout);
+	return () => held?.();
+}
+
+test("at 60 s the outcomes command and everything it started is ended, wherever it went, and none of its output is printed", async (t) => {
+	const fire = heldLimit(t);
 	const start = `const { spawn } = require("node:child_process"); const fs = require("node:fs");
 const idle = (options) => { const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], options); child.unref(); return child.pid; };
 console.error(${JSON.stringify(URL_WITH_PASSWORD)});`;
@@ -292,7 +298,7 @@ console.error(${JSON.stringify(URL_WITH_PASSWORD)});`;
 		const running = run("ads", "stats", "spring");
 		const pids = await until("the command's pids", () => existsSync(file) && readFileSync(file, "utf8").split(" ").length === count && readFileSync(file, "utf8").split(" ").map(Number));
 		if (script === left) await until("the command's own exit", () => !alive(pids[0] ?? 0));
-		fire?.();
+		fire();
 		const { lines, out, err } = await running;
 		assert.equal(lines[1], `sign-ups unavailable: no answer in 60 s; ${BY_HAND}`);
 		assert.doesNotMatch(`${out}\n${err}`, /hunter2/);
@@ -301,13 +307,7 @@ console.error(${JSON.stringify(URL_WITH_PASSWORD)});`;
 });
 
 test("a process neither found nor ended does not hold the answer past 60 s", async (t) => {
-	const real = globalThis.setTimeout;
-	let fire: (() => void) | undefined;
-	t.mock.method(globalThis, "setTimeout", ((run: () => void, ms?: number) => {
-		if (ms !== 60_000) return real(run, ms);
-		fire = run;
-		return real(() => {}, 0);
-	}) as typeof setTimeout);
+	const fire = heldLimit(t);
 	// It exits, leaving one with an environment of its own, in a session of its own, holding its output open.
 	const script = `const child = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit", detached: true, env: {} });
 child.unref(); require("node:fs").writeFileSync("pids", process.pid + " " + child.pid)`;
@@ -317,8 +317,62 @@ child.unref(); require("node:fs").writeFileSync("pids", process.pid + " " + chil
 	const [command = 0, escaped = 0] = await until("the command's pids", () => existsSync(file) && readFileSync(file, "utf8").split(" ").length === 2 && readFileSync(file, "utf8").split(" ").map(Number));
 	t.after(() => alive(escaped) && process.kill(escaped, "SIGKILL"));
 	await until("the command's own exit", () => !alive(command));
-	fire?.();
+	fire();
 	assert.equal((await running).lines[1], `sign-ups unavailable: no answer in 60 s; ${BY_HAND}`);
+});
+
+test("where there is no /proc, as on macOS, the command itself is still ended at 60 s", async (t) => {
+	const fire = heldLimit(t);
+	const { run, checkout } = await load(t, { script: 'require("node:fs").writeFileSync("pids", String(process.pid)); setInterval(() => {}, 1000)' });
+	const file = join(checkout, "pids");
+	const running = run("ads", "stats", "spring");
+	const command = await until("the command's pid", () => existsSync(file) && Number(readFileSync(file, "utf8")));
+	t.after(() => alive(command) && process.kill(command, "SIGKILL"));
+	const exists = fs.existsSync;
+	const hidden = t.mock.method(fs, "existsSync", (path: string) => path !== "/proc" && exists(path));
+	syncBuiltinESMExports();
+	try {
+		fire();
+		await until("the command gone", () => !alive(command));
+		assert.equal((await running).lines[1], `sign-ups unavailable: no answer in 60 s; ${BY_HAND}`);
+	} finally {
+		hidden.mock.restore();
+		syncBuiltinESMExports();
+	}
+});
+
+test("the pid of a command already gone is not signalled: another process may have taken it by then", async (t) => {
+	const fire = heldLimit(t);
+	// It leaves a process holding its output, then exits, or is ended by a signal.
+	for (const end of ["", 'process.kill(process.pid, "SIGKILL");']) {
+		const script = `const child = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit", detached: true });
+child.unref(); require("node:fs").writeFileSync("pids", process.pid + " " + child.pid); ${end}`;
+		const { run, checkout } = await load(t, { script });
+		const file = join(checkout, "pids");
+		const running = run("ads", "stats", "spring");
+		const [command = 0, holder = 0] = await until("the command's pids", () => existsSync(file) && readFileSync(file, "utf8").split(" ").length === 2 && readFileSync(file, "utf8").split(" ").map(Number));
+		await until("the command's own exit", () => !alive(command));
+		// /proc as it would list it, the pid taken again.
+		const list = fs.readdirSync;
+		const taken = t.mock.method(fs, "readdirSync", ((path: string, options?: undefined) => (path === "/proc" ? [...list(path), String(command)] : list(path, options))) as typeof fs.readdirSync);
+		const signalled: number[] = [];
+		const kill = process.kill.bind(process);
+		const spy = t.mock.method(process, "kill", (pid: number, signal?: string | number) => {
+			signalled.push(pid);
+			return kill(pid, signal);
+		});
+		syncBuiltinESMExports();
+		try {
+			fire();
+			await running;
+		} finally {
+			taken.mock.restore();
+			spy.mock.restore();
+			syncBuiltinESMExports();
+		}
+		assert.ok(signalled.includes(holder), "what it left is ended");
+		assert.ok(!signalled.includes(command), `the pid ${command} was signalled`);
+	}
 });
 
 test("a utm_content no ad has is printed on a line saying visitors wrote it: quoted, without control characters or newlines, cut at 100 characters, 20 at most with the rest counted", async (t) => {
@@ -328,13 +382,14 @@ test("a utm_content no ad has is printed on a line saying visitors wrote it: quo
 		return (await run("ads", "stats", "spring")).lines.filter((line) => line.includes("no ad has"));
 	};
 	const line = (said: string) => `sign-ups under a utm_content no ad has, each written by visitors in a link: ${said}`;
-	assert.deepEqual(await others({ a1: 1, "bad\u001b[31m\r\nad a9: ACTIVE\u009b\u2028\u202e": 2, 'q" 5, "a1': 1 }), [line('"bad[31mad a9: ACTIVE" 2, "q\\" 5, \\"a1" 1')]);
+	assert.deepEqual(await others({ a1: 1, "bad\u001b[31m\r\nad a9: ACTIVE\u009b\u2028\u2029\u202e": 2, 'q" 5, "a1': 1 }), [line('"bad[31mad a9: ACTIVE" 2, "q\\" 5, \\"a1" 1')]);
 	assert.deepEqual(await others({ ["x".repeat(100)]: 1 }), [line(`"${"x".repeat(100)}" 1`)]);
 	// A character of two code units is one character, never half of it.
 	assert.deepEqual(await others({ [`${"x".repeat(99)}😀y`]: 1 }), [line(`"${"x".repeat(99)}😀…" 1`)]);
 	const many = (length: number) => Object.fromEntries(Array.from({ length }, (_, at) => [`v${at}`, at + 1]));
 	const shown = (length: number) => Array.from({ length: 20 }, (_, at) => `"v${length - 1 - at}" ${length - at}`).join(", ");
 	assert.deepEqual(await others(many(20)), [line(shown(20))]);
+	assert.deepEqual(await others(many(21)), [line(`${shown(21)}, and 1 more`)]);
 	assert.deepEqual(await others(many(23)), [line(`${shown(23)}, and 3 more`)]);
 	assert.deepEqual(await others({ old: 0 }), []);
 });

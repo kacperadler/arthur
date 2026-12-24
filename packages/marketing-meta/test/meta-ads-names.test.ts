@@ -14,7 +14,8 @@ import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, TOKEN } from "./fake-g
 const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN, ARTHUR_MARKETING_META_ADS_TOKEN: ADS_TOKEN };
 const AD_SET = { places: { countries: ["PL"] }, age: [18, 65], placements: "auto", budget: { total: 100 }, optimize: "LANDING_PAGE_VIEWS" };
 const AD = { text: "Spring sale", picture: "marketing/ads/a1.jpg", link: "https://acme.example/" };
-const brief = (name: string, ads: readonly string[], adSet = "warsaw") => ({ name, objective: "OUTCOME_TRAFFIC", special: [], start: "2026-12-20", end: "2027-01-03", adSets: [{ ...AD_SET, name: adSet }], ads: ads.map((ad) => ({ ...AD, name: ad, adSet })) });
+// `picture` is the path every ad of a brief shows.
+const brief = (name: string, ads: readonly string[], adSet = "warsaw", picture = AD.picture) => ({ name, objective: "OUTCOME_TRAFFIC", special: [], start: "2026-12-20", end: "2027-01-03", adSets: [{ ...AD_SET, name: adSet }], ads: ads.map((ad) => ({ ...AD, picture, name: ad, adSet })) });
 const taken = (campaign: string, ad: string) => `campaign shop/${campaign} has an ad ${ad} already, and sign-ups are counted by an ad's name alone: give this one another name`;
 
 // The plugin on the fake host, the clock at 2026-12-22; `create` writes a brief and runs `ads create` of it.
@@ -22,7 +23,9 @@ async function load(t: TestContext, { outcomes = false } = {}) {
 	const graph = await fakeGraph(t);
 	const checkout = realpathSync(temporaryFolder());
 	mkdirSync(join(checkout, "marketing", "ads"), { recursive: true });
-	writeFileSync(join(checkout, "marketing", "ads", "a1.jpg"), Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
+	const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+	writeFileSync(join(checkout, "marketing", "ads", "a1.jpg"), jpeg);
+	writeFileSync(join(checkout, "constructor"), jpeg);
 	writeFileSync(join(checkout, "signups.cjs"), 'console.log(JSON.stringify({ a1: 3, a2: 2 }))');
 	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN" }], apiUrl: graph.url });
 	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env: ENV });
@@ -40,8 +43,8 @@ async function load(t: TestContext, { outcomes = false } = {}) {
 		assert.equal(await meta?.run({ args, project: "shop" }), 0, args.join(" "));
 		return [...logs];
 	};
-	const create = (name: string, ads: readonly string[], adSet?: string) => {
-		writeFileSync(join(checkout, `${name}.json`), JSON.stringify(brief(name, ads, adSet)));
+	const create = (name: string, ads: readonly string[], adSet?: string, picture?: string) => {
+		writeFileSync(join(checkout, `${name}.json`), JSON.stringify(brief(name, ads, adSet, picture)));
 		return run("ads", "create", `${name}.json`);
 	};
 	const record = (name: string) => join(fake.host.folder, "ads", "shop", name, "campaign.json");
@@ -158,11 +161,12 @@ test("with no campaign named, one Meta refuses gets a line and the others are pr
 	await assert.rejects(run("ads", "stats", "autumn"), { message: refused });
 });
 
-test("an ad and an ad set named constructor are created like any other", async (t) => {
+test("an ad, an ad set and a picture named constructor are created like any other", async (t) => {
 	const { run, create, kept } = await load(t);
-	await create("spring", ["constructor"], "constructor");
-	const { adSets, creatives, ads } = kept("spring").ids;
+	await create("spring", ["constructor"], "constructor", "constructor");
+	const { adSets, creatives, ads, images } = kept("spring").ids;
 	for (const made of [adSets, creatives, ads]) assert.match(String(Object.entries(made).find(([name]) => name === "constructor")?.[1]), /^\d+$/);
+	assert.ok(Object.hasOwn(images, "constructor"), "the picture went up");
 	const lines = await run("ads", "stats", "spring");
 	assert.equal(lines[1], "ad constructor: CAMPAIGN_PAUSED");
 });

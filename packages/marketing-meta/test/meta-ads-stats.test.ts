@@ -215,7 +215,7 @@ console.log(JSON.stringify({ a1: 3, "old-ad": 2, unused: 0 }));`;
 	const renamed = (await run("ads", "stats", "spring")).lines;
 	assert.deepEqual(renamed.filter((line) => line.startsWith("ad ")), ["ad a1: ACTIVE", "ad old-ad: ACTIVE"]);
 	assert.equal(renamed.filter((line) => line.endsWith(", sign-ups 2")).length, 1);
-	assert.doesNotMatch(renamed.join("\n"), /no ad of this campaign/);
+	assert.doesNotMatch(renamed.join("\n"), /no ad has/);
 });
 
 test("an ad named like a property of every object counts no sign-ups it was not given", async (t) => {
@@ -281,8 +281,11 @@ console.error(${JSON.stringify(URL_WITH_PASSWORD)});`;
 	const hang = `${start} fs.writeFileSync("pids", [process.pid, idle({ stdio: "ignore" }), idle({ stdio: "ignore", detached: true }), idle({ stdio: "ignore", detached: true, env: {} })].join(" ")); setInterval(() => {}, 1000)`;
 	// It answers and exits, leaving a process in a session of its own that holds its output open.
 	const left = `${start} fs.writeFileSync("pids", [process.pid, idle({ stdio: "inherit", detached: true })].join(" ")); console.log('{"a1": 1}')`;
-	for (const [script, count] of [[hang, 4], [left, 2]] as const) {
-		const { run, checkout } = await load(t, { script });
+	// The command itself given an environment of its own, and its child.
+	const bare = `${start} fs.writeFileSync("pids", [process.pid, idle({ stdio: "ignore", detached: true })].join(" ")); setInterval(() => {}, 1000)`;
+	const itself = ["env", "-i", process.execPath, "scripts/signups.cjs"];
+	for (const [script, count, command] of [[hang, 4], [left, 2], [bare, 2, itself]] as const) {
+		const { run, checkout } = await load(t, { script, ...(command === undefined ? {} : { command }) });
 		const file = join(checkout, "pids");
 		const running = run("ads", "stats", "spring");
 		const pids = await until("the command's pids", () => existsSync(file) && readFileSync(file, "utf8").split(" ").length === count && readFileSync(file, "utf8").split(" ").map(Number));
@@ -293,6 +296,27 @@ console.error(${JSON.stringify(URL_WITH_PASSWORD)});`;
 		assert.doesNotMatch(`${out}\n${err}`, /hunter2/);
 		await until(`every process gone of ${pids.join(" ")}`, () => pids.every((pid) => !alive(pid)));
 	}
+});
+
+test("a process neither found nor ended does not hold the answer past 60 s", async (t) => {
+	const real = globalThis.setTimeout;
+	let fire: (() => void) | undefined;
+	t.mock.method(globalThis, "setTimeout", ((run: () => void, ms?: number) => {
+		if (ms !== 60_000) return real(run, ms);
+		fire = run;
+		return real(() => {}, 0);
+	}) as typeof setTimeout);
+	// It exits, leaving one with an environment of its own, in a session of its own, holding its output open.
+	const script = `const child = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit", detached: true, env: {} });
+child.unref(); require("node:fs").writeFileSync("pids", process.pid + " " + child.pid)`;
+	const { run, checkout } = await load(t, { script });
+	const file = join(checkout, "pids");
+	const running = run("ads", "stats", "spring");
+	const [command = 0, escaped = 0] = await until("the command's pids", () => existsSync(file) && readFileSync(file, "utf8").split(" ").length === 2 && readFileSync(file, "utf8").split(" ").map(Number));
+	t.after(() => alive(escaped) && process.kill(escaped, "SIGKILL"));
+	await until("the command's own exit", () => !alive(command));
+	fire?.();
+	assert.equal((await running).lines[1], `sign-ups unavailable: no answer in 60 s; ${BY_HAND}`);
 });
 
 test("a utm_content no ad has is printed on a line saying visitors wrote it: quoted, without control characters or newlines, cut at 100 characters, 20 at most with the rest counted", async (t) => {

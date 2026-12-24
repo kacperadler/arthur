@@ -30,7 +30,8 @@ export function signups(command: readonly string[], checkout: string, since: str
 	});
 	const timer = setTimeout(() => {
 		late = true;
-		endAll(mark);
+		// Its pid is its own only while it is not reaped.
+		endAll(mark, child.exitCode === null && child.signalCode === null ? child.pid : undefined);
 		child.kill("SIGKILL");
 		// The pipes are closed too: a process that got away would otherwise hold the answer open.
 		child.stdout?.destroy();
@@ -39,13 +40,14 @@ export function signups(command: readonly string[], checkout: string, since: str
 	return promise;
 }
 
-// SIGKILL to each process with `mark` in its environment and to all those started, wherever they went: a wrapper's
-// children, one in a session of its own, one its parent left behind. It reads /proc, so only Linux has it.
-function endAll(mark: string): void {
+// SIGKILL to the command, still running as `running`, to each process with `mark` in its environment and to all those
+// started, wherever they went: a wrapper's children, one in a session of its own, one its parent left behind. It reads
+// /proc, so only Linux has it.
+function endAll(mark: string, running: number | undefined): void {
 	// Again until a pass finds none: what was started during a pass is found by the next.
 	for (let pass = 0; pass < 5; pass++) {
 		const all = (existsSync("/proc") ? readdirSync("/proc") : []).filter((name) => /^\d+$/.test(name)).map(Number);
-		const ours = new Set(all.filter((pid) => read(`/proc/${pid}/environ`).includes(mark)));
+		const ours = new Set(all.filter((pid) => (pass === 0 && pid === running) || read(`/proc/${pid}/environ`).includes(mark)));
 		if (ours.size === 0) return;
 		// One given an environment of its own is found by its parent.
 		for (let size = 0; size !== ours.size; ) {

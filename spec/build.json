@@ -6921,9 +6921,9 @@
   {
     "id": "AR0860",
     "title": "arthur meta ads: a failed read of the ads silences the money notices, and starting a campaign again turns on ads the owner paused",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0860-arthur-meta-ads-a-failed-read-of-the-ads-silences-the-money-notices-and-starting/ticket.md",
-    "updated": "2026-12-23T20:47:03.842Z",
+    "updated": "2026-12-24T19:46:29.244Z",
     "after": [
       "AR0845",
       "AR0858"
@@ -6939,8 +6939,8 @@
   {
     "id": "AR0862",
     "title": "Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0862-mutate-counts-every-mutant-as-caught-when-the-unchanged-tests-already-fail-in/ticket.md",
-    "updated": "2026-12-24T18:02:45.941Z"
+    "updated": "2026-12-24T19:45:39.673Z"
   }
 ]

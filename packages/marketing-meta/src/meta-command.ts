@@ -2,20 +2,21 @@ import type { Host } from "@arthur/core/plugin";
 import { addAd } from "./ads-add.ts";
 import { changeCommand } from "./ads-changes.ts";
 import { campaignCommand } from "./ads-commands.ts";
+import { adsReport } from "./ads-report.ts";
 import { statsOfAds } from "./ads-stats.ts";
 import { draftCommand } from "./draft-command.ts";
 import { type Draft, numbers, readDraft } from "./drafts.ts";
 import { call, field, type Instance, PERMISSIONS, text } from "./graph-api.ts";
 import { adsStatus, targeting } from "./meta-ads.ts";
 import { deleteCommand } from "./meta-delete.ts";
-import { instagramUser, type MetaPiece, type Project, publishingLimit, readPage } from "./meta-page.ts";
+import { instagramUser, type MetaPiece, type Project, publishingLimit, readPage, type Served } from "./meta-page.ts";
 import { statsCommand } from "./meta-stats.ts";
 import { expiry, missing, tokenHealth } from "./meta-token.ts";
 import { SPEC, USAGE } from "./meta-usage.ts";
 import { writeCommand } from "./meta-writes.ts";
 
-// `arthur meta` (spec/roadmap.md, entries 122 to 128): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
-// campaigns (ads create, show, discard, start, add, pause, resume, budget, end and each ad's stats) and
+// `arthur meta` (spec/roadmap.md, entries 122 to 129): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
+// campaigns (ads create, show, discard, start, add, pause, resume, budget, end, each ad's stats and the report) and
 // the writes to Facebook and Instagram, each only on the owner's
 // recorded decision: docs/commands/meta.md. A project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) runs it only for its own project; the
 // coordinator only for a project without its own agent (AR0780); the owner's shell for any; inside a job the CLI refuses it before it acts, and a job's
@@ -58,10 +59,7 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 	if (agent !== null && agent[1] !== target) throw new Error(`the agent of project ${agent[1]} may not act on ${target}: a project's agent acts on its own project alone`);
 	if (agent === null && actor !== "" && host.collect("orchestration.sessions").flat().some((session) => field(session, "project") === target))
 		throw new Error(`project ${target} has its own agent; only agent:${target} runs arthur meta for it`);
-	const piece = projects.find((project) => project.name === target)?.piece;
-	if (piece === undefined) throw new Error(`project ${target} has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/${target}/project.config.ts`);
-	const instance = servers.find((each) => each.name === piece.instance);
-	if (instance === undefined) throw new Error(`project ${target} names the instance ${piece.instance ?? "(unnamed)"}, which marketing-meta does not have`);
+	const { piece, instance } = servedOf(servers, projects, target);
 	// A printed line never holds a token, whatever Meta's text held: the instance's, and the Page's own `access_token`
 	// once a read of the Page carried it (`instance.hide`).
 	const print = (line: string) => console.log(instance.hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
@@ -73,6 +71,7 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 	if (verb === "ads targeting") for (const line of await targeting(instance, piece, target, words[0] ?? "", words.slice(1).join(" "))) print(line);
 	const checkout = projects.find((project) => project.name === target)?.path ?? "";
 	if (verb === "ads stats") for (const line of await statsOfAds(host, instance, piece, target, checkout, words[0], days)) print(line);
+	if (verb === "ads report") for (const line of await adsReport(host, { name: target, instance, piece }, checkout, words[0])) print(line);
 	if (verb === "drafts" || verb.startsWith("draft ")) for (const line of draftCommand(host.folder, piece, target, verb, words, flags)) print(line);
 	if (["publish", "schedule", "unschedule", "delete"].includes(verb)) {
 		const { code, lines } = await (verb === "delete" ? deleteCommand(host, instance, piece, target, words, flags) : writeCommand(host, instance, piece, target, verb, words, flags));
@@ -111,6 +110,15 @@ async function status(instance: Instance, piece: MetaPiece, project: string): Pr
 	const { used, total } = await publishingLimit(instance, piece.instagram, project);
 	const left = used === undefined || total === undefined ? "unknown" : `${Math.max(0, total - used)} of ${total}`;
 	return [...lines, `instagram: @${user} (${piece.instagram}), posts left today: ${left}`];
+}
+
+// The project's piece and its instance, or one line saying which is missing.
+export function servedOf(servers: readonly Instance[], projects: readonly Project[], name: string): Served {
+	const piece: MetaPiece | undefined = projects.find((project) => project.name === name)?.piece;
+	if (piece === undefined) throw new Error(`project ${name} has no marketingMeta.project({ page, instagram? }) in its file: add it to projects/${name}/project.config.ts`);
+	const instance = servers.find((each) => each.name === piece.instance);
+	if (instance === undefined) throw new Error(`project ${name} names the instance ${piece.instance ?? "(unnamed)"}, which marketing-meta does not have`);
+	return { name, instance, piece };
 }
 
 // One published post as a line: network, id, time, link, first line of its text; the sort key is its time.

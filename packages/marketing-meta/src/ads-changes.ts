@@ -65,6 +65,12 @@ async function turn({ host, instance, project, name, which, kept, flags }: Chang
 	return { code: 0, lines: [word === "pause" ? `ad ${ad} of campaign ${which} paused` : `ad ${ad} of campaign ${which} set ACTIVE: it delivers once Meta approves it, while its ad set and campaign are active`] };
 }
 
+// The days an ad set has left to its end, today counted whole; NaN for one with no end on Meta.
+export const daysLeft = (set: unknown, now: number): number => Math.max(0, Math.ceil((Date.parse(String(field(set, "end_time"))) - Math.max(now, Date.parse(String(field(set, "start_time"))))) / DAY));
+
+// What an ad set can still spend under `limit`, in minor units: a total budget less what it spent, a daily one times the days left.
+export const leftOf = (set: unknown, limit: number, spent: number, now: number): number => (Number(field(set, "daily_budget") ?? 0) === 0 ? Math.max(0, limit - spent) : limit * daysLeft(set, now));
+
 // One ad set's budget, of the kind it has (total or daily). The money first: the most the campaign can spend after the
 // change, plus what it spent, within the cap, and the new daily share not below the account's minimum. Meta's own
 // refusals (a budget under 110% of the ad set's spend, a fifth change in an hour) come back with Meta's line.
@@ -85,18 +91,13 @@ async function budget({ host, instance, project, name, which, kept, flags }: Cha
 	const dailyOf = (each: unknown) => Number(field(each, "daily_budget") ?? 0);
 	const [from, to] = [(each: unknown) => Date.parse(String(field(each, "start_time"))), (each: unknown) => Date.parse(String(field(each, "end_time")))];
 	const now = host.clock.now().getTime();
-	// What can still be spent: a total budget less what its ad set spent, a daily one times the days left, today's counted whole.
 	let left = 0;
 	for (const each of sets) {
 		const daily = dailyOf(each);
 		const limit = each === set ? next : daily > 0 ? daily : Number(field(each, "lifetime_budget") ?? 0);
-		if (daily === 0) {
-			left += Math.max(0, limit - spentBy(rows.filter((row) => field(row, "adset_id") === field(each, "id"))));
-			continue;
-		}
-		const days = Math.max(0, Math.ceil((to(each) - Math.max(now, from(each))) / DAY));
-		if (!Number.isFinite(days)) throw new Error(`ad set ${text(field(each, "name"))} of campaign ${which} has no end on Meta, so what it can spend is unknown; give it one, or end the campaign`);
-		left += limit * days;
+		const more = leftOf(each, limit, spentBy(rows.filter((row) => field(row, "adset_id") === field(each, "id"))), now);
+		if (!Number.isFinite(more)) throw new Error(`ad set ${text(field(each, "name"))} of campaign ${which} has no end on Meta, so what it can spend is unknown; give it one, or end the campaign`);
+		left += more;
 	}
 	const daily = dailyOf(set) > 0;
 	const share = daily ? next : Math.round(next / Math.round((to(set) - from(set)) / DAY));

@@ -3,7 +3,7 @@
 
 export const USAGE = [
 	"usage: arthur meta status|posts [--network facebook|instagram] [--limit <n>]|scheduled|stats [--network facebook|instagram] [--limit <n>]",
-	"       arthur meta ads status|ads targeting interest|place <words>|ads create <brief path>|ads show <campaign>|ads discard <campaign>|ads start <campaign> [--decision <id>]|ads stats [<campaign>] [--days <n>]",
+	"       arthur meta ads status|ads targeting interest|place <words>|ads create <brief path>|ads show <campaign>|ads discard <campaign>|ads start <campaign> [--decision <id>]|ads stats [<campaign>] [--days <n>]|ads report [<campaign>]",
 	"       arthur meta ads pause|resume <campaign> <ad> [--decision <id>]|ads budget <campaign> <ad set> <amount> [--decision <id>]|ads end <campaign> [--decision <id>]",
 	"       arthur meta ads add <campaign> <ad set> --name <n> --text-file <f> --picture <jpeg> --link <url> [--headline <line>] [--button <type>]",
 	"       arthur meta drafts|draft new --networks <nets> --text-file <f> [--picture <jpeg>] [--alt <text>]|draft edit <n> [--text-file <f>] [--picture <jpeg>] [--networks <nets>] [--alt <text>]|draft show <n>|draft drop <n>",
@@ -16,6 +16,7 @@ export const SPEC: Readonly<Record<string, { readonly flags: readonly string[]; 
 	...Object.fromEntries(["status", "scheduled", "drafts", "ads status"].map((verb) => [verb, { flags: [], words: 0 }])),
 	"ads targeting": { flags: [], words: 2, most: Number.POSITIVE_INFINITY },
 	"ads stats": { flags: ["--days"], words: 0, most: 1 },
+	"ads report": { flags: [], words: 0, most: 1 },
 	...Object.fromEntries(["draft show", "draft drop"].map((verb) => [verb, { flags: [], words: 1 }])),
 	...Object.fromEntries(["publish", "unschedule"].map((verb) => [verb, { flags: ["--decision"], words: 1 }])),
 	...Object.fromEntries(["ads create", "ads show", "ads discard"].map((verb) => [verb, { flags: [], words: 1 }])),

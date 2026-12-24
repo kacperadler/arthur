@@ -111,7 +111,7 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 		["adset-create", adset],
 		["campaign-adsets", await get(full.url, `${idOf(campaign)}/adsets?limit=1&fields=name,status,daily_budget,lifetime_budget,start_time,end_time,targeting,optimization_goal,billing_event,bid_strategy,dsa_payor,dsa_beneficiary`, ADS_TOKEN)],
 		["campaign-ads", await get(full.url, `${idOf(campaign)}/ads?limit=1&fields=name,status,adset_id,creative,preview_shareable_link`, ADS_TOKEN)],
-		["campaign-adsets-stats", await get(full.url, `${idOf(campaign)}/adsets?limit=1&fields=optimization_goal,start_time`, ADS_TOKEN)],
+		["campaign-adsets-stats", await get(full.url, `${idOf(campaign)}/adsets?limit=1&fields=name,daily_budget,lifetime_budget,end_time,optimization_goal,start_time`, ADS_TOKEN)],
 		["campaign-ads-stats", await get(full.url, `${idOf(campaign)}/ads?limit=1&fields=name,adset_id,effective_status`, ADS_TOKEN)],
 		["campaign-insights", await get(full.url, insightsOf("all_days"), ADS_TOKEN)],
 		["campaign-insights-daily", await get(full.url, insightsOf("1"), ADS_TOKEN)],

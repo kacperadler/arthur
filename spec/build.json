@@ -6935,5 +6935,12 @@
     "status": "planning",
     "path": "spec/features/AR0861-a-machine-sync-test-misses-the-start-of-its-fake-copy-now-and-then-fails-and/ticket.md",
     "updated": "2026-12-23T21:39:51.695Z"
+  },
+  {
+    "id": "AR0862",
+    "title": "Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox",
+    "status": "planning",
+    "path": "spec/features/AR0862-mutate-counts-every-mutant-as-caught-when-the-unchanged-tests-already-fail-in/ticket.md",
+    "updated": "2026-12-24T02:39:15.066Z"
   }
 ]

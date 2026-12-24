@@ -1,6 +1,6 @@
 # The umami plugin
 
-The owner's self-hosted Umami analytics servers (AR0833 to AR0835, T1 to T3 of the AR0831 plan), one entry per server, named or unnamed, each with its address and the variable holding its API key, so no key passes through a chat; a project names its website with its piece, `umami.project({ instance?, website })` in its project file. `arthur umami sites` lists the websites the key's user sees; `arthur umami stats` shows a project's visitors, visits, pageviews, bounce rate and visit length over a range of days, with their change; `arthur umami metrics` shows its top pages, referrers, countries, events and more; `arthur umami pageviews` its pageviews and sessions per day or month; `arthur doctor` checks each key and each project's website. Arthur only reads: it never writes to Umami, never calls `/api/send`, and listens on no port.
+The owner's self-hosted Umami analytics servers (AR0833 to AR0836, T1 to T4 of the AR0831 plan), one entry per server, named or unnamed, each with its address and the variable holding its API key, so no key passes through a chat; a project names its website with its piece, `umami.project({ instance?, website })` in its project file. `arthur umami sites` lists the websites the key's user sees; `arthur umami stats` shows a project's visitors, visits, pageviews, bounce rate and visit length over a range of days, with their change; `arthur umami metrics` shows its top pages, referrers, countries, events and more; `arthur umami pageviews` its pageviews and sessions per day or month; `arthur umami report` every project's last week against the week before, marking a drop, which the morning report shows on Mondays; `arthur doctor` checks each key and each project's website. Arthur only reads: it never writes to Umami, never calls `/api/send`, and listens on no port.
 
 ```ts
 // arthur.config.ts
@@ -27,7 +27,7 @@ The key is an Umami API key (Umami v3.4.0 and later, self-hosted): `umami_` and 
 1. In Umami, as an admin: create the user `arthur` with the role "View only"; add it with the team role "View only" to a team that holds the owner's websites (a website moves there with its Transfer).
 2. Sign in as `arthur`, create an API key (its "API keys" screen), and put the line `ARTHUR_UMAMI_TOKEN=umami_...` into the env file on the server (`core.envFile`, `~/.config/arthur/.env` by default), never into a chat.
 3. Add `umami({ instances: [...] })` to the plugins of `arthur.config.ts`, then run `arthur config check` and `arthur doctor`.
-4. `arthur umami sites` prints each website's id; a project's file names its own with `umami.project({ website })`. `arthur umami stats --project <name>` then shows its numbers, and `arthur umami metrics path --project <name>` its top pages.
+4. `arthur umami sites` prints each website's id; a project's file names its own with `umami.project({ website })`. `arthur umami stats --project <name>` then shows its numbers, `arthur umami metrics path --project <name>` its top pages, and `arthur umami report` every project's last week.
 
 `arthur doctor` names the key's user and its role, and says so when the key is an admin's.
 

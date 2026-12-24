@@ -2,9 +2,9 @@ import type { Clock } from "@arthur/core/clock";
 import { field, get, type Served, text } from "./umami-api.ts";
 import { params, type Range, span } from "./umami-range.ts";
 
-// `arthur umami metrics` and `arthur umami pageviews` (AR0835): one project's top rows of a type, and its pageviews and
-// sessions per day or month. docs/commands/umami.md. Paths, titles, referrers and event names come from whoever visits a
-// site: each is printed through `text`, as data.
+// What one project's website is asked: its counts beside those of the comparison period (AR0834), its top rows of a type
+// and its pageviews and sessions per day or month (AR0835). docs/commands/umami.md. Paths, titles, referrers and event
+// names come from whoever visits a site: each is printed through `text`, as data.
 
 // What `metrics` ranks. Umami's `distinctId` (a visitor's own id) and `query` (raw query strings, which may hold an email
 // or a token) are not among them.
@@ -14,22 +14,51 @@ const MOST_ROWS = 50;
 // The most days or months `pageviews` prints.
 const MOST_BUCKETS = 62;
 
-export async function metrics(clock: Clock, { name, instance, website }: Served, range: Range, type: string, limit = String(ROWS)): Promise<string[]> {
-	if (!TYPES.includes(type)) throw new Error(`metrics takes one of these types: ${TYPES.join(", ")}; distinctId and query are never read`);
-	const most = Number(limit);
-	if (!/^\d+$/.test(limit) || most < 1 || most > MOST_ROWS) throw new Error(`--limit is a whole number from 1 to ${MOST_ROWS}`);
+// What Umami counts of a range, and of the period it is compared with.
+export type Counts = { readonly visitors: number; readonly visits: number; readonly pageviews: number; readonly bounces: number; readonly totaltime: number };
+
+export async function counts(clock: Clock, { instance, website }: Served, range: Range, compare: "prev" | "yoy"): Promise<[Counts, Counts]> {
+	const what = `website ${website}'s stats`;
+	const answer = await get(instance, `websites/${website}/stats`, { ...params(clock, range), compare }, what);
+	const read = (of: unknown): Counts => {
+		const number = (key: string) => {
+			const value = field(of, key);
+			if (typeof value !== "number") throw new Error(`instance ${instance.label}: the answer for ${what} holds no number ${key}`);
+			return value;
+		};
+		return { visitors: number("visitors"), visits: number("visits"), pageviews: number("pageviews"), bounces: number("bounces"), totaltime: number("totaltime") };
+	};
+	return [read(answer), read(field(answer, "comparison"))];
+}
+
+// In percent of the earlier value; `n/a` when there is nothing to divide by.
+export function change(current: number | undefined, earlier: number | undefined): string {
+	if (current === undefined || earlier === undefined || earlier === 0) return "n/a";
+	const percent = Math.round(((current - earlier) / earlier) * 100);
+	return `${percent > 0 ? "+" : ""}${percent}%`;
+}
+
+// The first `most` rows of a type, as Umami ranks them.
+export async function top(clock: Clock, { instance, website }: Served, range: Range, type: string, most: number): Promise<{ readonly value: string; readonly count: number }[]> {
 	const what = `website ${website}'s ${type} metrics`;
 	const answer = await get(instance, `websites/${website}/metrics`, { ...params(clock, range), type, limit: String(most) }, what);
 	if (!Array.isArray(answer)) throw new Error(`instance ${instance.label}: the answer for ${what} is not a list`);
 	// v3.4.1 ranks every channel whatever `limit` says, so the rows are cut here too.
-	const rows = answer.slice(0, most).map((row) => {
+	return answer.slice(0, most).map((row) => {
 		const count = field(row, "y");
 		if (typeof count !== "number") throw new Error(`instance ${instance.label}: the answer for ${what} holds a row without a number y`);
 		// Umami groups cities by country too, so two rows may share a city's name.
 		const country = type === "city" ? field(row, "country") : undefined;
-		return `${text(field(row, "x"), instance.token)}${typeof country === "string" && country !== "" ? ` (${text(country, instance.token)})` : ""}: ${count}`;
+		return { value: `${text(field(row, "x"), instance.token)}${typeof country === "string" && country !== "" ? ` (${text(country, instance.token)})` : ""}`, count };
 	});
-	return [`project ${name}: top ${most} ${type}, ${span(clock, range)}, ${type === "event" ? "events" : "visitors"} each`, ...(rows.length === 0 ? ["no rows"] : rows)];
+}
+
+export async function metrics(clock: Clock, site: Served, range: Range, type: string, limit = String(ROWS)): Promise<string[]> {
+	if (!TYPES.includes(type)) throw new Error(`metrics takes one of these types: ${TYPES.join(", ")}; distinctId and query are never read`);
+	const most = Number(limit);
+	if (!/^\d+$/.test(limit) || most < 1 || most > MOST_ROWS) throw new Error(`--limit is a whole number from 1 to ${MOST_ROWS}`);
+	const rows = (await top(clock, site, range, type, most)).map(({ value, count }) => `${value}: ${count}`);
+	return [`project ${site.name}: top ${most} ${type}, ${span(clock, range)}, ${type === "event" ? "events" : "visitors"} each`, ...(rows.length === 0 ? ["no rows"] : rows)];
 }
 
 export async function pageviews(clock: Clock, { name, instance, website }: Served, range: Range, unit: "day" | "month"): Promise<string[]> {

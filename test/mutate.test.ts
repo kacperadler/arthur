@@ -502,10 +502,12 @@ os.execv(sys.argv[1], sys.argv[1:])
 `;
 
 test("inside a sandbox a test run links and renames a file into another folder, as it does outside mutate", { skip: unscoped }, () => {
-	const links = `${HEAD}import { linkSync, mkdirSync, mkdtempSync, renameSync } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\ntest("links", () => {\n\tconst at = mkdtempSync(join(tmpdir(), "links-"));\n\tmkdirSync(join(at, "other"));\n\twriteFileSync(join(at, "file"), "");\n\tlinkSync(join(at, "file"), join(at, "other", "hard"));\n\trenameSync(join(at, "file"), join(at, "other", "moved"));\n});\n`;
+	// The same-name test marks `linked` only past both calls, so a refused link is no quiet catch.
+	const links = `${HEAD}import { linkSync, mkdirSync, mkdtempSync, renameSync } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\ntest("links", () => {\n\tconst at = mkdtempSync(join(tmpdir(), "links-"));\n\tmkdirSync(join(at, "other"));\n\twriteFileSync(join(at, "file"), "");\n\tlinkSync(join(at, "file"), join(at, "other", "hard"));\n\trenameSync(join(at, "file"), join(at, "other", "moved"));\n\tappendFileSync(new URL("../../../linked.log", import.meta.url), "linked\\n");\n});\n`;
 	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": links });
 	const run = spawnSync(PYTHON, ["-I", "-c", SANDBOX, process.execPath, MUTATE, "--max", "1"], { cwd: root, encoding: "utf8" });
 	assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 1 mutants, 1 caught, 0 survived; 11 not run (--max 1)\n", "", 0]);
+	assert.equal(readFileSync(join(root, "linked.log"), "utf8"), "linked\n");
 });
 
 test("a test run that fails though each of its files passed is a failed run: its files are named", { skip: process.platform !== "linux" && "the run is made to fail through mutate's python3" }, (t) => {

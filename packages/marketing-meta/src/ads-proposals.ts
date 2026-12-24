@@ -18,9 +18,11 @@ export type State = {
 	readonly project: string;
 	readonly sets: readonly AdSetState[];
 	readonly unit: "sign-up" | "result";
-	// What the campaign spent since its start, its cap (capPerCampaign) and the account's minimum daily budget.
+	// What the campaign spent since its start, its cap (capPerCampaign), the most `ads budget` lets it spend (the cap or
+	// Meta's spend_cap) and the account's minimum daily budget.
 	readonly spent: number;
 	readonly cap: number;
+	readonly most: number;
 	readonly least: number;
 	readonly now: number;
 	readonly money: (units: number) => string;
@@ -52,7 +54,7 @@ export function proposals(state: State): string[] {
 }
 
 // One move, from the dearest ad set to the cheapest comparable one: by sign-ups any two, by Meta's results only two of one goal.
-function move({ campaign, project, sets, unit, spent, cap, least, now, money }: State, delivering: readonly AdSetState[]): string[] {
+function move({ campaign, project, sets, unit, spent, most, least, now, money }: State, delivering: readonly AdSetState[]): string[] {
 	const able = delivering
 		.filter((set) => set.recorded && set.ads.some((ad) => ad.enough))
 		.map((set) => ({ set, paid: set.ads.reduce((sum, ad) => sum + ad.spend, 0), got: set.ads.reduce((sum, ad) => sum + ad.outcomes, 0) }))
@@ -72,10 +74,10 @@ function move({ campaign, project, sets, unit, spent, cap, least, now, money }: 
 		const lower = budget(from) - step;
 		const higher = budget(to) + (daily(to) ? Math.floor(moved / daysLeft(to.held, now)) : moved);
 		// What `ads budget` and Meta would refuse is not proposed: under the account's daily minimum, a total under 110% of
-		// what the ad set spent, or over the cap as `ads budget` counts it.
+		// what the ad set spent, or over `most` as `ads budget` counts it.
 		const days = Math.round((Date.parse(String(field(from.held, "end_time"))) - Date.parse(String(field(from.held, "start_time")))) / DAY);
 		const could = sets.reduce((sum, set) => sum + leftOf(set.held, set === from ? lower : set === to ? higher : budget(set), set.spent, now), spent);
-		if (!(higher > budget(to) && could <= cap && (daily(from) ? lower : Math.round(lower / days)) >= least && (daily(from) || lower * 10 >= from.spent * 11))) continue;
+		if (!(higher > budget(to) && could <= most && (daily(from) ? lower : Math.round(lower / days)) >= least && (daily(from) || lower * 10 >= from.spent * 11))) continue;
 		const { per, times } = measureOf(unit, weak.set.goal);
 		const cost = (each: typeof weak) => money((each.paid / each.got) * times);
 		const change = (set: AdSetState, next: number) => `${set.name}'s ${daily(set) ? "daily" : "total"} budget ${money(budget(set))} to ${money(next)}`;

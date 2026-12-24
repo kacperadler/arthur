@@ -31,6 +31,11 @@ export function idOf(ids: Readonly<Record<string, string>>, target: string, what
 	return id;
 }
 
+// The spend_cap Meta holds for the campaign, set from capPerCampaign when it was created, in minor units; 0: none.
+export async function spendCap(view: Instance, kept: Kept, which: string): Promise<number> {
+	return Number(field(await call(view, kept.ids.campaign ?? "", { fields: "spend_cap" }, `campaign ${which}`, "ads_read"), "spend_cap") ?? 0);
+}
+
 // The lines to print and the exit code; a refusal throws one line. The caller checked the verb, words and flags.
 export async function changeCommand(host: Host, instance: Instance, piece: MetaPiece, project: string, verb: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const ads = adsOf(instance, piece, project);
@@ -72,8 +77,9 @@ export const daysLeft = (set: unknown, now: number): number => Math.max(0, Math.
 export const leftOf = (set: unknown, limit: number, spent: number, now: number): number => (Number(field(set, "daily_budget") ?? 0) === 0 ? Math.max(0, limit - spent) : limit * daysLeft(set, now));
 
 // One ad set's budget, of the kind it has (total or daily). The money first: the most the campaign can spend after the
-// change, plus what it spent, within the cap, and the new daily share not below the account's minimum. Meta's own
-// refusals (a budget under 110% of the ad set's spend, a fifth change in an hour) come back with Meta's line.
+// change, plus what it spent, within the cap and within Meta's spend_cap, which a raised capPerCampaign leaves where it
+// was (AR0860), and the new daily share not below the account's minimum. Meta's own refusals (a budget under 110% of the
+// ad set's spend, a fifth change in an hour) come back with Meta's line.
 async function budget({ host, instance, project, name, which, kept, flags }: Change, ads: AdsPiece, adSet: string, wanted: string): Promise<Done> {
 	const setId = idOf(kept.ids.adSets, adSet, "ad set", project, name);
 	if (!/^\d{1,9}(\.\d{1,2})?$/.test(wanted) || Number(wanted) === 0) throw new Error(`${wanted} is not a budget: a positive amount in the account's currency, such as 500 or 12.50`);
@@ -103,9 +109,12 @@ async function budget({ host, instance, project, name, which, kept, flags }: Cha
 	const share = daily ? next : Math.round(next / Math.round((to(set) - from(set)) / DAY));
 	const least = Number(field(account, "min_daily_budget"));
 	if (share < least) throw new Error(`ad set ${adSet}'s daily share would be ${money(share)}, below the account's minimum of ${money(least)} a day (min_daily_budget)`);
-	const spent = spentBy(rows);
-	if (spent + left > Math.round(ads.capPerCampaign * 100))
-		throw new Error(`campaign ${which} could then spend ${money(spent + left)}, ${money(spent)} spent already and ${money(left)} more, over ${project}'s cap of ${ads.capPerCampaign} ${currency} per campaign (capPerCampaign)`);
+	const [spent, held] = [spentBy(rows), await spendCap(view, kept, which)];
+	const passed = [
+		...(spent + left > Math.round(ads.capPerCampaign * 100) ? [`${project}'s cap of ${ads.capPerCampaign} ${currency} per campaign (capPerCampaign)`] : []),
+		...(held > 0 && spent + left > held ? [`the ${money(held)} Meta stops it at (spend_cap, set when the campaign was created; no command raises it)`] : []),
+	];
+	if (passed.length > 0) throw new Error(`campaign ${which} could then spend ${money(spent + left)}, ${money(spent)} spent already and ${money(left)} more, over ${passed.join(" and over ")}`);
 	const refused = gate(host, flags, project, `meta ads budget ${which}/${adSet} ${money(next)} ${digest([setLine(set)])}`, `meta ads budget ${which}/${adSet}`);
 	if (refused !== undefined) return refused;
 	const key = daily ? "daily_budget" : "lifetime_budget";

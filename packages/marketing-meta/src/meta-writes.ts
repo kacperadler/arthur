@@ -45,11 +45,12 @@ export async function writeCommand(host: Host, instance: Instance, piece: MetaPi
 	return verb === "publish" ? post(write, going) : schedule(write, going);
 }
 
-// Without `--decision` nothing is sent: the exact ask line, exit 1. With one, `decision.owner` says why it may not go on; "" lets it, marking it used.
-export function gate(host: Host, flags: ReadonlyMap<string, string>, project: string, key: string, use: string): Done | undefined {
+// Without `--decision` nothing is sent: the exact ask line, exit 1, `note` what the owner must know beside the question.
+// With one, `decision.owner` says why it may not go on; "" lets it, marking it used.
+export function gate(host: Host, flags: ReadonlyMap<string, string>, project: string, key: string, use: string, note = ""): Done | undefined {
 	const id = flags.get("--decision");
 	if (id === undefined)
-		return { code: 1, lines: [`nothing sent: ${key} needs the owner's decision; ask him:`, `arthur decision ask --kind outside --what '${key}' --question '<what he decides>' --option '<the approval>' --project ${project}`, "then run it again with --decision <his answer's id>"] };
+		return { code: 1, lines: [`nothing sent: ${key} needs the owner's decision; ask him:`, `arthur decision ask --kind outside --what '${key}' --question '<what he decides>${note === "" ? "" : ` (${note})`}' --option '<the approval>' --project ${project}`, "then run it again with --decision <his answer's id>"] };
 	const why = host.call<string>("decision.owner", { id, what: key, kind: "outside", use, project });
 	if (why !== "") throw new Error(why);
 	return undefined;

@@ -15,6 +15,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Fixed
 
 - AR0858 arthur meta ads stats: sign-ups counted for the wrong ad, and an outcomes error or a visitor text printed as it is (0b3a34be)
+- AR0860 arthur meta ads: a failed read of the ads silences the money notices, and starting a campaign again turns on ads the owner paused (37aed442)
 
 #### Changed
 

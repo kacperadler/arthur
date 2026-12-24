@@ -6921,9 +6921,9 @@
   {
     "id": "AR0860",
     "title": "arthur meta ads: a failed read of the ads silences the money notices, and starting a campaign again turns on ads the owner paused",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0860-arthur-meta-ads-a-failed-read-of-the-ads-silences-the-money-notices-and-starting/ticket.md",
-    "updated": "2026-12-24T21:23:57.947Z",
+    "updated": "2026-12-24T22:51:03.456Z",
     "after": [
       "AR0845",
       "AR0858"

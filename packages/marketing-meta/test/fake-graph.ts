@@ -267,7 +267,9 @@ export async function fakeGraph(
 		}
 		if (method === "POST" && path === `${account.id}/ads`) {
 			const row = { ...fields, id: minted() };
-			made.ads.push(row);
+			// An error Meta answers makes no ad; an answer that never came (not-json, hang) leaves it made.
+			const script = scripted.get("ad-create");
+			if (!(typeof script === "object" && "status" in script)) made.ads.push(row);
 			return ["ad-create", { id: row.id, success: true }];
 		}
 		const object = [...made.campaigns, ...made.adsets, ...made.creatives, ...made.ads].find((each) => each.id === path);

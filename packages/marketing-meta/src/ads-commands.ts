@@ -11,8 +11,9 @@ import { type Done, gate } from "./meta-writes.ts";
 // prints the key, `meta ads start <project>/<campaign>` with a hash of what Meta holds; start refuses ad sets or ads
 // other than the record's, sends nothing without the owner's `outside` decision for that exact key (`decision.owner`,
 // used once), and refuses an account with neither a spending limit nor is_prepay_account true (AR-D803: a prepaid
-// account counts as limited by its balance); discard deletes only a campaign never started. ads-changes.ts (entry 128)
-// keys its changes on the same lines of what Meta holds.
+// account counts as limited by its balance); on a campaign started before it leaves each ad Meta does not show ACTIVE as
+// it is, and says so (AR0860); discard deletes only a campaign never started. ads-changes.ts (entry 128) keys its changes
+// on the same lines of what Meta holds.
 
 type Back = { readonly campaign: unknown; readonly sets: readonly unknown[]; readonly ads: readonly { readonly ad: unknown; readonly creative: unknown }[] };
 
@@ -30,15 +31,19 @@ export async function campaignCommand(host: Host, instance: Instance, piece: Met
 	const running = kept.state === "started" && field(back.campaign, "status") === "ACTIVE";
 	if (verb === "ads start" && running) throw new Error(`campaign ${project}/${name} is started already`);
 	const key = `meta ads start ${project}/${name} ${hashOfBack(back)}`;
+	// Of a campaign started before, an ad Meta does not show ACTIVE was paused since (`ads pause`, Ads Manager) or added and never resumed.
+	const left = kept.state !== "started" ? [] : Object.entries(kept.ids.ads).filter(([, id]) => back.ads.some(({ ad }) => field(ad, "id") === id && field(ad, "status") !== "ACTIVE")).map(([ad]) => ad);
+	const stays = left.length === 0 ? "" : `ad${left.length === 1 ? "" : "s"} ${left.join(", ")} stay${left.length === 1 ? "s" : ""} paused`;
 	if (verb === "ads show") {
 		const currency = text(field(await readAccount(instance, ads.account, project), "currency"));
-		return { code: 0, lines: [...shown(back, kept, project, name, currency), ...(running || kept.state === "ended" ? [] : [`key: ${key}`])] };
+		const ask = running || kept.state === "ended" ? [] : [...(stays === "" ? [] : [`${stays}: ads start does not turn ${left.length === 1 ? "it" : "them"} on`]), `key: ${key}`];
+		return { code: 0, lines: [...shown(back, kept, project, name, currency), ...ask] };
 	}
 	// `start` turns on the record's ad sets and ads: exactly those must be the ones read back, shown and keyed.
 	const read = [...back.sets, ...back.ads.map(({ ad }) => ad)].map((each) => String(field(each, "id"))).toSorted();
 	if (JSON.stringify(read) !== JSON.stringify([...Object.values(kept.ids.adSets), ...Object.values(kept.ids.ads)].toSorted()))
 		throw new Error(`campaign ${project}/${name}: Meta holds other ad sets or ads than its record; arthur meta ads show ${name} prints them, or discard it`);
-	return start(host, instance, ads.account, project, name, kept, key, flags);
+	return start(host, instance, ads.account, project, name, kept, key, flags, left, stays);
 }
 
 // The record of the campaign the owner or an agent named, or one line saying what to run instead.
@@ -128,8 +133,8 @@ function shown({ campaign, sets, ads }: Back, kept: Kept, project: string, name:
 
 // `start`: nothing without the owner's decision for this exact key; with it, the hash was read back already, the
 // decision is checked and used once, the account must still have a limit, and only then anything goes ACTIVE.
-async function start(host: Host, instance: Instance, account: string, project: string, name: string, kept: Kept, key: string, flags: ReadonlyMap<string, string>): Promise<Done> {
-	const refused = gate(host, flags, project, key, `meta ads start ${project}/${name}`);
+async function start(host: Host, instance: Instance, account: string, project: string, name: string, kept: Kept, key: string, flags: ReadonlyMap<string, string>, left: readonly string[], stays: string): Promise<Done> {
+	const refused = gate(host, flags, project, key, `meta ads start ${project}/${name}`, stays);
 	if (refused !== undefined) return refused;
 	// AR-D803: an account with a spending limit, or a prepaid one limited by its balance, may start; any other is refused.
 	const read = await readAccount(instance, account, project);
@@ -137,7 +142,8 @@ async function start(host: Host, instance: Instance, account: string, project: s
 		throw new Error(`ad account ${account} has no spending limit and is not prepaid (is_prepay_account): set one in Billing, where Meta stops all delivery, then start again`);
 	const view = adsView(instance);
 	// The ads and ad sets go ACTIVE while the campaign is still paused, the campaign last: nothing delivers half set up.
-	for (const [what, ids] of [["ad", kept.ids.ads], ["ad set", kept.ids.adSets]] as const) for (const [each, one] of Object.entries(ids)) await send(view, "POST", one, { status: "ACTIVE" }, `the ${what} ${each} of ${project}/${name}`, "ads_management");
+	const ads = Object.entries(kept.ids.ads).filter(([ad]) => !left.includes(ad));
+	for (const [what, ids] of [["ad", ads], ["ad set", Object.entries(kept.ids.adSets)]] as const) for (const [each, one] of ids) await send(view, "POST", one, { status: "ACTIVE" }, `the ${what} ${each} of ${project}/${name}`, "ads_management");
 	// Recorded `started` before the campaign goes ACTIVE: a POST Meta never answered may have gone through, and the money
 	// watch reads started campaigns; one Meta refused leaves the record as it was.
 	setState(host.folder, project, name, kept, "started");
@@ -145,5 +151,7 @@ async function start(host: Host, instance: Instance, account: string, project: s
 		if (error.cause !== "unanswered") setState(host.folder, project, name, kept, kept.state);
 		throw error;
 	});
-	return { code: 0, lines: [`campaign ${project}/${name} started: its ads and ad sets went ACTIVE first, the campaign last; Meta now reviews each ad before it delivers`] };
+	const turned = left.length === 0 ? "its ads and ad sets" : "its ad sets and other ads";
+	const kindly = stays === "" ? [] : [`${stays}: arthur meta ads resume ${name} <ad> starts one, on the owner's yes`];
+	return { code: 0, lines: [`campaign ${project}/${name} started: ${turned} went ACTIVE first, the campaign last; Meta now reviews each ad before it delivers`, ...kindly] };
 }

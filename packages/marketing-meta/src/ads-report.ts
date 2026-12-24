@@ -1,11 +1,12 @@
 import type { Host } from "@arthur/core/plugin";
 import { type Kept, readKept } from "./ads-campaign.ts";
+import { spendCap } from "./ads-changes.ts";
 import { keptCampaign, unfinished } from "./ads-commands.ts";
 import { judge, type Judged, measureOf } from "./ads-judge.ts";
 import { alsoCounted, namesElsewhere } from "./ads-names.ts";
 import { type AdSetState, over, proposals } from "./ads-proposals.ts";
 import { adName, calendarOf, readRun, resultsOf } from "./ads-stats.ts";
-import { field, text } from "./graph-api.ts";
+import { adsView, field, text } from "./graph-api.ts";
 import { adsOf, amount, keptNames, MINOR } from "./meta-ads.ts";
 import type { Served } from "./meta-page.ts";
 
@@ -90,7 +91,9 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 				else {
 					if (ended) lines.push("its run has ended: nothing of it delivers");
 					else if (!sets.some((set) => set.ads.some((ad) => ad.status === "ACTIVE"))) lines.push("no running ad: nothing to pause or move");
-					const proposed = proposals({ campaign, project, sets, unit, spent, cap, least: Number(field(calendar.account, "min_daily_budget") ?? 0), now, money });
+					// What `ads budget` lets the campaign spend: the cap, or Meta's spend_cap under it.
+					const most = Math.min(cap, (await spendCap(adsView(instance), kept, which)) || cap);
+					const proposed = proposals({ campaign, project, sets, unit, spent, cap, most, least: Number(field(calendar.account, "min_daily_budget") ?? 0), now, money });
 					lines.push(...(proposed.length === 0 ? ["proposals: none"] : ["proposals:", ...proposed]));
 				}
 				const of = wanted.length > 1 ? ` of campaign ${which}` : "";

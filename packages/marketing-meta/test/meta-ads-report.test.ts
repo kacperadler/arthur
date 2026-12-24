@@ -337,6 +337,22 @@ test("a move is not proposed over the cap as ads budget counts it, nor a total b
 	assert.deepEqual(budgets(await under.report("spring")), []);
 });
 
+test("a move is not proposed over the spend_cap Meta holds under capPerCampaign, which ads budget would refuse", async (t) => {
+	// 190 PLN spent, then 14 and 16 PLN a day for 11 days: 520 PLN, under capPerCampaign 600.
+	const { report, graph, record } = await load(t, pair(90, { daily: 10 }, { daily: 20 }));
+	const { ids } = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { campaign: string } };
+	// Meta's spend_cap as it was set at creation, lower than the piece's cap raised since.
+	const holds = async (cap: string) => {
+		const form = new FormData();
+		form.set("spend_cap", cap);
+		await fetch(`${graph.url}/${ids.campaign}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
+		return budgets(await report("spring"));
+	};
+	assert.deepEqual(await holds("51999"), []);
+	assert.equal((await holds("52000")).length, 2);
+	assert.equal((await holds("0")).length, 2, "no spend_cap on Meta: capPerCampaign alone");
+});
+
 test("a move between a daily and a total budget keeps the total", async (t) => {
 	const lower = await load(t, pair(90, { daily: 10 }, { total: 300 }));
 	assert.deepEqual(budgets(await lower.report("spring")), ["  arthur meta ads budget spring krakow 258 --project shop", "  arthur meta ads budget spring warsaw 13.81 --project shop"]);

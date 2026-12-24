@@ -169,7 +169,8 @@ test("ads budget checks the money first: what is spent plus what can still be sp
 	gate.approved = await key("budget", "spring", "warsaw", "450");
 	assert.match(gate.approved, /^meta ads budget shop\/spring\/warsaw 450 PLN [0-9a-f]{12}$/);
 	assert.match(graph.seen.find(({ path }) => path.endsWith("/insights"))?.query.date_preset ?? "", /^maximum$/, "the whole run, not Meta's default 30 days");
-	assert.equal(await refusal(run("ads", "budget", "spring", "warsaw", "450.01", "--decision", "SH-D1")), "campaign shop/spring could then spend 600.01 PLN, 130 PLN spent already and 470.01 PLN more, over shop's cap of 600 PLN per campaign (capPerCampaign)");
+	const both = "over shop's cap of 600 PLN per campaign (capPerCampaign) and over the 600 PLN Meta stops it at (spend_cap, set when the campaign was created; no command raises it)";
+	assert.equal(await refusal(run("ads", "budget", "spring", "warsaw", "450.01", "--decision", "SH-D1")), `campaign shop/spring could then spend 600.01 PLN, 130 PLN spent already and 470.01 PLN more, ${both}`);
 	// Another amount than the one he said yes to, within the cap, is another key.
 	assert.match(await refusal(run("ads", "budget", "spring", "warsaw", "440", "--decision", "SH-D1")), /lets through meta ads budget shop\/spring\/warsaw 450 PLN .*, not .* 440 PLN /);
 	assert.deepEqual(posts(), []);
@@ -177,7 +178,7 @@ test("ads budget checks the money first: what is spent plus what can still be sp
 	assert.deepEqual(posts(), [[sets.warsaw, { lifetime_budget: "45000" }]]);
 	// A daily budget counts for each of the 12 days left: 130 + 350 + 12 * 10 = 600 as it stands, 14.16 more is over.
 	gate.approved = undefined;
-	assert.equal(await refusal(run("ads", "budget", "spring", "krakow", "10.01", "--decision", "SH-D2")), "campaign shop/spring could then spend 600.12 PLN, 130 PLN spent already and 470.12 PLN more, over shop's cap of 600 PLN per campaign (capPerCampaign)");
+	assert.equal(await refusal(run("ads", "budget", "spring", "krakow", "10.01", "--decision", "SH-D2")), `campaign shop/spring could then spend 600.12 PLN, 130 PLN spent already and 470.12 PLN more, ${both}`);
 	gate.approved = await key("budget", "spring", "krakow", "8.5");
 	assert.equal((await run("ads", "budget", "spring", "krakow", "8.5", "--decision", "SH-D2")).out, "ad set krakow of campaign shop/spring: daily budget 8.5 PLN (was 10 PLN)");
 	assert.deepEqual(posts().at(-1), [sets.krakow, { daily_budget: "850" }]);
@@ -405,4 +406,137 @@ test("a change one command records while another waits for Meta is kept: an add 
 	});
 	assert.equal((await run("ads", "end", "spring", "--decision", "SH-D1")).code, 0);
 	assert.deepEqual([record().state, Object.keys(record().ids.ads)], ["ended", ["a1", "a2", "a3", "a4"]]);
+});
+
+// A write on the fake as the owner makes it in Ads Manager.
+async function byHand(graph: { readonly url: string }, id: string, fields: Readonly<Record<string, string>>) {
+	const form = new FormData();
+	for (const [name, value] of Object.entries(fields)) form.set(name, value);
+	await fetch(`${graph.url}/${id}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
+}
+
+test("ads start of a campaign started before leaves the paused ads paused and says so before and after; a resumed one goes ACTIVE", async (t) => {
+	const { run, record, graph, posts, gate, key } = await load(t);
+	const { ids } = record();
+	const [a1, a2, campaign] = [ids.ads.a1 ?? "", ids.ads.a2 ?? "", ids.campaign ?? ""];
+	const activated = () => posts().flatMap(([id, fields]) => ((fields as Record<string, string>).status === "ACTIVE" ? [id] : []));
+	for (const ad of ["a1", "a2"]) assert.equal((await run("ads", "pause", "spring", ad, "--decision", "SH-D1")).code, 0);
+	// The owner stopped the campaign in Ads Manager, so it can be started again.
+	await byHand(graph, campaign, { status: "PAUSED" });
+	assert.match((await run("ads", "show", "spring")).out, /^ads a1, a2 stay paused: ads start does not turn them on\nkey: /m);
+	assert.equal((await run("ads", "resume", "spring", "a1", "--decision", "SH-D2")).code, 0);
+	assert.match((await run("ads", "show", "spring")).out, /^ad a2 stays paused: ads start does not turn it on\nkey: /m);
+	graph.seen.length = 0;
+	const asked = await run("ads", "start", "spring");
+	assert.match(asked.out.split("\n")[1] ?? "", /^arthur decision ask --kind outside --what 'meta ads start shop\/spring [0-9a-f]{12}' --question '<what he decides> \(ad a2 stays paused\)' --option '<the approval>' --project shop$/);
+	gate.approved = await key("start", "spring");
+	graph.seen.length = 0;
+	assert.deepEqual((await run("ads", "start", "spring", "--decision", "SH-D3")).out.split("\n"), [
+		"campaign shop/spring started: its ad sets and other ads went ACTIVE first, the campaign last; Meta now reviews each ad before it delivers",
+		"ad a2 stays paused: arthur meta ads resume spring <ad> starts one, on the owner's yes",
+	]);
+	assert.deepEqual(activated(), [a1, ids.adSets.warsaw, ids.adSets.krakow, campaign]);
+	const held = (await (await fetch(`${graph.url}/${a2}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { status: string };
+	assert.equal(held.status, "PAUSED");
+});
+
+test("an ad added to a started campaign and never resumed stays paused at its next start", async (t) => {
+	const { run, record, graph, posts, file } = await load(t);
+	assert.equal((await run("ads", "add", "spring", "warsaw", "--name", "a3", "--text-file", file("new.txt", "New"), "--picture", file("new.jpg", JPEG), "--link", "https://acme.example/")).code, 0);
+	await byHand(graph, record().ids.campaign ?? "", { status: "PAUSED" });
+	graph.seen.length = 0;
+	assert.equal((await run("ads", "start", "spring", "--decision", "SH-D1")).code, 0);
+	assert.ok(!posts().some(([id]) => id === record().ids.ads.a3), "a3 is not turned on");
+	assert.equal(posts().length, 2 + 2 + 1);
+});
+
+test("ads budget refuses what could pass the spend_cap Meta holds, set at creation, though capPerCampaign allows it", async (t) => {
+	// The campaign was created with spend_cap 500 PLN; capPerCampaign is 600 now.
+	const { run, key, record, graph, uses, posts } = await load(t, { graph: { spend: { warsaw: "100", krakow: "30" } } });
+	const campaign = record().ids.campaign ?? "";
+	await byHand(graph, campaign, { spend_cap: "50000" });
+	graph.seen.length = 0;
+	// 130 spent + (350 - 100) of warsaw + 12 * 10 of krakow = 500.
+	assert.match(await key("budget", "spring", "warsaw", "350"), /\/warsaw 350 PLN /);
+	assert.equal(await refusal(run("ads", "budget", "spring", "warsaw", "350.01", "--decision", "SH-D1")), "campaign shop/spring could then spend 500.01 PLN, 130 PLN spent already and 370.01 PLN more, over the 500 PLN Meta stops it at (spend_cap, set when the campaign was created; no command raises it)");
+	assert.deepEqual([posts(), uses], [[], []]);
+	// No spend_cap on Meta: capPerCampaign alone.
+	await byHand(graph, campaign, { spend_cap: "0" });
+	assert.match(await key("budget", "spring", "warsaw", "450"), /\/warsaw 450 PLN /);
+});
+
+// Flags of one `ads add`, `change` over them; an empty value drops the flag.
+function addArgs(file: (name: string, content: string | Buffer) => string, change: Readonly<Record<string, string>> = {}) {
+	const flags = { "--name": "a3", "--text-file": file("new.txt", "New\n"), "--picture": file("new.jpg", JPEG), "--link": "https://acme.example/mats", ...change };
+	return ["ads", "add", "spring", "warsaw", ...Object.entries(flags).flat()];
+}
+
+test("ads add run again after an unanswered create takes up the paused ad Meta holds and makes no second one", async (t) => {
+	const { run, graph, record, posts, file, read } = await load(t);
+	const args = addArgs(file, { "--headline": "Mats", "--button": "SHOP_NOW" });
+	graph.scripted.set("ad-create", "not-json");
+	await refusal(run(...args));
+	assert.equal(record().ids.ads.a3, undefined);
+	graph.scripted.delete("ad-create");
+	graph.seen.length = 0;
+	// The file as an editor saved it again: the same text, spaces around it.
+	file("new.txt", "  New");
+	const again = await run(...args);
+	const kept = record();
+	assert.equal(again.out.split("\n")[0], `ad a3 of campaign shop/spring: an earlier run made it, paused in ad set warsaw, and it is in the record now (${kept.ids.ads.a3}); arthur meta ads resume spring a3 starts it, on the owner's yes`);
+	assert.deepEqual(posts().map(([path]) => path), [`${ACCOUNT.id}/adimages`], "no second creative, no second ad");
+	const held = (await read(`${kept.ids.campaign}/ads`)).data as { id: string; name: string; creative: { id: string } }[];
+	assert.deepEqual(held.filter((ad) => ad.name === "a3").map((ad) => [ad.id, ad.creative.id]), [[kept.ids.ads.a3, kept.ids.creatives.a3]]);
+	assert.equal(Object.keys(kept.ids.images).length, 2, "the brief's picture and the added one");
+	assert.equal((await run("ads", "resume", "spring", "a3", "--decision", "SH-D1")).code, 0);
+});
+
+test("ads add refuses an ad of that name on Meta that is not paused or shows something else, in one line, making none", async (t) => {
+	const { run, graph, record, posts, file, read } = await load(t);
+	const args = addArgs(file);
+	graph.scripted.set("ad-create", "not-json");
+	await refusal(run(...args));
+	graph.scripted.delete("ad-create");
+	const held = (await read(`${record().ids.campaign}/ads`)).data as { id: string; name: string; creative: { id: string } }[];
+	const left = held.find((ad) => ad.name === "a3") ?? assert.fail("the unanswered ad");
+	const said = (what: string) => `Meta holds an ad a3 of campaign shop/spring that its record lacks, ${what}; delete in Ads Manager and run this again, or give the new one another name`;
+	const refused = async (change: Readonly<Record<string, string>>, adSet = "warsaw") => {
+		const words = addArgs(file, change);
+		words[3] = adSet;
+		graph.seen.length = 0;
+		const line = await refusal(run(...words));
+		assert.deepEqual(posts().map(([path]) => path), [`${ACCOUNT.id}/adimages`], line);
+		return line;
+	};
+	assert.equal(await refused({ "--text-file": file("other.txt", "Other") }), said("with another text than this command gives"));
+	assert.equal(await refused({ "--headline": "Mats" }), said("with another headline than this command gives"));
+	assert.equal(await refused({ "--button": "SHOP_NOW" }), said("with another button than this command gives"));
+	assert.equal(await refused({ "--link": "https://acme.example/" }), said("with another link than this command gives"));
+	assert.equal(await refused({ "--picture": file("other.jpg", Buffer.concat([JPEG, Buffer.from([9])])) }), said("with another picture than this command gives"));
+	assert.equal(await refused({}, "krakow"), said("with another ad set than this command gives"));
+	await byHand(graph, left.creative.id, { url_tags: "utm_content=b" });
+	assert.equal(await refused({ "--headline": "Mats" }), said("with another headline, url_tags than this command gives"));
+	await byHand(graph, left.id, { status: "ACTIVE" });
+	assert.equal(await refused({}), said("ACTIVE and not PAUSED"));
+	assert.equal(record().ids.ads.a3, undefined);
+});
+
+test("ads add refuses two ads of that name on Meta, and does not take up a recorded ad renamed to it", async (t) => {
+	const { run, graph, record, posts, file, read } = await load(t);
+	graph.scripted.set("ad-create", "not-json");
+	await refusal(run(...addArgs(file)));
+	await refusal(run(...addArgs(file, { "--name": "a5" })));
+	graph.scripted.delete("ad-create");
+	// The owner renames the second one in Ads Manager.
+	const held = (await read(`${record().ids.campaign}/ads`)).data as { id: string; name: string }[];
+	await byHand(graph, held.find((ad) => ad.name === "a5")?.id ?? "", { name: "a3" });
+	graph.seen.length = 0;
+	assert.equal(await refusal(run(...addArgs(file))), "Meta holds 2 ads a3 of campaign shop/spring that its record lacks; delete in Ads Manager and run this again, or give the new one another name");
+	assert.deepEqual(posts().map(([path]) => path), [`${ACCOUNT.id}/adimages`]);
+	// a1, which the record holds, is called a4 in Ads Manager: ads add a4 makes its own.
+	await byHand(graph, record().ids.ads.a1 ?? "", { name: "a4" });
+	graph.seen.length = 0;
+	assert.equal((await run(...addArgs(file, { "--name": "a4" }))).code, 0);
+	assert.deepEqual(posts().map(([path]) => path), [`${ACCOUNT.id}/adimages`, `${ACCOUNT.id}/adcreatives`, `${ACCOUNT.id}/ads`]);
+	assert.notEqual(record().ids.ads.a4, record().ids.ads.a1);
 });

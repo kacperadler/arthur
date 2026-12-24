@@ -130,4 +130,3 @@ function timeContext(host: Host, at: Date): string {
 	const night = host.clock.isQuiet(at) ? "night: within the owner's quiet hours" : "day: outside the owner's quiet hours";
 	return `${time} on ${day} ${date} (${host.clock.timeZone}), ${night}.`;
 }
-

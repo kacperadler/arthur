@@ -409,7 +409,7 @@ test("a reach ad set's costs are per 1000 reached in an ad that reached no one a
 });
 
 test("when the outcomes command fails no ad is good or weak and nothing is paused or moved; its output is not repeated", async (t) => {
-	const script = 'console.error("postgres://acme:hunter2@db/shop refused"); process.exit(1)';
+	const script = 'console.log("postgres://acme:hunter2@db/shop"); console.error("postgres://acme:hunter2@db/shop refused"); process.exit(1)';
 	const { report, set } = await load(t, pair(), { script });
 	const lines = await report("spring");
 	assert.equal(lines[1], "sign-ups unavailable: no ad is called good or weak today; arthur meta ads stats spring --project shop says why");
@@ -418,6 +418,26 @@ test("when the outcomes command fails no ad is good or weak and nothing is pause
 	assert.doesNotMatch(lines.join("\n"), /hunter2|sign-ups \d/);
 	set({ warsaw: { ads: { a1: { spend: 600 }, a2: {} } }, krakow: { ads: { b1: {}, b2: {} } } });
 	assert.match((await report("spring")).join("\n"), /^- end the campaign: it spent 600 PLN/m, "the money does not wait for the count");
+});
+
+test("an ad set with an ad whose sign-ups include another ad's gets no verdict, pause or move; the other ad sets are judged", async (t) => {
+	const { report, record, graph } = await load(t, pair());
+	const bare = { brief: "old.json", hash: "0", state: "paused", ids: { adSets: {}, images: {}, creatives: {}, ads: { a2: "1" } } };
+	mkdirSync(join(record("autumn"), ".."), { recursive: true });
+	writeFileSync(record("autumn"), JSON.stringify(bare));
+	const lines = await report("spring");
+	const why = "no verdict: the sign-ups of ad a2 include those of ad a2 of campaign shop/autumn";
+	const middling = "middling: cost per sign-up 15 PLN, 1.00 times the ad set's median 15 PLN";
+	assert.deepEqual(verdicts(lines), { a1: why, a2: why, b1: middling, b2: middling });
+	assert.deepEqual(budgets(lines), []);
+	assert.doesNotMatch(proposed(lines).join("\n"), /pause|warsaw/);
+	// Made in Ads Manager under a2's name, so a2's sign-ups would count twice.
+	writeFileSync(record("autumn"), JSON.stringify({ ...bare, ids: { ...bare.ids, ads: {} } }));
+	const id = graph.seen.find(({ path }) => path.endsWith("/ads"))?.path.split("/").at(-2);
+	const held = (await (await fetch(`${graph.url}/${id}/ads`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	const twice = held.data.map((ad) => ({ ...ad, effective_status: "ACTIVE" }));
+	graph.scripted.set("campaign-ads-stats", { status: 200, body: { data: [...twice, { ...twice[1], id: "999" }] } });
+	assert.equal(verdicts(await report("spring")).a1, "no verdict: the sign-ups of ad a2 include those of each ad a2 of this campaign");
 });
 
 test("a campaign never started, ended or past its dates shows its verdicts and no pause, ad or move", async (t) => {
@@ -668,8 +688,9 @@ test("an ad set Arthur's record lacks gets no new ad and takes no part in a budg
 });
 
 test("every campaign's proposals come before any verdict, so a cut message keeps those of the second campaign too", async (t) => {
-	const ads = Object.fromEntries(Array.from({ length: 40 }, (_, n) => [`a${n}`, n === 0 ? { spend: 100 } : { spend: 10, signups: 5 }]));
-	const { fake, report, entries, sent, record } = await load(t, { warsaw: { ads } }, { reportAt: "09:00" });
+	// By Meta's results: the second record is a copy, whose sign-ups would be both campaigns'.
+	const ads = Object.fromEntries(Array.from({ length: 40 }, (_, n) => [`a${n}`, n === 0 ? { spend: 100 } : { spend: 10, results: 5 }]));
+	const { fake, report, entries, sent, record } = await load(t, { warsaw: { ads } }, { reportAt: "09:00", byMeta: true });
 	mkdirSync(join(record("autumn"), ".."), { recursive: true });
 	writeFileSync(record("autumn"), readFileSync(record("spring"), "utf8"));
 	const whole = await report();

@@ -1,6 +1,7 @@
 import type { Host } from "@arthur/core/plugin";
 import { type Kept, readKept } from "./ads-campaign.ts";
 import { every, keptCampaign, unfinished } from "./ads-commands.ts";
+import { alsoCounted, namesElsewhere } from "./ads-names.ts";
 import { type Signups, signups } from "./ads-outcomes.ts";
 import { adsView, field, type Instance, text } from "./graph-api.ts";
 import { adsOf, amount, keptNames, MINOR, readAccount } from "./meta-ads.ts";
@@ -86,7 +87,15 @@ export async function statsOfAds(host: Host, instance: Instance, piece: MetaPiec
 	const { currency, zone, today } = calendar;
 	for (const [campaign, kept] of wanted) {
 		const which = `${project}/${campaign}`;
-		const run = await readRun(instance, ads, checkout, which, kept, calendar, days);
+		let run: Run | undefined;
+		try {
+			run = await readRun(instance, ads, checkout, which, kept, calendar, days);
+		} catch (error) {
+			// Nor does one campaign Meta refuses; one named alone fails the command.
+			if (name !== undefined) throw error;
+			lines.push(`campaign ${which}: ${(error as Error).message}`);
+			continue;
+		}
 		if (run === undefined) {
 			lines.push(`campaign ${which}: no ads on Meta`);
 			continue;
@@ -94,14 +103,15 @@ export async function statsOfAds(host: Host, instance: Instance, piece: MetaPiec
 		const { since, from, list, sets, daily, whole, counts } = run;
 		lines.push(`campaign ${which}: since ${since}, through ${today} (${zone})`);
 		if (typeof counts === "string") lines.push(`sign-ups unavailable: ${counts}`);
-		const named = new Set<string>();
+		const elsewhere = namesElsewhere(host.folder, project, campaign);
+		const listed = list.map((ad) => adName(kept, ad));
 		for (const ad of list) {
 			const adId = field(ad, "id");
 			const own = adName(kept, ad);
-			named.add(own);
 			const goal = field(sets.find((set) => field(set, "id") === field(ad, "adset_id")), "optimization_goal");
 			const mine = (row: unknown) => field(row, "ad_id") === adId;
-			const signed = typeof counts === "object" ? `, sign-ups ${counts.get(own) ?? 0}` : "";
+			const too = alsoCounted(own, elsewhere, listed);
+			const signed = typeof counts === "object" ? `, sign-ups ${counts.get(own) ?? 0}${too === undefined ? "" : `, which include ${too}`}` : "";
 			lines.push(`ad ${own}: ${text(field(ad, "effective_status"))}`);
 			lines.push(`  since ${since}: ${numbers(whole.find(mine), goal, currency)}${signed}`);
 			for (let at = Date.parse(from); at <= Date.parse(today); at += DAY) {
@@ -109,10 +119,21 @@ export async function statsOfAds(host: Host, instance: Instance, piece: MetaPiec
 				lines.push(`  ${day}: ${numbers(daily.find((row) => mine(row) && field(row, "date_start") === day), goal, currency)}`);
 			}
 		}
-		const others = typeof counts === "object" ? [...counts].filter(([utm, count]) => count > 0 && !named.has(utm)) : [];
-		if (others.length > 0) lines.push(`sign-ups under a utm_content no ad of this campaign has: ${others.map(([utm, count]) => `${text(utm)} ${count}`).join(", ")}`);
+		const others = typeof counts === "object" ? [...counts].filter(([utm, count]) => count > 0 && !listed.includes(utm) && !elsewhere.has(utm)) : [];
+		if (others.length > 0) lines.push(strangers(others));
 	}
 	return lines;
+}
+
+// The sign-ups under a utm_content no ad has. Anyone can put one in a link, so each is quoted, on one line, without
+// control or formatting characters, at most 100 characters and 20 of them, the largest counts first.
+function strangers(counts: readonly (readonly [string, number])[]): string {
+	const shown = counts.toSorted(([, a], [, b]) => b - a).slice(0, 20).map(([utm, count]) => {
+		const clean = Array.from(utm.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ""));
+		return `${JSON.stringify(clean.length > 100 ? `${clean.slice(0, 100).join("")}…` : clean.join(""))} ${count}`;
+	});
+	const rest = counts.length - shown.length;
+	return `sign-ups under a utm_content no ad has, each written by visitors in a link: ${shown.join(", ")}${rest > 0 ? `, and ${rest} more` : ""}`;
 }
 
 // One row of insights as text, `undefined` (no delivery) all zeros. Meta's money is in the account's currency, not its

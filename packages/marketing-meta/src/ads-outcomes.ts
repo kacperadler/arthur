@@ -1,39 +1,80 @@
 import { execFile } from "node:child_process";
-import { text } from "./graph-api.ts";
+import { randomUUID } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 // The project's own sign-ups (spec/roadmap.md, entry 127): the piece's `outcomes` command, no shell, in the project's
 // checkout, its environment PATH and HOME alone, `--since <day> --until <day>` added. It prints one JSON object,
-// { "<utm_content>": <whole number>, ... }; anything else makes the sign-ups unavailable, never a guess.
+// { "<utm_content>": <whole number>, ... }; anything else makes the sign-ups unavailable, never a guess. What it printed
+// is never repeated: a failing script's line may hold a database URL with its password (AR0858).
 
 const SECONDS = 60;
 
-// The counts by utm_content, or why there are none: what went wrong and the first line the command printed.
+// The counts by utm_content, or why there are none.
 export type Signups = ReadonlyMap<string, number> | string;
 
 export function signups(command: readonly string[], checkout: string, since: string, until: string): Promise<Signups> {
 	const [program = "", ...words] = command;
 	const { promise, resolve } = Promise.withResolvers<Signups>();
 	let late = false;
-	const child = execFile(program, [...words, "--since", since, "--until", until], { cwd: checkout, env: { PATH: process.env.PATH, HOME: process.env.HOME }, encoding: "utf8" }, (error, stdout, stderr) => {
+	// One more PATH entry, of no folder, naming this run: whatever inherits the environment is found by it at the limit.
+	const mark = `/nonexistent/arthur-outcomes-${randomUUID()}`;
+	const env = { PATH: `${process.env.PATH ?? "/usr/bin:/bin"}:${mark}`, HOME: process.env.HOME };
+	const child = execFile(program, [...words, "--since", since, "--until", until], { cwd: checkout, env, encoding: "utf8" }, (error, stdout) => {
 		clearTimeout(timer);
-		const said = (why: string, ...streams: readonly string[]) => {
-			const first = streams.flatMap((stream) => stream.split("\n")).map((line) => text(line).trim()).find((line) => line !== "");
-			resolve(first === undefined ? why : `${why}: ${first.slice(0, 200)}`);
-		};
-		if (late) return said(`no answer in ${SECONDS} s`, stderr, stdout);
-		if (error !== null) return said(error.code === "ENOENT" ? `${program} not found` : typeof error.code === "number" ? `exit code ${error.code}` : (error.signal ?? error.message), stderr, stdout);
+		const failed = (why: string) => resolve(`${why}; for the command's output, run the piece's outcomes command by hand in the project's checkout with --since ${since} --until ${until}`);
+		if (late) return failed(`no answer in ${SECONDS} s`);
+		if (error !== null) return failed(error.code === "ENOENT" ? `${program} not found` : typeof error.code === "number" ? `exit code ${error.code}` : (error.signal ?? String(error.code)));
 		const counts = parsed(stdout);
-		if (counts === undefined) return said("not one JSON object of whole numbers", stdout, stderr);
+		if (counts === undefined) return failed("not one JSON object of whole numbers");
 		resolve(counts);
 	});
-	// The pipes are closed too: a process the command left behind would otherwise hold the answer open.
 	const timer = setTimeout(() => {
 		late = true;
+		endAll(mark);
 		child.kill("SIGKILL");
+		// The pipes are closed too: a process that got away would otherwise hold the answer open.
 		child.stdout?.destroy();
 		child.stderr?.destroy();
 	}, SECONDS * 1000);
 	return promise;
+}
+
+// SIGKILL to each process with `mark` in its environment and to all those started, wherever they went: a wrapper's
+// children, one in a session of its own, one its parent left behind. It reads /proc, so only Linux has it.
+function endAll(mark: string): void {
+	// Again until a pass finds none: what was started during a pass is found by the next.
+	for (let pass = 0; pass < 5; pass++) {
+		const all = (existsSync("/proc") ? readdirSync("/proc") : []).filter((name) => /^\d+$/.test(name)).map(Number);
+		const ours = new Set(all.filter((pid) => read(`/proc/${pid}/environ`).includes(mark)));
+		if (ours.size === 0) return;
+		// One given an environment of its own is found by its parent.
+		for (let size = 0; size !== ours.size; ) {
+			size = ours.size;
+			for (const pid of all) if (ours.has(parentOf(pid))) ours.add(pid);
+		}
+		for (const pid of ours) {
+			try {
+				process.kill(pid, "SIGKILL");
+			} catch {
+				// Gone already.
+			}
+		}
+	}
+}
+
+// A /proc file; empty for a process gone or another user's.
+function read(path: string): string {
+	try {
+		return readFileSync(path, "utf8");
+	} catch {
+		return "";
+	}
+}
+
+// The fourth field of /proc/<pid>/stat, after the name in brackets, which may hold spaces.
+function parentOf(pid: number): number {
+	const stat = read(`/proc/${pid}/stat`);
+	return Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
 }
 
 function parsed(stdout: string): ReadonlyMap<string, number> | undefined {

@@ -260,9 +260,11 @@ test("an outcomes command that fails or prints anything but one object of whole 
 	}
 });
 
-test("an outcomes command that is not there is named in one line", async (t) => {
-	const { run } = await load(t, { command: ["no-such-signups-command"] });
-	assert.equal((await run("ads", "stats", "spring")).lines[1], `sign-ups unavailable: no-such-signups-command not found; ${BY_HAND}`);
+test("an outcomes command that is not there, or may not be run, says so in one line", async (t) => {
+	const why = async (command: string) => (await (await load(t, { command: [command] })).run("ads", "stats", "spring")).lines[1];
+	assert.equal(await why("no-such-signups-command"), `sign-ups unavailable: no-such-signups-command not found; ${BY_HAND}`);
+	// Written without the permission to run it.
+	assert.equal(await why("scripts/signups.cjs"), `sign-ups unavailable: EACCES; ${BY_HAND}`);
 });
 
 test("at 60 s the outcomes command and everything it started is ended, wherever it went, and none of its output is printed", async (t) => {

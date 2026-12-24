@@ -123,7 +123,7 @@ test("ads add refuses a name another campaign has, and holds its own from before
 	await assert.rejects(create("winter", ["c1"]), { message: taken("autumn", "c1") });
 	graph.scripted.delete("ad-create");
 	await add("autumn", "c1");
-	assert.deepEqual([kept("autumn").names, Object.keys(kept("autumn").ids.ads)], [["b1", "c1", "c1"], ["b1", "c1"]]);
+	assert.deepEqual([kept("autumn").names, Object.keys(kept("autumn").ids.ads)], [["b1", "c1"], ["b1", "c1"]], "a name added again is held once");
 });
 
 test("ads stats says on the line of an ad whose name two campaigns share that its sign-ups include the other's", async (t) => {

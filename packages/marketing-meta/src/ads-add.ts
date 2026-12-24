@@ -34,7 +34,7 @@ export async function addAd(host: Host, instance: Instance, piece: MetaPiece, pr
 	const view = adsView(instance);
 	const made = maker(view, ads.account);
 	// Held before Meta is asked: refused when another campaign has it, and kept whatever Meta answers.
-	claim(host.folder, project, campaign, { ...kept, names: [...(kept.names ?? []), name] }, [name]);
+	claim(host.folder, project, campaign, { ...kept, names: [...new Set([...(kept.names ?? []), name])] }, [name]);
 	const image = await upload(view, ads.account, picture, `the picture ${path} of ${which}`);
 	const creative = await made("adcreatives", creativeForm(piece, campaign, { name, text: said, link, ...(headline === undefined ? {} : { headline }), ...(button === undefined ? {} : { button }) }, image), `the creative ${name} of ${which}`);
 	const id = await made("ads", { name, adset_id: setId, creative: JSON.stringify({ creative_id: creative }), status: "PAUSED" }, `the ad ${name} of ${which}`);

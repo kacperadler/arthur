@@ -314,8 +314,10 @@ test("arthur attach with no session says so; a project without an agent is refus
 	const none = "has no agent (no orchestration.project({ chat }) in its project file); projects with one: none";
 	assert.deepEqual(await command(fake, "attach", ["now"], lines), { code: 1, out: [], err: [`arthur attach: project now ${none}`] });
 	assert.deepEqual(await command(fake, "coordinator", ["stop", "now"], lines), { code: 1, out: [], err: [`arthur coordinator stop: project now ${none}`] });
+	// `--parts` is `context`'s alone: `stop` takes it as a project's name, never drops it and stops the coordinator.
+	assert.deepEqual(await command(fake, "coordinator", ["stop", "--parts"], lines), { code: 1, out: [], err: [`arthur coordinator stop: project --parts ${none}`] });
 	assert.deepEqual(await command(fake, "attach", ["now", "later"], lines), { code: 2, out: [], err: ["usage: arthur attach [<project>[/<agent>]]"] });
-	for (const args of [[], ["start"], ["stop", "now", "later"], ["context", "now", "later"]])
+	for (const args of [[], ["start"], ["stop", "now", "later"], ["stop", "now", "--parts"], ["context", "now", "later"]])
 		assert.deepEqual(await command(fake, "coordinator", args, lines), { code: 2, out: [], err: ["usage: arthur coordinator stop [<project>[/<agent>]] | context [<project>[/<agent>]] [--parts]"] });
 });
 

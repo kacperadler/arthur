@@ -8,6 +8,8 @@ plugins: [orchestration({}), reelsEditor()],
 
 The coordinator runs `arthur reel`; a job cannot, since its sandbox hides the plugin's folder, so the commands are refused inside one. `arthur reel voice` asks the speak plugin's `speak.say` for a voice from text and the listen plugin's `listen.transcribe` for the words' times, through the host: enable both for a voice from text, listen alone for a recording.
 
+With `engine: "chatterbox"`, a voice from text is Chatterbox's, speak's second engine, in the voice of its clip: give speak its `chatterbox` option too (`packages/speak/docs/speak.md`, "Chatterbox"). Without it, `arthur reel voice` refuses with speak's line. A Chatterbox voice takes about 10 times its length on 4 cores (a 60 s voice about 10 min), so whoever waits for `arthur reel voice` gives it a long timeout: the coordinator runs it with a bash `timeout` of 3600.
+
 ## Options
 
 | Option | Default | What it is |
@@ -15,8 +17,9 @@ The coordinator runs `arthur reel`; a job cannot, since its sandbox hides the pl
 | `font` | `Montserrat` | The font family of the captions and titles, as `fc-list : family` names it: letters, digits, spaces and dashes. |
 | `maxSeconds` | `90` | The longest reel, in seconds: the scenes' given seconds may not add up to more, nor its voice at its speed last longer. |
 | `timeoutSeconds` | `600` | Seconds ffprobe or ffmpeg may run on one step of a reel before it is killed. |
+| `engine` | `piper` | Who says a voice from text: `piper`, or `chatterbox`. A recording is taken as it is under either. |
 
-Any other option is refused at load (`reels-editor.<key>: unknown option; options: font, maxSeconds, timeoutSeconds`).
+Any other option is refused at load (`reels-editor.<key>: unknown option; options: font, maxSeconds, timeoutSeconds, engine`), as is another `engine` (`reels-editor.engine: expected piper or chatterbox, got <value>`).
 
 ## What it needs
 

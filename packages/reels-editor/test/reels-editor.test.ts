@@ -12,14 +12,16 @@ import { checkOptions, DEFAULTS, reelOptions, reelsEditor, table } from "../src/
 
 test("options: the defaults hold with none given, 1 is the least; each other value is refused at load, naming it", async () => {
 	const check = (options: Readonly<Record<string, unknown>>) => checkOptions(options).map((problem) => `${problem.path}: ${problem.problem}`);
-	assert.deepEqual(reelOptions({}), { font: "Montserrat", maxSeconds: 90, timeoutSeconds: 600 }, "the defaults docs/reels-editor.md gives");
+	assert.deepEqual(reelOptions({}), { font: "Montserrat", maxSeconds: 90, timeoutSeconds: 600, engine: "piper" }, "the defaults docs/reels-editor.md gives");
 	assert.deepEqual(check({ font: "9Dumb", maxSeconds: 1, timeoutSeconds: 1 }), []);
 	assert.deepEqual(check({ font: "Open Sans-Condensed 9" }), []);
 	for (const key of ["maxSeconds", "timeoutSeconds"])
 		for (const value of [0, -1, 1.5, "5", null]) assert.deepEqual(check({ [key]: value }), [`${key}: expected a positive whole number, got ${typeof value === "string" ? `"${value}"` : value}`]);
 	for (const value of ["", " Montserrat", "Mont,serrat", "Mont\\serrat", "Mont{serrat}", "Montserrat\n", 7])
 		assert.deepEqual(check({ font: value }), [`font: expected a font family of letters, digits, spaces and dashes, such as Montserrat, got ${JSON.stringify(value)}`], String(value));
-	assert.deepEqual(check({ nope: 1 }), ["nope: unknown option; options: font, maxSeconds, timeoutSeconds"]);
+	for (const engine of ["piper", "chatterbox"]) assert.deepEqual(check({ engine }), []);
+	for (const value of ["", "Chatterbox", "say", 1, null]) assert.deepEqual(check({ engine: value }), [`engine: expected piper or chatterbox, got ${JSON.stringify(value)}`], String(value));
+	assert.deepEqual(check({ nope: 1 }), ["nope: unknown option; options: font, maxSeconds, timeoutSeconds, engine"]);
 	assert.deepEqual(check({ maxSeconds: undefined }), [], "an option left undefined is left out");
 	const fake = fakeHost({ name: "reels-editor" });
 	await fake.setup(reelsEditor());

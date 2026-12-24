@@ -70,7 +70,7 @@ async function tool(host: Pick<Host, "jobs">, options: ReelOptions, file: string
 
 // The voice made for the reel's spec as it is now, and its scenes timed to it: where the sheet and the render both start.
 function timing(folder: string, name: string, spec: Spec, options: ReelOptions) {
-	const made = existsSync(join(folder, "voice.wav")) ? current(join(folder, "words.json"), voicePart(spec), options.maxSeconds) : undefined;
+	const made = existsSync(join(folder, "voice.wav")) ? current(join(folder, "words.json"), voicePart(spec, options.engine), options.maxSeconds) : undefined;
 	if (made === undefined) throw new Error(`reel ${name} has no voice made for its spec; run arthur reel voice ${name} first`);
 	return { made, timed: cuts(spec.scenes, made.seconds) };
 }

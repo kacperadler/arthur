@@ -80,7 +80,7 @@ Refused, exit code 1, on stderr, nothing written:
 
 `arthur reel voice <name>` makes the reel's voice in three steps, then keeps the script's words with the voice's times:
 
-1. The sound: with `voice: { text }`, the speak plugin says the text in the spec's `language` (`speak.say` with `{ language }`, `packages/speak/docs/speak.md`; Piper speaks it with the voice of that language, whatever letters the text holds) and its voice note stays in `.arthur/speak/`; with `voice: { file }`, the copy of the recording.
+1. The sound: with `voice: { text }`, the speak plugin says the text in the spec's `language` and its voice note stays in `.arthur/speak/`; with `voice: { file }`, the copy of the recording. The plugin's `engine` option picks who says a text (docs/reels-editor.md): `piper`, the default, with `speak.say` and `{ language }`, Piper's voice of that language, whatever letters the text holds; `chatterbox` with `{ language, engine: "chatterbox" }`, speak's second engine, in the voice of its clip (`packages/speak/docs/speak.md`). A recording is the same under either. A Chatterbox voice takes about 10 times its length on 4 cores (a 60 s voice about 10 min) and is killed after speak's `chatterbox.timeoutSeconds` (default 1800).
 2. ffmpeg sets it to the spec's `speed` with `atempo` into `voice.wav`, 48 kHz mono, under a temporary name first; ffprobe reads its length. A voice longer than `maxSeconds` (default 90) at that speed is refused here, before listen runs. Both run under `nice -n 10`, killed after `timeoutSeconds` (default 600).
 3. The listen plugin times its words (`listen.transcribe` with `{ words: true, language }`, the spec's `language`; `packages/listen/docs/listen.md`). A heard word of punctuation only is no word.
 
@@ -88,7 +88,7 @@ With a script (`text`, with or without a file), the words are the script's, spli
 
 `words.json`, written under a temporary name and renamed: `{ "voice", "seconds", "words": [{ "word", "start", "end" }] }`, times in seconds from the start of `voice.wav`, so at the reel's speed; `voice` is the voice part it was made for. It prints the length, the count of words, and each word with its start, `word@seconds`.
 
-A reel whose `voice.wav` and `words.json` were made for its voice part as it is now (`voice`, `language` and `speed`), within `maxSeconds`, keeps them: `reel <name> voice kept, its voice part unchanged: ...`, with speak and listen not asked again. Anything else is made again, `words.json` removed first, so a `voice.wav` without it is never taken for the reel's voice.
+A reel whose `voice.wav` and `words.json` were made for its voice part as it is now (`voice`, `language`, `speed` and, for a voice from text, Chatterbox when the `engine` option names it), within `maxSeconds`, keeps them: `reel <name> voice kept, its voice part unchanged: ...`, with speak and listen not asked again. So changing `engine` makes a voice from text again, and a recording's stays. Anything else is made again, `words.json` removed first, so a `voice.wav` without it is never taken for the reel's voice.
 
 Refused, exit code 1, on stderr, `voice.wav` and `words.json` removed:
 
@@ -139,7 +139,7 @@ Refused, exit code 1, on stderr, the reel before left as it was:
 
 - no key: `refused: no key: arthur reel render <name> --sheet <key>, the key arthur reel sheet <name> printed for the sheet the owner saw`;
 - a key that no longer matches: `refused: the reel changed since sheet <key>; make a new sheet`;
-- a voice no longer within `maxSeconds`: `refused: reel <name> has no voice made for its spec; run arthur reel voice <name> first`;
+- a voice no longer within `maxSeconds`, or one from text made before the `engine` option changed: `refused: reel <name> has no voice made for its spec; run arthur reel voice <name> first`;
 - ffmpeg or ffprobe failing: `refused: <reel.mp4 | cover.jpg | watch.mp4>: <ffmpeg | ffprobe>: <the last line it printed | exited with code <code> | timed out after <timeoutSeconds> s>`;
 - a film not as made: `refused: <reel.mp4>: ffprobe finds <width>x<height | no video>, <seconds | no> s in it, not 1080x1920, <seconds> s`; no loudness read, of the sound before the encode or of `reel.mp4`: `refused: <reel.mp4>: ffmpeg's ebur128 prints no loudness for it`;
 - a reel that does not exist or a broken `spec.json`, as above.
@@ -147,7 +147,7 @@ Refused, exit code 1, on stderr, the reel before left as it was:
 ## The coordinator's steps
 
 1. Write the script by the rules below, put the pictures and clips where `arthur` can read them, write the spec to a file, then `arthur reel spec <name> <file>`.
-2. `arthur reel voice <name>`, and read the words it prints: a word timed wrong shows in the captions.
+2. `arthur reel voice <name>`, and read the words it prints: a word timed wrong shows in the captions. With `engine: "chatterbox"`, a voice from text takes about 10 times its length on 4 cores (a 60 s voice about 10 min), so run `arthur reel voice <name>` with a bash `timeout` of 3600.
 3. `arthur reel sheet <name>`, then send the sheet and the voice, `arthur send <sheet.jpg> <voice.wav> --caption '<what the reel is>; key <key>'`, and stop until the owner's word. One sheet a round: no second sheet, no render, before he answers.
 4. On his yes: `arthur reel render <name> --sheet <key>`, with the key of the sheet he saw. On his changes: change the spec, then from step 1 again.
 5. Hand the reel over as the render says (above).

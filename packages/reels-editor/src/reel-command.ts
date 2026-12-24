@@ -69,7 +69,7 @@ async function writeReel(host: Reels, options: ReelOptions, name: string, file: 
 	}
 	const copies = new Map(media.map((each) => [each.path, keepCopy(folder, each.path, each.temporary)]));
 	const kept = mapMedia(spec, (path) => copies.get(path) ?? path);
-	const same = voicePart(old) === voicePart(kept);
+	const same = voicePart(old, options.engine) === voicePart(kept, options.engine);
 	const made = VOICE_FILES.filter((each) => existsSync(join(folder, each)));
 	// A voice made from another voice part goes before the new spec.json lands: a crash between never pairs the two.
 	if (!same) for (const each of made) rmSync(join(folder, each));

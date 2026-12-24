@@ -6889,9 +6889,9 @@
   {
     "id": "AR0856",
     "title": "The coordinator and project agents write their whole conversation to the prompt cache again on every turn, since the changing context sits in the system prompt",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0856-the-coordinator-and-project-agents-write-their-whole-conversation-to-the-prompt/ticket.md",
-    "updated": "2026-12-23T23:25:32.671Z"
+    "updated": "2026-12-24T01:14:44.011Z"
   },
   {
     "id": "AR0857",

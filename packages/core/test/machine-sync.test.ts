@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { watch } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
@@ -36,12 +35,12 @@ test("a copy that does not answer within 20 s counts as the machine unreachable,
 	// kit removed the gate's folder first; every other step is this core's.
 	const folder = temporaryFolder();
 	writeFileSync(join(machine, "bin/arthur"), `#!/bin/sh\n[ "$2" = records ] && touch '${join(folder, "copying")}' && n=0 && while [ ! -e '${gate}' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n + 1)); done && exit 0\nexec '${process.execPath}' '${CLI}' "$@"\n`, { mode: 0o755 });
-	// Fake time: 20 s need not pass for real. The test's own watch, answered while the copy waits, shows the event loop free.
+	// Fake time: 20 s need not pass for real. `until` waits on the real clock: answered while the copy waits, it shows the event loop
+	// free. It asks for the file, so one written before the wait counts; a sweep over without it ends the wait, and the test fails.
 	t.mock.timers.enable({ apis: ["setTimeout"] });
-	const began = watch(folder);
 	let done = false;
 	const swept = jobs.sweep().finally(() => (done = true));
-	for await (const { filename } of began) if (filename === "copying") break;
+	await until("the copy there", () => existsSync(join(folder, "copying")) || done);
 	t.mock.timers.tick(19_999);
 	await nextTurn();
 	assert.equal(done, false, "still copying 1 ms before its limit");

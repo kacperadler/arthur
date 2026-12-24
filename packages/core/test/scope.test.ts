@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { watch } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
@@ -230,10 +229,9 @@ test("a wrapper that writes no pid within 10 s is killed, and the job ends faile
 	});
 	// Fake time: 10 s need not pass for real. launch looks for the pid every 20 ms until its deadline, both on this clock.
 	t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
-	const began = watch(folder);
 	let done = false;
 	const ending = endedAtSpawn(() => "the wrapper wrote no pid within 10 s and was killed").finally(() => (done = true));
-	for await (const { filename } of began) if (filename === "pid") break;
+	await until("the pid its sleep writes", () => read(noted) !== undefined || done);
 	for (let waited = 0; waited < 9_980; waited += 20) {
 		t.mock.timers.tick(20);
 		await nextTurn();

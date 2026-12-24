@@ -233,6 +233,13 @@ test("until returns the first value other than undefined and false, 0, an empty 
 	assert.ok(once <= 2, `asked ${once} times`);
 });
 
+test("until waits on the real clock while the test mocks timers and Date: it goes on and its deadline passes", async (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+	// Gives up asking after 100, so a deadline on the mocked Date fails here instead of waiting for ever.
+	let asked = 0;
+	await assert.rejects(until("the never", () => ++asked > 100, { deadlineMs: 100 }), { message: "waited 0.1 s for the never" });
+});
+
 test("the kit clears every ARTHUR_ and tmux variable and GIT_NO_REPLACE_OBJECTS but names its own job slice in ARTHUR_JOB_SLICE, and removes its folders when the process exits, passed or failed", () => {
 	for (const script of ["", "process.exitCode = 1;", 'throw new Error("a failed test");']) {
 		const { seen, status } = child(script);

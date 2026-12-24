@@ -15,6 +15,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Changed
 
 - AR0856 The coordinator and project agents write their whole conversation to the prompt cache again on every turn, since the changing context sits in the system prompt (c0348904)
+- AR0861 A machine-sync test misses the start of its fake copy now and then, fails, and hangs the whole test run (56f1acea)
 
 ### 2026-12-23
 

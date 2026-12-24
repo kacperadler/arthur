@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { watch } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
@@ -153,10 +152,9 @@ test("the push of a base there that has not ended 600 s on fails, naming the mac
 	writeFileSync(join(machine, "bin/git"), `#!/bin/sh\n[ "$3" = receive-pack ] && ${pushing}\nexec '${real}' "$@"\n`, { mode: 0o755 });
 	// Fake time: 600 s cannot pass for real in a test. The ssh steps before the push end on their own, without a timer.
 	t.mock.timers.enable({ apis: ["setTimeout"] });
-	const began = watch(folder);
 	let said = "";
 	void reach({ name: "gpu", ssh: "gpu", home: there, labels: {} }, "acme", root, git(root, "rev-parse", "HEAD")).then(() => (said = "resolved"), (error: Error) => (said = error.message));
-	for await (const { filename } of began) if (filename === "pushing") break;
+	await until("the push there", () => existsSync(join(folder, "pushing")) || said !== "");
 	t.mock.timers.tick(599_999);
 	await nextTurn();
 	assert.equal(said, "", "still pushing 1 ms before its limit");
@@ -198,13 +196,12 @@ test("a spawn's step there and the sweep's fetch of an ended job's branch that d
 	const wait = (name: string) => `{ touch '${join(folder, name)}'; n=0; while [ ! -e '${gate}' ] && [ $n -lt 900 ]; do sleep 0.1; n=$((n + 1)); done; }`;
 	writeFileSync(join(machine, "bin/arthur"), `#!/bin/sh\n[ "$1" = version ] && ${wait("version")}\nexec '${process.execPath}' '${CLI}' "$@"\n`, { mode: 0o755 });
 	writeFileSync(join(machine, "bin/git-upload-pack"), `#!/bin/sh\n${wait("fetch")}\nexec git upload-pack "$@"\n`, { mode: 0o755 });
-	// Fake time: 60 s need not pass for real. The test's own watch, answered while both steps wait, shows the event loop free.
+	// Fake time: 60 s need not pass for real. `until` waits on the real clock: answered while both steps wait, it shows the event loop free.
 	t.mock.timers.enable({ apis: ["setTimeout"] });
-	const began = watch(folder), seen = new Set<string>();
 	const said = (result: PromiseSettledResult<unknown>) => (result.status === "rejected" ? (result.reason as Error).message : "resolved");
 	let done = false;
 	const both = Promise.allSettled([jobs.spawn({ task: "Go.", machine: "gpu" }), jobs.sweep()]).finally(() => (done = true));
-	for await (const { filename } of began) if (seen.add(filename ?? "").has("version") && seen.has("fetch")) break;
+	await until("both steps there", () => (existsSync(join(folder, "version")) && existsSync(join(folder, "fetch"))) || done);
 	t.mock.timers.tick(59_999);
 	await nextTurn();
 	assert.equal(done, false, "both still wait 1 ms before their limit");

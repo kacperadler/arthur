@@ -416,7 +416,7 @@ async function byHand(graph: { readonly url: string }, id: string, fields: Reado
 }
 
 test("ads start of a campaign started before leaves the paused ads paused and says so before and after; a resumed one goes ACTIVE", async (t) => {
-	const { run, record, graph, posts, gate, key } = await load(t);
+	const { run, record, graph, posts, gate, key, read } = await load(t);
 	const { ids } = record();
 	const [a1, a2, campaign] = [ids.ads.a1 ?? "", ids.ads.a2 ?? "", ids.campaign ?? ""];
 	const activated = () => posts().flatMap(([id, fields]) => ((fields as Record<string, string>).status === "ACTIVE" ? [id] : []));
@@ -432,12 +432,12 @@ test("ads start of a campaign started before leaves the paused ads paused and sa
 	gate.approved = await key("start", "spring");
 	graph.seen.length = 0;
 	assert.deepEqual((await run("ads", "start", "spring", "--decision", "SH-D3")).out.split("\n"), [
-		"campaign shop/spring started: its ad sets and other ads went ACTIVE first, the campaign last; Meta now reviews each ad before it delivers",
+		"campaign shop/spring started: its ad sets went ACTIVE first, the campaign last, each ad left as it was; Meta now reviews each ad before it delivers",
 		"ad a2 stays paused: arthur meta ads resume spring <ad> starts one, on the owner's yes",
 	]);
-	assert.deepEqual(activated(), [a1, ids.adSets.warsaw, ids.adSets.krakow, campaign]);
-	const held = (await (await fetch(`${graph.url}/${a2}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { status: string };
-	assert.equal(held.status, "PAUSED");
+	// No ad is written: a pause made while the start runs is not undone either.
+	assert.deepEqual(activated(), [ids.adSets.warsaw, ids.adSets.krakow, campaign]);
+	assert.deepEqual([(await read(a1)).status, (await read(a2)).status], ["ACTIVE", "PAUSED"]);
 });
 
 test("an ad added to a started campaign and never resumed stays paused at its next start", async (t) => {
@@ -447,7 +447,7 @@ test("an ad added to a started campaign and never resumed stays paused at its ne
 	graph.seen.length = 0;
 	assert.equal((await run("ads", "start", "spring", "--decision", "SH-D1")).code, 0);
 	assert.ok(!posts().some(([id]) => id === record().ids.ads.a3), "a3 is not turned on");
-	assert.equal(posts().length, 2 + 2 + 1);
+	assert.equal(posts().length, 2 + 1);
 });
 
 test("ads budget refuses what could pass the spend_cap Meta holds, set at creation, though capPerCampaign allows it", async (t) => {

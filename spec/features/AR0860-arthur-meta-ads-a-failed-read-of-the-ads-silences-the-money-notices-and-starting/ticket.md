@@ -50,3 +50,4 @@ Out:
 
 ## Decisions
 - 2026-12-23: Ticket approved by the owner: AR0860, the ad money notices always go out and paused ads stay paused on a second start, budget $9.87, after AR0858 merges; the owner: "AR-D924 yes, approve it" (AR-D924)
+- 2026-12-24: Line budget of `marketing-meta` raised 3108 to 3182 (+74) by the branch (2026-12-24-worker-7e4bdf1b), for the separate reads of the watch, the notices per cap, the held `spend_cap` in `ads budget` and the take-up in `ads add`. An old `watch.json` without a cap counts as told for the cap of today, unless the spend is now under that mark. The branch also states the new behaviour in `spec/roadmap.md`, entries 126 and 128.

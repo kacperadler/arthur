@@ -12,7 +12,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: both lines say `roadmap 122 to 126 built, 127 to 129 ... to come`; with this branch 129 is built (127 and 128 are on main already). The vision is the owner's, so the branch does not edit it. AR0858's scope covers the words for 127 and 128 only.
 - Suggestion: say `122 to 129 built` in both places, in AR0858's edit of those lines, and add the daily ads report and `/ads` to the marketing-meta row.
 - Budget: 0.5
-- Status: open
+- Status: deferred (client summary)
 
 ## F2. `npm run mutate` reports every marketing-meta mutant as caught
 
@@ -22,4 +22,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: inside mutate's Landlock domain `linkSync` across two folders fails with `EXDEV`, so that test file fails with no mutant applied, and every mutant that reaches it counts as caught: a no-op mutant was reported caught. `test/mutate.ts` never checks that the unmutated tests pass first.
 - Suggestion: mutate runs each test tier unmutated, inside the same domain, and refuses (or names it) when it fails; then either `SCOPE` allows linking across folders or the test makes its hard link where the domain lets it.
 - Budget: 2
-- Status: open
+- Status: deferred (client summary)

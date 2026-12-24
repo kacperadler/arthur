@@ -6801,9 +6801,9 @@
   {
     "id": "AR0846",
     "title": "marketing-meta: judging the ads, proposals, the daily report and /ads (roadmap 129)",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0846-marketing-meta-judging-the-ads-proposals-the-daily-report-and-ads-roadmap-129/ticket.md",
-    "updated": "2026-12-24T04:45:35.660Z",
+    "updated": "2026-12-24T06:14:23.119Z",
     "after": [
       "AR0845"
     ]
@@ -6889,9 +6889,9 @@
   {
     "id": "AR0856",
     "title": "The coordinator and project agents write their whole conversation to the prompt cache again on every turn, since the changing context sits in the system prompt",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0856-the-coordinator-and-project-agents-write-their-whole-conversation-to-the-prompt/ticket.md",
-    "updated": "2026-12-24T04:24:05.900Z"
+    "updated": "2026-12-24T06:10:46.829Z"
   },
   {
     "id": "AR0857",

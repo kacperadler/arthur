@@ -269,6 +269,11 @@ test("a test run SIGKILLed with RUN_MS or more left, as a hang at RUN_MS is, cou
 	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
 });
 
+test("a test that only fails, not SIGKILLed, counts as caught with less than RUN_MS left to the deadline", () => {
+	const run = late(repo(), [0, 1_000_000], "--max", "2");
+	assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 2 mutants, 2 caught, 0 survived; 10 not run (--max 2)\n", "", 0]);
+});
+
 test("a test that fails without any mutant is refused, not counted as catching: the failing files are named, no count is printed, the file is back", () => {
 	const refused = (root: string, ...named: string[]) => {
 		const run = mutate(root);
@@ -295,6 +300,9 @@ test("a test that fails without any mutant is refused, not counted as catching: 
 		"crash.test.ts",
 		"helped.test.ts",
 	);
+	// One failing file of those run together is the only one named.
+	const passes = `${HEAD}test("passes", () => {});\n`;
+	refused(repo({ ...TESTS, "packages/a/test/limit.test.ts": passes, "packages/a/test/bad.test.ts": `${HEAD}${imports}test("fails", () => assert.fail("always"));\n` }), "bad.test.ts");
 });
 
 test("the unchanged run is of the tree without the mutant, with a TMPDIR of its own, and made once per test file in a call", () => {
@@ -501,9 +509,9 @@ assert libc.prctl(38, 1, 0, 0, 0) == 0 and libc.syscall(n(446), n(ruleset), n(0)
 os.execv(sys.argv[1], sys.argv[1:])
 `;
 
-test("inside a sandbox a test run links and renames a file into another folder, as it does outside mutate", { skip: unscoped }, () => {
-	// The same-name test marks `linked` only past both calls, so a refused link is no quiet catch.
-	const links = `${HEAD}import { linkSync, mkdirSync, mkdtempSync, renameSync } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\ntest("links", () => {\n\tconst at = mkdtempSync(join(tmpdir(), "links-"));\n\tmkdirSync(join(at, "other"));\n\twriteFileSync(join(at, "file"), "");\n\tlinkSync(join(at, "file"), join(at, "other", "hard"));\n\trenameSync(join(at, "file"), join(at, "other", "moved"));\n\tappendFileSync(new URL("../../../linked.log", import.meta.url), "linked\\n");\n});\n`;
+test("inside a sandbox a test run links and renames a file into another folder and listens on TCP, as it does outside mutate", { skip: unscoped }, () => {
+	// The same-name test marks `linked` only past every call, so a refused one is no quiet catch.
+	const links = `${HEAD}import { once } from "node:events";\nimport { linkSync, mkdirSync, mkdtempSync, renameSync } from "node:fs";\nimport { createServer } from "node:net";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\ntest("links", async () => {\n\tconst at = mkdtempSync(join(tmpdir(), "links-"));\n\tmkdirSync(join(at, "other"));\n\twriteFileSync(join(at, "file"), "");\n\tlinkSync(join(at, "file"), join(at, "other", "hard"));\n\trenameSync(join(at, "file"), join(at, "other", "moved"));\n\tconst server = createServer().listen(0, "127.0.0.1");\n\tawait once(server, "listening");\n\tserver.close();\n\tappendFileSync(new URL("../../../linked.log", import.meta.url), "linked\\n");\n});\n`;
 	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": links });
 	const run = spawnSync(PYTHON, ["-I", "-c", SANDBOX, process.execPath, MUTATE, "--max", "1"], { cwd: root, encoding: "utf8" });
 	assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 1 mutants, 1 caught, 0 survived; 11 not run (--max 1)\n", "", 0]);

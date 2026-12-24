@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -441,6 +441,33 @@ test("a test run's TMPDIR that cannot be removed is named on stderr; the run goe
 	assert.match(run.stderr, new RegExp(`^mutate: ${parent}/arthur-mutate-\\w{6} is left: EACCES`));
 	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+});
+
+test("NODE_OPTIONS' test reporters are left out of a test run, its other options are not: the counts are as without them", () => {
+	// Each run of the same-name test notes whether the --import NODE_OPTIONS names reached it.
+	const notes = `${TESTS["packages/a/test/limit.test.ts"]}appendFileSync(new URL("../../../marks.log", import.meta.url), \`\${globalThis.marked};\`);\n`;
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": notes });
+	const [marks, mark] = [join(root, "marks.log"), join(temporaryFolder(), "a mark.mjs")];
+	writeFileSync(mark, "globalThis.marked = true;\n");
+	const counts = (options: string | undefined) => {
+		rmSync(marks, { force: true });
+		const run = spawnSync(process.execPath, [MUTATE, "--max", "2"], { cwd: root, env: { ...process.env, NODE_OPTIONS: options }, encoding: "utf8" });
+		return [run.stdout, run.stderr, run.status];
+	};
+	const without = counts(undefined);
+	assert.deepEqual(without, ["mutate: 2 mutants, 2 caught, 0 survived; 10 not run (--max 2)\n", "", 0]);
+	const annotations = JSON.stringify(join(import.meta.dirname, "github-annotations.ts"));
+	for (const reporters of [
+		// As ci.yml sets them.
+		`--test-reporter=spec --test-reporter-destination=stdout --test-reporter=${annotations} --test-reporter-destination=stdout`,
+		// One with no destination, and names and values written the other ways node takes them.
+		"--test_reporter spec",
+		'"--test-reporter=dot" --test_reporter_destination "stdout"',
+	]) {
+		// The title is one word, its quote escaped, whatever it looks like.
+		assert.deepEqual(counts(`--import=${JSON.stringify(mark)} ${reporters} --title="a \\" --test-reporter b"`), without, reporters);
+		assert.match(readFileSync(marks, "utf8"), /^(true;)+$/, reporters);
+	}
 });
 
 test("a tree with an uncommitted change to a tracked file, staged or not, is refused and left as it is", () => {

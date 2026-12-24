@@ -27,11 +27,11 @@ const KIT = import.meta.resolve("@arthur/core/testing");
 // Each test file that passed, a line: node's test reporter for a run. A file that crashes or hangs gets none, and a test a
 // helper declares fails under the helper's path, so a failed run's failing files are its files without a line.
 const REPORTER = `data:text/javascript,export default async function* (events) { for await (const { type, data } of events) if (type === "test:summary" && data.success && data.file) yield data.file + "\\n"; }`;
-// Execs its arguments, on Landlock ABI 6 or later in a domain of their own nested in this one's, which scopes only signals: no
-// process in it signals one outside, while mutate's own signals reach in. Any domain refuses a link or a rename into another
-// folder (EXDEV) unless it allows it, so this one allows it everywhere; the outer domain's rules still hold (AR0862). The
-// ctypes lines of the core's job sandbox (it cannot be imported by path); exit 125 on any failure before the exec (the kernel
-// refuses the domain, an import or a call raises, AR0823), so a run never goes on unscoped nor counts as caught.
+// Execs its arguments, on Landlock ABI 6 or later in a domain of their own nested in this one's. It scopes signals: no process
+// in it signals one outside, while mutate's own signals reach in. And as any domain refuses a link or a rename into another
+// folder (EXDEV) unless it allows it, it handles that one file right and allows it everywhere; the outer domain's rules still
+// hold (AR0862). The ctypes lines of the core's job sandbox (it cannot be imported by path); exit 125 on any failure before the
+// exec (the kernel refuses the domain, an import or a call raises, AR0823), so a run never goes on unscoped nor counts as caught.
 const SCOPE = `import sys
 try:
 	import ctypes, os, struct
@@ -293,6 +293,16 @@ function tiers(file: string): string[][] {
 	return [same, importers, tests.filter((test) => !same.includes(test) && !importers.includes(test))].filter((tier) => tier.length > 0);
 }
 
+// NODE_OPTIONS without its test reporters and their destinations, so that a run reads mutate's reporter alone: node exits on
+// reporters and destinations that do not pair up, as ci.yml's two pairs and mutate's third reporter do. Words are split as node
+// splits them, a space outside double quotes ending one; each other word is kept as written. An option name takes `_` for `-`,
+// its value after `=` or as the next word.
+function unreported(options: string): string {
+	const words = options.match(/(?:"(?:\\.|[^"])*"|[^ ])+/g) ?? [];
+	const named = words.map((word) => /^--test[-_]reporter(?:[-_]destination)?(=|$)/.exec(word.replaceAll('"', "")));
+	return words.filter((_, at) => !named[at] && named[at - 1]?.[1] !== "").join(" ");
+}
+
 // The files of `tests` that fail under node --test with the core's test kit, none when the run passes, on Linux through SCOPE,
 // in a process group of its own, killed as the run ends; never as the child of a node --test that runs this
 // (NODE_TEST_CONTEXT), which would report to it and exit 0. Undefined when it does not finish before `end` (spawn's timeout 0
@@ -303,7 +313,7 @@ function failing(tests: readonly string[], end: number): Promise<readonly string
 	if (left <= 0) return Promise.resolve(undefined);
 	const folder = mkdtempSync(join(tmpdir(), "arthur-mutate-"));
 	scratch = folder;
-	const env = { ...process.env, NODE_TEST_CONTEXT: undefined, TMPDIR: folder };
+	const env = { ...process.env, NODE_OPTIONS: process.env.NODE_OPTIONS && unreported(process.env.NODE_OPTIONS), NODE_TEST_CONTEXT: undefined, TMPDIR: folder };
 	const [command = "", ...args] = [...(process.platform === "linux" ? ["python3", "-I", "-c", SCOPE] : []), process.execPath, "--import", KIT, "--test", `--test-reporter=${REPORTER}`, ...tests];
 	const child = spawn(command, args, { cwd: root, env, detached: true, stdio: ["ignore", "pipe", "ignore"], timeout: Math.min(RUN_MS, left), killSignal: "SIGKILL" });
 	const { promise, resolve: done, reject } = Promise.withResolvers<readonly string[] | undefined>();

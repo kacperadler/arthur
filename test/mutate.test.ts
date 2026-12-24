@@ -462,10 +462,11 @@ test("NODE_OPTIONS' test reporters are left out of a test run, its other options
 		`--test-reporter=spec --test-reporter-destination=stdout --test-reporter=${annotations} --test-reporter-destination=stdout`,
 		// One with no destination, and names and values written the other ways node takes them.
 		"--test_reporter spec",
-		'"--test-reporter=dot" --test_reporter_destination "stdout"',
+		'"--test-reporter=dot" --test_reporter_destination "stdout" --test_reporter=spec --test_reporter_destination=stdout',
 	]) {
-		// The title is one word, its quote escaped, whatever it looks like.
-		assert.deepEqual(counts(`--import=${JSON.stringify(mark)} ${reporters} --title="a \\" --test-reporter b"`), without, reporters);
+		// The other options follow the reporters, as node reads none past a value left behind; the title is one word, its quote
+		// escaped, whatever it looks like.
+		assert.deepEqual(counts(`${reporters} --import=${JSON.stringify(mark)} --title="a \\" --test-reporter b"`), without, reporters);
 		assert.match(readFileSync(marks, "utf8"), /^(true;)+$/, reporters);
 	}
 });

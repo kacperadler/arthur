@@ -70,7 +70,7 @@ test("DROP is a fall of 30% or more from at least 50 visitors; NO DATA a week of
 		[34, 49, "visitors 34 (-31%)"],
 		[1, 50, "DROP, visitors 1 (-98%)"],
 		// The threshold is on the numbers, not on the rounded percent.
-		[704, 1000, "visitors 704 (-30%)"],
+		[701, 1000, "visitors 701 (-30%)"],
 		[200, 100, "visitors 200 (+100%)"],
 		[0, 1, "NO DATA, visitors 0 (-100%)"],
 		[0, 500, "NO DATA, visitors 0 (-100%)"],

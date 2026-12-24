@@ -94,7 +94,7 @@ site: NO DATA, visitors 0 (-100%), pageviews 0 (-100%), top page none, top refer
 ```
 
 - The week is the last one that is over: on a Monday the one that ended the day before, on a Sunday the one that ended a week before.
-- `DROP`: visitors fell by 30% or more, and the week before had at least 50. The threshold is on the counts, not on the rounded percent: 1000 to 704 prints `-30%` and is no `DROP`.
+- `DROP`: visitors fell by 30% or more, and the week before had at least 50. The threshold is on the counts, not on the rounded percent: 1000 to 701 prints `-30%` and is no `DROP`.
 - `NO DATA`: the week had no visitor after a week that had some, however few; the tracking script may be gone. It is printed instead of `DROP`.
 - The top page and the top referrer are the first rows of `metrics path` and `metrics referrer`, each with its visitors, or `none`.
 - `--project <name>` prints that project's line alone, and one without a website is refused as for [`stats`](#stats-metrics-and-pageviews); a project's agent always gets its own alone. Without any website: `no project has umami.project({ website }) in its file`.

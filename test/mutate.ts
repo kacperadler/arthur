@@ -7,7 +7,9 @@ import { basename, dirname, join, resolve } from "node:path";
 // `npm run mutate [-- --max <n>]` (AR0579): which tests do not catch a change to the branch's own code. For each source file
 // (`*.ts`, not `*.test.ts`) the diff from `git merge-base main HEAD` to HEAD changes, it writes one mutant at a time over the
 // file and runs its tests: its same-name test, then the tests that import it, then the rest of its package's `test/`, each
-// only while the last passed. A mutant all of them pass survives and is named; a caught one is not. The file's bytes, kept in
+// only while the last passed. A mutant all of them pass survives and is named. One they fail on is caught only once those tests
+// pass on the unchanged tree too, run there as for a mutant, each test file at most once a call (AR0862); when one fails there
+// the run is refused, the failing files named, with no count. The file's bytes, kept in
 // memory, are written back after each mutant, at exit and on SIGINT, SIGTERM or SIGHUP; a tree with an uncommitted change to a
 // tracked file is refused, so `git checkout -- .` undoes even a SIGKILL. Each test run starts in a Landlock domain of its own
 // that scopes signals (ABI 6, Linux 6.12; AR0821), so a mutant reaches only its own run's processes, never mutate, the job,
@@ -18,14 +20,18 @@ import { basename, dirname, join, resolve } from "node:path";
 // 2 when refused.
 
 type Mutant = { readonly file: string; readonly line: number; readonly what: string; readonly text: string };
-// A test run of one mutant that lasts longer is killed, its process group with it, and counts as caught: a mutant that hangs;
+// A test run of one mutant that lasts longer is killed, its process group with it, and counts as failed: a mutant that hangs;
 // one the run's deadline kills first counts as not run.
 const RUN_MS = 600_000;
 const KIT = import.meta.resolve("@arthur/core/testing");
-// Execs its arguments, on Landlock ABI 6 or later in a domain of their own nested in this one's, which scopes only signals: no
-// process in it signals one outside, while mutate's own signals reach in. The ctypes lines of the core's job sandbox (it cannot
-// be imported by path); exit 125 on any failure before the exec (the kernel refuses the domain, an import or a call raises,
-// AR0823), so a run never goes on unscoped nor counts as caught.
+// Each test file that passed, a line: node's test reporter for a run. A file that crashes or hangs gets none, and a test a
+// helper declares fails under the helper's path, so a failed run's failing files are its files without a line.
+const REPORTER = `data:text/javascript,export default async function* (events) { for await (const { type, data } of events) if (type === "test:summary" && data.success && data.file) yield data.file + "\\n"; }`;
+// Execs its arguments, on Landlock ABI 6 or later in a domain of their own nested in this one's. It scopes signals: no process
+// in it signals one outside, while mutate's own signals reach in. And as any domain refuses a link or a rename into another
+// folder (EXDEV) unless it allows it, it handles that one file right and allows it everywhere; the outer domain's rules still
+// hold (AR0862). The ctypes lines of the core's job sandbox (it cannot be imported by path); exit 125 on any failure before the
+// exec (the kernel refuses the domain, an import or a call raises, AR0823), so a run never goes on unscoped nor counts as caught.
 const SCOPE = `import sys
 try:
 	import ctypes, os, struct
@@ -34,9 +40,11 @@ try:
 	wide = lambda *args: [ctypes.c_long(arg) if isinstance(arg, int) else arg for arg in args]
 	abi = libc.syscall(*wide(444, 0, 0, 1))
 	if abi >= 6:
-		attr = bytes(16) + struct.pack("=Q", 1 << 1)
+		refer = 1 << 13
+		attr = struct.pack("=QQQ", refer, 0, 1 << 1)
 		ruleset = libc.syscall(*wide(444, attr, len(attr), 0))
-		if libc.prctl(*wide(38, 1, 0, 0, 0)) != 0 or libc.syscall(*wide(446, ruleset, 0)) != 0: sys.exit(125)
+		rule = struct.pack("=Qi", refer, os.open("/", os.O_PATH))
+		if libc.syscall(*wide(445, ruleset, 1, rule, 0)) != 0 or libc.prctl(*wide(38, 1, 0, 0, 0)) != 0 or libc.syscall(*wide(446, ruleset, 0)) != 0: sys.exit(125)
 	os.execv(sys.argv[1], sys.argv[1:])
 except BaseException: sys.exit(125)
 `;
@@ -51,6 +59,8 @@ const INERT = /^(\/\/|\/?\*|import\b|(export\s+)?(type|interface)\b|(readonly\s+
 let kept: { readonly path: string; readonly bytes: Buffer } | undefined;
 let running: number | undefined;
 let scratch: string | undefined;
+// The test files that passed on the unchanged tree in this call.
+const sound = new Set<string>();
 
 // The file first: a SIGKILL during a long clear of the scratch folder then leaves the tree whole (AR0804).
 process.on("exit", () => {
@@ -238,22 +248,38 @@ function members(body: string, klass: RegExpExecArray): string[] {
 	return each.map((member) => `${body.slice(0, from + member.index)}${body.slice(from + member.index + member[0].length)}`);
 }
 
-// Caught: a test run the mutant written over its file fails, tier by tier; the file's own bytes are back after it. Undefined
-// when the run's `end` cut its tests first.
+// Caught: a tier of tests fails with the mutant written over its file and passes without it (`unchanged`, the file's own bytes
+// back by then). Undefined when the run's `end` cut either run first.
 async function killed(mutant: Mutant, end: number): Promise<boolean | undefined> {
 	const [path, bytes] = [join(root, mutant.file), readFileSync(join(root, mutant.file))];
+	let catcher: readonly string[] | undefined;
 	kept = { path, bytes };
 	writeFileSync(path, mutant.text);
 	try {
 		for (const tier of tiers(mutant.file)) {
-			const passed = await passes(tier, end);
-			if (passed !== true) return passed === undefined ? undefined : true;
+			const failed = await failing(tier, end);
+			if (failed === undefined) return undefined;
+			if (failed.length === 0) continue;
+			catcher = tier;
+			break;
 		}
-		return false;
 	} finally {
 		writeFileSync(path, bytes);
 		kept = undefined;
 	}
+	return catcher === undefined ? false : unchanged(catcher, end);
+}
+
+// True once each of `tests` passed on the unchanged tree this call, those not run there yet run together as a mutant's are.
+// Refused when one fails there, as it then fails on any mutant; undefined when `end` cut the run.
+async function unchanged(tests: readonly string[], end: number): Promise<true | undefined> {
+	const unrun = tests.filter((test) => !sound.has(test));
+	if (unrun.length === 0) return true;
+	const failed = await failing(unrun, end);
+	if (failed === undefined) return undefined;
+	if (failed.length > 0) refuse(`refused: these tests fail without any mutant, so they prove none caught: ${failed.join(", ")}; make them pass under npm run mutate, commit, and run it again`);
+	for (const test of unrun) sound.add(test);
+	return true;
 }
 
 // The test files of `file`'s package (the closest folder up with a package.json; the root's at the top): its same-name test,
@@ -267,27 +293,46 @@ function tiers(file: string): string[][] {
 	return [same, importers, tests.filter((test) => !same.includes(test) && !importers.includes(test))].filter((tier) => tier.length > 0);
 }
 
-// Whether node --test passes on `tests` with the core's test kit, on Linux through SCOPE, in a process group of its own, killed
-// as the run ends; never as the child of a node --test that runs this (NODE_TEST_CONTEXT), which would report to it and exit 0.
-// Undefined when it does not finish before `end` (spawn's timeout 0 would be none, so an `end` passed starts nothing). Its
-// TMPDIR, where the kit makes its folders, goes when it ends: a killed run's kit removes none of its own.
-function passes(tests: readonly string[], end: number): Promise<boolean | undefined> {
+// NODE_OPTIONS without its test reporters and their destinations, so that a run reads mutate's reporter alone: node exits on
+// reporters and destinations that do not pair up, as ci.yml's two pairs and mutate's third reporter do. Words are split as node
+// splits them, a space outside double quotes ending one; each other word is kept as written. An option name takes `_` for `-`,
+// its value after `=` or as the next word.
+function unreported(options: string): string {
+	const words = options.match(/(?:"(?:\\.|[^"])*"|[^ ])+/g) ?? [];
+	const named = words.map((word) => /^--test[-_]reporter(?:[-_]destination)?(=|$)/.exec(word.replaceAll('"', "")));
+	return words.filter((_, at) => !named[at] && named[at - 1]?.[1] !== "").join(" ");
+}
+
+// The files of `tests` that fail under node --test with the core's test kit, none when the run passes, on Linux through SCOPE,
+// in a process group of its own, killed as the run ends; never as the child of a node --test that runs this
+// (NODE_TEST_CONTEXT), which would report to it and exit 0. Undefined when it does not finish before `end` (spawn's timeout 0
+// would be none, so an `end` passed starts nothing). Its TMPDIR, where the kit makes its folders, goes when it ends: a killed
+// run's kit removes none of its own.
+function failing(tests: readonly string[], end: number): Promise<readonly string[] | undefined> {
 	const left = end - Date.now();
 	if (left <= 0) return Promise.resolve(undefined);
 	const folder = mkdtempSync(join(tmpdir(), "arthur-mutate-"));
 	scratch = folder;
-	const env = { ...process.env, NODE_TEST_CONTEXT: undefined, TMPDIR: folder };
-	const [command = "", ...args] = [...(process.platform === "linux" ? ["python3", "-I", "-c", SCOPE] : []), process.execPath, "--import", KIT, "--test", ...tests];
-	const child = spawn(command, args, { cwd: root, env, detached: true, stdio: "ignore", timeout: Math.min(RUN_MS, left), killSignal: "SIGKILL" });
-	const { promise, resolve: done, reject } = Promise.withResolvers<boolean | undefined>();
+	const env = { ...process.env, NODE_OPTIONS: process.env.NODE_OPTIONS && unreported(process.env.NODE_OPTIONS), NODE_TEST_CONTEXT: undefined, TMPDIR: folder };
+	const [command = "", ...args] = [...(process.platform === "linux" ? ["python3", "-I", "-c", SCOPE] : []), process.execPath, "--import", KIT, "--test", `--test-reporter=${REPORTER}`, ...tests];
+	const child = spawn(command, args, { cwd: root, env, detached: true, stdio: ["ignore", "pipe", "ignore"], timeout: Math.min(RUN_MS, left), killSignal: "SIGKILL" });
+	const { promise, resolve: done, reject } = Promise.withResolvers<readonly string[] | undefined>();
+	let said = "";
+	child.stdout.setEncoding("utf8").on("data", (text: string) => (said += text));
 	running = child.pid;
 	child.on("error", reject);
-	child.on("exit", (code, signal) => {
+	child.on("exit", (code) => {
 		stopGroup(running);
 		running = undefined;
 		clear(folder);
 		if (code === 125) refuse("refused: a test run's Landlock signal scope could not be set (python3 exited 125); run mutate where arthur doctor says core signals: ok");
-		done(code === 0 ? true : signal === "SIGKILL" && left < RUN_MS ? undefined : false);
+	});
+	// Not on exit, which can come before the reporter's last line is read.
+	child.on("close", (code, signal) => {
+		if (code === 0) return done([]);
+		const passed = new Set(said.split("\n"));
+		const failed = tests.filter((test) => !passed.has(resolve(root, test)));
+		done(signal === "SIGKILL" && left < RUN_MS ? undefined : failed.length > 0 ? failed : tests);
 	});
 	return promise;
 }

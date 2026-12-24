@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -11,7 +11,9 @@ import { temporaryFolder, until } from "@arthur/core/testing";
 
 const MUTATE = join(import.meta.dirname, "mutate.ts");
 const LIMIT = "export function over(n: number): boolean {\n\treturn n > 3;\n}\nexport function under(n: number): boolean {\n\treturn n < 10;\n}\nexport const most = 5;\n";
-const HEAD = 'import assert from "node:assert/strict";\nimport { appendFileSync, writeFileSync } from "node:fs";\nimport { test } from "node:test";\n';
+const HEAD = 'import assert from "node:assert/strict";\nimport { appendFileSync, readFileSync, writeFileSync } from "node:fs";\nimport { test } from "node:test";\n';
+// In a test of package a: whether limit.ts is not the branch's, so a mutant of it is written, as a fixture fails only then.
+const MUTATED = `readFileSync(new URL("../src/limit.ts", import.meta.url), "utf8") !== ${JSON.stringify(LIMIT)}`;
 // Package a's tests: its same-name test, one more that imports limit.ts, one that reaches it only through a helper and marks
 // each run in `far.ran`; package b's test fails on any run, so a mutant of a caught by b's tests would hide a survivor.
 const TESTS = {
@@ -107,8 +109,9 @@ test("a mutant no test catches is named, a caught one is not; the tests run tier
 		].join("\n"),
 	);
 	assert.equal(run.status, 1);
-	// far.test.ts ran only where limit.test.ts and other.test.ts both passed: `under`'s 10 made 9, and the three survivors.
-	assert.equal(readFileSync(join(root, "far.ran"), "utf8"), "xxxx");
+	// far.test.ts ran where limit.test.ts and other.test.ts both passed (`under`'s 10 made 9 and the three survivors), then once
+	// on the unchanged tree, as it caught the 9.
+	assert.equal(readFileSync(join(root, "far.ran"), "utf8"), "xxxxx");
 	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
 });
@@ -260,10 +263,79 @@ test("a deadline reached after a mutant's first tier passed starts none of its o
 
 test("a test run SIGKILLed with RUN_MS or more left, as a hang at RUN_MS is, counts as caught, not cut by the deadline", () => {
 	// The same-name test kills its runner, as spawn's RUN_MS timeout does: 25 minutes before the deadline, then exactly RUN_MS.
-	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": `${HEAD}test("killed", () => process.kill(process.ppid, "SIGKILL"));\n` });
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": `${HEAD}test("killed", () => void (${MUTATED} && process.kill(process.ppid, "SIGKILL")));\n` });
 	for (const run of [mutate(root, "--max", "2"), late(root, [0, 900_000], "--max", "2")])
 		assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 2 mutants, 2 caught, 0 survived; 10 not run (--max 2)\n", "", 0]);
 	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
+});
+
+test("a test that only fails, not SIGKILLed, counts as caught with less than RUN_MS left to the deadline", () => {
+	const run = late(repo(), [0, 1_000_000], "--max", "2");
+	assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 2 mutants, 2 caught, 0 survived; 10 not run (--max 2)\n", "", 0]);
+});
+
+test("a test that fails without any mutant is refused, not counted as catching: the failing files are named, no count is printed, the file is back", () => {
+	const refused = (root: string, ...named: string[]) => {
+		const run = mutate(root);
+		const why = `mutate: refused: these tests fail without any mutant, so they prove none caught: ${named.map((name) => `packages/a/test/${name}`).join(", ")}; make them pass under npm run mutate, commit, and run it again\n`;
+		assert.deepEqual([run.stdout, run.stderr, run.status], ["", why, 2]);
+		assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
+		assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+		assert.deepEqual(readdirSync(tmpdir()).filter((name) => name.startsWith("arthur-mutate-")), []);
+	};
+	refused(repo({ ...TESTS, "packages/a/test/limit.test.ts": `${HEAD}test("fails", () => assert.fail("always"));\n` }), "limit.test.ts");
+	// The same-name test passes. Of its importers, run together: one fails, one ends its process, one declares its failing test
+	// in a helper, so node reports the helper's path, and other.test.ts passes unchanged, so it is not named.
+	const imports = 'import * as limit from "../src/limit.ts";\n';
+	refused(
+		repo({
+			...TESTS,
+			"packages/a/test/limit.test.ts": `${HEAD}test("passes", () => {});\n`,
+			"packages/a/test/bad.test.ts": `${HEAD}${imports}test("fails", () => assert.fail("always"));\n`,
+			"packages/a/test/crash.test.ts": `${imports}process.exit(3);\n`,
+			"packages/a/test/helped.test.ts": `${imports}import { make } from "./make.ts";\nmake();\n`,
+			"packages/a/test/make.ts": `${HEAD}export const make = () => test("fails", () => assert.fail("always"));\n`,
+		}),
+		"bad.test.ts",
+		"crash.test.ts",
+		"helped.test.ts",
+	);
+	// One failing file of those run together is the only one named.
+	const passes = `${HEAD}test("passes", () => {});\n`;
+	refused(repo({ ...TESTS, "packages/a/test/limit.test.ts": passes, "packages/a/test/bad.test.ts": `${HEAD}${imports}test("fails", () => assert.fail("always"));\n` }), "bad.test.ts");
+});
+
+test("the unchanged run is of the tree without the mutant, with a TMPDIR of its own, and made once per test file in a call", () => {
+	// Each test notes its run: of the branch's tree or a mutant's, and whether its TMPDIR is mutate's. limit.test.ts catches each
+	// mutant of limit.ts; for one of more.ts it passes and other.test.ts, run with it, catches.
+	const MORE = "export const more = 1;\n";
+	const notes = (name: string, own: string) => `${HEAD}import { tmpdir } from "node:os";\nimport * as more from "../src/more.ts";\nconst read = (file) => readFileSync(new URL(\`../src/\${file}\`, import.meta.url), "utf8");\ntest("notes", () => {\n\tconst tree = read("limit.ts") === ${JSON.stringify(LIMIT)} && read("more.ts") === ${JSON.stringify(MORE)} ? "unchanged" : "mutant";\n\tappendFileSync(new URL("../../../runs.log", import.meta.url), \`${name} \${tree} \${tmpdir().includes("arthur-mutate-")}\\n\`);\n\tassert.equal(read("${own}"), ${JSON.stringify(own === "more.ts" ? MORE : LIMIT)});\n});\n`;
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": notes("limit", "limit.ts"), "packages/a/test/other.test.ts": notes("other", "more.ts") });
+	writeFileSync(join(root, "packages/a/src/more.ts"), MORE);
+	git(root, "add", "--all");
+	git(root, "commit", "--quiet", "-m", "more");
+	const run = mutate(root, "--max", "4");
+	assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 4 mutants, 4 caught, 0 survived; 12 not run (--max 4)\n", "", 0]);
+	const mutant = (name: string) => `${name} mutant true`;
+	assert.deepEqual(readFileSync(join(root, "runs.log"), "utf8").trim().split("\n").sort(), [
+		...[1, 2, 3, 4].map(() => mutant("limit")),
+		"limit unchanged true",
+		mutant("other"),
+		mutant("other"),
+		"other unchanged true",
+	]);
+});
+
+test("the unchanged run's time counts toward the deadline: cut by it, the mutant is not run, neither caught nor refused", () => {
+	// The same-name test fails a mutant and never ends on the unchanged tree.
+	const blocks = `${HEAD}test("t", async () => {\n\tif (${MUTATED}) assert.fail("caught");\n\tawait new Promise(() => setInterval(() => {}, 1000));\n});\n`;
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": blocks });
+	// Reads: the deadline, the mutant's start, its tier, the unchanged run: with no time left, then with 2 s.
+	for (const last of [1_500_000, 1_498_000]) {
+		const run = late(root, [0, 0, 0, last]);
+		assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 0 mutants, 0 caught, 0 survived; 12 not run (time)\n", "", 0], String(last));
+		assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
+	}
 });
 
 test("a capped run takes its mutants round-robin, the files' first, then each file's hunks' in turn, so it reaches every changed file", () => {
@@ -358,16 +430,45 @@ test("a signal writes the file back before it clears the test run's TMPDIR, so a
 });
 
 test("a test run's TMPDIR that cannot be removed is named on stderr; the run goes on, the file is back and the summary is printed", { skip: process.getuid?.() === 0 && "root removes anything" }, (t) => {
-	// The mutant's test closes the folder mutate makes each run's TMPDIR in, so that TMPDIR cannot leave it, and fails.
+	// Once the unchanged run has noted itself in `proven`, the next mutant's test closes the folder mutate makes each run's
+	// TMPDIR in, so that TMPDIR cannot leave it, and fails.
 	const parent = temporaryFolder();
 	t.after(() => chmodSync(parent, 0o755));
-	const closes = `${HEAD}import { chmodSync } from "node:fs";\ntest("closes", () => {\n\tchmodSync(${JSON.stringify(parent)}, 0o555);\n\tassert.fail("caught");\n});\n`;
+	const closes = `${HEAD}import { chmodSync, existsSync } from "node:fs";\ntest("closes", () => {\n\tconst proven = new URL("../../../proven", import.meta.url);\n\tif (!(${MUTATED})) return writeFileSync(proven, "");\n\tif (existsSync(proven)) chmodSync(${JSON.stringify(parent)}, 0o555);\n\tassert.fail("caught");\n});\n`;
 	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": closes });
-	const run = spawnSync(process.execPath, [MUTATE, "--max", "1"], { cwd: root, env: { ...process.env, TMPDIR: parent }, encoding: "utf8" });
-	assert.deepEqual([run.stdout, run.status], ["mutate: 1 mutants, 1 caught, 0 survived; 11 not run (--max 1)\n", 0], run.stderr);
+	const run = spawnSync(process.execPath, [MUTATE, "--max", "2"], { cwd: root, env: { ...process.env, TMPDIR: parent }, encoding: "utf8" });
+	assert.deepEqual([run.stdout, run.status], ["mutate: 2 mutants, 2 caught, 0 survived; 10 not run (--max 2)\n", 0], run.stderr);
 	assert.match(run.stderr, new RegExp(`^mutate: ${parent}/arthur-mutate-\\w{6} is left: EACCES`));
 	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
+});
+
+test("NODE_OPTIONS' test reporters are left out of a test run, its other options are not: the counts are as without them", () => {
+	// Each run of the same-name test notes whether the --import NODE_OPTIONS names reached it.
+	const notes = `${TESTS["packages/a/test/limit.test.ts"]}appendFileSync(new URL("../../../marks.log", import.meta.url), \`\${globalThis.marked};\`);\n`;
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": notes });
+	const [marks, mark] = [join(root, "marks.log"), join(temporaryFolder(), "a mark.mjs")];
+	writeFileSync(mark, "globalThis.marked = true;\n");
+	const counts = (options: string | undefined) => {
+		rmSync(marks, { force: true });
+		const run = spawnSync(process.execPath, [MUTATE, "--max", "2"], { cwd: root, env: { ...process.env, NODE_OPTIONS: options }, encoding: "utf8" });
+		return [run.stdout, run.stderr, run.status];
+	};
+	const without = counts(undefined);
+	assert.deepEqual(without, ["mutate: 2 mutants, 2 caught, 0 survived; 10 not run (--max 2)\n", "", 0]);
+	const annotations = JSON.stringify(join(import.meta.dirname, "github-annotations.ts"));
+	for (const reporters of [
+		// As ci.yml sets them.
+		`--test-reporter=spec --test-reporter-destination=stdout --test-reporter=${annotations} --test-reporter-destination=stdout`,
+		// One with no destination, and names and values written the other ways node takes them.
+		"--test_reporter spec",
+		'"--test-reporter=dot" --test_reporter_destination "stdout" --test_reporter=spec --test_reporter_destination=stdout',
+	]) {
+		// The other options follow the reporters, as node reads none past a value left behind; the title is one word, its quote
+		// escaped, whatever it looks like.
+		assert.deepEqual(counts(`${reporters} --import=${JSON.stringify(mark)} --title="a \\" --test-reporter b"`), without, reporters);
+		assert.match(readFileSync(marks, "utf8"), /^(true;)+$/, reporters);
+	}
 });
 
 test("a tree with an uncommitted change to a tracked file, staged or not, is refused and left as it is", () => {
@@ -390,10 +491,10 @@ const unscoped = abi >= 6 ? undefined : `Landlock ABI ${abi} has no signal scopi
 const PYTHON = process.platform === "linux" ? spawnSync("sh", ["-c", 'readlink -f "$(command -v python3)"'], { encoding: "utf8" }).stdout.trim() : "";
 const REFUSED = "/bin/sh: 1: kill: Operation not permitted\n";
 
-// A same-name test that sends SIGTERM to `pid`, a process outside its test run, notes in `signal.log` what kill said, a line,
-// and passes only when the signal went.
-function signals(pid: number): string {
-	return `${HEAD}import { execSync } from "node:child_process";\ntest("signals outside", () => {\n\tconst said = execSync("kill -TERM ${pid} 2>&1 && echo signalled || true", { encoding: "utf8" }).trim();\n\tappendFileSync(new URL("../../../signal.log", import.meta.url), \`\${said}\\n\`);\n\tassert.equal(said, "signalled");\n});\n`;
+// A same-name test that, on a mutant's tree or as `when` says, sends SIGTERM to `pid`, a process outside its test run, notes in
+// `signal.log` what kill said, a line, and passes only when the signal went.
+function signals(pid: number, when = MUTATED): string {
+	return `${HEAD}import { execSync } from "node:child_process";\ntest("signals outside", () => {\n\tif (!(${when})) return;\n\tconst said = execSync("kill -TERM ${pid} 2>&1 && echo signalled || true", { encoding: "utf8" }).trim();\n\tappendFileSync(new URL("../../../signal.log", import.meta.url), \`\${said}\\n\`);\n\tassert.equal(said, "signalled");\n});\n`;
 }
 
 // python3 first on PATH for the rest of the test: the real one, with `from` in the script it runs replaced by `to`; a script
@@ -417,6 +518,43 @@ test("each test run has a Landlock domain of its own: a mutant's test that signa
 	assert.equal(readFileSync(join(root, "packages/a/src/limit.ts"), "utf8"), LIMIT);
 });
 
+test("the unchanged run has the same Landlock domain: a test that signals a process outside its run fails there, and is refused", { skip: unscoped }, (t) => {
+	const outside = outsider(t);
+	const run = mutate(repo({ ...TESTS, "packages/a/test/limit.test.ts": signals(outside, "true") }), "--max", "1");
+	assert.match(run.stderr, /^mutate: refused: these tests fail without any mutant, so they prove none caught: packages\/a\/test\/limit\.test\.ts; /);
+	assert.deepEqual([run.stdout, run.status, runs(outside)], ["", 2, true]);
+});
+
+// A job's sandbox is a domain that handles the file system: python3 runs its arguments in one that allows links into another
+// folder everywhere. A domain nested in it that does not allow them too refuses them with EXDEV (AR0862).
+const SANDBOX = `import ctypes, os, struct, sys
+libc, n = ctypes.CDLL(None), ctypes.c_long
+refer = 1 << 13
+attr = struct.pack("=Q", refer)
+ruleset = libc.syscall(n(444), attr, n(len(attr)), n(0))
+assert libc.syscall(n(445), n(ruleset), n(1), struct.pack("=Qi", refer, os.open("/", os.O_PATH)), n(0)) == 0
+assert libc.prctl(38, 1, 0, 0, 0) == 0 and libc.syscall(n(446), n(ruleset), n(0)) == 0
+os.execv(sys.argv[1], sys.argv[1:])
+`;
+
+test("inside a sandbox a test run links and renames a file into another folder and listens on TCP, as it does outside mutate", { skip: unscoped }, () => {
+	// The same-name test marks `linked` only past every call, so a refused one is no quiet catch.
+	const links = `${HEAD}import { once } from "node:events";\nimport { linkSync, mkdirSync, mkdtempSync, renameSync } from "node:fs";\nimport { createServer } from "node:net";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\ntest("links", async () => {\n\tconst at = mkdtempSync(join(tmpdir(), "links-"));\n\tmkdirSync(join(at, "other"));\n\twriteFileSync(join(at, "file"), "");\n\tlinkSync(join(at, "file"), join(at, "other", "hard"));\n\trenameSync(join(at, "file"), join(at, "other", "moved"));\n\tconst server = createServer().listen(0, "127.0.0.1");\n\tawait once(server, "listening");\n\tserver.close();\n\tappendFileSync(new URL("../../../linked.log", import.meta.url), "linked\\n");\n});\n`;
+	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": links });
+	const run = spawnSync(PYTHON, ["-I", "-c", SANDBOX, process.execPath, MUTATE, "--max", "1"], { cwd: root, encoding: "utf8" });
+	assert.deepEqual([run.stdout, run.stderr, run.status], ["mutate: 1 mutants, 1 caught, 0 survived; 11 not run (--max 1)\n", "", 0]);
+	assert.equal(readFileSync(join(root, "linked.log"), "utf8"), "linked\n");
+});
+
+test("a test run that fails though each of its files passed is a failed run: its files are named", { skip: process.platform !== "linux" && "the run is made to fail through mutate's python3" }, (t) => {
+	const root = repo();
+	// Every run's runner exits 1 after its tests, whatever they did.
+	shim(t)("os.execv(sys.argv[1], sys.argv[1:])", `os.execv("/bin/sh", ["sh", "-c", '"$@"; exit 1', "sh", *sys.argv[1:]])`);
+	const run = mutate(root);
+	assert.match(run.stderr, /^mutate: refused: these tests fail without any mutant, so they prove none caught: packages\/a\/test\/limit\.test\.ts; /);
+	assert.deepEqual([run.stdout, run.status], ["", 2]);
+});
+
 test("the scope follows the kernel's Landlock ABI: from 6 a test run's signal outside is refused; below 6 the run starts unscoped, as before, and it goes", { skip: unscoped }, async (t) => {
 	const outside = outsider(t);
 	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": signals(outside) });
@@ -436,7 +574,7 @@ test("a signal scope the kernel refuses ends mutate refused before any test runs
 	const outside = outsider(t);
 	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": signals(outside) });
 	// Scope bit 9, which no Landlock ABI knows: the kernel refuses the ruleset, so the domain cannot be set.
-	shim(t)("1 << 1", "1 << 9");
+	shim(t)("0, 1 << 1)", "0, 1 << 9)");
 	const run = mutate(root);
 	const why = "mutate: refused: a test run's Landlock signal scope could not be set (python3 exited 125); run mutate where arthur doctor says core signals: ok\n";
 	assert.deepEqual([run.stdout, run.stderr, run.status], ["", why, 2]);
@@ -455,8 +593,8 @@ test("a scope script that fails before it execs node, an import, the ABI read, t
 		["import ctypes, os, struct", "import ctypes, os, struct, arthur_no_such_module"],
 		["abi = libc.syscall(", "abi = libc.arthur_no_such_call("],
 		["os.execv(sys.argv[1],", "os.execv(sys.argv[1] + '-missing',"],
-		// The ruleset is built only from ABI 6.
-		...(unscoped === undefined ? [['struct.pack("=Q"', 'struct.pack("=arthur"'] as [string, string]] : []),
+		// The ruleset and its rule are built only from ABI 6.
+		...(unscoped === undefined ? ([['struct.pack("=QQQ"', 'struct.pack("=arthur"'], ["libc.syscall(*wide(445, ruleset, 1,", "libc.syscall(*wide(445, ruleset, 9,"]] as [string, string][]) : []),
 	];
 	for (const [from, to] of fails) {
 		python(from, to);

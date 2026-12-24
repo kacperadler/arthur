@@ -6932,15 +6932,15 @@
   {
     "id": "AR0861",
     "title": "A machine-sync test misses the start of its fake copy now and then, fails, and hangs the whole test run",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0861-a-machine-sync-test-misses-the-start-of-its-fake-copy-now-and-then-fails-and/ticket.md",
-    "updated": "2026-12-24T13:28:10.685Z"
+    "updated": "2026-12-24T15:24:11.081Z"
   },
   {
     "id": "AR0862",
     "title": "Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0862-mutate-counts-every-mutant-as-caught-when-the-unchanged-tests-already-fail-in/ticket.md",
-    "updated": "2026-12-24T13:28:11.336Z"
+    "updated": "2026-12-24T15:24:12.307Z"
   }
 ]

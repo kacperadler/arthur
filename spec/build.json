@@ -6716,9 +6716,9 @@
   {
     "id": "AR0836",
     "title": "umami T4: arthur umami report and a Monday traffic section in the morning report",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0836-umami-t4-arthur-umami-report-and-a-monday-traffic-section-in-the-morning-report/ticket.md",
-    "updated": "2026-12-23T23:25:47.747Z",
+    "updated": "2026-12-24T02:39:53.934Z",
     "after": [
       "AR0835"
     ]

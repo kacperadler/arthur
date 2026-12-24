@@ -6801,9 +6801,9 @@
   {
     "id": "AR0846",
     "title": "marketing-meta: judging the ads, proposals, the daily report and /ads (roadmap 129)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0846-marketing-meta-judging-the-ads-proposals-the-daily-report-and-ads-roadmap-129/ticket.md",
-    "updated": "2026-12-24T02:38:19.287Z",
+    "updated": "2026-12-24T04:45:35.660Z",
     "after": [
       "AR0845"
     ]

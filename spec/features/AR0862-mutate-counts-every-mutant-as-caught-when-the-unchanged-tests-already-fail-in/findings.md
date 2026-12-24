@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `test/mutate.ts`, `unchanged`
 - What: a test file is run on the unchanged tree once a call (AR0862 Done means), after the first mutant it catches. A later mutant's run that leaves state outside its TMPDIR (an untracked file in the checkout, a fixed path) can make that file fail from then on, and each later mutant it fails on counts as caught with no new unchanged run. Inference from the code (`sound` is never cleared); not reproduced, and no test of this repository is known to do it.
 - Suggestion: after the last mutant, run the files that caught one once more on the unchanged tree, within the deadline, and refuse when one fails; this needs the ticket's "at most once per test file and call" changed.
-- Status: open
+- Status: deferred (client summary)

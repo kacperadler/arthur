@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-25
+
+#### Changed
+
+- AR0862 Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox (48843846)
+
 ### 2026-12-24
 
 #### Added

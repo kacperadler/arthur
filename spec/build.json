@@ -6939,8 +6939,8 @@
   {
     "id": "AR0862",
     "title": "Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0862-mutate-counts-every-mutant-as-caught-when-the-unchanged-tests-already-fail-in/ticket.md",
-    "updated": "2026-12-24T22:06:43.392Z"
+    "updated": "2026-12-24T23:57:49.011Z"
   }
 ]

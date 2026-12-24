@@ -147,6 +147,26 @@ test("each value of 8 characters or more becomes its name, the longest first, wh
 	assert.deepEqual(bytes(Buffer.from("ä").subarray(0, 1)), Buffer.from("ä").subarray(0, 1));
 });
 
+test("a value with a quote, a backslash or a control character is named as it is and as JSON writes it, also split across chunks, so nothing decoded from the JSON holds it", () => {
+	const secrets = { ARTHUR_A_QUOTE: 'pa"ss-word-1', ARTHUR_A_SLASH: "pa\\ss-word-2", ARTHUR_A_CONTROL: "pass\tword\u0001-3", ARTHUR_A_PLAIN: "pass-word-4" };
+	const hide = secretNames(secrets);
+	const [text, names] = [Object.values(secrets).join(" and "), Object.keys(secrets).join(" and ")];
+	const json = JSON.stringify({ text });
+	assert.equal(hide(text), names);
+	assert.deepEqual(JSON.parse(hide(json)), { text: names });
+	assert.equal(hide.bytes(Buffer.from(json)).toString(), JSON.stringify({ text: names }));
+	assert.deepEqual(hide.values.toSorted(), Object.values(secrets).toSorted(), "the values as they are, a JSON form is none");
+	// A value that ends in a backslash is matched in its JSON form whole, never as the value with a stray backslash after it.
+	assert.deepEqual(JSON.parse(secretNames({ ARTHUR_A_END: "pass-word-5\\" })(JSON.stringify(["pass-word-5\\"]))), ["ARTHUR_A_END"]);
+	for (let cut = 1; cut < json.length; cut++) {
+		const written: string[] = [];
+		const chunks = namedChunks(hide, (part) => void written.push(part));
+		for (const chunk of [json.slice(0, cut), json.slice(cut)]) chunks.push(chunk);
+		chunks.end();
+		assert.equal(written.join(""), hide(json), `split at ${cut}`);
+	}
+});
+
 test("a value a pipe splits across chunks is named whole; only an end that may start a value waits, for the next chunk or the end", () => {
 	const written: string[] = [];
 	const chunks = namedChunks(secretNames({ ARTHUR_A_TOKEN: "s3cret-t0ken" }), (text) => void written.push(text));

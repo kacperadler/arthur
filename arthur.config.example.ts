@@ -557,7 +557,7 @@ export default defineConfig({
 // The project files `projects({ folders })` names, each `projects/<name>/project.config.ts`, every path in it counted from its
 // folder. `projects.project(...)` holds what the projects plugin and the core read: where the project lives (a `path`, or a
 // `repo` Arthur clones into `reposDir`), its ticket prefix (ids are PREFIX0001, PREFIX0002, ... from an empty board), its
-// `title` and `about` (the line the coordinator reads every turn, so a word in a message finds the project), its `install`
+// `title` and `about` (the line the coordinator reads, so a word in a message finds the project), its `install`
 // (else the lockfile picks a frozen install; "" for none) and `prompts`, files of the project's folder the roles read in
 // place of its repository's (default spec/vision.md, .agents/arthur/criteria and .agents/arthur/roles in the repository).
 // Every other piece is its plugin's, checked by it at load: its tracker (`instance` names an instance of the youtrack plugin;

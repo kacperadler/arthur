@@ -65,7 +65,7 @@ async function setup(t: TestContext, before?: string, agent = false) {
 		async context() {
 			printed.length = 0;
 			await fake.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined });
-			return printed.join("\n").split("\n\n## Silent\n\n")[1]?.split("\n\n")[0];
+			return printed.join("\n").split("\n\n### Silent\n\n")[1]?.split("\n\n")[0]?.replace(/^> /gm, "");
 		},
 	};
 }
@@ -418,7 +418,7 @@ async function granting(t: TestContext) {
 		async context() {
 			printed.length = 0;
 			await fake.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined });
-			return printed.join("\n").split("\n\n## Silent\n\n")[1]?.split("\n\n")[0];
+			return printed.join("\n").split("\n\n### Silent\n\n")[1]?.split("\n\n")[0]?.replace(/^> /gm, "");
 		},
 	};
 }

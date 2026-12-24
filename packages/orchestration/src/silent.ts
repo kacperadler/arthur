@@ -144,7 +144,7 @@ export function silentMode(host: Host, sessions: readonly Session[]): void {
 	host.provide("coordinator.silent", (notice: unknown) => silentState(folder) !== undefined && holds(notice));
 }
 
-// The context's `## Silent` section, empty while off.
+// The context's `### Silent` part, empty while off.
 export function silentContext(host: Host): string {
 	const state = silentState(host.folder);
 	if (state === undefined) return "";

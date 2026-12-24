@@ -50,8 +50,8 @@ async function setup(t: TestContext, now = "2026-10-18T10:00:00Z", env: Record<s
 			printed.length = 0;
 			assert.equal(await fake.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined }), 0);
 			const text = printed.join("\n");
-			assert.match(text, /\n\n## Time\n\n/);
-			const section = text.split("\n\n### Jobs not ended\n\n")[1]?.split(/\n\n(?:### Open decisions|## Time)\n\n/)[0];
+		assert.match(text, /\n\n### Time\n\n/);
+		const section = text.split("\n\n### Jobs not ended\n\n")[1]?.split(/\n\n### (?:Open decisions|Time)\n\n/)[0];
 			assert.ok(section?.split("\n").every((line) => line.startsWith("> ")) ?? true, section);
 			return section?.replace(/^> /gm, "");
 		},
@@ -70,7 +70,7 @@ async function setup(t: TestContext, now = "2026-10-18T10:00:00Z", env: Record<s
 	};
 }
 
-test("the context lists every job not ended, blocked first, each with its reason and for how long; another project's is named", async (t) => {
+test("the context lists every job not ended, blocked first, each with its reason and since when; another project's is named", async (t) => {
 	const { jobs, record } = await setup(t);
 	record("2026-10-18-worker-0000000a", 1, { state: "working", since: "2026-10-18T09:55:00Z" });
 	record("2026-10-18-worker-0000000b", 2, { state: "ended", reason: "finished", since: "2026-10-18T09:00:00Z" });
@@ -83,13 +83,13 @@ test("the context lists every job not ended, blocked first, each with its reason
 		await jobs(),
 		[
 			"blocked:",
-			"- 2026-10-18-worker-0000000e, for 0h00m: dependency: machine mac unreachable",
-			"- 2026-10-18-worker-0000000d, for 26h00m: user: may I drop the table?",
+			"- 2026-10-18-worker-0000000e, since 12:00 on sun 2026-10-18: dependency: machine mac unreachable",
+			"- 2026-10-18-worker-0000000d, since 09:59 on sat 2026-10-17: user: may I drop the table?",
 			"working:",
-			"- 2026-10-18-worker-00000010, for 0h00m",
-			"- 2026-10-18-worker-0000000a, for 0h05m",
+			"- 2026-10-18-worker-00000010, since 12:05 on sun 2026-10-18",
+			"- 2026-10-18-worker-0000000a, since 11:55 on sun 2026-10-18",
 			"idle:",
-			"- 2026-10-18-worker-0000000c, project shop, for 1h30m",
+			"- 2026-10-18-worker-0000000c, project shop, since 10:30 on sun 2026-10-18",
 			"paused:",
 			"- 2026-10-18-worker-0000000f, since an unknown time",
 		].join("\n"),
@@ -118,13 +118,13 @@ test("a run that ends blocked on the owner: one notice with its question, the wa
 	const wake = JSON.parse(readFileSync(join(fake.host.folder, "inbox", "queued", `${ended?.seq}-${Date.parse(ended?.time ?? "")}`), "utf8")) as { text: string };
 	assert.deepEqual(wake.text.split("\n").slice(0, 3), [`Job ${job.id} ended its run blocked on the owner; its question, also sent as a notice: ${question}`, "Its final message:", `Blocked: user ${question}`]);
 	assert.match(wake.text, new RegExp(`\nIts question is decision DM-D1: record the owner's answer first, arthur decision answer DM-D1 .*, then arthur continue ${job.id} '<his answer>'\.$`));
-	assert.match((await jobs()) ?? "", new RegExp(`^blocked:\\n- ${job.id}, for 0h0\\dm: user: ${question.replace("?", "\\?")}$`));
+	assert.match((await jobs()) ?? "", new RegExp(`^blocked:\\n- ${job.id}, since \\d\\d:\\d\\d on \\w{3} \\d{4}-\\d\\d-\\d\\d: user: ${question.replace("?", "\\?")}$`));
 	assert.equal(footer(), "", "a run that ended blocked is not in a run");
 	assert.deepEqual(notices().length, 1, "a turn's context emits no notice");
 
 	// `arthur continue` before the next turn: the record's reason, since, then state, as its move writes them.
 	for (const [name, text] of [["reason", ""], ["since", new Date().toISOString()], ["state", "working"]] as const) writeFileSync(join(home, "jobs", job.id, name), text);
-	assert.match((await jobs()) ?? "", new RegExp(`^working:\\n- ${job.id}, for 0h0\\dm$`));
+	assert.match((await jobs()) ?? "", new RegExp(`^working:\\n- ${job.id}, since \\d\\d:\\d\\d on \\w{3} \\d{4}-\\d\\d-\\d\\d$`));
 	assert.deepEqual(notices().length, 1);
 });
 

@@ -79,7 +79,7 @@ async function setup(t: TestContext, env: Record<string, string> = {}) {
 		async context() {
 			printed.length = 0;
 			await fake.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined });
-			const section = printed.join("\n").split("\n\n### Open decisions\n\n")[1]?.split("\n\n## Time\n\n")[0];
+			const section = printed.join("\n").split("\n\n### Open decisions\n\n")[1]?.split("\n\n### Time\n\n")[0];
 			assert.ok(section?.split("\n").every((line) => line.startsWith("> ")) ?? true, section);
 			return section?.replace(/^> /gm, "");
 		},
@@ -665,7 +665,7 @@ test("arthur decisions: no log says so and creates none; words, --open, --kind a
 	]);
 });
 
-test("the context lists each open question with its age and up to 5 answered ones like it: same kind, then shared words, then the newest", async (t) => {
+test("the context lists each open question with when it was asked and up to 5 answered ones like it: same kind, then shared words, then the newest", async (t) => {
 	const { decision, context, fake, run, projects } = await setup(t);
 	assert.equal(await context(), undefined, "no log, no section");
 	const answered = async (kind: string, question: string, decided: string, at: string) => {
@@ -689,14 +689,14 @@ test("the context lists each open question with its age and up to 5 answered one
 	assert.equal(
 		await context(),
 		[
-			"- AC-D8, plan, ticket AC0001, open for 2h05m: Approve the plan of the menu?",
+			"- AC-D8, plan, ticket AC0001, open since 06:00 on wed 2026-03-04: Approve the plan of the menu?",
 			"  - like it, AC-D2 of 2026-03-01: Approve the plan of the menu colour? → Approved",
 			"  - like it, AC-D6 of 2026-03-01: Approve the plan of the footer? → Approved footer",
 			"  - like it, AC-D4 of 2026-03-01: Approve the plan of the search? → Approved search",
 			"  - like it, AC-D3 of 2026-03-01: Approve the plan of the login? → Approved login",
 			"  - like it, AC-D5 of 2026-03-01: Ship it? → Shipped",
-			"- AC-D9, review, open for 2h05m: Third round?",
-			"- SH-D1, question, open for 2h05m: Close the shop?",
+			"- AC-D9, review, open since 06:00 on wed 2026-03-04: Third round?",
+			"- SH-D1, question, open since 06:00 on wed 2026-03-04: Close the shop?",
 		].join("\n"),
 	);
 	// A fresh conversation: a new load of the plugin reads the same open questions in its first context.
@@ -706,7 +706,7 @@ test("the context lists each open question with its age and up to 5 answered one
 	const printed: string[] = [];
 	t.mock.method(console, "log", (text: string) => void printed.push(text));
 	await again.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined });
-	assert.match(printed.join("\n"), /\n### Open decisions\n\n> - AC-D8, plan, ticket AC0001, open for 2h05m: Approve the plan of the menu\?\n/);
+	assert.match(printed.join("\n"), /\n### Open decisions\n\n> - AC-D8, plan, ticket AC0001, open since 06:00 on wed 2026-03-04: Approve the plan of the menu\?\n/);
 });
 
 // A project demo (DM) in a folder of its own whose config sets up the plugin in UTC, for `arthur` run as a process there.

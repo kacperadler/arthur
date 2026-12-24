@@ -181,8 +181,8 @@ test("arthur attach, coordinator stop and coordinator context take <project>/<ag
 	assert.deepEqual([box.tmux.live().sort(), existsSync(join(box.folder("shop+marketing"), "stopped"))], [["coord", "coord-shop", "coord-shop+seo"], true]);
 	assert.deepEqual((await box.command("attach", ["shop/marketing"])).err, [`arthur attach: no agent shop/marketing: ${where} is not running; arthur coordinator stop shop/marketing stopped it until arthur run starts again`]);
 	// The coordinator's context lists each agent, a role agent as <project>/<agent>.
-	const agents = (await box.command("coordinator", ["context"])).out[0]?.split("\n\n## Project agents\n\n")[1]?.split("\n\n## Time\n\n")[0];
-	assert.match(agents ?? "", /^- shop: up since .*\n- shop\/marketing: down since .*\n- shop\/seo: up since .*$/);
+	const agents = (await box.command("coordinator", ["context"])).out[0]?.split("\n\n### Project agents\n\n")[1]?.split("\n\n### Time\n\n")[0];
+	assert.match(agents ?? "", /^> - shop: up since .*\n> - shop\/marketing: down since .*\n> - shop\/seo: up since .*$/);
 });
 
 test("a role agent's context is its project's on the role agent-<name>: its own brief and the project's data; with no brief file, roles/project.md alone", async (t) => {
@@ -199,13 +199,13 @@ test("a role agent's context is its project's on the role agent-<name>: its own 
 	const context = out[0] ?? "";
 	assert.match(context, /^# Project agent\n\n## Your job\n/);
 	assert.match(context, /Marketing's own brief\./);
-	assert.ok(context.includes("## Session\n\nYou are the role agent shop/marketing: arthur attach, arthur coordinator stop and arthur coordinator context take shop/marketing for this session."), "its context names the agent, so it never takes itself for the lead");
+	assert.ok(context.includes("### Session\n\n> You are the role agent shop/marketing: arthur attach, arthur coordinator stop and arthur coordinator context take shop/marketing for this session."), "its context names the agent, so it never takes itself for the lead");
 	assert.doesNotMatch(context, /The lead's own brief\./);
-	assert.match(context, /\n\n## Slots\n\n/);
+	assert.match(context, /\n\n### Slots\n\n/);
 	const lead = (await box.command("coordinator", ["context", "shop"])).out[0] ?? "";
 	assert.match(lead, /The lead's own brief\./);
 	assert.doesNotMatch(lead, /Marketing's own brief\./);
-	assert.ok(lead.includes("## Session\n\nYou are the project agent of shop, its lead: arthur attach, arthur coordinator stop and arthur coordinator context take shop for this session."));
+	assert.ok(lead.includes("### Session\n\n> You are the project agent of shop, its lead: arthur attach, arthur coordinator stop and arthur coordinator context take shop for this session."));
 });
 
 test("doctor: each agent's chat is its own line, a role agent's named <project>/<agent>; its place aliased to its lead's main bot is the earlier agent's", async (t) => {

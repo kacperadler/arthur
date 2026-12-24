@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type AdSet, type Brief, type BriefAd, most, readBrief } from "./ads-brief.ts";
+import { claim, refuseTaken } from "./ads-names.ts";
 import { adsView, field, type Instance, send, text } from "./graph-api.ts";
 import { adsOf, amount, MINOR, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
@@ -12,8 +13,9 @@ import type { MetaPiece } from "./meta-page.ts";
 // changed after creation began is refused, the way out being discard and create again. docs/commands/meta.md.
 
 export type Ids = { campaign?: string; readonly adSets: Record<string, string>; readonly images: Record<string, string>; readonly creatives: Record<string, string>; readonly ads: Record<string, string> };
-// `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists, `ended` after `ads end`, for good.
-export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started" | "ended"; readonly ids: Ids };
+// `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists, `ended` after
+// `ads end`, for good; `names` the ad names it holds (ads-names.ts).
+export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started" | "ended"; readonly ids: Ids; names?: readonly string[] };
 
 export const whereCampaign = (folder: string, project: string, name: string): string => join(folder, "ads", project, name);
 
@@ -33,7 +35,7 @@ export function readKept(folder: string, project: string, name: string): Kept | 
 	try {
 		const parsed = JSON.parse(readFileSync(path, "utf8")) as Kept;
 		const maps = [parsed.ids?.adSets, parsed.ids?.images, parsed.ids?.creatives, parsed.ids?.ads];
-		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started", "ended"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) ? parsed : undefined;
+		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started", "ended"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) && (parsed.names === undefined || Array.isArray(parsed.names)) ? parsed : undefined;
 	} catch (error) {
 		// Anything else that throws (a hand edit, a broken write) left `kept` unassigned, the broken-record line below.
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
@@ -103,10 +105,14 @@ export function creativeForm(piece: MetaPiece, campaign: string, ad: Omit<BriefA
 export async function create(folder: string, instance: Instance, piece: MetaPiece, project: string, checkout: string, path: string): Promise<string[]> {
 	const ads = adsOf(instance, piece, project);
 	const brief = readBrief(checkout, path);
-	const kept = readKept(folder, project, brief.name) ?? { brief: path, hash: brief.hash, state: "creating" as const, ids: { adSets: {}, images: {}, creatives: {}, ads: {} } };
+	const before = readKept(folder, project, brief.name);
+	const kept = before ?? { brief: path, hash: brief.hash, state: "creating" as const, ids: { adSets: {}, images: {}, creatives: {}, ads: {} } };
 	if (kept.state === "started" || kept.state === "ended") throw new Error(`campaign ${project}/${brief.name} was started already; a new campaign needs a new name`);
 	if (kept.hash !== brief.hash) throw new Error(`the brief changed after creation began: arthur meta ads discard ${brief.name}, then create again`);
 	if (kept.state === "paused") return [`campaign ${project}/${brief.name} is created already, every object paused; arthur meta ads show ${brief.name} prints it`];
+	const names = brief.ads.map((ad) => ad.name);
+	// Before anything is asked of Meta; a campaign begun already goes on.
+	if (before === undefined) refuseTaken(folder, project, brief.name, names);
 	const account = await readAccount(instance, ads.account, project);
 	const currency = text(field(account, "currency"));
 	checkMoney(brief, account, ads.capPerCampaign, currency, project);
@@ -114,13 +120,15 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 	const made = maker(view, ads.account);
 	const minor = (value: number) => String(Math.round(value * (MINOR[currency] ?? 100)));
 	const keep = () => writeKept(folder, project, brief.name, kept);
-	keep();
+	kept.names = names;
+	if (before === undefined) claim(folder, project, brief.name, kept, names);
+	else keep();
 	if (kept.ids.campaign === undefined) {
 		// Meta requires it since v24 when the budgets are the ad sets' (AR0813); false: each spends exactly its own budget.
 		kept.ids.campaign = await made("campaigns", { name: brief.name, objective: brief.objective, special_ad_categories: JSON.stringify(brief.special), status: "PAUSED", spend_cap: minor(ads.capPerCampaign), is_adset_budget_sharing_enabled: "false" }, `the campaign ${project}/${brief.name}`);
 		keep();
 	}
-	for (const set of brief.adSets.filter((set) => kept.ids.adSets[set.name] === undefined)) {
+	for (const set of brief.adSets.filter((set) => !Object.hasOwn(kept.ids.adSets, set.name))) {
 		// readBrief held the budget to exactly one of the two, so `daily` is a number when `total` is not.
 		const budget: Readonly<Record<string, string>> = set.budget.total === undefined ? { daily_budget: minor(set.budget.daily as number) } : { lifetime_budget: minor(set.budget.total) };
 		kept.ids.adSets[set.name] = await made(
@@ -130,15 +138,15 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 		);
 		keep();
 	}
-	for (const [picture, bytes] of [...brief.pictures].filter(([picture]) => kept.ids.images[picture] === undefined)) {
+	for (const [picture, bytes] of [...brief.pictures].filter(([picture]) => !Object.hasOwn(kept.ids.images, picture))) {
 		kept.ids.images[picture] = await upload(view, ads.account, bytes, `the picture ${picture} of ${project}/${brief.name}`);
 		keep();
 	}
-	for (const ad of brief.ads.filter((ad) => kept.ids.creatives[ad.name] === undefined)) {
+	for (const ad of brief.ads.filter((ad) => !Object.hasOwn(kept.ids.creatives, ad.name))) {
 		kept.ids.creatives[ad.name] = await made("adcreatives", creativeForm(piece, brief.name, ad, kept.ids.images[ad.picture] ?? ""), `the creative ${ad.name} of ${project}/${brief.name}`);
 		keep();
 	}
-	for (const ad of brief.ads.filter((ad) => kept.ids.ads[ad.name] === undefined)) {
+	for (const ad of brief.ads.filter((ad) => !Object.hasOwn(kept.ids.ads, ad.name))) {
 		kept.ids.ads[ad.name] = await made("ads", { name: ad.name, adset_id: kept.ids.adSets[ad.adSet] ?? "", creative: JSON.stringify({ creative_id: kept.ids.creatives[ad.name] }), status: "PAUSED" }, `the ad ${ad.name} of ${project}/${brief.name}`);
 		keep();
 	}

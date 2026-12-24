@@ -1,6 +1,7 @@
 import type { Host } from "@arthur/core/plugin";
 import { adFault, NAME, pictureFault } from "./ads-brief.ts";
 import { creativeForm, maker, readKept, upload, writeKept } from "./ads-campaign.ts";
+import { claim } from "./ads-names.ts";
 import { changeable, idOf } from "./ads-changes.ts";
 import { bytesOf } from "./draft-command.ts";
 import { adsView, type Instance } from "./graph-api.ts";
@@ -10,7 +11,8 @@ import type { Done } from "./meta-writes.ts";
 
 // `arthur meta ads add` (spec/roadmap.md, entry 128): a new ad in an ad set of a campaign not ended, created PAUSED with
 // its UTM tags, so no decision is needed: nothing of it delivers until `ads resume` (or `ads start`) on the owner's yes.
-// The ad is checked as a brief's ads are, before any request, and joins the record once Meta made it. docs/commands/meta.md.
+// The ad is checked as a brief's ads are, before any request; its name is held in the record before Meta is asked, and its
+// ids join it once Meta made the ad. docs/commands/meta.md.
 
 export async function addAd(host: Host, instance: Instance, piece: MetaPiece, project: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const ads = adsOf(instance, piece, project);
@@ -31,6 +33,8 @@ export async function addAd(host: Host, instance: Instance, piece: MetaPiece, pr
 	if (wrong !== undefined) throw new Error(`--picture ${path} ${wrong}`);
 	const view = adsView(instance);
 	const made = maker(view, ads.account);
+	// Held before Meta is asked: refused when another campaign has it, and kept whatever Meta answers.
+	claim(host.folder, project, campaign, { ...kept, names: [...new Set([...(kept.names ?? []), name])] }, [name]);
 	const image = await upload(view, ads.account, picture, `the picture ${path} of ${which}`);
 	const creative = await made("adcreatives", creativeForm(piece, campaign, { name, text: said, link, ...(headline === undefined ? {} : { headline }), ...(button === undefined ? {} : { button }) }, image), `the creative ${name} of ${which}`);
 	const id = await made("ads", { name, adset_id: setId, creative: JSON.stringify({ creative_id: creative }), status: "PAUSED" }, `the ad ${name} of ${which}`);

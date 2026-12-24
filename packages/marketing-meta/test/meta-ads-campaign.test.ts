@@ -243,13 +243,13 @@ test("a picture over 8 MB is refused naming its size; one at exactly 8 MB passes
 	assert.equal(edged.code, 0, "exactly 8 MB is within Meta's limit");
 	assert.match(edged.out, /campaign shop\/spring: created paused on act_1029384756 \(\d+\), 2 ad sets and 1 ad, spend_cap 600 PLN/, "one ad counts as 1 ad");
 	// A two-letter call-to-action type like OK is still a type by shape; one letter is not (the brief table above).
-	write({ ...BRIEF, name: "buttons", ads: [{ ...BRIEF.ads[0], button: "OK" }] });
+	write({ ...BRIEF, name: "buttons", ads: [{ ...BRIEF.ads[0], name: "b1", button: "OK" }] });
 	assert.equal((await run("ads", "create", PATH)).code, 0, "a two-letter button passes the shape check");
 	// A 40-character name is the boundary, in; 41 is refused in the table above.
-	write({ ...BRIEF, name: "a".repeat(40) });
+	write({ ...BRIEF, name: "a".repeat(40), ads: [{ ...BRIEF.ads[0], name: "c1" }] });
 	assert.equal((await run("ads", "create", PATH)).code, 0, "a 40-character name passes");
 	// One day between start and end is the shortest campaign; the created line counts one ad set in the singular.
-	write({ ...BRIEF, name: "oneday", end: "2026-12-21", adSets: [BRIEF.adSets[0]], ads: [BRIEF.ads[0]] });
+	write({ ...BRIEF, name: "oneday", end: "2026-12-21", adSets: [BRIEF.adSets[0]], ads: [{ ...BRIEF.ads[0], name: "d1" }] });
 	const oneday = await run("ads", "create", PATH);
 	assert.equal(oneday.code, 0, "end one day after start passes");
 	assert.match(oneday.out, /1 ad set and 1 ad, spend_cap 600 PLN/);

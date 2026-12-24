@@ -2,6 +2,7 @@ import type { Host } from "@arthur/core/plugin";
 import { type Kept, readKept } from "./ads-campaign.ts";
 import { keptCampaign, unfinished } from "./ads-commands.ts";
 import { judge, type Judged, measureOf } from "./ads-judge.ts";
+import { alsoCounted, namesElsewhere } from "./ads-names.ts";
 import { type AdSetState, over, proposals } from "./ads-proposals.ts";
 import { adName, calendarOf, readRun, resultsOf } from "./ads-stats.ts";
 import { field, text } from "./graph-api.ts";
@@ -48,6 +49,8 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 				const ended = run.sets.every((set) => over(set, now));
 				if (daily && ended) continue;
 				const unit = ads.outcomes === undefined ? "result" : "sign-up";
+				const elsewhere = namesElsewhere(host.folder, project, campaign);
+				const listed = run.list.map((ad) => adName(kept, ad));
 				const sets = run.sets.map((held): AdSetState => {
 					const id = field(held, "id");
 					const goal = text(field(held, "optimization_goal"));
@@ -67,8 +70,13 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 							ctr: Number(field(row, "inline_link_click_ctr") ?? 0),
 						};
 					});
+					// A count that holds another ad's sign-ups is no cost to judge by.
+					const mixed = numbers.flatMap(({ name: own }) => {
+						const too = alsoCounted(own, elsewhere, listed);
+						return too === undefined ? [] : [`the sign-ups of ad ${own} include ${too}`];
+					})[0];
 					// A sign-ups command that failed leaves no ad good or weak: cheap clicks alone never make one good.
-					const unavailable = typeof run.counts === "string" ? "sign-ups unavailable" : unit === "result" && resultsOf(undefined, goal) === undefined ? `results unknown for the goal ${goal}` : undefined;
+					const unavailable = typeof run.counts === "string" ? "sign-ups unavailable" : unit === "sign-up" ? mixed : resultsOf(undefined, goal) === undefined ? `results unknown for the goal ${goal}` : undefined;
 					const recorded = Object.entries(kept.ids.adSets).find(([, each]) => each === id)?.[0];
 					const spent = run.whole.filter((row) => field(row, "adset_id") === id).reduce<number>((sum, row) => sum + minor(field(row, "spend")), 0);
 					return { name: recorded ?? text(field(held, "name")), recorded: recorded !== undefined, goal, held, spent, ads: judge(numbers, measureOf(unit, goal), money, unavailable) };
@@ -76,7 +84,7 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 				const spent = run.whole.reduce<number>((sum, row) => sum + minor(field(row, "spend")), 0);
 				lines.push(`campaign ${which}: since ${run.since}, through ${calendar.today} (${calendar.zone}), spent ${money(spent)} of its cap of ${money(cap)} (capPerCampaign)`);
 				if (unit === "result") lines.push("by Meta's results only");
-				// The command's own output is left to `ads stats`: this text goes into the event log and a message (AR0858).
+				// Why the command failed is left to `ads stats`: this text goes into the event log and a message.
 				if (typeof run.counts === "string") lines.push(`sign-ups unavailable: no ad is called good or weak today; arthur meta ads stats ${campaign} --project ${project} says why`);
 				if (kept.state !== "started") lines.push(`no proposals: the campaign ${kept.state === "ended" ? "is ended" : "was never started"}`);
 				else {

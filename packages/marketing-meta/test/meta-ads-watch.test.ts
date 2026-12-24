@@ -42,8 +42,9 @@ async function load(t: TestContext, { start = true } = {}) {
 			log.mock.restore();
 		}
 	};
+	// Each campaign after spring names its ads after itself: one name is one campaign's (ads-names.ts).
 	const make = async (name: string, started = start) => {
-		writeFileSync(join(checkout, PATH), JSON.stringify({ ...BRIEF, name }));
+		writeFileSync(join(checkout, PATH), JSON.stringify({ ...BRIEF, name, ads: BRIEF.ads.map((ad) => ({ ...ad, name: name === "spring" ? ad.name : `${name}-${ad.name}` })) }));
 		await run("ads", "create", PATH);
 		if (started) await run("ads", "start", name, "--decision", "SH-D0");
 	};

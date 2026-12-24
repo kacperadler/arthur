@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
@@ -206,7 +207,7 @@ console.log(JSON.stringify({ a1: 3, "old-ad": 2, unused: 0 }));`;
 	assert.deepEqual(JSON.parse(readFileSync(join(checkout, "ran.json"), "utf8")), { argv: ["--since", "2026-12-20", "--until", "2026-12-22"], env: ["HOME", "PATH"], cwd: checkout });
 	assert.equal(lines[2], `  since 2026-12-20: ${WHOLE}, sign-ups 3`);
 	assert.equal(lines[7], `  since 2026-12-20: ${NO_CLICKS}, sign-ups 0`);
-	assert.equal(lines.at(-1), "sign-ups under a utm_content no ad of this campaign has: old-ad 2");
+	assert.equal(lines.at(-1), 'sign-ups under a utm_content no ad has, each written by visitors in a link: "old-ad" 2');
 	assert.equal(lines.filter((line) => line.includes("sign-ups")).length, 3, "the days carry none");
 	// The record's name is what Arthur set as utm_content, whatever the ad is called on Meta now; an ad the record lacks keeps Meta's.
 	const campaign = graph.seen.find(({ path }) => path.endsWith("/ads"))?.path.split("/").at(-2);
@@ -215,7 +216,7 @@ console.log(JSON.stringify({ a1: 3, "old-ad": 2, unused: 0 }));`;
 	const renamed = (await run("ads", "stats", "spring")).lines;
 	assert.deepEqual(renamed.filter((line) => line.startsWith("ad ")), ["ad a1: ACTIVE", "ad old-ad: ACTIVE"]);
 	assert.equal(renamed.filter((line) => line.endsWith(", sign-ups 2")).length, 1);
-	assert.doesNotMatch(renamed.join("\n"), /no ad of this campaign/);
+	assert.doesNotMatch(renamed.join("\n"), /no ad has/);
 });
 
 test("an ad named like a property of every object counts no sign-ups it was not given", async (t) => {
@@ -224,65 +225,173 @@ test("an ad named like a property of every object counts no sign-ups it was not 
 	assert.match((await run("ads", "stats", "spring")).out, /^ad constructor: CAMPAIGN_PAUSED\n {2}since 2026-12-20: .*cost per result 0 PLN, sign-ups 0$/m);
 });
 
-test("an outcomes command that fails or prints anything but one object of whole numbers leaves the sign-ups unavailable with its first line, never a guess", async (t) => {
+const BY_HAND = "for the command's output, run the piece's outcomes command by hand in the project's checkout with --since 2026-12-20 --until 2026-12-22";
+// A made-up database URL with its password, as a failing script could print it.
+const URL_WITH_PASSWORD = "postgres://acme:hunter2@db.example/shop";
+
+test("an outcomes command that fails or prints anything but one object of whole numbers leaves the sign-ups unavailable with why, never a guess, and none of its output", async (t) => {
 	const { run, signups } = await load(t, { graph: { insights: A1 }, script: "" });
 	const notCounts = "not one JSON object of whole numbers";
+	const out = `console.log(${JSON.stringify(URL_WITH_PASSWORD)});`;
+	const err = `console.error(${JSON.stringify(URL_WITH_PASSWORD)});`;
 	const rows: [string, string][] = [
-		['process.stderr.write("\\nno database\\n  at query\\n"); console.log("{\\"a1\\": 1}"); process.exit(3)', "exit code 3: no database"],
-		['console.log("out of stock"); process.exit(1)', "exit code 1: out of stock"],
+		[`${err} console.log("{\\"a1\\": 1}"); process.exitCode = 3`, "exit code 3"],
+		[`${out} process.exitCode = 1`, "exit code 1"],
 		["process.exit(1)", "exit code 1"],
-		['process.kill(process.pid, "SIGTERM")', "SIGTERM"],
-		['console.log("Listening\\u001b[31m on 3000"); console.log("{}")', `${notCounts}: Listening[31m on 3000`],
-		['console.error("warned")', `${notCounts}: warned`],
-		['console.log(JSON.stringify({ a1: -1 }))', `${notCounts}: {"a1":-1}`],
-		['console.log(JSON.stringify({ a1: 1.5 }))', `${notCounts}: {"a1":1.5}`],
-		['console.log(JSON.stringify({ a1: "3" }))', `${notCounts}: {"a1":"3"}`],
-		['console.log(JSON.stringify({ a1: 3, a2: null }))', `${notCounts}: {"a1":3,"a2":null}`],
-		["console.log('[1]')", `${notCounts}: [1]`],
-		["console.log('null')", `${notCounts}: null`],
-		["console.log('5')", `${notCounts}: 5`],
-		["console.log('x'.repeat(500))", `${notCounts}: ${"x".repeat(200)}`],
-		[`console.log(${JSON.stringify(`${ADS_TOKEN} is wrong`)})`, `${notCounts}: [token] is wrong`],
+		[`${err} process.kill(process.pid, "SIGTERM")`, "SIGTERM"],
+		[`${out} console.log("{}")`, notCounts],
+		[err, notCounts],
+		[`process.stdout.write("x".repeat(2 * 1024 * 1024)); ${err}`, "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"],
+		['console.log(JSON.stringify({ a1: -1 }))', notCounts],
+		['console.log(JSON.stringify({ a1: 1.5 }))', notCounts],
+		['console.log(JSON.stringify({ a1: "3" }))', notCounts],
+		['console.log(JSON.stringify({ a1: 3, a2: null }))', notCounts],
+		["console.log('[1]')", notCounts],
+		["console.log('null')", notCounts],
+		["console.log('5')", notCounts],
 	];
 	for (const [script, why] of rows) {
 		signups(script);
-		const { code, lines } = await run("ads", "stats", "spring");
+		const { code, lines, out: printed, err: errors } = await run("ads", "stats", "spring");
 		assert.equal(code, 0, script);
-		assert.equal(lines[1], `sign-ups unavailable: ${why}`, script);
+		assert.equal(lines[1], `sign-ups unavailable: ${why}; ${BY_HAND}`, script);
 		assert.equal(lines[3], `  since 2026-12-20: ${WHOLE}`, "Meta's numbers still print, with no count");
 		assert.doesNotMatch(lines.slice(2).join("\n"), /sign-ups/);
+		assert.doesNotMatch(`${printed}\n${errors}`, /hunter2|postgres/, script);
 	}
 });
 
-test("an outcomes command that is not there is named in one line", async (t) => {
-	const { run } = await load(t, { command: ["no-such-signups-command"] });
-	assert.equal((await run("ads", "stats", "spring")).lines[1], "sign-ups unavailable: no-such-signups-command not found");
+test("an outcomes command that is not there, or may not be run, says so in one line", async (t) => {
+	const why = async (command: string) => (await (await load(t, { command: [command] })).run("ads", "stats", "spring")).lines[1];
+	assert.equal(await why("no-such-signups-command"), `sign-ups unavailable: no-such-signups-command not found; ${BY_HAND}`);
+	// Written without the permission to run it.
+	assert.equal(await why("scripts/signups.cjs"), `sign-ups unavailable: EACCES; ${BY_HAND}`);
 });
 
-test("an outcomes command still running after 60 s is killed and unavailable, one that left a process holding its output too", async (t) => {
+// The 60 s limit's own timer is held back for the test to fire; every other timer runs as asked.
+function heldLimit(t: TestContext): () => void {
 	const real = globalThis.setTimeout;
-	// The 60 s limit's own timer is held back and fired by the test; every other timer runs as asked.
-	let fire: (() => void) | undefined;
+	let held: (() => void) | undefined;
 	t.mock.method(globalThis, "setTimeout", ((run: () => void, ms?: number) => {
 		if (ms !== 60_000) return real(run, ms);
-		fire = run;
+		held = run;
 		return real(() => {}, 0);
 	}) as typeof setTimeout);
-	const hang = 'process.stderr.write("still counting\\n"); require("node:fs").writeFileSync("pids", String(process.pid)); setInterval(() => {}, 1000)';
-	// It answers and exits, leaving a process of its own that holds its output open.
-	const left = `const child = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit", detached: true });
-child.unref(); console.log('{"a1": 1}'); require("node:fs").writeFileSync("pids", process.pid + " " + child.pid)`;
-	for (const [script, line] of [[hang, "sign-ups unavailable: no answer in 60 s: still counting"], [left, 'sign-ups unavailable: no answer in 60 s: {"a1": 1}']] as const) {
+	return () => held?.();
+}
+
+test("at 60 s the outcomes command and everything it started is ended, wherever it went, and none of its output is printed", async (t) => {
+	const fire = heldLimit(t);
+	const start = `const { spawn } = require("node:child_process"); const fs = require("node:fs");
+const idle = (options) => { const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], options); child.unref(); return child.pid; };
+console.error(${JSON.stringify(URL_WITH_PASSWORD)});`;
+	// Still running: a child beside it, one in a session of its own, one given an empty environment.
+	const hang = `${start} fs.writeFileSync("pids", [process.pid, idle({ stdio: "ignore" }), idle({ stdio: "ignore", detached: true }), idle({ stdio: "ignore", detached: true, env: {} })].join(" ")); setInterval(() => {}, 1000)`;
+	// It answers and exits, leaving a process in a session of its own that holds its output open.
+	const left = `${start} fs.writeFileSync("pids", [process.pid, idle({ stdio: "inherit", detached: true })].join(" ")); console.log('{"a1": 1}')`;
+	// The command itself given an environment of its own, and its child.
+	const bare = `${start} fs.writeFileSync("pids", [process.pid, idle({ stdio: "ignore", detached: true })].join(" ")); setInterval(() => {}, 1000)`;
+	const itself = ["env", "-i", process.execPath, "scripts/signups.cjs"];
+	for (const [script, count, command] of [[hang, 4], [left, 2], [bare, 2, itself]] as const) {
+		const { run, checkout } = await load(t, { script, ...(command === undefined ? {} : { command }) });
+		const file = join(checkout, "pids");
+		const running = run("ads", "stats", "spring");
+		const pids = await until("the command's pids", () => existsSync(file) && readFileSync(file, "utf8").split(" ").length === count && readFileSync(file, "utf8").split(" ").map(Number));
+		if (script === left) await until("the command's own exit", () => !alive(pids[0] ?? 0));
+		fire();
+		const { lines, out, err } = await running;
+		assert.equal(lines[1], `sign-ups unavailable: no answer in 60 s; ${BY_HAND}`);
+		assert.doesNotMatch(`${out}\n${err}`, /hunter2/);
+		await until(`every process gone of ${pids.join(" ")}`, () => pids.every((pid) => !alive(pid)));
+	}
+});
+
+test("a process neither found nor ended does not hold the answer past 60 s", async (t) => {
+	const fire = heldLimit(t);
+	// It exits, leaving one with an environment of its own, in a session of its own, holding its output open.
+	const script = `const child = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit", detached: true, env: {} });
+child.unref(); require("node:fs").writeFileSync("pids", process.pid + " " + child.pid)`;
+	const { run, checkout } = await load(t, { script });
+	const file = join(checkout, "pids");
+	const running = run("ads", "stats", "spring");
+	const [command = 0, escaped = 0] = await until("the command's pids", () => existsSync(file) && readFileSync(file, "utf8").split(" ").length === 2 && readFileSync(file, "utf8").split(" ").map(Number));
+	t.after(() => alive(escaped) && process.kill(escaped, "SIGKILL"));
+	await until("the command's own exit", () => !alive(command));
+	fire();
+	assert.equal((await running).lines[1], `sign-ups unavailable: no answer in 60 s; ${BY_HAND}`);
+});
+
+test("where there is no /proc, as on macOS, the command itself is still ended at 60 s", async (t) => {
+	const fire = heldLimit(t);
+	const { run, checkout } = await load(t, { script: 'require("node:fs").writeFileSync("pids", String(process.pid)); setInterval(() => {}, 1000)' });
+	const file = join(checkout, "pids");
+	const running = run("ads", "stats", "spring");
+	const command = await until("the command's pid", () => existsSync(file) && Number(readFileSync(file, "utf8")));
+	t.after(() => alive(command) && process.kill(command, "SIGKILL"));
+	const exists = fs.existsSync;
+	const hidden = t.mock.method(fs, "existsSync", (path: string) => path !== "/proc" && exists(path));
+	syncBuiltinESMExports();
+	try {
+		fire();
+		await until("the command gone", () => !alive(command));
+		assert.equal((await running).lines[1], `sign-ups unavailable: no answer in 60 s; ${BY_HAND}`);
+	} finally {
+		hidden.mock.restore();
+		syncBuiltinESMExports();
+	}
+});
+
+test("the pid of a command already gone is not signalled: another process may have taken it by then", async (t) => {
+	const fire = heldLimit(t);
+	// It leaves a process holding its output, then exits, or is ended by a signal.
+	for (const end of ["", 'process.kill(process.pid, "SIGKILL");']) {
+		const script = `const child = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit", detached: true });
+child.unref(); require("node:fs").writeFileSync("pids", process.pid + " " + child.pid); ${end}`;
 		const { run, checkout } = await load(t, { script });
 		const file = join(checkout, "pids");
 		const running = run("ads", "stats", "spring");
-		const [command = 0, holder] = await until("the command's pid", () => existsSync(file) && readFileSync(file, "utf8").split(" ").map(Number));
-		t.after(() => alive(holder ?? command) && process.kill(holder ?? command, "SIGKILL"));
-		if (script === left) await until("the command's own exit", () => !alive(command));
-		fire?.();
-		assert.equal((await running).lines[1], line);
-		await until("the command gone", () => !alive(command));
+		const [command = 0, holder = 0] = await until("the command's pids", () => existsSync(file) && readFileSync(file, "utf8").split(" ").length === 2 && readFileSync(file, "utf8").split(" ").map(Number));
+		await until("the command's own exit", () => !alive(command));
+		// /proc as it would list it, the pid taken again.
+		const list = fs.readdirSync;
+		const taken = t.mock.method(fs, "readdirSync", ((path: string, options?: undefined) => (path === "/proc" ? [...list(path), String(command)] : list(path, options))) as typeof fs.readdirSync);
+		const signalled: number[] = [];
+		const kill = process.kill.bind(process);
+		const spy = t.mock.method(process, "kill", (pid: number, signal?: string | number) => {
+			signalled.push(pid);
+			return kill(pid, signal);
+		});
+		syncBuiltinESMExports();
+		try {
+			fire();
+			await running;
+		} finally {
+			taken.mock.restore();
+			spy.mock.restore();
+			syncBuiltinESMExports();
+		}
+		assert.ok(signalled.includes(holder), "what it left is ended");
+		assert.ok(!signalled.includes(command), `the pid ${command} was signalled`);
 	}
+});
+
+test("a utm_content no ad has is printed on a line saying visitors wrote it: quoted, without control characters or newlines, cut at 100 characters, 20 at most with the rest counted", async (t) => {
+	const { run, signups } = await load(t, { script: "" });
+	const others = async (counts: Record<string, number>) => {
+		signups(`console.log(${JSON.stringify(JSON.stringify(counts))})`);
+		return (await run("ads", "stats", "spring")).lines.filter((line) => line.includes("no ad has"));
+	};
+	const line = (said: string) => `sign-ups under a utm_content no ad has, each written by visitors in a link: ${said}`;
+	assert.deepEqual(await others({ a1: 1, "bad\u001b[31m\r\nad a9: ACTIVE\u009b\u2028\u2029\u202e": 2, 'q" 5, "a1': 1 }), [line('"bad[31mad a9: ACTIVE" 2, "q\\" 5, \\"a1" 1')]);
+	assert.deepEqual(await others({ ["x".repeat(100)]: 1 }), [line(`"${"x".repeat(100)}" 1`)]);
+	// A character of two code units is one character, never half of it.
+	assert.deepEqual(await others({ [`${"x".repeat(99)}😀y`]: 1 }), [line(`"${"x".repeat(99)}😀…" 1`)]);
+	const many = (length: number) => Object.fromEntries(Array.from({ length }, (_, at) => [`v${at}`, at + 1]));
+	const shown = (length: number) => Array.from({ length: 20 }, (_, at) => `"v${length - 1 - at}" ${length - at}`).join(", ");
+	assert.deepEqual(await others(many(20)), [line(shown(20))]);
+	assert.deepEqual(await others(many(21)), [line(`${shown(21)}, and 1 more`)]);
+	assert.deepEqual(await others(many(23)), [line(`${shown(23)}, and 3 more`)]);
+	assert.deepEqual(await others({ old: 0 }), []);
 });
 
 test("ads stats of no campaign says so without asking Meta; a name it cannot read is refused", async (t) => {

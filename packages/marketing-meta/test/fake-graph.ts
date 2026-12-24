@@ -147,8 +147,10 @@ export async function fakeGraph(
 			// The stored `creative` field is the JSON the plugin sent: { creative_id }.
 			const sent = JSON.parse(ad.creative ?? "{}") as { creative_id?: string };
 			const status = ad.status ?? "PAUSED";
-			const review = feedback[ad.name ?? ""];
-			return { name: ad.name ?? "", status, effective_status: effective[ad.name ?? ""] ?? (owner?.status === "ACTIVE" ? status : "CAMPAIGN_PAUSED"), adset_id: ad.adset_id ?? "", creative: { id: sent.creative_id ?? "" }, preview_shareable_link: `https://www.facebook.com/ads/experience/confirmation?experience_id=${ad.id}`, ...(review === undefined ? {} : { ad_review_feedback: review }), id: ad.id ?? "" };
+			// An own key alone: an ad may be named `constructor`.
+			const scripted = <Value>(by: Readonly<Record<string, Value>>) => (Object.hasOwn(by, ad.name ?? "") ? by[ad.name ?? ""] : undefined);
+			const review = scripted(feedback);
+			return { name: ad.name ?? "", status, effective_status: scripted(effective) ?? (owner?.status === "ACTIVE" ? status : "CAMPAIGN_PAUSED"), adset_id: ad.adset_id ?? "", creative: { id: sent.creative_id ?? "" }, preview_shareable_link: `https://www.facebook.com/ads/experience/confirmation?experience_id=${ad.id}`, ...(review === undefined ? {} : { ad_review_feedback: review }), id: ad.id ?? "" };
 		};
 		// A campaign's edge a page at a time, as Meta's cursor pagination does (graph-api-results): `limit` items, 25 when
 		// not asked, from the one after the `after` cursor; `next` only while items remain, and it carries the token.

@@ -39,3 +39,4 @@ Out:
 ## Decisions
 
 - 2026-12-23: Source: the coordinator, from the hung merge of AR0838; nothing starts until the owner approves it.
+- 2026-12-24: Ticket approved by the owner: AR0861, the machine-sync test waits properly and a failure ends, budget $5.29; the owner: "AR-D926 yes" (AR-D926)

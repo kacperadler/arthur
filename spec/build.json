@@ -6716,9 +6716,9 @@
   {
     "id": "AR0836",
     "title": "umami T4: arthur umami report and a Monday traffic section in the morning report",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0836-umami-t4-arthur-umami-report-and-a-monday-traffic-section-in-the-morning-report/ticket.md",
-    "updated": "2026-12-24T02:58:51.954Z",
+    "updated": "2026-12-24T13:31:48.725Z",
     "after": [
       "AR0835"
     ]
@@ -6889,9 +6889,9 @@
   {
     "id": "AR0856",
     "title": "The coordinator and project agents write their whole conversation to the prompt cache again on every turn, since the changing context sits in the system prompt",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0856-the-coordinator-and-project-agents-write-their-whole-conversation-to-the-prompt/ticket.md",
-    "updated": "2026-12-24T07:52:18.241Z"
+    "updated": "2026-12-24T13:35:47.072Z"
   },
   {
     "id": "AR0857",
@@ -6903,9 +6903,9 @@
   {
     "id": "AR0858",
     "title": "arthur meta ads stats: sign-ups counted for the wrong ad, and an outcomes error or a visitor text printed as it is",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0858-arthur-meta-ads-stats-sign-ups-counted-for-the-wrong-ad-and-an-outcomes-error-or/ticket.md",
-    "updated": "2026-12-23T20:47:02.267Z",
+    "updated": "2026-12-24T15:23:03.312Z",
     "after": [
       "AR0845",
       "AR0846"
@@ -6932,15 +6932,15 @@
   {
     "id": "AR0861",
     "title": "A machine-sync test misses the start of its fake copy now and then, fails, and hangs the whole test run",
-    "status": "planning",
+    "status": "in-progress",
     "path": "spec/features/AR0861-a-machine-sync-test-misses-the-start-of-its-fake-copy-now-and-then-fails-and/ticket.md",
-    "updated": "2026-12-23T21:39:51.695Z"
+    "updated": "2026-12-24T15:24:11.081Z"
   },
   {
     "id": "AR0862",
     "title": "Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox",
-    "status": "planning",
+    "status": "in-progress",
     "path": "spec/features/AR0862-mutate-counts-every-mutant-as-caught-when-the-unchanged-tests-already-fail-in/ticket.md",
-    "updated": "2026-12-24T02:39:15.066Z"
+    "updated": "2026-12-24T15:24:12.307Z"
   }
 ]

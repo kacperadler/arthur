@@ -50,3 +50,4 @@ Out:
 
 ## Decisions
 - 2026-12-23: Ticket approved by the owner: AR0858, each sign-up counts for one ad only, no output of a failing sign-ups command, visitor text cut, budget $9.87, after AR0846 merges; the owner: "AR-D921 yes, approve it." (AR-D921)
+- 2026-12-24: Line budget of `marketing-meta` raised 2970 to 3108 (+138) by the branch (2c7d4bf9), mostly the new file `ads-names.ts` and ending everything a sign-ups command started at 60 s. The branch also makes `ads add` refuse a name another campaign holds, and `ads report` gives no verdict to an ad set whose sign-ups include another ad's; `spec/vision.md` says 122 to 129 are built, 129 too since AR0846 merged. (coordinator, from the worker's report)

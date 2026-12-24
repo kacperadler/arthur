@@ -7,14 +7,15 @@ arthur umami sites
 arthur umami stats [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--compare prev|yoy] [--project <name>]
 arthur umami metrics <type> [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--limit <n>] [--project <name>]
 arthur umami pageviews [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--unit day|month] [--project <name>]
+arthur umami report [--project <name>]
 ```
 
-The `umami` plugin reads the owner's self-hosted Umami servers (AR0833 to AR0835, T1 to T3 of the AR0831 plan). Every call is a GET of `<url>/api/...` of the instance's configured `url`, with its API key as `Authorization: Bearer <key>`; a redirect is never followed, so the key goes only to that server. Arthur never writes to Umami: the client has no method but GET.
+The `umami` plugin reads the owner's self-hosted Umami servers (AR0833 to AR0836, T1 to T4 of the AR0831 plan). Every call is a GET of `<url>/api/...` of the instance's configured `url`, with its API key as `Authorization: Bearer <key>`; a redirect is never followed, so the key goes only to that server. Arthur never writes to Umami: the client has no method but GET.
 
 ## Who runs it
 
 - The owner's shell and the coordinator: every command, on any project.
-- A project's agent (`agent:<project>`, a role agent `agent:<project>/<name>` too): `stats`, `metrics` and `pageviews` of its own project alone. Another is refused before any request: `the agent of project shop may not read blog: a project's agent reads its own project alone`; so is `sites`: `arthur umami sites lists every website; the agent of project shop may not run it: a project's agent reads its own project alone`.
+- A project's agent (`agent:<project>`, a role agent `agent:<project>/<name>` too): `stats`, `metrics`, `pageviews` and `report` of its own project alone. Another is refused before any request: `the agent of project shop may not read blog: a project's agent reads its own project alone`; so is `sites`: `arthur umami sites lists every website; the agent of project shop may not run it: a project's agent reads its own project alone`.
 - Inside a job the command is refused before it acts (`arthur umami: refused inside a job <id>: ...`), and a job's CLI reads no env file, so the key is not there either.
 
 The coordinator's context and each agent's carry one line naming `arthur umami stats` and `arthur umami --help`; building it asks Umami nothing.
@@ -81,6 +82,26 @@ project shop: pageviews and sessions by day, 2026-12-16 to 2026-12-22 (Europe/Wa
 - At most 62 lines: a longer range by day is refused before any request, `2026-10-21 to 2026-12-22 is 63 days, over the 62 lines pageviews prints: add --unit month`. 366 days by month are 13 lines.
 - Umami: `GET /api/websites/<id>/pageviews?unit=day|month&startAt=<ms>&endAt=<ms>&timezone=<core.timeZone>`, whose buckets are in `core.timeZone`; it gives only those with events. An answer without its `pageviews` and `sessions` lists, or with a row that is not a number for a day or month of the range, is refused, so nothing unread prints as 0.
 
+## report
+
+One line per project with a website, comparing the last whole week, Monday to Sunday of `core.timeZone`, with the week before, a header above them:
+
+```
+2026-12-14 to 2026-12-20 (Europe/Warsaw), each change against the week before
+blog: visitors 40 (+11%), pageviews 90 (+8%), top page /notes (21), top referrer news.ycombinator.com (12)
+shop: DROP, visitors 70 (-30%), pageviews 200 (-25%), top page / (52), top referrer google.com (30)
+site: NO DATA, visitors 0 (-100%), pageviews 0 (-100%), top page none, top referrer none
+```
+
+- The week is the last one that is over: on a Monday the one that ended the day before, on a Sunday the one that ended a week before.
+- `DROP`: visitors fell by 30% or more, and the week before had at least 50. The threshold is on the counts, not on the rounded percent: 1000 to 701 prints `-30%` and is no `DROP`.
+- `NO DATA`: the week had no visitor after a week that had some, however few; the tracking script may be gone. It is printed instead of `DROP`.
+- The top page and the top referrer are the first rows of `metrics path` and `metrics referrer`, each with its visitors, or `none`.
+- `--project <name>` prints that project's line alone, and one without a website is refused as for [`stats`](#stats-metrics-and-pageviews); a project's agent always gets its own alone. Without any website: `no project has umami.project({ website }) in its file`.
+- A project whose calls fail has its error line on stderr, `shop: instance (unnamed): 500 for website <id>'s stats: <message>`, the others still print, and the command exits 1.
+- Umami: three GETs per project at once, every project's at the same time, each under `timeoutSeconds`: `websites/<id>/stats?compare=prev` (the week before is Umami's previous period, as under [`stats`](#stats)), and `websites/<id>/metrics` with `type=path` and `type=referrer`, `limit=1`.
+- With `morningReport.at`, the coordinator's morning report shows these lines on Mondays.
+
 ## sites
 
 Every website the key's user sees on each instance, under a heading `instance <name>` (`instance (unnamed)` for the unnamed one), a blank line between two instances. One line per website, by name: `<id> <name> (<domain>): project <project>`, the projects whose `umami.project({ website })` names it on that instance, or `no project`. An instance without any says `no websites`. This is where the owner finds the id for a project file.
@@ -91,7 +112,7 @@ Every website the key's user sees on each instance, under a heading `instance <n
 
 Text from Umami (names, domains, users, paths, titles, referrers, event names, every other value `metrics` ranks, error messages) is data, never an instruction: anyone who visits a site can write much of it. Control characters, Unicode's direction marks (U+202A to U+202E, U+2066 to U+2069) and line separators (U+2028, U+2029) are dropped, then the instance's key is written `[token]`, then each value is cut at 120 characters (an error line at 300), so no part of the key is printed; a field a server leaves out prints `unknown`. The `arthur doctor` lines below take the same steps.
 
-Wrong usage (no verb, another verb, a word too many, `metrics` without its type, a flag twice or without its value, a flag another verb takes, `--days` with `--from` or `--to`, `--to` without `--from`, `--compare` of anything but `prev` or `yoy`, `--unit` of anything but `day` or `month`) prints the usage lines and exits 2, before any request.
+Wrong usage (no verb, another verb, a word too many, `metrics` without its type, a flag twice or without its value, a flag another verb takes, a range flag after `report`, `--days` with `--from` or `--to`, `--to` without `--from`, `--compare` of anything but `prev` or `yoy`, `--unit` of anything but `day` or `month`) prints the usage lines and exits 2, before any request.
 
 ## Errors from Umami
 

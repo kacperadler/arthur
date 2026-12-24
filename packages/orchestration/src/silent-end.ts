@@ -59,7 +59,7 @@ export function turnOff(folder: string, sessions: readonly Pick<Session, "folder
 
 // The mode's own end (AR0739: it stayed on for six days after its work, every reply to Arthur's own messages held): once the end
 // of its state came, `arthur run` turns it off and tells the owner in one `notice`, which nothing holds any more, when it was to
-// end, since when and for what it was on, and what happened meanwhile. A broken state has no end: the context names it each turn.
+// end, since when and for what it was on, and what happened meanwhile. A broken state has no end: the context names it while it is so.
 export function silentEnd(host: Host, sessions: readonly Pick<Session, "folder">[]): void {
 	const state = silentState(host.folder);
 	if (typeof state !== "object" || host.clock.now().getTime() < endOf(state) || turnOff(host.folder, sessions) === undefined) return;

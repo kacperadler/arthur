@@ -282,7 +282,7 @@ test("arthur attach and arthur coordinator context name a project's agent; a pro
 	assert.deepEqual(await box.command("attach", ["shop", "now"]), { code: 2, out: [], err: ["usage: arthur attach [<project>[/<agent>]]"] });
 	assert.deepEqual(await box.command("coordinator", ["context", "docs"]), { code: 1, out: [], err: [`arthur coordinator context: project docs ${none}`] });
 	for (const args of [[], ["start", "shop"], ["stop", "shop", "now"], ["context", "shop", "now"]])
-		assert.deepEqual(await box.command("coordinator", args), { code: 2, out: [], err: ["usage: arthur coordinator stop|context [<project>[/<agent>]]"] }, args.join(" "));
+		assert.deepEqual(await box.command("coordinator", args), { code: 2, out: [], err: ["usage: arthur coordinator stop [<project>[/<agent>]] | context [<project>[/<agent>]] [--parts]"] }, args.join(" "));
 	// The agent's context: its role, the project's own override of it, then its project's data and the time (context.test.ts).
 	const root = box.projects[0]?.path ?? "";
 	mkdirSync(join(root, ".agents", "arthur", "roles"), { recursive: true });
@@ -292,7 +292,7 @@ test("arthur attach and arthur coordinator context name a project's agent; a pro
 	assert.match(out[0] ?? "", /^# Project agent\n\n## Your job\n/);
 	assert.match(out[0] ?? "", /Shop's own rule\./);
 	assert.match(out[0] ?? "", /\n\n## Warnings\n\n- criteria file \.agents\/arthur\/criteria\/styleguide\.md is missing; the project goes without it\n/);
-	assert.match(out[0] ?? "", /\n\n## Time\n\n00:00 on thu 2026-01-01 \(UTC\), day: outside the owner's quiet hours\.$/);
+	assert.match(out[0] ?? "", /\n\n### Time\n\n> 00:00 on thu 2026-01-01 \(UTC\), day: outside the owner's quiet hours\.$/);
 	assert.doesNotMatch(out[0] ?? "", /^# Coordinator/m);
 	const criteria = join(root, ".agents", "arthur", "criteria");
 	mkdirSync(criteria, { recursive: true });
@@ -331,8 +331,8 @@ test("arthur coordinator stop <project> is refused while a job of that project r
 	await until("two more looks at its session", () => looks() >= seen + 2);
 	assert.deepEqual([box.of("blog").length, box.tmux.live().sort(), existsSync(join(box.folder("blog"), "stopped")), existsSync(join(box.folder("shop"), "stopped"))], [1, ["coord", "coord-shop"], true, false]);
 	// AR0707: the coordinator's context shows shop up since its start, blog down since the mark its supervisor left at its end.
-	const agents = async () => (await box.command("coordinator", ["context"])).out[0]?.split("\n\n## Project agents\n\n")[1]?.split("\n\n## Time\n\n")[0];
-	assert.match((await agents()) ?? "", /^- shop: up since \d\d:\d\d on \w{3} \d{4}-\d\d-\d\d\n- blog: down since \d\d:\d\d on \w{3} \d{4}-\d\d-\d\d$/);
+	const agents = async () => (await box.command("coordinator", ["context"])).out[0]?.split("\n\n### Project agents\n\n")[1]?.split("\n\n### Time\n\n")[0];
+	assert.match((await agents()) ?? "", /^> - shop: up since \d\d:\d\d on \w{3} \d{4}-\d\d-\d\d\n> - blog: down since \d\d:\d\d on \w{3} \d{4}-\d\d-\d\d$/);
 	assert.deepEqual([existsSync(join(box.folder("blog"), "down")), existsSync(join(box.folder("shop"), "down"))], [true, false]);
 	assert.deepEqual(await box.command("attach", ["blog"]), {
 		code: 1,

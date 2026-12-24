@@ -1,6 +1,6 @@
 import { type Clock, clock } from "@arthur/core/clock";
 
-// The days `arthur umami stats`, `metrics` and `pageviews` read (AR0834): whole days of `core.timeZone`, sent as Umami's
+// The days `arthur umami stats`, `metrics` and `pageviews` read (AR0834), and `report`'s week: whole days of `core.timeZone`, sent as Umami's
 // `startAt` and `endAt` in ms, both inclusive: docs/commands/umami.md, "Ranges". A refusal is one line and never repeats
 // the word given.
 
@@ -23,6 +23,14 @@ export function range(time: Clock, { days, from, to }: { readonly days?: string;
 	// A range that ends today ends now, so Umami compares it with a period as long as the part that has passed.
 	const endAt = Math.min(start(shift(last, 1), time.timeZone) - 1, time.now().getTime());
 	return { from: first, to: last, startAt: start(first, time.timeZone), endAt };
+}
+
+// The last whole week, Monday to Sunday, before today in `core.timeZone`: what `report` reads (AR0836).
+export function lastWeek(time: Clock): Range {
+	const today = time.local().date;
+	// getUTCDay counts from Sunday, 0.
+	const monday = shift(today, -((new Date(today).getUTCDay() + 6) % 7));
+	return range(time, { from: shift(monday, -7), to: shift(monday, -1) });
 }
 
 // The query that asks Umami for a range.

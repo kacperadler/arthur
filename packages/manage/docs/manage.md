@@ -113,7 +113,7 @@ The retro ends with `## Period`, at most 10 lines on what happened, at most 5 pr
 
 ### When it runs
 
-`arthur retro-due` says whether a retro is due: 10 merges or more since the last retro, with 2 FAIL reviews or more, or 5 findings or more, in them (`arthur retro-due --help`). The coordinator's context carries its line for the main project on every turn, under `## manage`.
+`arthur retro-due` says whether a retro is due: 10 merges or more since the last retro, with 2 FAIL reviews or more, or 5 findings or more, in them (`arthur retro-due --help`). The coordinator's context carries its line for the main project, under `### manage`.
 
 With `retro.day` and `retro.at`, manage registers one entry with the schedule plugin, `manage.retro`, at that time on that day, running manage's own code (`arthur schedule list` shows it). Each run looks back on the main project, the first in the list, and starts no job, printing why, in two cases:
 

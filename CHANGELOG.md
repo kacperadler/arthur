@@ -8,8 +8,13 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Added
 
+- AR0836 umami T4: arthur umami report and a Monday traffic section in the morning report (7e229bfb)
 - AR0839 Chatterbox T2: reels-editor engine option, so arthur reel voice speaks with Chatterbox when the config says so (df086bd5)
 - AR0846 marketing-meta: judging the ads, proposals, the daily report and /ads (roadmap 129) (493ad530)
+
+#### Changed
+
+- AR0856 The coordinator and project agents write their whole conversation to the prompt cache again on every turn, since the changing context sits in the system prompt (c0348904)
 
 ### 2026-12-23
 

@@ -4,16 +4,19 @@ import { parseEnvFile, type Shell } from "./env.ts";
 // The one place a secret's value becomes its variable's name (AR0518), before Arthur writes it: in a job's record and log, the
 // event log (so every notice and channel message made of an event), a channel's reply to a phone command, and every text the CLI
 // prints. A value under 8 characters is no secret: replacing it would garble common text.
-// `values`: the values named, the longest first; `bytes` names them in bytes, each value as its UTF-8.
-export type Hide = ((text: string) => string) & { readonly values: readonly string[]; readonly bytes: (chunk: Uint8Array) => Buffer };
+// `values`: the values named, the longest first; `forms`, the texts matched, each value as it is and as JSON writes it inside a
+// string, the longest first, so a printed JSON text holds none either; `bytes` names them in bytes, each form as its UTF-8.
+export type Hide = ((text: string) => string) & { readonly values: readonly string[]; readonly forms: readonly string[]; readonly bytes: (chunk: Uint8Array) => Buffer };
 
 // `named`: values by variable name, or `[name, value]` pairs; replaced in one pass, the longest first, so a value inside another never splits it.
 export function secretNames(named: Readonly<Record<string, string>> | readonly (readonly [string, string])[]): Hide {
 	const kept = (Array.isArray(named) ? named : Object.entries(named)).filter(([, value]) => value.length >= 8);
+	const written = kept.flatMap(([name, value]) => [[name, value], [name, JSON.stringify(value).slice(1, -1)]] as const);
 	// Bytes as latin1 text, one character per byte, so a byte sequence a chunk cuts short stays as it was.
-	const latin = replacer(kept.map(([name, value]) => [name, Buffer.from(value).toString("latin1")]));
+	const latin = replacer(written.map(([name, form]) => [name, Buffer.from(form).toString("latin1")]));
 	const values = kept.map(([, value]) => value).sort((a, b) => b.length - a.length);
-	return Object.assign(replacer(kept), { values, bytes: (chunk: Uint8Array) => Buffer.from(latin(Buffer.from(chunk).toString("latin1")), "latin1") });
+	const forms = written.map(([, form]) => form).sort((a, b) => b.length - a.length);
+	return Object.assign(replacer(written), { values, forms, bytes: (chunk: Uint8Array) => Buffer.from(latin(Buffer.from(chunk).toString("latin1")), "latin1") });
 }
 
 function replacer(pairs: readonly (readonly [string, string])[]): (text: string) => string {
@@ -29,8 +32,8 @@ export function namedChunks(hide: Hide, write: (text: string) => void): { push(c
 	return {
 		push(chunk) {
 			const text = hide(held + chunk);
-			let cut = Math.max(0, text.length - (hide.values[0]?.length ?? 0) + 1);
-			while (cut < text.length && !hide.values.some((value) => value.startsWith(text.slice(cut)))) cut++;
+			let cut = Math.max(0, text.length - (hide.forms[0]?.length ?? 0) + 1);
+			while (cut < text.length && !hide.forms.some((form) => form.startsWith(text.slice(cut)))) cut++;
 			write(text.slice(0, cut));
 			held = text.slice(cut);
 		},

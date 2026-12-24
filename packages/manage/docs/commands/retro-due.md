@@ -16,6 +16,6 @@ A retro is due at 10 merges or more, when in them 2 reviews or more failed or 5 
 - The FAIL reviews: in each merged ticket's folder on the board, the `review-N.md` files with a `- Verdict: FAIL` line. A merge whose ticket is not on the board counts as a merge with nothing in it.
 - The findings: every `## F<n>.` entry of each merged ticket's `findings.md`, whatever its status.
 
-The coordinator's context carries the same line for the main project on every turn, under `## manage` (`arthur coordinator --help`). With `retro.day` and `retro.at`, the schedule starts a retro only while it is due (docs/manage.md, "The retro").
+The coordinator's context carries the same line for the main project, under `### manage` (`arthur coordinator --help`). With `retro.day` and `retro.at`, the schedule starts a retro only while it is due (docs/manage.md, "The retro").
 
 More than nothing after the command prints `usage: arthur retro-due [--project <name>]` and exits 2; an unknown project exits 1 with the board's refusal.

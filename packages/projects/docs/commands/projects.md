@@ -60,7 +60,7 @@ Inside a job (`arthur help --help`) the plugin imports only the job's own projec
 
 ## The coordinator's context
 
-On every turn the coordinator reads one block: a line saying how it matches a word to a project, then one line per project in the order of `folders`, `<prefix> <title> (<name>): <about>`, the `(<name>)` left out when it equals the title and the `: <about>` when there is none. The matching line: a prefix, name or title, in any case, names that project; a word found in only one project's title or about names it; a word that fits none or several makes the coordinator ask which, naming the candidates; an exact match comes first. A line is at most about 410 characters.
+The coordinator's context holds one block: a line saying how it matches a word to a project, then one line per project in the order of `folders`, `<prefix> <title> (<name>): <about>`, the `(<name>)` left out when it equals the title and the `: <about>` when there is none. The matching line: a prefix, name or title, in any case, names that project; a word found in only one project's title or about names it; a word that fits none or several makes the coordinator ask which, naming the candidates; an exact match comes first. A line is at most about 410 characters.
 
 ## Install
 

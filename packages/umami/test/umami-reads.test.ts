@@ -214,7 +214,7 @@ test("wrong usage of metrics and pageviews exits 2, before any request", async (
 		"pageviews --days 1 --from 2026-12-01",
 	];
 	for (const args of wrong) assert.deepEqual(await run(args), { code: 2, out: "", err: USAGE }, args);
-	assert.deepEqual(USAGE.split("\n").slice(2), [
+	assert.deepEqual(USAGE.split("\n").slice(2, 4), [
 		"       arthur umami metrics <type> [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--limit <n>] [--project <name>]",
 		"       arthur umami pageviews [--days <n> | --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]] [--unit day|month] [--project <name>]",
 	]);

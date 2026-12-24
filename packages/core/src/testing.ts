@@ -41,9 +41,10 @@ export function temporaryFolder(): string {
 	return mkdtempSync(join(root, "tmp", "folder-"));
 }
 
-// The fake agent: an executable `omp` in a new folder of the kit's, which plays `run` each time it starts, notes each start
-// (`pid`, `cwd`, `args`) in `starts.jsonl` beside it once its `-e` extensions are loaded, each message they send (`content`, `options`, `step`) in
-// `messages.jsonl`, their `ctx.ui` calls in `ui.jsonl`, their `ctx.compact` calls in `compactions.jsonl`, each turn's system prompt in `system.jsonl`, and each `agent_end` (`willContinue`, `step`) once its handlers ran in `ends.jsonl`. Returns its path, for `PATH` or as `core.agent.command`.
+// The fake agent: an executable `omp` in a new folder of the kit's, which plays `run` each time it starts. It notes beside it each start (`pid`, `cwd`,
+// `args`; once its extensions are loaded) in `starts.jsonl`, sent messages (`content`, `options`, `step`) in `messages.jsonl`, `ctx.ui` calls in
+// `ui.jsonl`, `ctx.compact` ones in `compactions.jsonl`, turns' prompts and messages in `system.jsonl`, the conversation in `session.jsonl` and
+// `context.jsonl`, each `agent_end` (`willContinue`, `step`) after its handlers in `ends.jsonl`. Returns its path, for `PATH` or `core.agent.command`.
 export function fakeAgent(run: AgentRun): string {
 	const folder = temporaryFolder();
 	const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;

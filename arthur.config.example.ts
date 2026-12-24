@@ -52,6 +52,7 @@ import { speak } from "@arthur/speak"; // first, named
 import { stats } from "@arthur/stats"; // first, named
 import { telegram } from "@arthur/telegram"; // first, named
 import { uptime } from "@arthur/uptime"; // first, named
+import { umami } from "@arthur/umami"; // later, named
 import { video } from "@arthur/video"; // first, named
 import { whatsapp } from "@arthur/whatsapp"; // later, named
 import { youtrack } from "@arthur/youtrack"; // first, named
@@ -315,6 +316,18 @@ export default defineConfig({
 			],
 		}),
 
+		// One entry per self-hosted Umami server of the owner, its address literal and the API key of the user Arthur reads
+		// as, a view-only one, in a variable: the unnamed one's in ARTHUR_UMAMI_TOKEN, `client`'s in
+		// ARTHUR_UMAMI_CLIENT_TOKEN. `url` is https, or http on loopback, a private or a Tailscale address only.
+		// `arthur umami sites|stats|metrics|pageviews|report` reads and never writes; a project's agent reads its own
+		// project alone; a project's website is its `umami.project({ instance?, website })`. packages/umami/docs/umami.md.
+		umami({
+			instances: [
+				{ url: "https://analytics.example.com", tokenEnv: "ARTHUR_UMAMI_TOKEN" },
+				{ name: "client", url: "https://umami.acme.example", tokenEnv: "ARTHUR_UMAMI_CLIENT_TOKEN" },
+			],
+		}),
+
 		// A project's posts on its Facebook Page and the Instagram account linked to it: read through `arthur meta
 		// status|posts|scheduled` (roadmap 122); drafts, and each Facebook and Instagram publish, schedule, unschedule or delete,
 		// only on the owner's recorded decision (roadmap 123 and 124; `arthur run` publishes an Instagram slot). `arthur meta stats`
@@ -544,13 +557,14 @@ export default defineConfig({
 // The project files `projects({ folders })` names, each `projects/<name>/project.config.ts`, every path in it counted from its
 // folder. `projects.project(...)` holds what the projects plugin and the core read: where the project lives (a `path`, or a
 // `repo` Arthur clones into `reposDir`), its ticket prefix (ids are PREFIX0001, PREFIX0002, ... from an empty board), its
-// `title` and `about` (the line the coordinator reads every turn, so a word in a message finds the project), its `install`
+// `title` and `about` (the line the coordinator reads, so a word in a message finds the project), its `install`
 // (else the lockfile picks a frozen install; "" for none) and `prompts`, files of the project's folder the roles read in
 // place of its repository's (default spec/vision.md, .agents/arthur/criteria and .agents/arthur/roles in the repository).
 // Every other piece is its plugin's, checked by it at load: its tracker (`instance` names an instance of the youtrack plugin;
 // without it, the unnamed one), its CI workflow, its commit rules, auto-merge, the machine labels its jobs need (a ticket's
 // own `"requires"` in its JSON block replaces them), its sites, its Dokploy app (`instance` names an instance of the dokploy
-// plugin; without it, the unnamed one), its Facebook Page and the Instagram account linked to it
+// plugin; without it, the unnamed one), its Umami website (`umami.project({ instance?, website })`, the instance as
+// dokploy's), its Facebook Page and the Instagram account linked to it
 // (`marketingMeta.project({ instance?, page, instagram?, ads? })`), what a merge makes of its findings, `docker.project(false)` to leave its jobs'
 // Docker resources unlabelled and uncleaned (default: labelled, and removed with the worktree, while the docker plugin is), and
 // `orchestration.project({ chat, agents? })`, the place of a channel (a Telegram topic, a Discord or Slack channel) where the project's
@@ -588,6 +602,7 @@ export default defineConfig({
 //			{ url: "https://admin.shop.acme.example/", expect: 401 }, // exactly this status
 //		], { runbook: "site-down.md" }), // optional: projects/acme-shop/site-down.md, the steps the coordinator works through when a site is down
 //		dokploy.project({ instance: "client", app: "kXx3shopWeb01" }), // the application `arthur dokploy app`, `status`, `upload` and `deploy` take without an id
+//		umami.project({ instance: "client", website: "4f9c2c55-6a1e-4b8a-9d3c-2e7f1a0b5c6d" }), // the website `arthur umami` reads, as `arthur umami sites` prints its id
 //		marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914", ads: { account: "act_1029384756", capPerCampaign: 600, payor: "Acme sp. z o.o.", beneficiary: "Acme" } }), // the Facebook Page, Instagram account and ad account `arthur meta` reads; `instagram` and `ads` optional
 //		orchestration.project({ chat: { plugin: "telegram", place: "12" }, agents: { marketing: { chat: { plugin: "telegram", place: "31" } } } }), // its own agent, in topic 12 of the bot's chat: your messages there, its replies and the project's job ends; and the role agent marketing, one more omp in topic 31
 //	];

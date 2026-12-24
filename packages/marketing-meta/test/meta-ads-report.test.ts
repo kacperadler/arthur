@@ -168,6 +168,9 @@ test("good is at most 0.8 times the ad set's median and weak at least 1.5 times 
 	assert.deepEqual(await words(), ["middling", "middling", "middling", "middling"]);
 	set(sets({ a: 80, b: 100, c: 150, d: 100 }, (name) => (name === "d" ? 0 : 10)));
 	assert.deepEqual(await words(), ["good", "middling", "weak", "weak"], "three costs, their median 10; d's none would make it 12.5");
+	// A dear ad with one sign-up is in the median: 10 and 40 make it 25; without it a would be middling.
+	set(sets({ a: 100, c: 40 }, (name) => (name === "c" ? 1 : 10)));
+	assert.deepEqual((await words()).filter((word) => word !== "too early"), ["good", "weak"]);
 });
 
 test("a frequency above 3 and a click-through rate below 0.5% are noted on an ad that delivered, at their limits", async (t) => {
@@ -216,11 +219,17 @@ test("pause takes the worst weak running ads first and never the last; a paused 
 test("the dearest weak ad goes first by its cost per sign-up, not its spend, and decides which of two weak ads stays", async (t) => {
 	// a1 spends less than a2 and pays 45 PLN a sign-up to its 30; the three others pay 5.
 	const cheap = { spend: 50, signups: 10 };
-	const { report, effective } = await load(t, { warsaw: { ads: { a1: { spend: 90, signups: 2 }, a2: { spend: 150, signups: 5 }, a3: cheap, a4: cheap, a5: cheap } } });
+	const sets = (a1: Ad, a2: Ad) => ({ warsaw: { ads: { a1, a2, a3: cheap, a4: cheap, a5: cheap } } });
+	const { report, set, effective } = await load(t, sets({ spend: 90, signups: 2 }, { spend: 150, signups: 5 }));
 	const paused = async () => proposed(await report("spring")).filter((line) => line.startsWith("  arthur meta ads pause ")).map((line) => line.split(" ")[7]);
 	assert.deepEqual(await paused(), ["a1", "a2"]);
+	// One sign-up is a cost like any other, not none: a1 pays 45 PLN, a2 50.
+	set(sets({ spend: 45, signups: 1 }, { spend: 150, signups: 3 }));
+	assert.deepEqual(await paused(), ["a2", "a1"]);
+	set(sets({ spend: 90, signups: 2 }, { spend: 150, signups: 5 }));
 	effective.a3 = effective.a4 = effective.a5 = "PAUSED";
 	assert.deepEqual(await paused(), ["a1"], "a2, the cheaper of the two running, stays");
+	assert.ok(proposed(await report("spring")).includes("- a new ad in ad set warsaw: 2 running ads, 1 after the pause; write its text or take a new picture"));
 });
 
 test("the campaign is proposed to end, alone, when every judged ad is weak or it spent its cap", async (t) => {
@@ -267,10 +276,15 @@ test("20% of the dearer ad set's remaining total budget moves to the cheaper at 
 	assert.equal(budgets(await report("spring")).length, 2);
 });
 
-test("an ad set left with one running ad still takes part in a budget move", async (t) => {
+test("an ad set left with one running ad still takes part in a budget move, and one with none does not call the campaign stopped", async (t) => {
 	const { report, effective } = await load(t, pair());
 	effective.a2 = "PAUSED";
 	assert.deepEqual(budgets(await report("spring")), ["  arthur meta ads budget spring krakow 258 --project shop", "  arthur meta ads budget spring warsaw 242 --project shop"]);
+	// Each ad set has a paused ad and one still runs; then krakow has none and warsaw still runs.
+	for (const ad of ["b2", "b1"]) {
+		effective[ad] = "PAUSED";
+		assert.doesNotMatch((await report("spring")).join("\n"), /no running ad/);
+	}
 });
 
 test("one budget move a report, from the dearest ad set to the cheapest, and only between ad sets that keep a running ad", async (t) => {
@@ -434,6 +448,8 @@ test("without a name every started campaign is reported, a broken record or a ca
 	beside("autumn", readFileSync(record("spring"), "utf8"));
 	beside("broken", "{");
 	beside("half", readFileSync(record("spring"), "utf8").replace('"state": "started"', '"state": "creating"'));
+	// A folder with no record is no campaign.
+	mkdirSync(join(record("empty"), ".."), { recursive: true });
 	const lines = await report();
 	assert.match(lines[0] ?? "", /^campaign shop\/broken has a broken record/);
 	assert.deepEqual(lines.filter((line) => line.includes("through 2026-12-23")).map((line) => line.split(":")[0]), ["campaign shop/autumn", "campaign shop/spring"]);
@@ -551,6 +567,33 @@ test("cutReport leaves a report of exactly the limit whole and cuts one characte
 	assert.equal(cutReport(lines, 200, "shop"), `${lines[0]}${note}`);
 	assert.equal(cutReport(lines, 100 + note.length, "shop"), `${lines[0]}${note}`, "a line that just fits is kept");
 	assert.equal(cutReport(lines, 99 + note.length, "shop"), note);
+	assert.equal(cutReport(lines, 1, "shop"), note, "a limit under the note itself still ends");
+});
+
+test("a /ads reply and a daily message of exactly 4096 characters go whole, one more is cut", async (t) => {
+	const { fake, report, graph, record, entries, sent } = await load(t, THREE, { reportAt: "09:00" });
+	await report("spring");
+	const id = graph.seen.find(({ path }) => path.endsWith("/ads"))?.path.split("/").at(-2);
+	const held = (await (await fetch(`${graph.url}/${id}/ads`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	const kept = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { ads: Record<string, string> } };
+	delete kept.ids.ads.a2;
+	writeFileSync(record("spring"), JSON.stringify(kept));
+	// An ad the record lacks is printed under Meta's name, so its length sets the report's.
+	const named = (length: number) => graph.scripted.set("campaign-ads-stats", { status: 200, body: { data: held.data.map((ad) => ({ ...ad, effective_status: "ACTIVE", ...(ad.name === "a2" ? { name: "x".repeat(length) } : {}) })) } });
+	const daily = async () => {
+		await entries[0]?.run();
+		return sent().at(-1)?.text ?? "";
+	};
+	for (const message of [() => fake.host.commands.route("/ads"), daily]) {
+		named(1);
+		const room = 4096 - (await message()).length + 1;
+		named(room);
+		const whole = await message();
+		assert.deepEqual([whole.length, whole.includes("… cut")], [4096, false]);
+		named(room + 1);
+		const cut = await message();
+		assert.ok(cut.length <= 4096 && cut.includes("… cut"), String(cut.length));
+	}
 });
 
 test("ads.reportAt registers one daily entry with run, which sends each project with a running campaign its report once", async (t) => {

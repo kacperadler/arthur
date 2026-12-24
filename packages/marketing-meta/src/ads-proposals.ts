@@ -56,7 +56,6 @@ function move({ campaign, project, sets, unit, spent, cap, least, now, money }: 
 	const able = delivering
 		.filter((set) => set.recorded && set.ads.some((ad) => ad.enough))
 		.map((set) => ({ set, paid: set.ads.reduce((sum, ad) => sum + ad.spend, 0), got: set.ads.reduce((sum, ad) => sum + ad.outcomes, 0) }))
-		.filter((each) => each.got > 0)
 		.toSorted((a, b) => a.paid / a.got - b.paid / b.got);
 	for (const weak of able.toReversed()) {
 		// The cheapest of its kind: itself when nothing is cheaper, which the two thirds then refuse.

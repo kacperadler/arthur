@@ -13,3 +13,13 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Suggestion: say `122 to 129 built` in both places, in AR0858's edit of those lines, and add the daily ads report and `/ads` to the marketing-meta row.
 - Budget: 0.5
 - Status: open
+
+## F2. `npm run mutate` reports every marketing-meta mutant as caught
+
+- Kind: test
+- Found by: 2026-12-24-review-8a94d46e (review), 2026-12-24
+- Where: `test/mutate.ts` (the `SCOPE` Landlock domain), `packages/marketing-meta/test/meta-ads-campaign.test.ts:273`
+- What: inside mutate's Landlock domain `linkSync` across two folders fails with `EXDEV`, so that test file fails with no mutant applied, and every mutant that reaches it counts as caught: a no-op mutant was reported caught. `test/mutate.ts` never checks that the unmutated tests pass first.
+- Suggestion: mutate runs each test tier unmutated, inside the same domain, and refuses (or names it) when it fails; then either `SCOPE` allows linking across folders or the test makes its hard link where the domain lets it.
+- Budget: 2
+- Status: open

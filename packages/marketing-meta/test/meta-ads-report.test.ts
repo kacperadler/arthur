@@ -49,10 +49,12 @@ async function load(t: TestContext, sets: Sets, { byMeta = false, start = true, 
 	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN" }, { name: "client", tokenEnv: "ARTHUR_MARKETING_META_CLIENT_TOKEN" }], apiUrl: graph.url, ...(reportAt === undefined ? {} : { ads: { reportAt } }) });
 	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env: ENV });
 	const ads = { account: ACCOUNT.id, capPerCampaign: cap, payor: "Acme sp. z o.o.", beneficiary: "Acme", ...(byMeta ? {} : { outcomes: ["node", "signups.cjs"] }) };
+	// The other projects live elsewhere, so a report that runs `outcomes` in the wrong checkout finds no script.
+	const elsewhere = temporaryFolder();
 	fake.provide("projects", () => [
 		{ name: "shop", prefix: "SH", path: checkout, pieces: marketingMeta.project({ page: PAGE.id, ads }) },
-		{ name: "client", prefix: "CL", path: checkout, pieces: marketingMeta.project({ instance: "client", page: PAGE.id, ads }) },
-		{ name: "bare", prefix: "BA", path: checkout, pieces: marketingMeta.project({ page: PAGE.id }) },
+		{ name: "client", prefix: "CL", path: elsewhere, pieces: marketingMeta.project({ instance: "client", page: PAGE.id, ads }) },
+		{ name: "bare", prefix: "BA", path: elsewhere, pieces: marketingMeta.project({ page: PAGE.id }) },
 	]);
 	fake.provide("decision.owner", () => "");
 	fake.provide("chat.project", ({ place }: { place?: string }) => place);
@@ -211,6 +213,16 @@ test("pause takes the worst weak running ads first and never the last; a paused 
 	assert.doesNotMatch(one.join("\n"), /resume/);
 });
 
+test("the dearest weak ad goes first by its cost per sign-up, not its spend, and decides which of two weak ads stays", async (t) => {
+	// a1 spends less than a2 and pays 45 PLN a sign-up to its 30; the three others pay 5.
+	const cheap = { spend: 50, signups: 10 };
+	const { report, effective } = await load(t, { warsaw: { ads: { a1: { spend: 90, signups: 2 }, a2: { spend: 150, signups: 5 }, a3: cheap, a4: cheap, a5: cheap } } });
+	const paused = async () => proposed(await report("spring")).filter((line) => line.startsWith("  arthur meta ads pause ")).map((line) => line.split(" ")[7]);
+	assert.deepEqual(await paused(), ["a1", "a2"]);
+	effective.a3 = effective.a4 = effective.a5 = "PAUSED";
+	assert.deepEqual(await paused(), ["a1"], "a2, the cheaper of the two running, stays");
+});
+
 test("the campaign is proposed to end, alone, when every judged ad is weak or it spent its cap", async (t) => {
 	// a3's sign-ups give the ad set a cost, on one day of delivery: too early itself.
 	const weak = { warsaw: { ads: { a1: { spend: 100 }, a2: { spend: 100 }, a3: { spend: 1, signups: 10, days: 1 } } } };
@@ -218,6 +230,9 @@ test("the campaign is proposed to end, alone, when every judged ad is weak or it
 	assert.deepEqual(proposed(await report("spring")), ["- end the campaign: every judged ad is weak (2 judged of its 3)", "  arthur meta ads end spring --project shop"]);
 	set({ warsaw: { ads: { ...weak.warsaw.ads, a2: { spend: 100, signups: 10 } } } });
 	assert.doesNotMatch((await report("spring")).join("\n"), /ads end/);
+	// One judged ad is enough: a2 is too early.
+	set({ warsaw: { ads: { a1: { spend: 100 }, a2: { spend: 1, signups: 10, days: 1 }, a3: { spend: 0, days: 0 } } } });
+	assert.deepEqual(proposed(await report("spring")), ["- end the campaign: every judged ad is weak (1 judged of its 3)", "  arthur meta ads end spring --project shop"]);
 	const spent = (spend: number) => ({ warsaw: { ads: { a1: { spend, signups: 60 }, a2: { spend: 0, days: 0 }, a3: { spend: 0, days: 0 } } } });
 	set(spent(600));
 	assert.deepEqual(proposed(await report("spring")), ["- end the campaign: it spent 600 PLN, its cap of 600 PLN (capPerCampaign) or more", "  arthur meta ads end spring --project shop"]);
@@ -247,10 +262,21 @@ test("20% of the dearer ad set's remaining total budget moves to the cheaper at 
 	assert.deepEqual(budgets(await report("spring")), []);
 	set({ ...lacking, krakow: { ads: { b1: { spend: 45 }, b2: { spend: 45 } } } });
 	assert.deepEqual(budgets(await report("spring")), []);
+	// One ad with enough data is enough for its ad set.
+	set({ ...lacking, warsaw: { ads: { a1: { spend: 50, signups: 5 }, a2: { spend: 50, signups: 5, days: 2 } } } });
+	assert.equal(budgets(await report("spring")).length, 2);
+});
+
+test("an ad set left with one running ad still takes part in a budget move", async (t) => {
+	const { report, effective } = await load(t, pair());
+	effective.a2 = "PAUSED";
+	assert.deepEqual(budgets(await report("spring")), ["  arthur meta ads budget spring krakow 258 --project shop", "  arthur meta ads budget spring warsaw 242 --project shop"]);
 });
 
 test("one budget move a report, from the dearest ad set to the cheapest, and only between ad sets that keep a running ad", async (t) => {
-	const three: Sets = { ...pair(90, { total: 200 }, { total: 150 }), gdansk: { budget: { total: 250 }, ads: { c1: { spend: 100, signups: 5 }, c2: { spend: 100, signups: 5 } } } };
+	// Listed neither cheapest nor dearest first.
+	const { warsaw, krakow } = pair(90, { total: 200 }, { total: 150 }) as Record<"warsaw" | "krakow", Sets[string]>;
+	const three: Sets = { krakow, gdansk: { budget: { total: 250 }, ads: { c1: { spend: 100, signups: 5 }, c2: { spend: 100, signups: 5 } } }, warsaw };
 	const { report, effective } = await load(t, three);
 	// warsaw 10, krakow 15, gdansk 20 PLN a sign-up.
 	const moved = async () => budgets(await report("spring")).map((line) => line.split(" ").slice(6, 8).join(" "));
@@ -290,6 +316,11 @@ test("a move is not proposed over the cap as ads budget counts it, nor a total b
 	assert.deepEqual(budgets(await low.report("spring")), []);
 	const enough = await load(t, pair(90, { total: 200 }, { total: 102 }));
 	assert.deepEqual(budgets(await enough.report("spring")), ["  arthur meta ads budget spring krakow 99.6 --project shop", "  arthur meta ads budget spring warsaw 202.4 --project shop"]);
+	// Exactly 110% of the 90 spent is still proposed: of 101.25, 99; of 101.23, 98.99 is not.
+	const exact = await load(t, pair(90, { total: 200 }, { total: 101.25 }));
+	assert.deepEqual(budgets(await exact.report("spring")), ["  arthur meta ads budget spring krakow 99 --project shop", "  arthur meta ads budget spring warsaw 202.25 --project shop"]);
+	const under = await load(t, pair(90, { total: 200 }, { total: 101.23 }));
+	assert.deepEqual(budgets(await under.report("spring")), []);
 });
 
 test("a move between a daily and a total budget keeps the total", async (t) => {
@@ -337,6 +368,13 @@ test("a reach ad set's results are the people reached; a goal Arthur never sets 
 	graph.scripted.set("campaign-adsets-stats", { status: 200, body: { data: held.data.map((set) => ({ ...set, optimization_goal: "IMPRESSIONS" })) } });
 	const unknown = await report("spring");
 	assert.deepEqual(Object.values(verdicts(unknown)), Array(3).fill("no verdict: results unknown for the goal IMPRESSIONS"));
+	// With sign-ups the goal does not matter: cost per sign-up is judged all the same.
+	const signed = await load(t, THREE);
+	await signed.report("spring");
+	const campaign = signed.graph.seen.find(({ path }) => path.endsWith("/adsets"))?.path.split("/").at(-2);
+	const kept = (await (await fetch(`${signed.graph.url}/${campaign}/adsets`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	signed.graph.scripted.set("campaign-adsets-stats", { status: 200, body: { data: kept.data.map((set) => ({ ...set, optimization_goal: "IMPRESSIONS" })) } });
+	assert.deepEqual(Object.values(verdicts(await signed.report("spring"))).map((said) => said?.split(":")[0]), ["good", "weak", "middling"]);
 });
 
 test("a reach ad set's costs are per 1000 reached in an ad that reached no one and in a budget move; by sign-ups they are per sign-up", async (t) => {
@@ -428,6 +466,35 @@ test("an ad Arthur's record lacks is judged under Meta's name, any token in it m
 	const twin = await report("spring");
 	assert.match(twin.join("\n"), /^- ad a2 \(ACTIVE\): weak: /m);
 	assert.doesNotMatch(twin.join("\n"), /ads pause/);
+});
+
+test("a token in an ad's name is masked in the /ads reply and the daily message", async (t) => {
+	const { fake, report, graph, record, entries, sent } = await load(t, THREE, { reportAt: "09:00" });
+	await report("spring");
+	const id = graph.seen.find(({ path }) => path.endsWith("/ads"))?.path.split("/").at(-2);
+	const held = (await (await fetch(`${graph.url}/${id}/ads`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	const kept = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { ads: Record<string, string> } };
+	delete kept.ids.ads.a2;
+	writeFileSync(record("spring"), JSON.stringify(kept));
+	graph.scripted.set("campaign-ads-stats", { status: 200, body: { data: held.data.map((ad) => ({ ...ad, effective_status: "ACTIVE", ...(ad.name === "a2" ? { name: `old ${ADS_TOKEN}` } : {}) })) } });
+	await entries[0]?.run();
+	for (const message of [await fake.host.commands.route("/ads"), sent()[0]?.text ?? ""]) {
+		assert.match(message, /^- ad old \[token\] \(ACTIVE\): /m);
+		assert.ok(!message.includes(ADS_TOKEN));
+	}
+});
+
+test("a campaign with one ad set past its end still runs: that set gets nothing new, the other does, and the daily report goes", async (t) => {
+	const { report, graph, record, entries, sent } = await load(t, { warsaw: { ads: { a1: {} } }, krakow: { ads: { b1: {} } } }, { reportAt: "09:00" });
+	const { ids } = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { adSets: Record<string, string> } };
+	const form = new FormData();
+	form.set("end_time", "2026-12-22T00:00:00Z");
+	await fetch(`${graph.url}/${ids.adSets.krakow}`, { method: "POST", body: form, headers: { Authorization: `Bearer ${ADS_TOKEN}` } });
+	const lines = await report("spring");
+	assert.doesNotMatch(lines.join("\n"), /its run has ended/);
+	assert.deepEqual(proposed(lines).filter((line) => line.startsWith("  ")).map((line) => line.split(" ").slice(5, 8).join(" ")), ["add spring warsaw"]);
+	await entries[0]?.run();
+	assert.equal(sent().length, 1);
 });
 
 test("/ads replies the report of its chat's project, the main one or the one named; with no campaign it says so", async (t) => {

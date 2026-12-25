@@ -6869,9 +6869,9 @@
   {
     "id": "AR0853",
     "title": "dokploy and marketing-meta mask the token before they drop control characters, so a server text can rebuild a token in the error line",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0853-dokploy-and-marketing-meta-mask-the-token-before-they-drop-control-characters-so/ticket.md",
-    "updated": "2026-12-25T09:51:36.206Z"
+    "updated": "2026-12-25T13:52:50.419Z"
   },
   {
     "id": "AR0854",
@@ -6950,9 +6950,9 @@
   {
     "id": "AR0863",
     "title": "arthur meta ads: a campaign Meta stops at its old spending limit after the cap is raised ends without a money notice",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0863-arthur-meta-ads-a-campaign-meta-stops-at-its-old-spending-limit-after-the-cap-is/ticket.md",
-    "updated": "2026-12-25T09:51:33.721Z"
+    "updated": "2026-12-25T13:52:48.950Z"
   },
   {
     "id": "AR0864",
@@ -6994,9 +6994,9 @@
   {
     "id": "AR0868",
     "title": "A discord test sends to a channel before the fake Discord named the channels, so it fails now and then and undoes a merge",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0868-a-discord-test-sends-to-a-channel-before-the-fake-discord-named-the-channels-so/ticket.md",
-    "updated": "2026-12-25T11:31:10.052Z"
+    "updated": "2026-12-25T13:53:43.706Z"
   },
   {
     "id": "AR0869",

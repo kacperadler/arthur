@@ -120,7 +120,7 @@ async function load(t: TestContext, github = true) {
 		return out;
 	};
 	const messages = () => fake.emitted.filter((event) => event.name === "coordinator-message").map((event) => (event.data as { readonly text: string }).text);
-	// The project each names, so a project agent's inbox gets it (orchestration, roadmap 86).
+	// The project each names, so the project's lead gets one whose job has no owner (orchestration, roadmap 86 and 117).
 	const projects = () => fake.emitted.filter((event) => event.name === "coordinator-message").map((event) => (event.data as { readonly project?: string }).project);
 	// The job each names, so its owner's inbox gets it (orchestration, roadmap 117).
 	const jobs = () => fake.emitted.filter((event) => event.name === "coordinator-message").map((event) => (event.data as { readonly job?: string }).job);

@@ -1118,7 +1118,7 @@ test("the plugin never continues a job on the owner's own answer, nor one no lon
 	await decision("answer", "AC-D3", "--decided", "Rename it", "yes");
 	for (const event of job.logged("job-ended")) fake.emit("job-ended", event.data);
 	const marked = (id: string) => existsSync(join(fake.host.folder, "continued", id));
-	assert.deepEqual([marked("AC-D3"), job.record("state"), job.record("continue")], [false, "blocked", ""], "the coordinator continues it with the owner's answer");
+	assert.deepEqual([marked("AC-D3"), job.record("state"), job.record("continue")], [false, "blocked", ""], "the job's owner continues it with the owner's answer");
 	assert.equal(await fake.host.jobs.continue(job.id, "Rename it."), undefined);
 	await until("the continued run's end", () => job.record("state") === "ended");
 	// A block of its earlier run, delivered again after it ended.
@@ -1143,7 +1143,7 @@ test("a job a plugin holds in its run, its question answered by policy, is conti
 	assert.deepEqual([job.record("continue"), fake.host.jobs.result(job.id)], ["Drop the table", "Dropped."]);
 });
 
-test("a continue by policy that is refused leaves the job blocked and tells the coordinator why, with the command", async (t) => {
+test("a continue by policy that is refused leaves the job blocked and tells the job's owner why, with the command", async (t) => {
 	const { decision, fake, acme, blocked } = await setup(t);
 	await dropClass(decision, blocked);
 	let refuse = false;
@@ -1153,12 +1153,12 @@ test("a continue by policy that is refused leaves the job blocked and tells the 
 	refuse = true;
 	for (const event of job.logged("job-state")) fake.emit("job-state", event.data);
 	const told = () => fake.emitted.filter((event) => event.name === "coordinator-message").map((event) => event.data);
-	await until("the coordinator told", () => told().length === 1);
+	await until("the job's owner told", () => told().length === 1);
 	assert.deepEqual(told(), [{ text: `${job.id} was not continued by policy (AC-D2): refused by test: no slot for it; arthur continue ${job.id} 'Drop the table' continues it with that decision.`, project: "acme", job: job.id }]);
 	assert.deepEqual([job.record("state"), job.record("continue")], ["blocked", ""]);
 });
 
-test("a continue by policy whose wrapper does not start tells the coordinator why, with the command", async (t) => {
+test("a continue by policy whose wrapper does not start tells the job's owner why, with the command", async (t) => {
 	const { decision, fake, acme, blocked } = await setup(t);
 	await dropClass(decision, blocked);
 	const job = await acmeJob(t, fake, acme, [{ message: "Blocked: user May I drop the archive table?" }]);
@@ -1170,7 +1170,7 @@ test("a continue by policy whose wrapper does not start tells the coordinator wh
 	process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
 	for (const event of job.logged("job-state")) fake.emit("job-state", event.data);
 	const told = () => fake.emitted.filter((event) => event.name === "coordinator-message").map((event) => event.data);
-	await until("the coordinator told", () => told().length === 1);
+	await until("the job's owner told", () => told().length === 1);
 	const why = "systemd-run: Failed to start transient scope unit: Access denied";
 	assert.deepEqual(told(), [{ text: `${job.id} was not continued by policy (AC-D2): ${why}; arthur continue ${job.id} 'Drop the table' continues it with that decision.`, project: "acme", job: job.id }]);
 	assert.deepEqual([job.record("state"), job.record("reason")], ["ended", `failed: ${why}`]);

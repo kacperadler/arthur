@@ -227,7 +227,7 @@ test("the coordinator's context: each project agent up since its start, or down 
 	assert.doesNotMatch(await context("shop"), /### Project agents/);
 });
 
-test("coordinator.checkoutContext: the main project's role, the vision and board of a copy of its repository, the time at the instant asked, the plugins' lines the scenario sets; no jobs, open decisions or silent mode, which are the live Arthur's", async (t) => {
+test("coordinator.checkoutContext: the main project's role, the vision and board of a copy of its repository, the time at the instant asked, the plugins' lines the scenario sets; no jobs, open or answered decisions or silent mode, which are the live Arthur's", async (t) => {
 	const { fake, demo, context } = await setup(t, "2026-10-18T10:00:00Z");
 	const copy = repository({ "spec/vision.md": "# Fixture\n\nThe fixture's shop.\n", "spec/build.json": board("Copied", "Second") });
 	assert.throws(() => fake.call("coordinator.checkoutContext", { root: copy, at: new Date(), context: { session: "Restart: due." } }), {

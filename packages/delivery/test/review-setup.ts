@@ -129,7 +129,7 @@ export function fakeMerge(t: TestContext) {
 
 export const told = (fake: { readonly emitted: readonly { readonly name: string; readonly data: unknown }[] }) =>
 	fake.emitted.flatMap(({ name, data }) => (name === "coordinator-message" && typeof data === "object" && data !== null && "text" in data ? [String(data.text)] : []));
-// The project each coordinator-message names, so a project agent's inbox gets it (orchestration, roadmap 86).
+// The project each coordinator-message names, so the project's lead gets one whose job has no owner (orchestration, roadmap 86 and 117).
 export const toldProjects = (fake: { readonly emitted: readonly { readonly name: string; readonly data: unknown }[] }) =>
 	fake.emitted.flatMap(({ name, data }) => (name === "coordinator-message" && typeof data === "object" && data !== null ? [(data as { readonly project?: unknown }).project] : []));
 // The job each coordinator-message names, so the job's owner gets it (orchestration, roadmap 117).

@@ -54,7 +54,7 @@ function agentSince(folder: string): { readonly up: boolean; readonly since: num
 }
 
 // `checkout`: the context in a copy of the main project's repository at `root` (an eval's fixture), at the instant `at`: its
-// vision and board read there, its lines naming no project; no jobs, open decisions, agents, slots or silent mode, which are the
+// vision and board read there, its lines naming no project; no jobs, open or answered decisions, agents, slots or silent mode, which are the
 // live Arthur's; each plugin's lines those `context` gives it by name instead of its answer, none for a plugin left out, so no
 // live answer reaches an eval; with `agent`, a project agent's role. `sessions`: every session, whose agents the coordinator's
 // context lists, and a project agent's those of its project. A role agent's context (`project` and `agent`, roadmap 116) is

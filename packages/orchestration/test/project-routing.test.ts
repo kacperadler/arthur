@@ -73,7 +73,7 @@ test("a message in a project agent's chat goes to its inbox; the main chat, anot
 	assert.deepEqual(Object.keys(box.inbox()), rest);
 });
 
-test("a job's end and a plugin's message naming a project wake its agent, any other the coordinator; a tell goes to the session it names", (t) => {
+test("the end of a job with no owner and a plugin's message naming a project wake its agent, any other the coordinator; a tell goes to the session it names", (t) => {
 	const box = routed(t);
 	const end = (project: string) => box.fake.emit("job-ended", { id: "2026-01-01-worker-0000000a", kind: "worker", project, state: "ended", reason: "finished" });
 	const [shop, docs] = [end("shop"), end("docs")];
@@ -103,7 +103,7 @@ test("nothing is queued twice across a restart of either session: each event rep
 	assert.deepEqual([box.inbox("shop"), box.inbox("blog"), box.inbox(), box.inbox(undefined, "received")], [{}, {}, {}, {}]);
 });
 
-test("at the start, a removed agent's queued and handed messages move to the coordinator's queue; its project's job then wakes the coordinator", (t) => {
+test("at the start, a removed lead's queued and handed messages move to the coordinator's queue; its project's job then wakes the coordinator", (t) => {
 	const box = routed(t, { blog: BLOG });
 	const write = (session: string, step: string, name: string, message: object) => {
 		mkdirSync(join(box.folder(session), "inbox", step), { recursive: true });
@@ -222,8 +222,9 @@ test("each reply Arthur sends ends with the jobs not ended, read from their reco
 	assert.equal(replies().at(-1), "And now?\n\nJobs now: 1 blocked (worker 0a1b2c3d), 1 working (worker 1b2c3d4e), 1 no state (audit 3d4e5f60)");
 });
 
-// AR0713: an ask is its session's own, so a removed agent's goes to the coordinator with the reply it was run for.
-test("while silent, a removed agent's ask moves to the coordinator's folder with its unsent reply, which is sent; a coordinator's own ask stays instead", (t) => {
+// AR0713: an ask is its session's own, so a removed agent's goes with the reply it was run for: to its project's lead when it
+// still has one (a role agent's, the role test above), else, as here, to the coordinator.
+test("while silent, a removed lead's ask moves to the coordinator's folder with its unsent reply, which is sent; a coordinator's own ask stays instead", (t) => {
 	for (const own of [undefined, "3000"]) {
 		const box = routed(t, {});
 		const [ask, gone] = [join(box.folder(), "silent-ask"), join(box.folder("shop"), "silent-ask")];

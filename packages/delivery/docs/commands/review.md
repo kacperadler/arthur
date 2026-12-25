@@ -57,7 +57,7 @@ A branch gets at most 4 FAIL reviews since its last PASS, or since its first rev
 
 ## Hand-back
 
-While `arthur run` runs, a FAIL hands the branch back to its worker, with no step of the coordinator's (other processes, such as an `arthur` command, never act on one):
+While `arthur run` runs, a FAIL hands the branch back to its worker, with no step of any session's (other processes, such as an `arthur` command, never act on one):
 
 1. The FAIL is filed, as `arthur ticket file` does (below); the review's owner commits the file (`arthur commit-board`) and prunes the review.
 2. Below the limit, the worker is continued, as `arthur continue` does, with the instruction `Review <review job> of your branch arthur/<id> says FAIL. Fix every finding below, run the project's checks, commit, and end: Arthur reviews the branch again when you end.`, then `## The review's final message` and that message; and a new budget: its budget again on top of what it spent (`$2` with `$1.25` spent is `$3.25`), a budget of 0 (no limit) left as it is.

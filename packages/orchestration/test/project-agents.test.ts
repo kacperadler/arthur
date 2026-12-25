@@ -392,7 +392,7 @@ test("arthur agent tell: from one session to another, marked [from]; refused out
 	assert.deepEqual(queued(box.folder("blog")), [{ plugin: "test", text: "CI failed on blog." }]);
 });
 
-test("a job of a project with an agent, blocked on the owner, has its notice sent to that agent's chat; one of a project without one, to every channel", async (t) => {
+test("a job with no owner, of a project with an agent, blocked on the owner, has its notice sent to that agent's chat; one of a project without one, to every channel", async (t) => {
 	const box = await load(t, { shop: chat("telegram", "4", "shopbot"), docs: undefined });
 	const notices = () => box.fake.emitted.filter((event) => event.name === "notice").map((event) => event.data);
 	const [shop, docs] = ["2026-01-01-worker-0000000a", "2026-01-01-worker-0000000b"];

@@ -179,6 +179,24 @@ test("music: looped under the voice and ducked while it speaks, then the mix mea
 	assert.deepEqual(measure.slice(measure.indexOf("-filter_complex") - 6, measure.indexOf("-filter_complex")), encode.slice(at - 6, at), "the music measured with the voice");
 });
 
+test("a voice past scenes that all give their seconds: the render prints the sheet's line; none when the voice ends with them or a scene has no seconds", async (t) => {
+	const { reel, make, set, media } = await load(t);
+	const render = async (first: number, second?: number) => {
+		const key = await make({ scenes: [{ picture: media.picture, seconds: first }, { clip: media.clip, ...(second === undefined ? {} : { seconds: second }) }] });
+		const result = await reel("render", "launch", "--sheet", key);
+		assert.equal(result.code, 0, result.err);
+		return result.out.split("\n");
+	};
+	// make's voice lasts 3.5 s, its words ending at 0.6, 0.9 and 1.5 s.
+	set("probe", JSON.stringify({ programs: [], streams: [{ width: 1080, height: 1920 }], format: { duration: "1.000000" } }, null, 4));
+	const long = await render(0.5, 0.5);
+	assert.equal(long[1], `reel launch: the voice runs 2.5 s past the film's end at 1 s, cut from "Arthur." on; give the scenes more seconds, or leave one scene without its own seconds`);
+	assert.deepEqual([long.length, long.at(-1)?.startsWith("arthur meta draft new ")], [4, true], "one line more, the meta line still last");
+	set("probe", undefined);
+	assert.equal((await render(1.75, 1.75)).length, 3, "ends with the scenes");
+	assert.equal((await render(2)).length, 3, "a scene without its own seconds");
+});
+
 test("watch.mp4, 720x1280 at CRF 28, made only for a reel over 20 MiB: not at exactly 20 MiB, at 20 MiB and 1 byte; a later small reel removes it", async (t) => {
 	const { reel, make, calls, set, left, folder } = await load(t);
 	const key = await make();

@@ -13,3 +13,12 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Suggestion: mask `instance.hide` in the two lines after `text()`, with a test row each; the marketing-meta line budget is full.
 - Budget: 3
 - Status: open
+
+## F2. meta-ads-watch.test.ts failed once under npm run mutate with no mutant applied
+
+- Kind: test
+- Found by: 2026-12-25-worker-4bb19565 (worker), 2026-12-25
+- Where: `packages/marketing-meta/test/meta-ads-watch.test.ts`
+- What: on `c0ea7135`, `npm run mutate` refused: the file failed without any mutant. On the same commit it had passed in `npm test`, then passed alone (14 of 14), and the next `npm run mutate` ran (24 of 24 caught). The refusal names the file only, not the test case or its error.
+- Suggestion: run the file repeatedly under load to get the failing case, then make it wait for the state it asserts.
+- Status: open

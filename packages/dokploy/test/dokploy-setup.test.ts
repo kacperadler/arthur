@@ -244,21 +244,22 @@ test("env set hides from Dokploy's error every value it sent; a read error is as
 // AR0871: no part of a value stays, however the values lie in each other; the API key neither, with a value inside it.
 test("env set leaves no part of a value Dokploy's error quotes: inside another, across it, beside it or in the API key", async (t) => {
 	const rows: [kept: string, set: string, quoted: string, shown: string][] = [
-		["s3cr3t         ", "s3cr3t Tail", "s3cr3t Tail", "[hidden]"],
-		["s3cr3t Tail", "s3cr3t         ", "s3cr3t Tail", "[hidden]"],
-		["s3cr3t Tail", "Tail End", "s3cr3t Tail End,Tail", "[hidden],Tail"],
-		["s3cr3t ", " Tail", "s3cr3t  Tail.", "[hidden]."],
-		["x", "s3s3", "s3s3s3.", "[hidden]."],
-		["x", TOKEN.slice(4, 10), `key ${TOKEN}.`, "key [hidden]."],
+		["s3cr3t         ", "s3cr3t Tail", "params: s3cr3t Tail", "params: [hidden]"],
+		["s3cr3t Tail", "s3cr3t         ", "params: s3cr3t Tail", "params: [hidden]"],
+		["s3cr3t Tail", "Tail End", "params: s3cr3t Tail End,Tail", "params: [hidden],Tail"],
+		["s3cr3t ", " Tail", "params: s3cr3t  Tail.", "params: [hidden]."],
+		["x", "s3s3", "params: s3s3s3.", "params: [hidden]."],
+		["x", TOKEN.slice(4, 10), `params: key ${TOKEN}.`, "params: key [hidden]."],
+		["x", "s3cr3t", "s3cr3t refused", "[hidden] refused"],
 	];
 	const refused: string[] = [];
 	for (const [kept, set, quoted] of rows) {
 		const { main, run } = await load(t);
 		await piped(kept, () => run("shop", "env", FRESH.id, "set", "A"));
-		main.scripted.set("application.saveEnvironment", trpcError(500, "INTERNAL_SERVER_ERROR", `params: ${quoted}`, "application.saveEnvironment"));
+		main.scripted.set("application.saveEnvironment", trpcError(500, "INTERNAL_SERVER_ERROR", quoted, "application.saveEnvironment"));
 		refused.push(await refusal(piped(set, () => run("shop", "env", FRESH.id, "set", "B"))));
 	}
-	assert.deepEqual(refused, rows.map(([, , , shown]) => `instance (unnamed): 500 for the env of app ${FRESH.id}: params: ${shown}`));
+	assert.deepEqual(refused, rows.map(([, , , shown]) => `instance (unnamed): 500 for the env of app ${FRESH.id}: ${shown}`));
 });
 
 // AR0759: through the real CLI, as the coordinator runs it, the value piped in reaches the app and no log line holds it; AR0764:

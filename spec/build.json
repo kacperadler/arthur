@@ -6845,9 +6845,9 @@
   {
     "id": "AR0850",
     "title": "Role agents: who owns a job, who is woken, who answers where (roadmap 117)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0850-role-agents-who-owns-a-job-who-is-woken-who-answers-where-roadmap-117/ticket.md",
-    "updated": "2026-12-25T16:36:20.851Z"
+    "updated": "2026-12-25T18:47:53.661Z"
   },
   {
     "id": "AR0851",
@@ -6957,9 +6957,9 @@
   {
     "id": "AR0864",
     "title": "arthur meta ads start uses up the owner yes before it checks the account limit, and turns on ad sets he paused without saying so",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0864-arthur-meta-ads-start-uses-up-the-owner-yes-before-it-checks-the-account-limit/ticket.md",
-    "updated": "2026-12-25T09:50:56.801Z",
+    "updated": "2026-12-25T18:47:57.287Z",
     "after": [
       "AR0863"
     ]
@@ -7001,9 +7001,9 @@
   {
     "id": "AR0869",
     "title": "A money watch test of marketing-meta fails now and then on a busy server, so it can undo a merge or stop a mutate run",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0869-a-money-watch-test-of-marketing-meta-fails-now-and-then-on-a-busy-server-so-it/ticket.md",
-    "updated": "2026-12-25T14:28:45.512Z",
+    "updated": "2026-12-25T18:47:58.536Z",
     "after": [
       "AR0853",
       "AR0863"

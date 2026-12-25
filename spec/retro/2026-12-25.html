@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Retro 2026-12-25</title><style>:root{--ink:#0a0a0a;--paper:#ffffff;--grey:#f2f2f2;--blue:#0033ff;--red:#d40000}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,"Helvetica Neue",Arial,sans-serif}header{background:var(--ink);color:var(--paper);padding:32px 18px 24px;text-align:center;border-bottom:6px solid var(--blue)}header ul{list-style:none;padding:0}header h1{margin:0 auto;max-width:860px;font-size:30px;line-height:1.1;font-weight:800}header p{margin:12px auto 0;max-width:720px;color:#cfcfcf}main{max-width:900px;margin:0 auto;padding:0 16px 48px}li{margin:.3em 0}li.sub{margin-left:1.5em;list-style:circle}.red{color:var(--red)}h2{font-size:22px;line-height:1.2;font-weight:800;margin:40px 0 6px;padding-bottom:6px;border-bottom:3px solid var(--ink);text-align:center}code{font:13px ui-monospace,Menlo,monospace;background:var(--grey);color:var(--ink);padding:1px 4px;overflow-wrap:anywhere}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}.cols>div{border:2px solid var(--ink);padding:0 14px}.cols>div.after{border-color:var(--blue)}.cols p{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace}@media (max-width:640px){.cols{grid-template-columns:1fr}}.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper);color:var(--ink)}.tag.code{background:var(--ink);color:var(--paper)}.tag.static{border-color:var(--blue);color:var(--blue)}.tag.prose{border-color:#555555;color:#555555}.tag.you{border-color:var(--red);color:var(--red)}</style></head>
+<body>
+<header>
+<h1>Retro 2026-12-25</h1>
+<ul>
+<li>Job: 2026-12-25-retro-3ab29e3f</li>
+<li>Merges up to: 38fd260318f319dfcf4e1ee2c3feb735c3c259d9</li>
+</ul>
+</header>
+<main>
+<h2>Period</h2>
+<ul>
+<li>11 to 25 December: 86 tickets merged, for $1,145 (workers $1,048, reviews $96).</li>
+<li><strong>Built:</strong></li>
+<li class="sub"><code>marketing-meta</code>: Facebook and Instagram posts, ad campaigns, ad stats, the money watch and proposals (AR0774 to AR0864).</li>
+<li class="sub"><code>reels-editor</code> (AR0816 to AR0820), <code>umami</code> (AR0833 to AR0836) and the Chatterbox voice (AR0838, AR0839).</li>
+<li class="sub">Role agents (AR0792), the disk and inbox watchdog (AR0799, AR0805) and job signal limits (AR0810, AR0821).</li>
+<li><strong>Reviews:</strong> 73 tickets reviewed, 50 passed the first round, 33 FAILs. AR0788, AR0792 and AR0856 each failed three times.</li>
+<li><strong>Why they failed:</strong> 15 FAILs named a behaviour no test held, 10 a doc or comment left stale, and 2 a merge conflict. AR0809 now refuses a conflicting branch before the review is paid.</li>
+<li><strong>Most expensive:</strong> AR0792 $150, AR0778 $104, AR0784 $86, AR0788 $80, AR0774 $77.</li>
+<li><strong>Went well:</strong> the five reel tickets cost $35 with one FAIL. 157 of 159 scored answers matched the recommendation. No budget question has been asked since 17 December.</li>
+<li><strong>Went badly:</strong> a mutant killed every process of the user on 17 December (fixed by AR0810 and AR0821). <code>mutate</code> counted every <code>marketing-meta</code> mutant as caught (fixed by AR0862). Unrelated tests undid or hung merges.</li>
+</ul>
+<h2>1. A review's mutate run tries the mutants the worker's run did not</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>All jobs: <code>mutate</code> orders its mutants the same way for everyone and stops at 100, so a reviewer repeats the worker's 100. 28 reviews of merged tickets stopped at that cap.</li>
+<li>AR0856 review-1.md, review-2.md, review-3.md: each took four calls and got "100 caught, 246 not run". Review 3's F2 (<code>--parts</code> accepted on <code>stop</code>) was found by hand. I replayed <code>mutate</code>'s order on that commit, and that mutant is number 127 of 346.</li>
+<li>AR0834 review-1.md, F1 and F3: the default run matched the worker's 100 of 100. A second run with <code>--max 233</code> found them. They are numbers 127 and 122.</li>
+<li>AR0858 review-2.md, F1: <code>rest &gt; 1</code> is number 187 of 226. The reviewer needed a throwaway copy of <code>mutate</code> to reach it.</li>
+<li>AR0778 review-1.md and AR0838 review-1.md: "the same 8 the worker listed" and "the same counts as the worker's", with 659 and 205 mutants not run.</li>
+<li>Limit: this would not have reached AR0834 F2 (numbers 213 and 229) or most of AR0846's findings (numbers 272 to 696).</li>
+</ul>
+<p>Why it matters: a review waits up to four 25-minute calls for a result the worker already has. The same time would test 100 new mutants. AR0729 (planning) orders by newest commit, but both jobs would still run the same set.</p>
+<p>Scope: <code>test/mutate.ts</code>, the line that takes the run's mutants</p>
+<div class="cols">
+<div><h3>Before</h3>
+<p><code>const run = mutants.slice(0, max);</code></p></div>
+<div class="after"><h3>After</h3>
+<p><code>// The order is the same in every job, so a review's first --max would only repeat the worker's: it takes the next --max, or the</code>
+<code>// last --max where fewer are left. The worker's final message names the survivors of the first.</code>
+<code>const from = /-review-[0-9a-f]+$/.test(process.env.ARTHUR_JOB ?? "") ? Math.max(0, Math.min(max, mutants.length - max)) : 0;</code>
+<code>const run = mutants.slice(from, from + max);</code>
+<code>if (from &gt; 0) console.log(</code>mutate: a review's run, mutants ${from + 1} to ${from + run.length} of ${mutants.length}<code>);</code></p></div>
+</div>
+<h2>2. A merge runs a failed <code>npm test</code> once more before it is undone</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>AR0777 (ticket): AR0775's merge changed only the roadmap and was undone by a session test. That test passed when run alone.</li>
+<li>AR0868 (ticket): AR0854's merge changed only diagrams and docs and was undone by a Discord test. GitHub's checks had passed the same branch.</li>
+<li>AR0861 (ticket): AR0838's merge stood 43 minutes in an unrelated core test until the coordinator killed that process. The same merge then passed in 4 minutes.</li>
+<li>AR0869 (ticket) and AR0853 findings.md, F2: a money watch test failed in the review of a reels-only branch, and again under <code>mutate</code>.</li>
+<li>AR0808 F1, AR0816 F1 and AR0865 F1: two more tests failed once in a full run and passed on a rerun.</li>
+</ul>
+<p>Why it matters: each undone merge cost a repeat merge, and usually a ticket and an approval. The styleguide already says to wait for the state a test asserts, and it still happens. Risk: a branch that adds its own unstable test can get in on the second run, so the outcome names both runs. A run killed at its time limit is not repeated.</p>
+<p>Scope: <code>packages/delivery/src/merge-checks.ts</code>, the last statement of <code>mainChecks</code></p>
+<div class="cols">
+<div><h3>Before</h3>
+<p><code>	return [...steps, ...checks.map((command) =&gt; step(run, command, env, log))];</code></p></div>
+<div class="after"><h3>After</h3>
+<p><code>	return [...steps, ...checks.map((command) =&gt; {</code>
+<code>		const first = step(run, command, env, log);</code>
+<code>		// A test that fails now and then undid merges it had nothing to do with (AR0777, AR0868): a test run that ended with its</code>
+<code>		// counts is run once more, and the outcome names both. One killed at its limit, or without counts, is not.</code>
+<code>		if (command !== "npm test" || !/^failed, \d+\/\d+ passed\.$/.test(first.result)) return first;</code>
+<code>		log("npm test: failed; run once more before main is reset");</code>
+<code>		const again = step(run, command, env, log);</code>
+<code>		return failed(again) ? again : { command, result: </code>${again.result.slice(0, -1)} on the second run; the first ${first.result}<code> };</code>
+<code>	})];</code></p></div>
+</div>
+<h2>3. A retro's tickets are put to the owner in the same turn</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>AR0729 to AR0733: filed by the retro of 20 November and still at <code>planning</code> 35 days later. <code>spec/decisions.jsonl</code> holds no question for any of them.</li>
+<li>By contrast, AR0750 to AR0753 and AR0766 to AR0768 were asked within a day of their retro. All seven were approved and merged.</li>
+<li>AR0733 (read the full check's output whole) would have applied to nine reviews that lost their results to a filter: AR0764, AR0774, AR0776, AR0779, AR0783 (review 2), AR0784 (reviews 1 and 2), AR0798 and AR0800. The ones I read in full ran <code>npm test</code> a second time.</li>
+<li>AR0730 (a survivor stays only when it changes no behaviour) covers AR0810 review-1.md, F1. The worker kept five survivors as untestable on this host, and the reviewer showed how to test them.</li>
+</ul>
+<p>Why it matters: fixes already written sat unseen while the same mistakes were paid for again. AR0766 fixed this for audits only. It has to be a sentence, because the question's wording is the coordinator's judgement.</p>
+<p>Scope: <code>packages/manage/roles/coordinator/retro-ended.md</code>, step 2</p>
+<div class="cols">
+<div><h3>Before</h3>
+<p>2. For each proposal but a <code>Kind: class</code> one, <code>arthur ticket new '&lt;title&gt;'</code>, and fill the ticket from it: <code>Why it matters</code> to its Goal with the Evidence under it, <code>Scope</code> with its Before and After to its Scope, and its <code>- Kind:</code> (<code>chore</code>) under the Goal. Write the Description and the Done means yourself, add <code>- YYYY-MM-DD: Source: retro spec/retro/&lt;file&gt;.md</code> under its Decisions, the report of step 1, and leave it at <code>planning</code>: a change to a role, or a code default, is the owner's, so none gets <code>--autopilot</code>. A proposal whose Scope ends <code>after &lt;id&gt;</code> or <code>after proposal &lt;n&gt;</code> waits for it: <code>arthur ticket after &lt;new id&gt; &lt;id&gt;</code>.</p></div>
+<div class="after"><h3>After</h3>
+<p>2. For each proposal but a <code>Kind: class</code> one, <code>arthur ticket new '&lt;title&gt;'</code>, and fill the ticket from it: <code>Why it matters</code> to its Goal with the Evidence under it, <code>Scope</code> with its Before and After to its Scope, and its <code>- Kind:</code> (<code>chore</code>) under the Goal. Write the Description and the Done means yourself, add <code>- YYYY-MM-DD: Source: retro spec/retro/&lt;file&gt;.md</code> under its Decisions, the report of step 1, and leave it at <code>planning</code>: a change to a role, or a code default, is the owner's, so none gets <code>--autopilot</code>. A proposal whose Scope ends <code>after &lt;id&gt;</code> or <code>after proposal &lt;n&gt;</code> waits for it: <code>arthur ticket after &lt;new id&gt; &lt;id&gt;</code>. Ask the owner about each in this same turn: <code>arthur decision ask --kind plan --ticket &lt;id&gt; --question '&lt;what it changes, and its budget&gt;' --option 'Approve' --option 'Not yet' --recommend 1</code>, the budget being the <code>9 in 10 within</code> figure your role names; and ask the same for each ticket of an earlier retro still at <code>planning</code> that no question names yet.</p></div>
+</div>
+<h2>4. Stale lines are searched for by the subject's name, and the search is reported</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>AR0788 review-1.md, F1: the options page left out both new options.</li>
+<li>AR0792 review-2.md, F1: the role gave role agents the lead's stop command.</li>
+<li>AR0793 review-1.md, F1 to F3: three pages kept the old list of kinds, though the worker said every list was updated.</li>
+<li>AR0799 review-2.md, F1, AR0812 review-1.md, F1 and AR0863 review-1.md, F1: a code or test comment kept the old rule.</li>
+<li>AR0802 review-1.md, F1 and AR0858 review-1.md, F1: the command page and the roadmap kept the old behaviour.</li>
+<li>AR0856 review-1.md, F1 to F3 and review-3.md, F1: nine stale lines, then a stale usage message two rounds later.</li>
+</ul>
+<p>Why it matters: this is 10 of the 33 FAILs, and most needed only a text fix. <code>worker.md</code> already says to search, so I tried a check first. Comparing removed phrases with the rest of the repository found 4 of these 22 lines, among up to 138 candidates on one branch, because most stale lines say the old thing in other words. Searching by the subject's name found 16 of the 21 lines I tried, though I picked the words knowing the answers.</p>
+<p>Scope: <code>.agents/arthur/criteria/verify.md</code>, step 4</p>
+<div class="cols">
+<div><h3>Before</h3>
+<p>4. The Goal, the way a user meets it: run the changed command as its doc page says (<code>npx arthur &lt;cmd&gt; --help</code> prints it), then the command itself in a temporary folder; and run each command a line you wrote tells someone to run, exactly as written. A check that limits a path (one a file a human edits names, a Git pathspec, a file it reads or commits) gets a test row for each form that could get past it: an absolute path, a <code>..</code> that climbs out and comes back down through the current folder's name, a symlink and a hard link to a file outside, and a folder with the name of the file it expects.</p></div>
+<div class="after"><h3>After</h3>
+<p>4. The Goal, the way a user meets it: run the changed command as its doc page says (<code>npx arthur &lt;cmd&gt; --help</code> prints it), then the command itself in a temporary folder; and run each command a line you wrote tells someone to run, exactly as written. A check that limits a path (one a file a human edits names, a Git pathspec, a file it reads or commits) gets a test row for each form that could get past it: an absolute path, a <code>..</code> that climbs out and comes back down through the current folder's name, a symlink and a hard link to a file outside, and a folder with the name of the file it expects. Then the lines the change made false: for each command, option, key, heading, limit and message it changed, and for the neighbour of each item it added to a list, run <code>git grep -n '&lt;its name&gt;' -- '*.md' '*.ts' '*.mmd'</code> and read every hit, <code>spec/roadmap.md</code>, the roles and the comments of code and tests included; search by the name, not the old wording, as a stale line mostly says the old thing in other words. The final message names each word searched and its number of hits.</p></div>
+</div>
+<h2>5. Line budgets are held in steps of 50, so two branches rarely conflict over them</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>AR0788 review-3.md, F1 and AR0792 review-3.md, F1: the budget line was among the conflicts that failed each branch.</li>
+<li>Corrections: at least seven steers tell a worker that its branch conflicts with main in <code>test/structure.test.ts</code>.</li>
+<li>Merges of the period: I replayed all 114. Nine conflicted on a budget line, and in five of those it was the only conflicting file. With budgets held to the next 50, seven of the nine disappear, four of those five included.</li>
+<li>Typical case: AR0796 had core at 7695 while main had 7697, both raised from 7692. In steps of 50 neither needs an edit.</li>
+</ul>
+<p>Why it matters: a two-line difference makes a finished branch merge main, rerun its checks and often be reviewed again. The cost is up to 49 lines of slack per package.</p>
+<p>Scope: <code>test/structure.test.ts</code>, the test "the repository keeps every rule"</p>
+<div class="cols">
+<div><h3>Before</h3>
+<p><code>test("the repository keeps every rule", (t) =&gt; {</code>
+<code>	const { problems, zones } = checkStructure(join(import.meta.dirname, ".."), BUDGETS, FIXED_WAITS, RED_FILES);</code>
+<code>	for (const line of zones) t.diagnostic(line);</code>
+<code>	assert.deepEqual(problems, []);</code>
+<code>	assert.deepEqual(Object.keys(BUDGETS), Object.keys(BUDGETS).toSorted(), "BUDGETS in name order, as arthur plugin new inserts");</code>
+<code>	assert.deepEqual(RED_FILES, RED_FILES.toSorted(), "RED_FILES in name order");</code>
+<code>});</code></p></div>
+<div class="after"><h3>After</h3>
+<p><code>test("the repository keeps every rule", (t) =&gt; {</code>
+<code>	// Each budget holds up to the next 50, so two branches that add a few lines to one package edit no line here and do not conflict;</code>
+<code>	// a raise is written as a multiple of 50.</code>
+<code>	const held = Object.fromEntries(Object.entries(BUDGETS).map(([name, budget]) =&gt; [name, Math.ceil(budget / 50) * 50]));</code>
+<code>	const { problems, zones } = checkStructure(join(import.meta.dirname, ".."), held, FIXED_WAITS, RED_FILES);</code>
+<code>	for (const line of zones) t.diagnostic(line);</code>
+<code>	assert.deepEqual(problems, []);</code>
+<code>	assert.deepEqual(Object.keys(BUDGETS), Object.keys(BUDGETS).toSorted(), "BUDGETS in name order, as arthur plugin new inserts");</code>
+<code>	assert.deepEqual(RED_FILES, RED_FILES.toSorted(), "RED_FILES in name order");</code>
+<code>});</code></p></div>
+</div>
+<h2>Dead sentences</h2>
+<p>I judged these from the period's reviews, findings, corrections and board. I did not read every shipped role in full, so this list may be incomplete.</p>
+<ul>
+<li><code>packages/delivery/roles/coordinator/review-limit.md</code> and <code>review-failed-limit.md</code>: the whole of both. No branch reached four FAILs.</li>
+<li><code>packages/delivery/roles/content-review.md</code>: the whole role. No ticket has the kind <code>content</code> yet.</li>
+<li><code>packages/projects/roles/onboarding.md</code> and <code>packages/projects/roles/coordinator/onboarding-ended.md</code>: [INFERENCE] no onboarding shows in the reviews, findings or corrections.</li>
+<li><code>packages/uptime/roles/coordinator/site-down.md</code> and <code>packages/orchestration/roles/coordinator/reply-not-sent.md</code>: [INFERENCE] no review, finding or outcome names them.</li>
+<li><code>packages/orchestration/roles/coordinator.md:44-45</code>: the two YouTrack lines. [INFERENCE]</li>
+<li><code>packages/delivery/roles/reviewer.md</code>: "A file it still shows as binary (<code>Binary files ... differ</code>) you read on disk in your checkout, every changed line of it; a file you did not read that way fails the review."</li>
+<li><code>.agents/arthur/criteria/review.md</code>: "Something listens on a public address, or a text that is not English reaches code, docs or the user."</li>
+<li><code>packages/core/roles/worker.md</code>: "…and never symlink another checkout into it."</li>
+</ul>
+</main>
+</body></html>

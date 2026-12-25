@@ -7039,5 +7039,40 @@
     "after": [
       "AR0870"
     ]
+  },
+  {
+    "id": "AR0873",
+    "title": "A review's mutate run tries the mutants the worker's run did not",
+    "status": "planning",
+    "path": "spec/features/AR0873-a-review-s-mutate-run-tries-the-mutants-the-worker-s-run-did-not/ticket.md",
+    "updated": "2026-12-25T21:41:09.506Z"
+  },
+  {
+    "id": "AR0874",
+    "title": "A merge runs a failed `npm test` once more before it is undone",
+    "status": "planning",
+    "path": "spec/features/AR0874-a-merge-runs-a-failed-npm-test-once-more-before-it-is-undone/ticket.md",
+    "updated": "2026-12-25T21:41:10.270Z"
+  },
+  {
+    "id": "AR0875",
+    "title": "A retro's tickets are put to the owner in the same turn",
+    "status": "planning",
+    "path": "spec/features/AR0875-a-retro-s-tickets-are-put-to-the-owner-in-the-same-turn/ticket.md",
+    "updated": "2026-12-25T21:41:11.084Z"
+  },
+  {
+    "id": "AR0876",
+    "title": "Stale lines are searched for by the subject's name, and the search is reported",
+    "status": "planning",
+    "path": "spec/features/AR0876-stale-lines-are-searched-for-by-the-subject-s-name-and-the-search-is-reported/ticket.md",
+    "updated": "2026-12-25T21:41:11.833Z"
+  },
+  {
+    "id": "AR0877",
+    "title": "Line budgets are held in steps of 50, so two branches rarely conflict over them",
+    "status": "planning",
+    "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
+    "updated": "2026-12-25T21:41:12.674Z"
   }
 ]

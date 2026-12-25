@@ -6990,5 +6990,12 @@
     "after": [
       "AR0866"
     ]
+  },
+  {
+    "id": "AR0868",
+    "title": "A discord test sends to a channel before the fake Discord named the channels, so it fails now and then and undoes a merge",
+    "status": "planning",
+    "path": "spec/features/AR0868-a-discord-test-sends-to-a-channel-before-the-fake-discord-named-the-channels-so/ticket.md",
+    "updated": "2026-12-25T10:56:05.399Z"
   }
 ]

@@ -1,6 +1,6 @@
 // Dokploy's REST API (AR0588): a GET of `<url>/api/<procedure>`, or a POST of JSON or a multipart form, with the API key as
 // `x-api-key`, never following a redirect, so the key goes only to the configured server. Every failure is one line naming
-// the instance, the key never in it.
+// the instance, the key never in it: each text is cleaned before anything in it is masked, so no control character rebuilds it.
 
 export type Instance = {
 	readonly name: string | undefined;
@@ -13,8 +13,7 @@ export type Instance = {
 	readonly timeoutSeconds: number;
 };
 
-// A Dokploy id (nanoid's alphabet), as `source` checks the GitHub app's: what a command puts into a query, besides the owner and
-// repository `source` checked as `--repo`.
+// A Dokploy id (nanoid's alphabet), as `source` checks the GitHub app's: all a command puts into a query, besides `source`'s `--repo`.
 export const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const NOTHING = "nothing was asked of Dokploy";
@@ -25,7 +24,7 @@ export async function call(instance: Instance, procedure: string, query: Readonl
 	const { label, tokenEnv, token, base, timeoutSeconds } = instance;
 	const url = new URL(`${base}/api/${procedure}`);
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-	const fail = (said: string) => new Error(`instance ${label}: ${text(said.replaceAll(token, "[token]").replace(/\s+/g, " ")).slice(0, 300)}`);
+	const fail = (said: string) => new Error(`instance ${label}: ${text(said.replace(/\s+/g, " ")).replaceAll(token, "[token]").slice(0, 300)}`);
 	// Dokploy's REST handler parses a body only under exactly `application/json`; fetch sets a form's own type.
 	const headers = { "x-api-key": token, Accept: "application/json", ...(send === undefined || send instanceof FormData ? {} : { "Content-Type": "application/json" }) };
 	let response: Response;
@@ -50,9 +49,10 @@ export async function call(instance: Instance, procedure: string, query: Readonl
 		if (response.ok) throw fail(`the answer for ${what} is not JSON`);
 	}
 	if (response.ok) return answer;
-	// Dokploy's error body: `{ message, code, issues }`, or `{ message }` alone for a key it does not know.
+	// Dokploy's error body: `{ message, code, issues }`, or `{ message }` alone for a key it does not know. Cleaned so `fail` changes nothing.
 	const told = [field(answer, "message"), response.statusText].find((each) => typeof each === "string" && each.trim() !== "") ?? "no reason given";
-	const said = hide.reduce((message, value) => message.replaceAll(value, "[hidden]"), String(told));
+	const clean = (line: string) => text(line.replace(/\s+/g, " ")).replace(/ +/g, " ");
+	const said = hide.map(clean).filter((each) => each.trim() !== "").reduce((line, each) => line.replaceAll(each, "[hidden]"), clean(String(told)));
 	if (response.status === 401) throw fail(`401: the token in ${tokenEnv} was refused: ${said}`);
 	if (response.status === 403) throw fail(`403: the token's user may not ${send === undefined ? "read" : "change"} ${what}: ${said}`);
 	if (response.status === 404) throw fail(`404: ${what} not found`);

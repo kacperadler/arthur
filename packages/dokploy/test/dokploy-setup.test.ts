@@ -231,6 +231,12 @@ test("env set hides from Dokploy's error every value it sent; a read error is as
 	main.scripted.set("application.saveEnvironment", trpcError(500, "INTERNAL_SERVER_ERROR", `Failed query: update "application" params: ${KEPT}NEW=s3cr3tNew,s3cr3tApiKey,SENTRY_AUTH=s3cr3tBuildSecret`, "application.saveEnvironment"));
 	const said = await refusal(piped("s3cr3tNew", () => run("shop", "env", ENVED.id, "set", "NEW")));
 	assert.equal(said, 'instance (unnamed): 500 for the env of app kXx3env04: Failed query: update "application" params: [hidden],[hidden],[hidden]');
+	// AR0853: a control character inside a value sent does not get it past `[hidden]`, spaces around one included.
+	main.scripted.set("application.saveEnvironment", trpcError(500, "INTERNAL_SERVER_ERROR", `Failed query: s3cr3t\u0001New,two \u0001 words,s3cr3tApi\u009fKey`, "application.saveEnvironment"));
+	assert.equal(await refusal(piped("s3cr3tNew", () => run("shop", "env", ENVED.id, "set", "NEW"))), "instance (unnamed): 500 for the env of app kXx3env04: Failed query: [hidden],two words,[hidden]");
+	assert.equal(await refusal(piped("two words", () => run("shop", "env", ENVED.id, "set", "NEW"))), "instance (unnamed): 500 for the env of app kXx3env04: Failed query: s3cr3tNew,[hidden],[hidden]");
+	// A value that cleans to nothing, or to one space, masks nothing.
+	for (const blank of ["\u0001", " \u0001 "]) assert.equal(await refusal(piped(blank, () => run("shop", "env", ENVED.id, "set", "NEW"))), "instance (unnamed): 500 for the env of app kXx3env04: Failed query: s3cr3tNew,two words,[hidden]", JSON.stringify(blank));
 	main.scripted.set("application.one", trpcError(403, "FORBIDDEN", "You don't have access to this service", "application.one"));
 	assert.equal(await refusal(run("shop", "env", ENVED.id, "names")), "instance (unnamed): 403: the token's user may not read app kXx3env04: You don't have access to this service");
 });

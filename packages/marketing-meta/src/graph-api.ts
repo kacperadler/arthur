@@ -68,9 +68,9 @@ async function request(instance: Instance, method: string, path: string, query: 
 	const url = new URL(`${base}/${path}`);
 	// `unanswered` marks a failure that leaves Meta's verdict unknown: the write may have gone through; `throttled` a
 	// throttle, which the Instagram slot timer tries again each minute (entry 124); `missing` an id Meta holds no object for;
-	// `denied` a permission the token lacks, whose next step a caller may replace (AR0841).
+	// `denied` a permission the token lacks, whose next step a caller may replace (AR0841). Tokens are masked in the cleaned text, so none is rebuilt.
 	const fail = (said: string, cause?: "unanswered" | "throttled" | "missing" | "denied") =>
-		new Error(`instance ${label}: ${text(hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), said).replace(/\s+/g, " ")).slice(0, 300)}`, cause === undefined ? undefined : { cause });
+		new Error(`instance ${label}: ${hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), text(said.replace(/\s+/g, " "))).slice(0, 300)}`, cause === undefined ? undefined : { cause });
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 	let response: Response;
 	let body: string;

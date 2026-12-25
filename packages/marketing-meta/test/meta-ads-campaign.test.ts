@@ -360,10 +360,10 @@ for (const { what, route, asked, campaign } of [
 }
 
 // A 2xx answer without an id, the field left out or empty.
-for (const { what, route, asked, campaign, body } of [
-	{ what: "campaign", route: "campaign-create", asked: "the campaign", campaign: true, body: { success: true } },
-	{ what: "ad set", route: "adset-create", asked: "ad set warsaw", campaign: false, body: { id: "", success: true } },
-	{ what: "ad", route: "ad-create", asked: "ad a1", campaign: false, body: { success: true } },
+for (const { route, asked, campaign, body } of [
+	{ route: "campaign-create", asked: "the campaign", campaign: true, body: { success: true } },
+	{ route: "adset-create", asked: "ad set warsaw", campaign: false, body: { id: "", success: true } },
+	{ route: "ad-create", asked: "ad a1", campaign: false, body: { success: true } },
 ]) {
 	test(`an answer with no id for ${asked}: nothing is recorded as its id and the next ads create sends nothing`, async (t) => {
 		const graph = await fakeGraph(t);

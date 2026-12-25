@@ -6862,9 +6862,9 @@
   {
     "id": "AR0852",
     "title": "A reel whose voice runs past its scenes is cut at the film end, and neither the sheet nor the render says so",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0852-a-reel-whose-voice-runs-past-its-scenes-is-cut-at-the-film-end-and-neither-the/ticket.md",
-    "updated": "2026-12-25T09:51:37.473Z"
+    "updated": "2026-12-25T10:56:28.039Z"
   },
   {
     "id": "AR0853",
@@ -6876,9 +6876,9 @@
   {
     "id": "AR0854",
     "title": "The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
-    "updated": "2026-12-25T10:45:52.937Z"
+    "updated": "2026-12-25T10:56:29.367Z"
   },
   {
     "id": "AR0855",

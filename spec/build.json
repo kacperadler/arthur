@@ -6960,9 +6960,9 @@
   {
     "id": "AR0865",
     "title": "A Chatterbox run keeps going without a time limit when the command that started it is killed",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0865-a-chatterbox-run-keeps-going-without-a-time-limit-when-the-command-that-started/ticket.md",
-    "updated": "2026-12-25T01:16:05.262Z"
+    "updated": "2026-12-25T01:16:22.360Z"
   },
   {
     "id": "AR0866",

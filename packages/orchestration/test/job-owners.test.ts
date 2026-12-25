@@ -125,6 +125,8 @@ test("an earlier job of a ticket is one on any file of its folder: a role agent'
 	const box = await load(t);
 	await box.spawn("shop+app", `Ticket: ${CART_PLAN}`, { kind: "look" });
 	assert.equal(box.owner(await box.spawn(undefined, `Ticket: ${CART}`, { kind: "look" })), "agent:shop/app");
+	// The same folder written from here, with ./ before it.
+	assert.equal(box.owner(await box.spawn(undefined, `Ticket: ./${CART}`, { kind: "look" })), "agent:shop/app");
 	// A path outside a ticket's folder is no ticket, so it ties no job to another.
 	await box.spawn("shop+app", "Ticket: spec/build.json", { kind: "look" });
 	assert.equal(box.owner(await box.spawn(undefined, "Ticket: spec/build.json", { kind: "look" })), "agent:shop");

@@ -10,6 +10,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0853 dokploy and marketing-meta mask the token before they drop control characters, so a server text can rebuild a token in the error line (0f5f1360)
 - AR0863 arthur meta ads: a campaign Meta stops at its old spending limit after the cap is raised ends without a money notice (0063fb5a)
+- AR0864 arthur meta ads start uses up the owner yes before it checks the account limit, and turns on ad sets he paused without saying so (6435c518)
 - AR0865 A Chatterbox run keeps going without a time limit when the command that started it is killed (5f160ad3)
 - AR0871 dokploy can show the end of an env value in an error line when a shorter value padded with spaces is part of it (bf398232)
 

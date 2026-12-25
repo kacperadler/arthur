@@ -6957,9 +6957,9 @@
   {
     "id": "AR0864",
     "title": "arthur meta ads start uses up the owner yes before it checks the account limit, and turns on ad sets he paused without saying so",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0864-arthur-meta-ads-start-uses-up-the-owner-yes-before-it-checks-the-account-limit/ticket.md",
-    "updated": "2026-12-25T20:34:50.195Z",
+    "updated": "2026-12-25T20:43:38.794Z",
     "after": [
       "AR0863"
     ]

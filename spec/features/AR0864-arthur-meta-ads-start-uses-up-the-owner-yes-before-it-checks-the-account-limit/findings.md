@@ -12,4 +12,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: a first start that Meta refuses after it set some ad sets `ACTIVE` (the campaign's own POST, or a later ad set's) leaves the record `paused`, so the next start is a first start again and sets every ad set and ad `ACTIVE`, one the owner paused in Ads Manager between the two included, without naming it. Read from the code, not reproduced.
 - Suggestion: record that a start wrote ad sets before the first of those POSTs, and treat such a campaign's paused ad sets and ads as a started one's, while still turning on those the failed start never reached. Needs a decision on how the two are told apart.
 - Budget: 3
-- Status: open
+- Status: deferred (client summary)

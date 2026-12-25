@@ -278,7 +278,7 @@ test("a raised capPerCampaign tells that Meta still stops at 600; with Meta's sp
 });
 
 test("with capPerCampaign under Meta's spend_cap, or no spend_cap on Meta, the notices are for capPerCampaign", async (t) => {
-	const { capped, told, spend, holds } = await load(t);
+	const { capped, told, spend, holds, graph } = await load(t);
 	for (const spent of ["400", "500"]) {
 		spend.warsaw = spent;
 		await capped(500)();
@@ -288,6 +288,11 @@ test("with capPerCampaign under Meta's spend_cap, or no spend_cap on Meta, the n
 	spend.warsaw = "800";
 	await capped(1000)();
 	assert.deepEqual(told().slice(3), [NEAR("spring", "800", "1000")]);
+	// Meta's answer without the field is no spend_cap either: 900 is told of the cap raised to 1100, not of a limit of nothing.
+	graph.scripted.set("campaign-read", { status: 200, body: { id: "1" } });
+	spend.warsaw = "900";
+	await capped(1100)();
+	assert.deepEqual(told().slice(4), [NEAR("spring", "900", "1100")]);
 });
 
 const REFUSED = "marketing-meta: the money watch of shop/spring: instance (unnamed): error 2 for campaign shop/spring: Service temporarily unavailable: A title: A message";

@@ -34,7 +34,7 @@ export function spawnRules(host: Host, coordinator: Coordinator, sessions: reado
 		const session = sessionOf(sessions);
 		const own = session?.project;
 		if (own !== undefined && project !== own) return `the agent of project ${own} ${id === undefined ? "spawns" : "continues"} only ${own}'s jobs, not ${project}'s; the coordinator directs ${project}`;
-		if (id !== undefined && session?.agent !== undefined) {
+		if (session?.agent !== undefined) {
 			const owner = ownerOf(host, sessions, id, project);
 			if (owner.agent !== undefined && owner.name !== session.name)
 				return `${id} is role agent ${owner.project}/${owner.agent}'s job, which it continues, or the lead of ${owner.project}; hand the work to the lead: arthur agent tell ${owner.project} '<what the job needs>'`;

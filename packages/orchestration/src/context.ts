@@ -104,7 +104,7 @@ export function coordinatorContext(
 		]);
 		parts.push({ title: "Jobs not ended", text: lines.join("\n") });
 	}
-	const shared = new Set(sessions.flatMap(({ project, agent }) => (agent === undefined || project === undefined ? [] : [project])));
+	const shared = new Set(sessions.flatMap(({ project, agent }) => (agent === undefined ? [] : [project])));
 	const { open, answered } = checkout === undefined ? decisionContext(host, own, shared, host.clock.now().getTime() - DAY_MS) : { open: "", answered: "" };
 	if (open !== "") parts.push({ title: "Open decisions", text: open });
 	if (answered !== "") parts.push({ title: "Decisions answered in the last 24 hours", text: answered });

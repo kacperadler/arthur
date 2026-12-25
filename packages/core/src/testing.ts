@@ -106,8 +106,8 @@ export function fakeHost(plugin: {
 	readonly root?: string;
 	readonly code?: readonly string[];
 } & Pick<Host, "job">): FakeHost {
-	const [names, registered] = [registry(), commandRegistry()];
 	const home = temporaryFolder();
+	const [names, registered] = [registry(), commandRegistry()];
 	const bus = eventBus(home, undefined, stamper(home, plugin.job?.id, () => names.collect("actor", [])));
 	const folder = join(home, plugin.name);
 	mkdirSync(folder);

@@ -10,12 +10,11 @@ import { type Decision, decisions, oneLine, readLog } from "./decision-log.ts";
 const LIKE = 5;
 const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
 
-export function decisionContext(host: Host, only: string | undefined, shared: ReadonlySet<string>, since: number): { readonly open: string; readonly answered: string } {
+export function decisionContext(host: Host, only: string | undefined, shared: ReadonlySet<string | undefined>, since: number): { readonly open: string; readonly answered: string } {
+	if (host.collect("projects").length === 0) return { open: "", answered: "" };
 	const lines: string[] = [];
 	const given: { readonly at: number; readonly line: string }[] = [];
-	const when = (at: string) => (({ time, day, date }) => `${time} on ${day} ${date}`)(host.clock.local(new Date(at)));
-	const on = ({ ticket, job }: Decision["ask"]) => [ticket === undefined ? "" : `, ticket ${ticket}`, job === undefined ? "" : `, job ${job}`].join("");
-	for (const project of host.collect("projects").length === 0 ? [] : host.board.projects().filter(({ name }) => only === undefined || name === only)) {
+	for (const project of host.board.projects().filter(({ name }) => only === undefined || name === only)) {
 		let all: Decision[];
 		try {
 			all = decisions(readLog(project));
@@ -25,7 +24,9 @@ export function decisionContext(host: Host, only: string | undefined, shared: Re
 		}
 		const answered = all.filter((each) => each.state === "answered");
 		for (const { ask } of all.filter((each) => each.state === "open")) {
-			lines.push(`- ${ask.id}, ${ask.kind}${on(ask)}, open since ${when(ask.time)}: ${oneLine(ask.question)}`);
+			const { time, day, date } = host.clock.local(new Date(ask.time));
+			const on = [ask.ticket === undefined ? "" : `, ticket ${ask.ticket}`, ask.job === undefined ? "" : `, job ${ask.job}`].join("");
+			lines.push(`- ${ask.id}, ${ask.kind}${on}, open since ${time} on ${day} ${date}: ${oneLine(ask.question)}`);
 			const mine = words(ask.question);
 			const like = answered
 				.map((each) => ({ each, kind: each.ask.kind === ask.kind ? 1 : 0, shared: [...words(each.ask.question)].filter((word) => mine.has(word)).length, at: Date.parse(each.answers.at(-1)?.time ?? "") }))
@@ -35,9 +36,12 @@ export function decisionContext(host: Host, only: string | undefined, shared: Re
 			for (const { each } of like) lines.push(`  - like it, ${each.ask.id} of ${each.answers.at(-1)?.time.slice(0, 10)}: ${oneLine(each.ask.question)} → ${each.answers.at(-1)?.decided}`);
 		}
 		for (const { ask, answers } of shared.has(project.name) ? answered : []) {
-			const { time = "", decided } = answers.at(-1) ?? {};
-			const at = Date.parse(time);
-			if (at >= since) given.push({ at, line: `- ${ask.id}, ${ask.kind}${on(ask)}, answered ${when(time)}: ${oneLine(ask.question)} → ${decided}` });
+			const answer = answers.at(-1);
+			const at = Date.parse(answer?.time ?? "");
+			if (at < since) continue;
+			const { time, day, date } = host.clock.local(new Date(at));
+			const on = [ask.ticket === undefined ? "" : `, ticket ${ask.ticket}`, ask.job === undefined ? "" : `, job ${ask.job}`].join("");
+			given.push({ at, line: `- ${ask.id}, ${ask.kind}${on}, answered ${time} on ${day} ${date}: ${oneLine(ask.question)} → ${answer?.decided}` });
 		}
 	}
 	return { open: lines.join("\n"), answered: given.sort((a, b) => b.at - a.at).map((each) => each.line).join("\n") };

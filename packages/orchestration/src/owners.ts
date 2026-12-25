@@ -13,14 +13,11 @@ const ID = /^[\w-]+$/;
 
 const fileOf = (host: Host, id: string) => join(host.folder, "owners", id);
 
+// The owner recorded for `id`, undefined when none; a file is written once, whole, and never removed.
 function recorded(host: Host, id: unknown): string | undefined {
-	if (typeof id !== "string" || !ID.test(id)) return undefined;
-	try {
-		return readFileSync(fileOf(host, id), "utf8");
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-		throw error;
-	}
+	if (!ID.test(String(id))) return undefined;
+	const file = fileOf(host, String(id));
+	return existsSync(file) ? readFileSync(file, "utf8") : undefined;
 }
 
 // The session that hears about job `id`: its owner; with none recorded, or one removed since, the lead of `project` (read from
@@ -28,7 +25,7 @@ function recorded(host: Host, id: unknown): string | undefined {
 export function ownerOf(host: Host, sessions: readonly Box[], id: unknown, project: unknown): Box {
 	const name = recorded(host, id);
 	const found = sessions.find((each) => each.name === name);
-	return found ?? sessionFor(sessions, { project: project ?? (id === undefined ? undefined : host.jobs.list().find((each) => each.id === id)?.project) });
+	return found ?? sessionFor(sessions, { project: project ?? host.jobs.list().find((each) => each.id === id)?.project });
 }
 
 // The owner of the newest job spawned before `id` on one of its tickets; the list is in the order of the spawns, newest first.
@@ -36,7 +33,7 @@ function earlier(host: Host, id: string): string | undefined {
 	const jobs = host.jobs.list();
 	const at = jobs.findIndex((each) => each.id === id);
 	const job = jobs[at];
-	const before = job && jobs.slice(at + 1).find((each) => each.project === job.project && each.tickets.some((ticket) => job.tickets.includes(ticket)));
+	const before = job && jobs.slice(at + 1).find((each) => each.tickets.some((ticket) => job.tickets.includes(ticket)));
 	return recorded(host, before?.id);
 }
 

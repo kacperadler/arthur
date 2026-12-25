@@ -91,8 +91,8 @@ export function inbox(host: Host, sessions: readonly Box[]): { start(): void; st
 	// `arthur agent tell`'s message, to the session it names; a role agent removed since gets it through its lead, any other the coordinator.
 	host.events.on("agent-told", (event) => {
 		const { to: name, from, text: said } = (event.data ?? {}) as Readonly<Record<string, unknown>>;
-		const target = sessions.find((each) => each.name === name) ?? sessionFor(sessions, { project: /^agent:([^/]+)\//.exec(String(name))?.[1] });
-		if (text(from) && text(said)) queue(folder, target.folder, event, { from, text: said });
+		const target = sessions.find((each) => each.name === name) ?? sessions.find((each) => String(name).startsWith(`${each.name}/`)) ?? sessions[0];
+		if (target !== undefined && text(from) && text(said)) queue(folder, target.folder, event, { from, text: said });
 		else console.error(`orchestration: agent-told (event ${event.seq}) ignored: expected { to, from, text }, non-empty text`);
 	});
 	host.provide("coordinator.turn", (name: unknown, data: unknown, more: unknown) => turn(host, name, data, more));

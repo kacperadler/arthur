@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
@@ -8,7 +8,8 @@ import { orchestration } from "../src/orchestration.ts";
 import { ownerSaid } from "./owner-said.ts";
 
 // AR0850 (roadmap 117): a job is owned by the session that started it, and its end, its blocked notice and the messages that
-// name it go to that session: shop's lead and its role agents `landing` and `app`, jobs by the real runner and the fake agent.
+// name it go to that session: shop's lead and its role agents `landing` and `app`, blog's lead beside them, jobs by the real
+// runner and the fake agent.
 
 const PATH = process.env.PATH ?? "";
 const chat = (place: string) => ({ plugin: "telegram", place });
@@ -31,12 +32,16 @@ function repository(): string {
 	return root;
 }
 
-// The plugin on a fake host with `shop`'s agents, `docs` without one; every job's agent ends at once with `message`.
+// The plugin on a fake host with `shop`'s agents, `blog`'s lead and `docs` without one; every job's agent ends at once with `message`.
 async function load(t: TestContext, message = "Done.", piece: object = AGENTS) {
 	process.env.PATH = `${dirname(fakeAgent({ steps: [{ message }] }))}${delimiter}${PATH}`;
 	const fake = fakeHost({ name: "orchestration", now: new Date("2026-03-10T12:00:00Z") });
 	const root = repository();
-	fake.provide("projects", () => [{ name: "shop", path: root, prefix: "SH", pieces: { orchestration: piece } }, { name: "docs", path: repository(), prefix: "DC" }]);
+	fake.provide("projects", () => [
+		{ name: "shop", path: root, prefix: "SH", pieces: { orchestration: piece } },
+		{ name: "docs", path: repository(), prefix: "DC" },
+		{ name: "blog", path: repository(), prefix: "BL", pieces: { orchestration: { chat: chat("9") } } },
+	]);
 	const out: string[] = [];
 	const err: string[] = [];
 	t.mock.method(console, "log", (text: string) => void out.push(text));
@@ -65,7 +70,7 @@ async function load(t: TestContext, message = "Done.", piece: object = AGENTS) {
 	};
 	const owner = (id: string) => readFileSync(join(fake.host.folder, "owners", id), "utf8");
 	// The sessions whose inbox holds a message that names `text`.
-	const heard = (text: string) => ["coordinator", "shop", "shop+landing", "shop+app"].filter((session) => list(join(folder(session), "inbox", "queued")).some((name) => readFileSync(join(folder(session), "inbox", "queued", name), "utf8").includes(text)));
+	const heard = (text: string) => ["coordinator", "shop", "shop+landing", "shop+app", "blog"].filter((session) => list(join(folder(session), "inbox", "queued")).some((name) => readFileSync(join(folder(session), "inbox", "queued", name), "utf8").includes(text)));
 	// Delivers the run's end as arthur run does from the log, which the job's wrapper wrote in its own process.
 	const wake = async (id: string) => {
 		const logged = () => fake.host.events.read(1).find((event) => event.name === "job-ended" && (event.data as { id?: string }).id === id);
@@ -105,6 +110,8 @@ test("a job spawned in a role agent's session wakes that agent and not the lead;
 	assert.deepEqual(await box.wake(first), ["shop"]);
 	assert.equal(box.owner(await box.spawn(undefined, "Look around.", { kind: "look" })), "agent:shop", "no ticket: the lead, whatever ran before");
 	await box.spawn("shop+app", `Ticket: ${LOGO}`, { kind: "look" });
+	// Newer than app's, on no ticket: it is no earlier job of this one.
+	await box.spawn("shop+landing", "Look again.", { kind: "look" });
 	assert.equal(box.owner(await box.spawn(undefined, `Ticket: ${LOGO}`, { kind: "look" })), "agent:shop/app", "the newest earlier job of the ticket, not the first");
 	// The coordinator is a session too: its job wakes it, not the project's lead.
 	const directed = await box.spawn("coordinator", `Ticket: ${LOGO}`, { kind: "look" });
@@ -144,6 +151,12 @@ test("a coordinator-message naming a job reaches the job's owner, one naming onl
 	writeFileSync(join(box.fake.host.folder, "secret"), "agent:shop/app");
 	assert.deepEqual(say({ project: "shop", job: "../secret" }, "A path for a job."), ["shop"]);
 	assert.deepEqual(say({ job: "2026-01-01-worker-0000000f" }, "Of nothing Arthur knows."), ["coordinator"]);
+	// A job spawned before owners were recorded, named by its job alone: its project is read from its record.
+	rmSync(join(box.fake.host.folder, "owners", job));
+	assert.deepEqual(say({ job }, "Of a job from before."), ["shop"]);
+	box.as("shop+landing");
+	box.fake.emit("job-started", { id: job, project: "shop" });
+	box.as();
 	const notices = () => box.fake.emitted.filter((event) => event.name === "notice").map((event) => event.data as { blocked?: string; place?: string });
 	const logged = () => box.fake.host.events.read(1).find((event) => event.name === "job-state" && (event.data as { id?: string; to?: string }).id === job && (event.data as { to?: string }).to === "blocked");
 	await until("the block logged", () => logged() !== undefined);
@@ -155,30 +168,37 @@ test("a coordinator-message naming a job reaches the job's owner, one naming onl
 test("each agent's context lists the agents of its project, which one it is, and each job's owner; the coordinator's stays as it was", async (t) => {
 	const box = await load(t, "Blocked: user Which colour?");
 	const job = await box.spawn("shop+landing", `Ticket: ${CART}`);
+	const directed = await box.spawn("coordinator", "Look.", { kind: "look" });
 	await box.spawn(undefined, "Look.", { kind: "look", project: "docs" });
 	assert.equal(await box.part("Agents of shop", "shop/landing"), "- shop, the lead: down since an unknown time\n- shop/landing (you): down since an unknown time\n- shop/app: down since an unknown time");
 	assert.equal(await box.part("Agents of shop", "shop"), "- shop, the lead (you): down since an unknown time\n- shop/landing: down since an unknown time\n- shop/app: down since an unknown time");
-	for (const session of ["shop", "shop/app"]) assert.match((await box.part("Jobs not ended", session)) ?? "", new RegExp(`^blocked:\n- ${job}, owner shop/landing, since [^\n]+: user: Which colour\\?$`), session);
+	for (const session of ["shop", "shop/app"]) {
+		const jobs = (await box.part("Jobs not ended", session)) ?? "";
+		assert.match(jobs, new RegExp(`\n- ${job}, owner shop/landing, since [^\n]+: user: Which colour\\?`), session);
+		assert.match(jobs, new RegExp(`\n- ${directed}, owner coordinator, since `), session);
+	}
 	const coordinator = await box.context();
 	assert.doesNotMatch(coordinator, /, owner |### Agents of/);
-	assert.equal(await box.part("Project agents"), "- shop: down since an unknown time\n- shop/landing: down since an unknown time\n- shop/app: down since an unknown time");
+	assert.equal(await box.part("Project agents"), "- shop: down since an unknown time\n- shop/landing: down since an unknown time\n- shop/app: down since an unknown time\n- blog: down since an unknown time");
 });
 
 test("an owner file is written once and whole: never in place, a replayed or foreign job-started leaves it", async (t) => {
 	const box = await load(t);
 	const owners = join(box.fake.host.folder, "owners");
 	mkdirSync(owners, { recursive: true });
+	// A job in the records, so the foreign one below is looked for among some.
+	const real = await box.spawn(undefined, `Ticket: ${CART}`);
 	// A link at the owner's name, which a write in place would follow out of the folder; the rename replaces it.
 	const elsewhere = join(temporaryFolder(), "elsewhere");
 	const id = "2026-01-01-worker-0000000a";
 	symlinkSync(elsewhere, join(owners, id));
 	box.fake.emit("job-started", { id, project: "shop" });
-	assert.deepEqual([existsSync(elsewhere), lstatSync(join(owners, id)).isFile(), box.owner(id), list(owners)], [false, true, "agent:shop", [id]]);
+	assert.deepEqual([existsSync(elsewhere), lstatSync(join(owners, id)).isFile(), box.owner(id), list(owners)], [false, true, "agent:shop", [id, real].sort()]);
 	box.as("shop+app");
 	box.fake.emit("job-started", { id, project: "shop" });
 	assert.equal(box.owner(id), "agent:shop", "a later start, a continue or a replay, keeps the owner");
 	for (const data of [{ id: "../escape", project: "shop" }, { project: "shop" }, null]) box.fake.emit("job-started", data);
-	assert.deepEqual([list(owners), existsSync(join(box.fake.host.folder, "escape"))], [[id], false]);
+	assert.deepEqual([list(owners), existsSync(join(box.fake.host.folder, "escape"))], [[id, real].sort(), false]);
 });
 
 test("the owner answers one agent's question in another's chat: that agent records it, and every agent of the project sees it answered for a day", async (t) => {
@@ -200,7 +220,15 @@ test("the owner answers one agent's question in another's chat: that agent recor
 	assert.match((await box.part("Decisions answered in the last 24 hours")) ?? "", /^- SH-D1, /, "the coordinator's too, which may have asked");
 	box.fake.setNow(new Date("2026-03-11T12:00:00Z"));
 	assert.match((await answered()) ?? "", /^- SH-D1, /);
+	// A later answer, to a second question, comes first.
+	box.fake.setNow(new Date("2026-03-10T13:00:00Z"));
+	await decision("shop", "ask", "--kind", "question", "--question", "Ship on Monday?");
+	ownerSaid(box.folder("shop"), 6, "SH-D2 no");
+	await decision("shop", "answer", "SH-D2", "--decided", "No", "SH-D2 no");
+	assert.match((await answered()) ?? "", /^- SH-D2, [^\n]+\n- SH-D1, /);
 	box.fake.setNow(new Date("2026-03-11T12:00:01Z"));
+	assert.match((await answered()) ?? "", /^- SH-D2, [^\n]+ → No$/, "SH-D1's answer is older than a day");
+	box.fake.setNow(new Date("2026-03-11T13:00:01Z"));
 	assert.equal(await answered(), undefined, "older than a day");
 });
 

@@ -201,12 +201,23 @@ test("each Dokploy error is one line naming the instance, the token never in it:
 	assert.equal(await refusal(run(undefined, "app", "kXx3gone", "--instance", "client")), "instance client: 404: app kXx3gone not found");
 	main.scripted.set("application.one", trpcError(403, "FORBIDDEN", `You don't have access to this service (key ${TOKEN})`, "application.one"));
 	assert.equal(await refusal(run(undefined, "app")), "instance (unnamed): 403: the token's user may not read app kXx3shopWeb01: You don't have access to this service (key [token])");
+	// AR0853: a control character inside the token hides it from a mask applied before the character is dropped.
+	const split = `${TOKEN.slice(0, 6)}\u0001${TOKEN.slice(6, 12)}\u009b${TOKEN.slice(12)}`;
+	const before = "403: the token's user may not read app kXx3shopWeb01: ";
+	// The token is masked before the 300-character cut, which the last filler puts inside it.
+	for (const filler of ["", `${"x".repeat(290 - before.length)} `]) {
+		main.scripted.set("application.one", trpcError(403, "FORBIDDEN", `${filler}${split} ${"y".repeat(300)}`, "application.one"));
+		assert.equal(await refusal(run(undefined, "app")), `instance (unnamed): ${`${before}${filler}[token] ${"y".repeat(300)}`.slice(0, 300)}`);
+	}
 	main.scripted.delete("application.one");
 	main.scripted.set("deployment.all", trpcError(400, "BAD_REQUEST", "Input validation failed", "deployment.all"));
 	assert.equal(await refusal(run(undefined, "status")), "instance (unnamed): 400 for the deployments of app kXx3shopWeb01: Input validation failed");
 	main.scripted.set("deployment.all", trpcError(500, "INTERNAL_SERVER_ERROR", "connect ECONNREFUSED\u0007 db:5432\nat pg", "deployment.all"));
 	assert.equal(await refusal(run(undefined, "status")), "instance (unnamed): 500 for the deployments of app kXx3shopWeb01: connect ECONNREFUSED db:5432 at pg");
 	main.scripted.set("deployment.all", { status: 502, body: "Bad Gateway" });
+	assert.equal(await refusal(run(undefined, "status")), "instance (unnamed): 502 for the deployments of app kXx3shopWeb01: Bad Gateway");
+	// A blank message says nothing: the HTTP reason stands in.
+	main.scripted.set("deployment.all", { status: 502, body: { message: " \n " } });
 	assert.equal(await refusal(run(undefined, "status")), "instance (unnamed): 502 for the deployments of app kXx3shopWeb01: Bad Gateway");
 	main.scripted.set("application.one", "not-json");
 	assert.equal(await refusal(run(undefined, "app")), "instance (unnamed): the answer for app kXx3shopWeb01 is not JSON");

@@ -296,4 +296,12 @@ test("a Meta error echoing the Page's own access_token prints it [token] once a 
 	graph.scripted.set("instagram", graphError(400, 368, `blocked; the token ${PAGE_TOKEN} came back in the text`));
 	const line = await refusal(run("shop", "status"));
 	assert.ok(line.includes("[token] came back"), line);
+	// AR0853: a control character inside it hides it from a mask applied before the character is dropped; the cut comes last.
+	const split = `${PAGE_TOKEN.slice(0, 4)}\u0001${PAGE_TOKEN.slice(4, 8)}\u009b${PAGE_TOKEN.slice(8)}`;
+	const before = `instance (unnamed): error 368 for the Instagram account of shop: `;
+	for (const filler of ["", `${"x".repeat(290 - before.length + "instance (unnamed): ".length)} `]) {
+		graph.scripted.set("instagram", graphError(400, 368, `${filler}${split}`));
+		const line = `error 368 for the Instagram account of shop: ${filler}[token]: A title: A message`;
+		assert.equal(await refusal(run("shop", "status")), `instance (unnamed): ${line.slice(0, 300)}`);
+	}
 });

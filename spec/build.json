@@ -7001,9 +7001,9 @@
   {
     "id": "AR0869",
     "title": "A money watch test of marketing-meta fails now and then on a busy server, so it can undo a merge or stop a mutate run",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0869-a-money-watch-test-of-marketing-meta-fails-now-and-then-on-a-busy-server-so-it/ticket.md",
-    "updated": "2026-12-25T19:02:53.458Z",
+    "updated": "2026-12-25T19:11:07.112Z",
     "after": [
       "AR0853",
       "AR0863"

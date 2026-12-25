@@ -20,6 +20,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0857 A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked (a7ecb0e9)
 - AR0862 Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox (48843846)
 - AR0868 A discord test sends to a channel before the fake Discord named the channels, so it fails now and then and undoes a merge (3fad6c2b)
+- AR0869 A money watch test of marketing-meta fails now and then on a busy server, so it can undo a merge or stop a mutate run (0021f1c0)
 
 ### 2026-12-24
 

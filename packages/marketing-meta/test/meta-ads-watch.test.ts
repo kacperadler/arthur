@@ -299,15 +299,17 @@ const REFUSED = "marketing-meta: the money watch of shop/spring: instance (unnam
 
 test("with the read of spend_cap refused the notices for capPerCampaign are still sent, and each failed read is logged", async (t) => {
 	const { capped, told, spend, graph, errors, folder } = await load(t);
-	// A watch.json written before Meta's spend_cap was kept holds none.
-	writeFileSync(join(folder("spring"), "watch.json"), JSON.stringify({ near: false, reached: false, disapproved: [] }));
 	graph.scripted.set("campaign-read", graphError(500, 2, "Service temporarily unavailable"));
 	for (const spent of ["800", "800", "1000", "1000"]) {
 		spend.warsaw = spent;
 		await capped(1000)();
 	}
 	assert.deepEqual(told(), [NEAR("spring", "800", "1000"), ...REACHED("spring", "1000", "1000")]);
-	assert.deepEqual(errors, [REFUSED, REFUSED, REFUSED, REFUSED]);
+	// A watch.json written before Meta's spend_cap was kept holds none, as no watch.json holds none.
+	writeFileSync(join(folder("spring"), "watch.json"), JSON.stringify({ near: false, reached: false, disapproved: [] }));
+	await capped(1000)();
+	assert.deepEqual(told().slice(3), REACHED("spring", "1000", "1000"));
+	assert.deepEqual(errors, [REFUSED, REFUSED, REFUSED, REFUSED, REFUSED]);
 });
 
 test("a refused read of spend_cap goes by the one last read, so nothing is told twice", async (t) => {

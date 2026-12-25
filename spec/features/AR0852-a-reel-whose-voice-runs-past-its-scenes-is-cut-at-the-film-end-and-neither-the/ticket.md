@@ -48,3 +48,4 @@ Out:
 - 2026-12-22: Source: audit spec/quality/2026-12-22.md
 - 2026-12-22: Source: F1 of AR0820
 - 2026-12-25: Ticket approved by the owner: AR0852, a reel says when its voice runs past its scenes, budget $2.36; the owner: "AR-D911 yes" (AR-D911)
+- 2026-12-25: Line budget of `reels-editor` raised 849 to 863 (+14) by the branch (2026-12-25-worker-ec14ad44), for the `overrun` function, its call and the two prints: the plugin was at its budget. `test/structure.test.ts` is therefore changed too, beside the files the Scope names.

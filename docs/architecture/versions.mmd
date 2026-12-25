@@ -1,4 +1,4 @@
-%% From the switch (Arthur runs on its own repository since 2026-10-25) to the rest of Arthur's first version and after it. Green = first version, grey dashed = later, green dashed = later and built.
+%% From the switch (Arthur runs on its own repository since 2026-10-25) to the rest of Arthur's first version and after it. Green = first version, grey dashed = later, green dashed = later and built, light green dashed = later and partly built.
 flowchart TD
   today[Arthur runs on its own repository<br/>other projects to follow]
 
@@ -22,11 +22,23 @@ flowchart TD
     agents --> signal --> slack --> whatsapp --> server --> apps
   end
 
+  subgraph BESIDE[Later, beside the numbered ones]
+    meta[marketing-meta, partly built]
+    reels[reels-editor, built]
+    umami[umami, built]
+    meta ~~~ reels ~~~ umami
+  end
+
   today --> V1 --> switch2 --> V2
+  core <-->|events, commands| BESIDE
+  meta -.->|calls the Graph API| fb[(Meta)]
+  umami -.->|reads| um[(Umami)]
 
   classDef first fill:#d8f5d8,stroke:#2d7a2d,color:#000;
   classDef later fill:#eee,stroke:#888,stroke-dasharray:4 3,color:#555;
   classDef built fill:#d8f5d8,stroke:#2d7a2d,stroke-width:2px,stroke-dasharray:4 3,color:#000;
+  classDef partial fill:#f0f9e0,stroke:#2d7a2d,stroke-width:2px,stroke-dasharray:4 3,color:#000;
   class core,p1,p2,p3 first;
   class signal,slack,whatsapp,server,apps later;
-  class agents built;
+  class agents,reels,umami built;
+  class meta partial;

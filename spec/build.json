@@ -6845,9 +6845,9 @@
   {
     "id": "AR0850",
     "title": "Role agents: who owns a job, who is woken, who answers where (roadmap 117)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0850-role-agents-who-owns-a-job-who-is-woken-who-answers-where-roadmap-117/ticket.md",
-    "updated": "2026-12-25T09:51:05.927Z"
+    "updated": "2026-12-25T09:51:34.955Z"
   },
   {
     "id": "AR0851",
@@ -6862,23 +6862,23 @@
   {
     "id": "AR0852",
     "title": "A reel whose voice runs past its scenes is cut at the film end, and neither the sheet nor the render says so",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0852-a-reel-whose-voice-runs-past-its-scenes-is-cut-at-the-film-end-and-neither-the/ticket.md",
-    "updated": "2026-12-25T09:51:08.530Z"
+    "updated": "2026-12-25T11:33:50.272Z"
   },
   {
     "id": "AR0853",
     "title": "dokploy and marketing-meta mask the token before they drop control characters, so a server text can rebuild a token in the error line",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0853-dokploy-and-marketing-meta-mask-the-token-before-they-drop-control-characters-so/ticket.md",
-    "updated": "2026-12-25T09:51:09.822Z"
+    "updated": "2026-12-25T09:51:36.206Z"
   },
   {
     "id": "AR0854",
     "title": "The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
-    "updated": "2026-12-25T09:51:11.135Z"
+    "updated": "2026-12-25T11:38:29.058Z"
   },
   {
     "id": "AR0855",
@@ -6900,9 +6900,9 @@
   {
     "id": "AR0857",
     "title": "A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0857-a-job-transcript-in-its-record-keeps-the-long-lived-claude-token-unmasked-though/ticket.md",
-    "updated": "2026-12-25T09:51:12.454Z"
+    "updated": "2026-12-25T10:20:09.438Z"
   },
   {
     "id": "AR0858",
@@ -6950,9 +6950,9 @@
   {
     "id": "AR0863",
     "title": "arthur meta ads: a campaign Meta stops at its old spending limit after the cap is raised ends without a money notice",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0863-arthur-meta-ads-a-campaign-meta-stops-at-its-old-spending-limit-after-the-cap-is/ticket.md",
-    "updated": "2026-12-25T09:50:55.498Z"
+    "updated": "2026-12-25T09:51:33.721Z"
   },
   {
     "id": "AR0864",
@@ -6989,6 +6989,35 @@
     "updated": "2026-12-25T09:50:59.412Z",
     "after": [
       "AR0866"
+    ]
+  },
+  {
+    "id": "AR0868",
+    "title": "A discord test sends to a channel before the fake Discord named the channels, so it fails now and then and undoes a merge",
+    "status": "done",
+    "path": "spec/features/AR0868-a-discord-test-sends-to-a-channel-before-the-fake-discord-named-the-channels-so/ticket.md",
+    "updated": "2026-12-25T11:31:10.052Z"
+  },
+  {
+    "id": "AR0869",
+    "title": "A money watch test of marketing-meta fails now and then on a busy server, so it can undo a merge or stop a mutate run",
+    "status": "planning",
+    "path": "spec/features/AR0869-a-money-watch-test-of-marketing-meta-fails-now-and-then-on-a-busy-server-so-it/ticket.md",
+    "updated": "2026-12-25T12:27:25.072Z",
+    "after": [
+      "AR0853",
+      "AR0863"
+    ]
+  },
+  {
+    "id": "AR0870",
+    "title": "Two marketing-meta failure lines carry the text Meta sent without masking a token in it",
+    "status": "planning",
+    "path": "spec/features/AR0870-two-marketing-meta-failure-lines-carry-the-text-meta-sent-without-masking-a/ticket.md",
+    "updated": "2026-12-25T12:27:25.773Z",
+    "after": [
+      "AR0853",
+      "AR0867"
     ]
   }
 ]

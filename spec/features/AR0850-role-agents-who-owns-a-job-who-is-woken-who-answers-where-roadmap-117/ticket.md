@@ -35,3 +35,4 @@ Out:
 
 ## Decisions
 - 2026-12-25: Ticket approved by the owner: AR0850, a job a role agent started wakes that agent (roadmap 117), budget $16.60; the owner: "AR-D909 yes" (AR-D909)
+- 2026-12-25: Line budget of `orchestration` raised from 3651 to 3756 lines (`test/structure.test.ts`): who owns a job, and its end and question told to that owner.

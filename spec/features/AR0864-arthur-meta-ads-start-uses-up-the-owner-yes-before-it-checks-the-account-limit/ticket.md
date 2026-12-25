@@ -49,3 +49,4 @@ Out:
 - 2026-12-25: Source: audit spec/quality/2026-12-25.md
 - 2026-12-25: Source: F2 of AR0860
 - 2026-12-25: Ticket approved by the owner: AR0864, ads start checks the account limit first and leaves paused ad sets paused, budget $9.87; the owner: "AR-D930 yes" (AR-D930)
+- 2026-12-25: Line budget of `marketing-meta` raised from 3192 to 3211 lines (`test/structure.test.ts`): the account limit is checked before the ask line, and the paused ad sets are named.

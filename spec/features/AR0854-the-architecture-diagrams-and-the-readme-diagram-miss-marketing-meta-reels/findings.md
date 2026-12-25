@@ -11,7 +11,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `arthur.mmd`, the `docker`, `youtrack`, `telegram` and `discord` arrows to the outside
 - What: the legend says "dotted arrow: planned", and these four arrows are dotted (`-.->`), though their plugins are classed `built` (`docker`: `partial`).
 - Suggestion: make the four arrows solid; `slack -.-> sl` stays dotted.
-- Status: open
+- Status: deferred (client summary)
 
 ## F2. The README diagram leaves out activity
 
@@ -20,4 +20,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `README.md`, the mermaid block, node `self`
 - What: the node reads "manage, develop, stats"; the README's Features list and `arthur.mmd` also have `activity`, built.
 - Suggestion: add `activity` to the node. herdr, also absent from the block, stays with AR0703 unless that ticket leaves the README out.
-- Status: open
+- Status: deferred (client summary)

@@ -6876,9 +6876,9 @@
   {
     "id": "AR0854",
     "title": "The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
-    "updated": "2026-12-25T11:30:08.036Z"
+    "updated": "2026-12-25T11:38:29.058Z"
   },
   {
     "id": "AR0855",

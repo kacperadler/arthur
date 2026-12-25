@@ -186,6 +186,16 @@ test("a project agent's context: its role, its vision warned about when missing,
 	assert.doesNotMatch(coordinator, /### Slots|### Session/);
 });
 
+test("without a project list the context holds no decisions, and says why there is no board", async (t) => {
+	const fake = fakeHost({ name: "orchestration", root: repository({ "README.md": "# demo\n" }) });
+	await fake.setup(orchestration());
+	const printed: string[] = [];
+	t.mock.method(console, "log", (text: string) => void printed.push(text));
+	assert.equal(await fake.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined }), 0);
+	assert.match(printed.join("\n"), /### Board\n\n> the board was not read: no project list/);
+	assert.doesNotMatch(printed.join("\n"), /^### Open decisions$/m);
+});
+
 // The coordinator's context names each project agent up, while the pid its pid file names runs with the start time written there,
 // or down, since the mark the supervisor writes at its end, or since an unknown time without one.
 test("the coordinator's context: each project agent up since its start, or down since its end mark or an unknown time", async (t) => {

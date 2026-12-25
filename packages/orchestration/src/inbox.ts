@@ -103,7 +103,7 @@ export function inbox(host: Host, sessions: readonly Box[]): { start(): void; st
 		take,
 		failure: () => failure,
 		start() {
-			handOn(folders(folder).slice(1).filter((one) => !sessions.some((session) => session.folder === one)), sessions);
+			handOn(folders(folder).filter((one) => !sessions.some((session) => session.folder === one)), sessions);
 			footer(host, sessions);
 			timer = setInterval(() => sweep(host, sessions, voice), SWEEP_MS);
 			started = true;

@@ -8,15 +8,13 @@ import type { MetaPiece } from "./meta-page.ts";
 
 // A campaign's record and `arthur meta ads create` (spec/roadmap.md, entry 126): every object is created PAUSED, the
 // campaign carrying spend_cap, and each id goes into .arthur/marketing-meta/ads/<project>/<campaign>/campaign.json
-// the moment Meta returns it, written under a temporary name and renamed. A creation cut short (a throttle, a crash)
-// is picked up by the next ads create of the same brief where it stopped; but a campaign, ad set or ad posted without
-// Meta's answer (a lost one, a crash meanwhile) may exist, so that create sends nothing and says so, the way out being
-// discard and create again, as after a brief changed once creation began. docs/commands/meta.md.
+// the moment Meta returns it. A creation cut short is picked up by the next ads create of the same brief, unless a
+// campaign, ad set or ad was posted and no id came back: it may exist, so that create sends nothing and says so. A
+// brief changed once creation began is refused too; the way out of both is discard and create again. docs/commands/meta.md.
 
 export type Ids = { campaign?: string; readonly adSets: Record<string, string>; readonly images: Record<string, string>; readonly creatives: Record<string, string>; readonly ads: Record<string, string> };
-// `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists, `ended` after
-// `ads end`, for good; `names` the ad names it holds (ads-names.ts). `asked` names the campaign, ad set or ad whose
-// creation is posted and not answered yet; one still there at the next create may exist on Meta.
+// `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists, `ended` after `ads end`, for good; `names`
+// the ad names it holds (ads-names.ts); `asked` the campaign, ad set or ad posted with no id back yet, which may exist on Meta.
 export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started" | "ended"; readonly ids: Ids; names?: readonly string[]; asked?: string };
 
 export const whereCampaign = (folder: string, project: string, name: string): string => join(folder, "ads", project, name);
@@ -104,8 +102,12 @@ export const tags = (campaign: string, ad: string): string => `utm_source=meta&u
 
 type Made = (edge: string, form: Readonly<Record<string, string | Buffer>>, what: string) => Promise<string>;
 
-// One object made under the ad account, answered with its id.
-export const maker = (view: Instance, account: string): Made => async (edge, form, what) => text(field(await send(view, "POST", `${account}/${edge}`, form, what, "ads_management"), "id"));
+// One object made under the ad account, answered with its id; an answer without one tells nothing of the object, as one that never came.
+export const maker = (view: Instance, account: string): Made => async (edge, form, what) => {
+	const id = text(field(await send(view, "POST", `${account}/${edge}`, form, what, "ads_management"), "id"));
+	if (id === "" || id === "unknown") throw new Error(`instance ${view.label}: the answer for ${what} has no id`, { cause: "unanswered" });
+	return id;
+};
 
 // POST /act_<id>/adimages takes the JPEG as base64 `bytes` and answers its `hash`, which the creatives name.
 export async function upload(view: Instance, account: string, bytes: Buffer, what: string): Promise<string> {

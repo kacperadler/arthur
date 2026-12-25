@@ -322,7 +322,10 @@ test("a creation cut short is picked up by the next create where it stopped, not
 	assert.equal(record().state, "paused");
 });
 
-// The answer to one creation lost after Meta made the object: not JSON here, a timeout or a dropped connection alike.
+// The line a creation without Meta's answer leaves behind; only for the campaign itself may an object discard cannot delete exist.
+const mayExist = (asked: string, campaign: boolean): string => `campaign shop/spring: no answer of Meta to the creation of ${asked} is recorded, so it may exist: ${campaign ? "delete the campaign spring in Ads Manager if it is there, then " : ""}arthur meta ads discard spring, then create again`;
+
+// The answer to one creation lost after Meta made the object. Only an answer that is not JSON is run here: no timeout, no dropped connection.
 for (const { what, route, asked, campaign } of [
 	{ what: "campaign", route: "campaign-create", asked: "the campaign", campaign: true },
 	{ what: "ad set", route: "adset-create", asked: "ad set warsaw", campaign: false },
@@ -331,13 +334,15 @@ for (const { what, route, asked, campaign } of [
 	test(`after a lost ${what} answer, ads create sends nothing and names what may exist; discard works, and a create after it starts clean`, async (t) => {
 		const graph = await fakeGraph(t);
 		const { run, write, record } = await load(t, graph.url);
-		graph.scripted.set(route, "not-json");
+		// Read while the POST is in flight: a process killed then must leave the note behind.
+		let noted: string | undefined;
+		graph.scripted.set(route, { pages: () => ((noted = record().asked), "<html>not json</html>") });
 		assert.match(await refusal(run("ads", "create", PATH)), /is not JSON/);
+		assert.equal(noted, asked, "noted before Meta answers");
 		graph.scripted.delete(route);
 		const id = record().ids.campaign;
 		graph.seen.length = 0;
-		const stray = campaign ? "delete the campaign spring in Ads Manager if it is there, then " : "";
-		const line = `campaign shop/spring: no answer of Meta to the creation of ${asked} is recorded, so it may exist: ${stray}arthur meta ads discard spring, then create again`;
+		const line = mayExist(asked, campaign);
 		for (const verb of [["create", PATH], ["create", PATH], ["show", "spring"], ["start", "spring"]]) assert.equal(await refusal(run("ads", ...verb)), line, verb.join(" "));
 		// A brief edited meanwhile gets the same line: its own would not name a stray campaign.
 		write({ ...BRIEF, ads: [{ ...BRIEF.ads[0], text: "Other words" }, BRIEF.ads[1]] });
@@ -351,6 +356,26 @@ for (const { what, route, asked, campaign } of [
 		assert.deepEqual([record().state, record().asked], ["paused", undefined]);
 		const shown = (await run("ads", "show", "spring")).out;
 		assert.deepEqual([shown.match(/^ad set /gm)?.length, shown.match(/^ad a\d/gm)?.length], [2, 2], "no object of the lost run is in the new campaign");
+	});
+}
+
+// A 2xx answer without an id, the field left out or empty.
+for (const { what, route, asked, campaign, body } of [
+	{ what: "campaign", route: "campaign-create", asked: "the campaign", campaign: true, body: { success: true } },
+	{ what: "ad set", route: "adset-create", asked: "ad set warsaw", campaign: false, body: { id: "", success: true } },
+	{ what: "ad", route: "ad-create", asked: "ad a1", campaign: false, body: { success: true } },
+]) {
+	test(`an answer with no id for ${asked}: nothing is recorded as its id and the next ads create sends nothing`, async (t) => {
+		const graph = await fakeGraph(t);
+		const { run, record } = await load(t, graph.url);
+		graph.scripted.set(route, { status: 200, body });
+		assert.match(await refusal(run("ads", "create", PATH)), /^instance \(unnamed\): the answer for .* has no id$/);
+		assert.deepEqual([record().state, record().asked], ["creating", asked]);
+		assert.doesNotMatch(JSON.stringify(record().ids), /""|unknown/);
+		graph.scripted.delete(route);
+		graph.seen.length = 0;
+		assert.equal(await refusal(run("ads", "create", PATH)), mayExist(asked, campaign));
+		assert.deepEqual(graph.seen, [], "nothing is asked of Meta");
 	});
 }
 

@@ -207,7 +207,8 @@ test("a reply or notice the outbox cannot take goes to Discord directly, whole a
 	const api = await fakeDiscord(t);
 	const { fake, plugin, errors, folder, queued } = await load(t, { apiUrl: api.url });
 	await plugin.start?.();
-	await until("identified", () => api.sent(2).length === 1);
+	// GUILD_CREATE names the channels after the Identify; the backlog's first read comes once the plugin knows them.
+	await until("the channels known", () => api.calls.some((call) => call.method === "GET" && call.path.startsWith(`/channels/${MAIN}/messages?`)));
 	// A file where the outbox folder goes: no slice can be written.
 	rmSync(join(folder, "outbox"), { recursive: true });
 	writeFileSync(join(folder, "outbox"), "");

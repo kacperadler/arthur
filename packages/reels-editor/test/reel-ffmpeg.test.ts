@@ -224,6 +224,36 @@ test("refused without a voice made for the spec as it is, or with no time left f
 	assert.deepEqual([calls("ffmpeg"), left()], [[], ["spec.json", "voice.wav", "words.json"]]);
 });
 
+test("sheet: a voice past scenes that all give their seconds is named: by how much, from which word, what to do", async (t) => {
+	const { reel, make, media } = await load(t);
+	const given = [{ picture: media.picture, seconds: 4 }, { clip: media.clip, seconds: 4 }];
+	const words = [{ word: "Cześć,", start: 0.2, end: 0.6 }, { word: "tu", start: 7.5, end: 8 }, { word: "Arthur.", start: 7.9, end: 8.4 }, { word: "Pa.", start: 9, end: 9.5 }];
+	const next = "give the scenes more seconds, or leave one scene without its own seconds";
+	const lines = async (scenes: readonly object[], seconds: number) => {
+		await make({ scenes }, { seconds, words });
+		const result = await reel("sheet", "launch");
+		assert.equal(result.code, 0, result.err);
+		return result.out.split("\n");
+	};
+	const long = await lines(given, 11.5);
+	assert.equal(long[1], `reel launch: the voice runs 3.5 s past the film's end at 8 s, cut from "Arthur." on; ${next}`, "a word ending at the film's end is kept");
+	assert.equal(long.length, 5, "one line more");
+	assert.match(long[4] ?? "", /^key: [0-9a-f]{12}$/, "the key stays last");
+	// Half a frame past the 240 rounds up to one more; less does not.
+	assert.equal((await lines(given, 8.017))[1], `reel launch: the voice runs 0.02 s past the film's end at 8 s, cut from "Arthur." on; ${next}`);
+	words.splice(2);
+	assert.equal((await lines(given, 8.5))[1], `reel launch: the voice runs 0.5 s past the film's end at 8 s, cutting no word; ${next}`);
+	const silent: readonly [string, readonly object[], number][] = [
+		["ends with the scenes", given, 8],
+		["less than half a frame past", given, 8.016],
+		["ends before the scenes", given, 7],
+		["a scene without its own seconds", [given[0] ?? {}, { clip: media.clip }], 11.5],
+		// Two without share 241 - 120 = 121 frames as 60 each, a frame short of the voice.
+		["a share's odd frame dropped", [given[0] ?? {}, { clip: media.clip }, { picture: media.picture }], 8.034],
+	];
+	for (const [what, scenes, seconds] of silent) assert.equal((await lines(scenes, seconds)).length, 4, what);
+});
+
 test("an ffmpeg failure or timeout leaves no sheet, half-written or the one before; captions.ass stays whole", async (t) => {
 	const { reel, make, calls, mode, left, folder } = await load(t, { timeoutSeconds: 1 });
 	// The hang runs last; its orphan is killed.

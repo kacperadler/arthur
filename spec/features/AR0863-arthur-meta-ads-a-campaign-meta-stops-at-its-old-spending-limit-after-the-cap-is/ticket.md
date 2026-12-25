@@ -50,3 +50,4 @@ Out:
 - 2026-12-25: Source: audit spec/quality/2026-12-25.md
 - 2026-12-25: Source: F1 of AR0860
 - 2026-12-25: Ticket approved by the owner: AR0863, ad money messages and the report go by the lower limit, budget $9.87; the owner: "AR-D929 yes" (AR-D929)
+- 2026-12-25: Line budget of `marketing-meta` raised from 3182 to 3192 lines (`test/structure.test.ts`): the lower limit and its name, read by the money watch and the report.

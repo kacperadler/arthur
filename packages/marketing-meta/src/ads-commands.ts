@@ -77,7 +77,7 @@ async function discard(folder: string, instance: Instance, project: string, name
 	if (kept.state === "started" || kept.state === "ended") throw new Error(`campaign ${project}/${name} was started: discard deletes only a campaign never started${kept.state === "started" ? `; arthur meta ads end ${name} pauses it for good` : ""}`);
 	if (kept.ids.campaign !== undefined) await send(adsView(instance), "DELETE", kept.ids.campaign, {}, `the campaign ${project}/${name}`, "ads_management");
 	rmSync(whereCampaign(folder, project, name), { recursive: true, force: true });
-	const stray = kept.asked !== undefined && kept.ids.campaign === undefined ? `; its creation got no answer from Meta: delete the campaign ${name} in Ads Manager if it is there` : "";
+	const stray = kept.asked === undefined ? "" : `; its creation got no answer from Meta: delete the campaign ${name} in Ads Manager if it is there`;
 	return { code: 0, lines: [`campaign ${project}/${name} discarded${kept.ids.campaign === undefined ? stray : ` and deleted on Meta (${kept.ids.campaign})`}`] };
 }
 

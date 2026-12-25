@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/reels-editor/src/reel-ffmpeg.ts` (`cuts`, `Math.floor(left / rest)`)
 - What: with two or more scenes without `seconds`, each gets `floor(left / rest)` frames, so the film ends up to `rest - 1` frames before the voice does: 1 frame for 2 such scenes, up to 19 frames (0.63 s) for 20. `cuts([scene(), scene()], 1.1)` gives 32 frames for a voice of 33 (`reel-ffmpeg.test.ts`, "a share's odd frame dropped"). `arthur reel sheet` and `render` print nothing then: AR0852's line is only for scenes that all give their seconds.
 - Suggestion: give the odd frames to the first scenes without `seconds`, one each, so the film holds the voice's frames; no new line needed.
-- Status: open
+- Status: deferred (client summary)

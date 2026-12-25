@@ -6862,9 +6862,9 @@
   {
     "id": "AR0852",
     "title": "A reel whose voice runs past its scenes is cut at the film end, and neither the sheet nor the render says so",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0852-a-reel-whose-voice-runs-past-its-scenes-is-cut-at-the-film-end-and-neither-the/ticket.md",
-    "updated": "2026-12-25T11:23:29.198Z"
+    "updated": "2026-12-25T11:33:50.272Z"
   },
   {
     "id": "AR0853",
@@ -6876,9 +6876,9 @@
   {
     "id": "AR0854",
     "title": "The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
-    "updated": "2026-12-25T11:11:31.825Z"
+    "updated": "2026-12-25T11:30:08.036Z"
   },
   {
     "id": "AR0855",
@@ -6994,8 +6994,8 @@
   {
     "id": "AR0868",
     "title": "A discord test sends to a channel before the fake Discord named the channels, so it fails now and then and undoes a merge",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0868-a-discord-test-sends-to-a-channel-before-the-fake-discord-named-the-channels-so/ticket.md",
-    "updated": "2026-12-25T11:13:50.484Z"
+    "updated": "2026-12-25T11:31:10.052Z"
   }
 ]

@@ -241,6 +241,27 @@ test("env set hides from Dokploy's error every value it sent; a read error is as
 	assert.equal(await refusal(run("shop", "env", ENVED.id, "names")), "instance (unnamed): 403: the token's user may not read app kXx3env04: You don't have access to this service");
 });
 
+// AR0871: no part of a value stays, however the values lie in each other; the API key neither, with a value inside it.
+test("env set leaves no part of a value Dokploy's error quotes: inside another, across it, beside it or in the API key", async (t) => {
+	const rows: [kept: string, set: string, quoted: string, shown: string][] = [
+		["s3cr3t         ", "s3cr3t Tail", "params: s3cr3t Tail", "params: [hidden]"],
+		["s3cr3t Tail", "s3cr3t         ", "params: s3cr3t Tail", "params: [hidden]"],
+		["s3cr3t Tail", "Tail End", "params: s3cr3t Tail End,Tail", "params: [hidden],Tail"],
+		["s3cr3t ", " Tail", "params: s3cr3t  Tail.", "params: [hidden]."],
+		["x", "s3s3", "params: s3s3s3.", "params: [hidden]."],
+		["x", TOKEN.slice(4, 10), `params: key ${TOKEN}.`, "params: key [hidden]."],
+		["x", "s3cr3t", "s3cr3t refused", "[hidden] refused"],
+	];
+	const refused: string[] = [];
+	for (const [kept, set, quoted] of rows) {
+		const { main, run } = await load(t);
+		await piped(kept, () => run("shop", "env", FRESH.id, "set", "A"));
+		main.scripted.set("application.saveEnvironment", trpcError(500, "INTERNAL_SERVER_ERROR", quoted, "application.saveEnvironment"));
+		refused.push(await refusal(piped(set, () => run("shop", "env", FRESH.id, "set", "B"))));
+	}
+	assert.deepEqual(refused, rows.map(([, , , shown]) => `instance (unnamed): 500 for the env of app ${FRESH.id}: ${shown}`));
+});
+
 // AR0759: through the real CLI, as the coordinator runs it, the value piped in reaches the app and no log line holds it; AR0764:
 // nor a value typed as a word, refused, with a flag before it or not; AR0769: nor one in either typo shape, `NAME=value` as one
 // word or the app left out, as `command-ran` keeps 3 words.

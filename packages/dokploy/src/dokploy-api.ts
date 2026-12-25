@@ -27,8 +27,7 @@ export async function call(instance: Instance, procedure: string, query: Readonl
 	const fail = (said: string) => new Error(`instance ${label}: ${text(said.replace(/\s+/g, " ")).replaceAll(token, "[token]").slice(0, 300)}`);
 	// Dokploy's REST handler parses a body only under exactly `application/json`; fetch sets a form's own type.
 	const headers = { "x-api-key": token, Accept: "application/json", ...(send === undefined || send instanceof FormData ? {} : { "Content-Type": "application/json" }) };
-	let response: Response;
-	let body: string;
+	let response: Response, body: string;
 	try {
 		response = await fetch(url, { method: send === undefined ? "GET" : "POST", headers, body: send instanceof FormData ? send : JSON.stringify(send), redirect: "error", signal: AbortSignal.timeout(timeoutSeconds * 1000) });
 		body = await response.text();
@@ -49,10 +48,12 @@ export async function call(instance: Instance, procedure: string, query: Readonl
 		if (response.ok) throw fail(`the answer for ${what} is not JSON`);
 	}
 	if (response.ok) return answer;
-	// Dokploy's error body: `{ message, code, issues }`, or `{ message }` alone for a key it does not know. Cleaned here only to hide values.
+	// Dokploy's error body: `{ message, code, issues }`, or `{ message }` alone. Every place of every value is marked, then replaced; the token's too.
 	const told = String([field(answer, "message"), response.statusText].find((each) => typeof each === "string" && each.trim() !== "") ?? "no reason given");
 	const clean = (line: string) => text(line.replace(/\s+/g, " ")).replace(/ +/g, " ");
-	const said = hide.map(clean).filter((each) => each.trim()).reduce((line, each) => line.replaceAll(each, "[hidden]"), hide.length ? clean(told) : told);
+	const line = clean(told), marks = line.split(""), values = [...hide, hide.length ? token : ""].map(clean).filter((each) => each.trim());
+	for (const each of values) for (let at = 0; at < line.length; at++) if (line.startsWith(each, at)) marks.fill("\0", at, at + each.length);
+	const said = marks.join("").replace(/\0+/g, "[hidden]");
 	if (response.status === 401) throw fail(`401: the token in ${tokenEnv} was refused: ${said}`);
 	if (response.status === 403) throw fail(`403: the token's user may not ${send === undefined ? "read" : "change"} ${what}: ${said}`);
 	if (response.status === 404) throw fail(`404: ${what} not found`);

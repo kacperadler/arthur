@@ -6869,9 +6869,9 @@
   {
     "id": "AR0853",
     "title": "dokploy and marketing-meta mask the token before they drop control characters, so a server text can rebuild a token in the error line",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0853-dokploy-and-marketing-meta-mask-the-token-before-they-drop-control-characters-so/ticket.md",
-    "updated": "2026-12-25T13:52:50.419Z"
+    "updated": "2026-12-25T14:19:05.819Z"
   },
   {
     "id": "AR0854",
@@ -7018,6 +7018,16 @@
     "after": [
       "AR0853",
       "AR0867"
+    ]
+  },
+  {
+    "id": "AR0871",
+    "title": "dokploy can show the end of an env value in an error line when a shorter value padded with spaces is part of it",
+    "status": "planning",
+    "path": "spec/features/AR0871-dokploy-can-show-the-end-of-an-env-value-in-an-error-line-when-a-shorter-value/ticket.md",
+    "updated": "2026-12-25T14:19:27.421Z",
+    "after": [
+      "AR0853"
     ]
   }
 ]

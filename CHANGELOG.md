@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-25
 
+#### Fixed
+
+- AR0865 A Chatterbox run keeps going without a time limit when the command that started it is killed (5f160ad3)
+
 #### Changed
 
 - AR0862 Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox (48843846)

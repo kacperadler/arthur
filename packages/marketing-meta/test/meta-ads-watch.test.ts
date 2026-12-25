@@ -191,19 +191,21 @@ test("a pass still waiting for Meta is not doubled", async (t) => {
 });
 
 test("start() reads the spend at once and each hour after, not before, and stop() ends it", async (t) => {
-	const { plugin, told, spend, graph } = await load(t);
+	const { plugin, told, spend, graph, folder } = await load(t);
 	const reads = () => graph.seen.filter(({ path }) => path.endsWith("/insights")).length;
 	const ads = () => graph.seen.filter(({ path }) => path.endsWith("/ads")).length;
+	// A pass writes watch.json last: the clock moved before that is a tick the pass still running skips.
+	const kept = join(folder("spring"), "watch.json");
 	t.mock.timers.enable({ apis: ["setInterval"] });
 	spend.warsaw = "480";
 	plugin.start?.();
-	await until("the spend read at start", () => told().length === 1);
+	await until("the pass at start to end", () => existsSync(kept));
 	t.mock.timers.tick(60 * 60 * 1000 - 1);
 	assert.equal(reads(), 1, "not before the hour");
 	spend.warsaw = "600";
 	t.mock.timers.tick(1);
-	await until("the next hour's read", () => told().length === 3);
-	assert.deepEqual([reads(), ads()], [2, 2]);
+	await until("the next hour's pass to end", () => readFileSync(kept, "utf8").includes('"reached":true'));
+	assert.deepEqual([told().length, reads(), ads()], [3, 2, 2]);
 	plugin.stop?.();
 	t.mock.timers.tick(60 * 60 * 1000);
 	// One round trip to the fake: a read the stopped timer still started would have reached it by then.

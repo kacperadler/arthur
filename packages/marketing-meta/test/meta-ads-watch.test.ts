@@ -298,7 +298,9 @@ test("with capPerCampaign under Meta's spend_cap, or no spend_cap on Meta, the n
 const REFUSED = "marketing-meta: the money watch of shop/spring: instance (unnamed): error 2 for campaign shop/spring: Service temporarily unavailable: A title: A message";
 
 test("with the read of spend_cap refused the notices for capPerCampaign are still sent, and each failed read is logged", async (t) => {
-	const { capped, told, spend, graph, errors } = await load(t);
+	const { capped, told, spend, graph, errors, folder } = await load(t);
+	// A watch.json written before Meta's spend_cap was kept holds none.
+	writeFileSync(join(folder("spring"), "watch.json"), JSON.stringify({ near: false, reached: false, disapproved: [] }));
 	graph.scripted.set("campaign-read", graphError(500, 2, "Service temporarily unavailable"));
 	for (const spent of ["800", "800", "1000", "1000"]) {
 		spend.warsaw = spent;

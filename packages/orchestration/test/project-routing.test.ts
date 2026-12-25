@@ -128,7 +128,8 @@ test("a removed role agent's unanswered messages and unsent replies go to its pr
 	};
 	write("blog+seo", "inbox/queued", "5-1000", { channel: "discord", text: "Waiting." });
 	write("blog+seo", "inbox/turn", "6-1000", { channel: "discord", text: "Handed." });
-	write("blog+seo", "outbox", "1000-000001.json", { text: "Unsent.", answers: ["4-1000"], channels: ["discord"] });
+	// A reply that names a message still queued does not keep it: only a turn's message is taken as answered.
+	write("blog+seo", "outbox", "1000-000001.json", { text: "Unsent.", answers: ["5-1000"], channels: ["discord"] });
 	write("blog+seo", ".", "silent-ask", {});
 	// A role agent whose project has no lead any more.
 	write("gone+seo", "inbox/queued", "7-1000", { channel: "discord", text: "Orphaned." });

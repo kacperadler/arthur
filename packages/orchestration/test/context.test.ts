@@ -186,6 +186,17 @@ test("a project agent's context: its role, its vision warned about when missing,
 	assert.doesNotMatch(coordinator, /### Slots|### Session/);
 });
 
+test("the one project of a list has its open question in the context", async (t) => {
+	const demo = repository({ "spec/build.json": board("First"), "spec/decisions.jsonl": `${JSON.stringify({ record: "ask", id: "DM-D1", time: "2026-10-18T09:00:00Z", project: "demo", kind: "question", question: "Paint it red?", options: [] })}\n` });
+	const fake = fakeHost({ name: "orchestration" });
+	fake.provide("projects", () => [{ name: "demo", path: demo, prefix: "DM" }]);
+	await fake.setup(orchestration());
+	const printed: string[] = [];
+	t.mock.method(console, "log", (text: string) => void printed.push(text));
+	assert.equal(await fake.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined }), 0);
+	assert.match(printed.join("\n"), /^> - DM-D1, question, open since [^\n]+: Paint it red\?$/m);
+});
+
 test("without a project list the context holds no decisions, and says why there is no board", async (t) => {
 	const fake = fakeHost({ name: "orchestration", root: repository({ "README.md": "# demo\n" }) });
 	await fake.setup(orchestration());

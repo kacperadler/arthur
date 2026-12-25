@@ -17,6 +17,8 @@ const AGENTS = { chat: chat("2"), agents: { landing: { chat: chat("3") }, app: {
 const CART = "spec/features/SH0001-x/ticket.md";
 const CART_PLAN = "spec/features/SH0001-x/plan.md";
 const LOGO = "spec/features/SH0002-x/ticket.md";
+// A folder whose id has 3 digits, which is no ticket's.
+const SHORT = "spec/features/SH003-x/notes.md";
 const BOARD = JSON.stringify([CART, LOGO].map((path, index) => ({ id: `SH000${index + 1}`, title: "Fix", status: "planned", path, updated: "2026-01-01T00:00:00.000Z" })));
 const list = (folder: string) => (existsSync(folder) ? readdirSync(folder).sort() : []);
 
@@ -24,7 +26,7 @@ function repository(): string {
 	const root = temporaryFolder();
 	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
 	git("init", "--quiet", "--initial-branch=main");
-	for (const [path, text] of [["spec/build.json", BOARD], [CART, "# Cart\n"], [CART_PLAN, "# Plan\n"], [LOGO, "# Logo\n"]] as const) {
+	for (const [path, text] of [["spec/build.json", BOARD], [CART, "# Cart\n"], [CART_PLAN, "# Plan\n"], [LOGO, "# Logo\n"], [SHORT, "# Notes\n"]] as const) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
 		writeFileSync(join(root, path), text);
 	}
@@ -128,8 +130,8 @@ test("an earlier job of a ticket is one on any file of its folder: a role agent'
 	// The same folder written from here, with ./ before it.
 	assert.equal(box.owner(await box.spawn(undefined, `Ticket: ./${CART}`, { kind: "look" })), "agent:shop/app");
 	// A path outside a ticket's folder is no ticket, so it ties no job to another.
-	await box.spawn("shop+app", "Ticket: spec/build.json", { kind: "look" });
-	assert.equal(box.owner(await box.spawn(undefined, "Ticket: spec/build.json", { kind: "look" })), "agent:shop");
+	await box.spawn("shop+app", `Ticket: ${SHORT}`, { kind: "look" });
+	assert.equal(box.owner(await box.spawn(undefined, `Ticket: ${SHORT}`, { kind: "look" })), "agent:shop");
 });
 
 test("a continue keeps the job's owner; a role agent is refused another role agent's job, and the lead, the coordinator and a terminal pass", async (t) => {

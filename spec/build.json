@@ -6876,9 +6876,9 @@
   {
     "id": "AR0854",
     "title": "The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
-    "updated": "2026-12-25T09:51:11.135Z"
+    "updated": "2026-12-25T10:45:52.937Z"
   },
   {
     "id": "AR0855",
@@ -6900,9 +6900,9 @@
   {
     "id": "AR0857",
     "title": "A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0857-a-job-transcript-in-its-record-keeps-the-long-lived-claude-token-unmasked-though/ticket.md",
-    "updated": "2026-12-25T09:51:12.454Z"
+    "updated": "2026-12-25T10:20:09.438Z"
   },
   {
     "id": "AR0858",
@@ -6990,5 +6990,12 @@
     "after": [
       "AR0866"
     ]
+  },
+  {
+    "id": "AR0868",
+    "title": "A discord test sends to a channel before the fake Discord named the channels, so it fails now and then and undoes a merge",
+    "status": "planning",
+    "path": "spec/features/AR0868-a-discord-test-sends-to-a-channel-before-the-fake-discord-named-the-channels-so/ticket.md",
+    "updated": "2026-12-25T10:56:05.399Z"
   }
 ]

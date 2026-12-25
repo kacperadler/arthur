@@ -204,10 +204,10 @@ test("each Dokploy error is one line naming the instance, the token never in it:
 	// AR0853: a control character inside the token hides it from a mask applied before the character is dropped.
 	const split = `${TOKEN.slice(0, 6)}\u0001${TOKEN.slice(6, 12)}\u009b${TOKEN.slice(12)}`;
 	const before = "403: the token's user may not read app kXx3shopWeb01: ";
-	// The last filler puts the 300-character cut inside the token, which is masked before it.
+	// The token is masked before the 300-character cut, which the last filler puts inside it.
 	for (const filler of ["", `${"x".repeat(290 - before.length)} `]) {
-		main.scripted.set("application.one", trpcError(403, "FORBIDDEN", `${filler}${split}`, "application.one"));
-		assert.equal(await refusal(run(undefined, "app")), `instance (unnamed): ${before}${filler}[token]`);
+		main.scripted.set("application.one", trpcError(403, "FORBIDDEN", `${filler}${split} ${"y".repeat(300)}`, "application.one"));
+		assert.equal(await refusal(run(undefined, "app")), `instance (unnamed): ${`${before}${filler}[token] ${"y".repeat(300)}`.slice(0, 300)}`);
 	}
 	main.scripted.delete("application.one");
 	main.scripted.set("deployment.all", trpcError(400, "BAD_REQUEST", "Input validation failed", "deployment.all"));

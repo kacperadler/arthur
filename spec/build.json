@@ -7023,9 +7023,9 @@
   {
     "id": "AR0871",
     "title": "dokploy can show the end of an env value in an error line when a shorter value padded with spaces is part of it",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0871-dokploy-can-show-the-end-of-an-env-value-in-an-error-line-when-a-shorter-value/ticket.md",
-    "updated": "2026-12-25T15:12:48.814Z",
+    "updated": "2026-12-25T15:54:33.963Z",
     "after": [
       "AR0853"
     ]

@@ -61,7 +61,7 @@ export function coordinatorCommands(host: Host, list: readonly Session[]): Comma
 					return session === undefined ? 2 : 1;
 				}
 				if (verb === "context") {
-					const context = coordinatorContext(host, session.project === undefined ? { sessions: list } : { project: session.project, agent: session.agent });
+					const context = coordinatorContext(host, { sessions: list, project: session.project, agent: session.agent });
 					console.log(parts ? JSON.stringify(context) : printed(context));
 					return 0;
 				}

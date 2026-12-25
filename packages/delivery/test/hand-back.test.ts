@@ -228,6 +228,7 @@ test("a hand-back that cannot go on stops and tells the coordinator: the worker'
 		{
 			text: `Delivery's hand-back of ${job.branch} after FAIL ${failed.id} stopped: ${job.id}: its worktree was pruned; spawn a new job on its branch ${job.branch}. Hand it back yourself: arthur continue ${job.id} '<the findings of ${failed.id}>', then arthur review ${job.id} once it ends.`,
 			project: "acme",
+			job: job.id,
 		},
 	]);
 	assert.equal(step(job.id), undefined);
@@ -250,6 +251,7 @@ test("a FAIL delivery cannot file, its ticket's folder read-only, tells the coor
 	const [message] = fake.emitted.filter((event) => event.name === "coordinator-message").map((event) => event.data as { readonly text: string; readonly project?: string });
 	assert.match(message?.text ?? "", new RegExp(`^Delivery could not file FAIL ${failed.id}: .+; file it with arthur ticket file AC0001 ${failed.id}\\.$`));
 	assert.equal(message?.project, "acme");
+	assert.equal((message as { readonly job?: string } | undefined)?.job, failed.id);
 });
 
 test("a worker's run that ends blocked keeps its hand-back, one that fails ends it, and a review with no verdict ends it", async (t) => {

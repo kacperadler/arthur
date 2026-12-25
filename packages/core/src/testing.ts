@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { remove, root } from "./test-env.ts"; // First: the kit's environment is set before any other module of the core loads.
+import { stamper } from "./actor.ts";
 import { board } from "./board.ts";
 import { moveStartedTickets, refuseUnstartableTickets } from "./board-jobs.ts";
 import { clock } from "./clock.ts";
@@ -105,10 +106,9 @@ export function fakeHost(plugin: {
 	readonly root?: string;
 	readonly code?: readonly string[];
 } & Pick<Host, "job">): FakeHost {
-	const names = registry();
-	const registered = commandRegistry();
+	const [names, registered] = [registry(), commandRegistry()];
 	const home = temporaryFolder();
-	const bus = eventBus(home);
+	const bus = eventBus(home, undefined, stamper(home, plugin.job?.id, () => names.collect("actor", [])));
 	const folder = join(home, plugin.name);
 	mkdirSync(folder);
 	let now = (plugin.now ?? new Date("2026-01-01T00:00:00Z")).getTime();

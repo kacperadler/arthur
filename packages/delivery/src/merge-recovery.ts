@@ -32,7 +32,7 @@ export function recoverMerge(host: Host, project: string): { readonly job: strin
 		if (lastMerge(host, project, git)?.hash === hash || git("for-each-ref", "--contains", hash, "refs/remotes").stdout.trim() !== "") return undefined;
 		const why = `The merge of ${job.id} on ${project} died half done, its process gone`;
 		const [was, to, head] = [hash.slice(0, 7), parent.slice(0, 7), git("symbolic-ref", "--quiet", "--short", "HEAD").stdout.trim() || "a detached HEAD"];
-		const tell = (text: string) => void host.events.emit("coordinator-message", { text: `${why}${text}`, project });
+		const tell = (text: string) => void host.events.emit("coordinator-message", { text: `${why}${text}`, project, job: job.id });
 		// A branch the owner switched to since is his: no branch or file moves, and no merge runs into it.
 		const [left, redo] = [`: its merge commit ${was} of ${job.branch} is left as it is and no merge runs again`, `then arthur merge --auto ${job.id}`];
 		if (main === "") return tell(`${left}, as it recorded no main branch; the checkout is on ${head}: where that is main, reset it to ${to} in ${root}, ${redo}`);

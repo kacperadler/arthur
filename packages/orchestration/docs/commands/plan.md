@@ -20,7 +20,7 @@ A ticket with the line `- Plan: yes` under its `## Goal` gets a plan the owner a
 
 `arthur spawn --kind plan-review 'Ticket: spec/features/<id>-<slug>/ticket.md'` reviews the committed `plan.md`, when the owner asks: role `plan-reviewer` (`packages/orchestration/roles/plan-reviewer.md`), read-only, in a detached checkout of HEAD, on `roles.plan-reviewer` or the agent's own model, with the core's limits (`core.jobs`). Its final message ends with the verdict `PASS` or `FAIL` on its last line: the kind is registered with `verdicts: ["PASS", "FAIL"]`, so a run without one is resumed once and then ends `failed: no verdict: ...` (`arthur spawn --help`), and is never filed. Neither kind moves a ticket.
 
-Each job's end wakes the coordinator with the procedure of `plan-ended.md` after the first lines of the job's final message (`arthur coordinator --help`, "The coordinator's inbox").
+Each job's end wakes the session that owns it, the coordinator or a project's agent (`arthur coordinator --help`, "Who owns a job"), with the procedure of `plan-ended.md` after the first lines of the job's final message (`arthur coordinator --help`, "The coordinator's inbox").
 
 ### Refused before a spawn
 

@@ -91,6 +91,17 @@ test("the fake host delivers the test's events to the plugin and lists what the 
 	);
 });
 
+test("the fake host stamps who acted as the real host does: what a plugin or the test provides as actor, else the terminal", () => {
+	const fake = fakeHost({ name: "delivery" });
+	const terminal = fake.emit("review-ended", "AR1").by?.actor;
+	let session: string | undefined = "agent:shop";
+	fake.provide("actor", () => (session === undefined ? undefined : { actor: session }));
+	const inside = fake.emit("review-ended", "AR2").by;
+	session = undefined;
+	assert.match(terminal ?? "", /^user:terminal:/);
+	assert.deepEqual([inside, fake.emit("review-ended", "AR3").by?.actor], [{ actor: "agent:shop" }, terminal]);
+});
+
 // A plugin as delivery will be: it owns the read-only kind `review` and its role, and places a file in each new worktree.
 const reviewer = pathToFileURL(join(temporaryFolder(), "reviewer.md"));
 writeFileSync(reviewer, "# Reviewer\n\nJudge the branch.\n");

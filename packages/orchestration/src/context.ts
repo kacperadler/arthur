@@ -6,20 +6,26 @@ import { DOWN, PID_FILE, startTime } from "./coordinator.ts";
 import { decisionContext } from "./decision-context.ts";
 import { quote } from "./hand-over.ts";
 import { MAX_AGENTS } from "./orchestration-options.ts";
+import { ownerOf } from "./owners.ts";
 import type { Box } from "./sessions.ts";
+import { DAY_MS } from "./silent-end.ts";
 import { silentContext } from "./silent.ts";
 
 // The coordinator's context (spec/roadmap.md, entry 25), in two parts, so the system prompt stays the same from turn to turn and
 // the provider's cache of the conversation holds (AR0856). `system`: its role, read as every role is; a warning per file missing;
 // under one heading that says they are data, each vision, quoted line by line. `parts`, which change: each board, the jobs not
 // ended, by state (entry 27), and the open questions of the decision log (entry 96); each project agent up or down since when
-// (entry 87); the time and night; the silent mode while on (entry 47); each plugin's answer to `collect("coordinator.context")`.
+// (entry 87), with whose each job is (entry 117); the decisions answered in the last day of a project with role agents, so a
+// session whose question was answered in another's chat sees the answer; the time and night; the silent mode while on (entry 47); each plugin's answer to `collect("coordinator.context")`.
 // A part holds instants, never how long ago, so it changes only with what it says. A vision, a board or a plugin that fails costs
 // its own lines: docs/commands/coordinator.md. With `project`, its agent's (entry 87): the same for that project alone, the slots
 // of `maxAgents` in use in place of the agents' lines. context-message.ts turns it into text.
 
 const firstLine = (error: unknown) => (error instanceof Error ? error.message : String(error)).split("\n")[0];
 const ORDER = ["blocked", "working", "idle"];
+
+// A session as the commands write it, `<project>` or `<project>/<agent>`; the coordinator's has no project.
+const named = ({ project, agent }: Box) => (project === undefined ? "coordinator" : agent === undefined ? project : `${project}/${agent}`);
 
 // Jobs grouped by state, `blocked` first, then working and idle, then a state written by hand; each group in the list's order.
 export function byState<T extends { readonly state: string }>(jobs: readonly T[]): Map<string, T[]> {
@@ -50,8 +56,9 @@ function agentSince(folder: string): { readonly up: boolean; readonly since: num
 // `checkout`: the context in a copy of the main project's repository at `root` (an eval's fixture), at the instant `at`: its
 // vision and board read there, its lines naming no project; no jobs, open decisions, agents, slots or silent mode, which are the
 // live Arthur's; each plugin's lines those `context` gives it by name instead of its answer, none for a plugin left out, so no
-// live answer reaches an eval; with `agent`, a project agent's role. `sessions`: those whose agents' lines the coordinator's
-// context shows. A role agent's context (`project` and `agent`, roadmap 116) is its project's on the role `agent-<agent>`.
+// live answer reaches an eval; with `agent`, a project agent's role. `sessions`: every session, whose agents the coordinator's
+// context lists, and a project agent's those of its project. A role agent's context (`project` and `agent`, roadmap 116) is
+// its project's on the role `agent-<agent>`.
 export function coordinatorContext(
 	host: Host,
 	scope: { readonly project?: string; readonly agent?: string; readonly sessions?: readonly Box[]; readonly checkout?: { readonly root: string; readonly at: Date; readonly context: Readonly<Record<string, string>>; readonly agent?: boolean } } = {},
@@ -91,15 +98,23 @@ export function coordinatorContext(
 			`${state || "no state"}:`,
 			...each.map((job) => {
 				const project = projects.length > 1 && job.project !== projects[0] ? `, project ${job.project}` : "";
-				return `- ${job.id}${project}, since ${when(Date.parse(job.since))}${job.reason === "" ? "" : `: ${job.reason}`}`;
+				const owner = own === undefined ? "" : `, owner ${named(ownerOf(host, sessions, job.id, job.project))}`;
+				return `- ${job.id}${project}${owner}, since ${when(Date.parse(job.since))}${job.reason === "" ? "" : `: ${job.reason}`}`;
 			}),
 		]);
 		parts.push({ title: "Jobs not ended", text: lines.join("\n") });
 	}
-	const open = checkout === undefined ? decisionContext(host, own) : "";
+	const shared = new Set(sessions.flatMap(({ project, agent }) => (agent === undefined || project === undefined ? [] : [project])));
+	const { open, answered } = checkout === undefined ? decisionContext(host, own, shared, host.clock.now().getTime() - DAY_MS) : { open: "", answered: "" };
 	if (open !== "") parts.push({ title: "Open decisions", text: open });
-	const agents = sessions.flatMap(({ project, agent, folder }) => (project === undefined ? [] : [{ who: agent === undefined ? project : `${project}/${agent}`, ...agentSince(folder) }]));
-	if (agents.length > 0) parts.push({ title: "Project agents", text: agents.map(({ who, up, since }) => `- ${who}: ${up ? "up" : "down"} since ${when(since)}`).join("\n") });
+	if (answered !== "") parts.push({ title: "Decisions answered in the last 24 hours", text: answered });
+	const agents = sessions.filter(({ project }) => project !== undefined && (own === undefined || project === own));
+	const agentLine = (session: Box) => {
+		const { up, since } = agentSince(session.folder);
+		const self = own !== undefined && session.agent === scope.agent ? " (you)" : "";
+		return `- ${named(session)}${own !== undefined && session.agent === undefined ? ", the lead" : ""}${self}: ${up ? "up" : "down"} since ${when(since)}`;
+	};
+	if (agents.length > 0) parts.push({ title: own === undefined ? "Project agents" : `Agents of ${own}`, text: agents.map(agentLine).join("\n") });
 	// Which session this is, so a role agent never takes itself for the lead (roadmap 116): its own form for attach, stop and context.
 	if (own !== undefined) {
 		const name = scope.agent === undefined ? own : `${own}/${scope.agent}`;

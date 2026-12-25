@@ -18,6 +18,7 @@ import { decisionUse } from "./decision-use.ts";
 import { inbox } from "./inbox.ts";
 import { type McpOptions, mcpServers } from "./mcp.ts";
 import { checkOptions, coordinatorOptions } from "./orchestration-options.ts";
+import { keepOwners } from "./owners.ts";
 import { paperCheck } from "./paper-check.ts";
 import { plans } from "./plans.ts";
 import { type Chat, chatProblem, mainBots, oneAtATime, type Session, sessionFor, sessionList, sessionOf } from "./sessions.ts";
@@ -36,6 +37,7 @@ import { stuckLines, watchdog } from "./watchdog.ts";
 // and a project agent per project whose file holds `orchestration.project({ chat })`, its `arthur doctor` line that its chat's plugin sends and no other agent has its chat (entry 85, sessions.ts);
 // its chat's messages and its project's job ends and plugin messages in its inbox, and `arthur agent tell` (entry 86, inbox.ts, agent-command.ts);
 // role agents beside the lead, `orchestration.project({ chat, agents })`, each one more supervised omp in its own chat with the role `agent-<name>` (entry 116, sessions.ts);
+// each job owned by the session that started it, which gets its end, its blocked notice and the messages naming it (entry 117, owners.ts);
 // and for the session plugin, the list of sessions and the restart of each by its name (entries 88 and 116); and the watchdog of
 // `arthur run`, with its lines of what is stuck for `/jobs` and `/restart` (AR0799, watchdog.ts).
 
@@ -96,6 +98,7 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			messages = inbox(host, sessions);
 			// For the watchdog, the core's `/jobs` and session's `/restart`: what of the owner's messages and Arthur's replies is stuck.
 			host.provide("messages.stuck", stuckLines(host, sessions, messages));
+			keepOwners(host, sessions);
 			dog = watchdog(host, sessions);
 			unsent = blockedNotice(host, sessions);
 			spawnRules(host, coordinator, sessions);

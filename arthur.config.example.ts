@@ -604,7 +604,7 @@ export default defineConfig({
 //		dokploy.project({ instance: "client", app: "kXx3shopWeb01" }), // the application `arthur dokploy app`, `status`, `upload` and `deploy` take without an id
 //		umami.project({ instance: "client", website: "4f9c2c55-6a1e-4b8a-9d3c-2e7f1a0b5c6d" }), // the website `arthur umami` reads, as `arthur umami sites` prints its id
 //		marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914", ads: { account: "act_1029384756", capPerCampaign: 600, payor: "Acme sp. z o.o.", beneficiary: "Acme" } }), // the Facebook Page, Instagram account and ad account `arthur meta` reads; `instagram` and `ads` optional
-//		orchestration.project({ chat: { plugin: "telegram", place: "12" }, agents: { marketing: { chat: { plugin: "telegram", place: "31" } } } }), // its own agent, in topic 12 of the bot's chat: your messages there, its replies and the project's job ends; and the role agent marketing, one more omp in topic 31
+//		orchestration.project({ chat: { plugin: "telegram", place: "12" }, agents: { marketing: { chat: { plugin: "telegram", place: "31" } } } }), // its own agent, in topic 12 of the bot's chat: your messages there, its replies and the ends of the jobs it started; and the role agent marketing, one more omp in topic 31
 //	];
 //
 // projects/acme-site/project.config.ts

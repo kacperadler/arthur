@@ -115,6 +115,34 @@ test("at the start, a removed agent's queued and handed messages move to the coo
 	assert.deepEqual(Object.keys(box.inbox()), [box.name(end), "5-1000", "6-1000"]);
 });
 
+test("a removed role agent's unanswered messages and unsent replies go to its project's lead, once; the ends of its jobs and a tell for it too", (t) => {
+	const box = routed(t, { blog: BLOG });
+	const write = (session: string, step: string, name: string, message: object) => {
+		mkdirSync(join(box.folder(session), step), { recursive: true });
+		writeFileSync(join(box.folder(session), step, name), JSON.stringify(message));
+	};
+	write("blog+seo", "inbox/queued", "5-1000", { channel: "discord", text: "Waiting." });
+	write("blog+seo", "inbox/turn", "6-1000", { channel: "discord", text: "Handed." });
+	write("blog+seo", "outbox", "1000-000001.json", { text: "Unsent.", answers: ["4-1000"], channels: ["discord"] });
+	write("blog+seo", ".", "silent-ask", {});
+	// A role agent whose project has no lead any more.
+	write("gone+seo", "inbox/queued", "7-1000", { channel: "discord", text: "Orphaned." });
+	mkdirSync(join(box.fake.host.folder, "owners"), { recursive: true });
+	writeFileSync(join(box.fake.host.folder, "owners", "2026-01-01-worker-0000000a"), "agent:blog/seo");
+	box.run.start();
+	box.run.stop();
+	assert.deepEqual(box.inbox("blog"), { "5-1000": { channel: "discord", text: "Waiting." }, "6-1000": { channel: "discord", text: "Handed." } });
+	assert.deepEqual(box.inbox(), { "7-1000": { channel: "discord", text: "Orphaned." } });
+	assert.deepEqual([list(box.folder("blog+seo")), list(join(box.folder("blog+seo"), "outbox")), list(join(box.folder("blog"), "outbox", "sent")), existsSync(join(box.folder("blog"), "silent-ask"))], [["inbox", "outbox"], [], ["1000-000001.json"], true]);
+	const end = box.fake.emit("job-ended", { id: "2026-01-01-worker-0000000a", kind: "worker", project: "blog", state: "ended", reason: "finished" });
+	const told = box.fake.emit("agent-told", { to: "agent:blog/seo", from: "coordinator", text: "For seo." });
+	assert.deepEqual(Object.keys(box.inbox("blog")), [box.name(end), box.name(told), "5-1000", "6-1000"].sort());
+	// Replayed after blog's agent took them: queued in no session again.
+	for (const event of [end, told]) box.move("blog", box.name(event), "queued", "answered");
+	for (const event of [end, told]) box.replay(event);
+	assert.deepEqual([Object.keys(box.inbox("blog")), Object.keys(box.inbox())], [["5-1000", "6-1000"], ["7-1000"]]);
+});
+
 test("an agent's reply and notice go to its chat: its channel, bot and place; while silent its reply to the owner goes and one to Arthur alone is held", async (t) => {
 	const box = routed(t);
 	const write = (session: string | undefined, name: string, entry: object) => {

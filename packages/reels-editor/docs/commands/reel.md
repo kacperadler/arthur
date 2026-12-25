@@ -103,7 +103,7 @@ Refused, exit code 1, on stderr, `voice.wav` and `words.json` removed:
 
 `arthur reel sheet <name>` shows the owner the film before any render: its key frames with the captions drawn, tiled into one picture, to send with the voice (`arthur send <sheet.jpg> <voice.wav> --caption ...`), then stop until his word. It needs the reel's voice made for its spec as it is now (`arthur reel voice`).
 
-1. The scenes: a scene with `seconds` lasts that long, the others share the voice's length left evenly, in whole frames at 30 fps (a scene shorter than a frame gets one).
+1. The scenes: a scene with `seconds` lasts that long, the others share the voice's length left evenly, in whole frames at 30 fps (a scene shorter than a frame gets one). When every scene gives its `seconds`, the film is that long whatever the voice lasts: a longer voice is cut at its end (below, "A voice past the scenes").
 2. The captions, `captions.ass` (temporary name, then renamed), for ffmpeg's `ass` filter on 1080x1920, in the `font` option's family (default Montserrat):
    - with `captions: fill`, the words in chunks of at most 3 words and 18 characters, a new chunk after a word ending a sentence (`.`, `!`, `?` or `…`, a closing quote after it or not) or a pause over 0.3 s; each word white until it is said, then filled in the `accent` colour (`\k`); bottom centre, 400 px above the bottom, 130 px side margins;
    - each scene's `title` at the top, while the scene lasts, in white, same margins;
@@ -112,6 +112,14 @@ Refused, exit code 1, on stderr, `voice.wav` and `words.json` removed:
 4. The key frames: each scene's middle and each cut between two scenes, at most 12 (with more, 12 spread evenly from the first to the last), each 324x576 with its time (`hh:mm:ss.mmm`) at the top left, 6 in a row, into `sheet.jpg`. ffmpeg runs under `nice -n 10`, killed after `timeoutSeconds` (default 600), and writes under a temporary name first; the sheet before goes as it starts, so a failure leaves no `sheet.jpg`.
 
 It prints the sheet's path, its key frames' times, the paths of `captions.ass` and `voice.wav`, and the key: 12 hex characters of sha256 over the sha256 of `spec.json`, each media copy, `voice.wav` and `words.json`. The same inputs give the same key; any change to one of them gives another.
+
+A voice past the scenes: when every scene gives its `seconds` and the voice, its length rounded to whole frames, holds more frames than the film, `sheet` and `render` each print one line more, after their first, and make the reel as before:
+
+```
+reel launch: the voice runs 3.5 s past the film's end at 8 s, cut from "rzeczy." on; give the scenes more seconds, or leave one scene without its own seconds
+```
+
+The word named is the first that ends after the film does; when every word is said by then, the line reads `cutting no word` instead. To change it, edit the spec, run `arthur reel spec <name> <file>` again, then `arthur reel sheet <name>`: the voice is kept, its voice part unchanged.
 
 Refused, exit code 1, on stderr:
 

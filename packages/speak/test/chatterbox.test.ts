@@ -117,12 +117,12 @@ test("speak.say with engine chatterbox: the venv's python under systemd's caps, 
 	const path = await say("Hello there.");
 	const wav = path.replace(/\.ogg$/, ".wav");
 	assert.equal(readFileSync(path, "utf8"), `ogg:chatterbox|en|${reference}|Hello there.\n`);
-	assert.deepEqual(scope(), ["--user", "--scope", "--quiet", "--collect", "-p", "CPUQuota=400%", "-p", "MemoryMax=8G", "-p", "MemorySwapMax=0", "--", python, "-I", "-c", PROGRAM, "en", reference, wav, "4"]);
+	assert.deepEqual(scope(), ["--user", "--scope", "--quiet", "--collect", "-p", "CPUQuota=400%", "-p", "MemoryMax=8G", "-p", "MemorySwapMax=0", "-p", "RuntimeMaxSec=1860", "--", python, "-I", "-c", PROGRAM, "en", reference, wav, "4"]);
 	assert.deepEqual(calls().filter((call) => call.phase === "start").map((call) => call.tool), ["python", "ffmpeg"], "piper never runs");
 	assert.deepEqual(left(), [path.split("/").at(-1)]);
-	const capped = await load({ cpu: 2, memory: "25%" });
+	const capped = await load({ cpu: 2, memory: "25%", timeoutSeconds: 9 });
 	await capped.say("Hello.");
-	assert.deepEqual(capped.scope().slice(4, 10), ["-p", "CPUQuota=200%", "-p", "MemoryMax=25%", "-p", "MemorySwapMax=0"]);
+	assert.deepEqual(capped.scope().slice(4, 12), ["-p", "CPUQuota=200%", "-p", "MemoryMax=25%", "-p", "MemorySwapMax=0", "-p", "RuntimeMaxSec=69"]);
 	assert.equal(capped.scope().at(-1), "2");
 });
 

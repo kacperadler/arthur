@@ -1,8 +1,8 @@
 import type { Host } from "@arthur/core/plugin";
 import type { Chatterbox, Language } from "./speak-options.ts";
 
-// Chatterbox (AR0838), speak's second engine: the text in lines of at most 300 characters, one `generate` each in one process
-// of the venv's python, under systemd's CPU and memory caps, into one WAV. What it needs: speak-tools.ts. docs/speak.md.
+// Chatterbox (AR0838), speak's second engine: the text in lines of at most 300 characters, one `generate` each in one process of the venv's python,
+// under systemd's CPU, memory and time caps (time 60 s over the caller's, for a killed caller), into one WAV. Needs: speak-tools.ts. docs/speak.md.
 
 // Offline, at nice 10, never without the watermarker: `<language> <reference> <wav> <cpu>`, one line of text per stdin line.
 export const PROGRAM = `import os, sys
@@ -45,7 +45,7 @@ export function textLines(text: string): string[] {
 // `text` spoken into `wav`, or a rejection with `chatterbox: <why>`.
 export async function chatterboxWav(jobs: Host["jobs"], chatterbox: Chatterbox, language: Language, text: string, wav: string): Promise<void> {
 	const { python, reference, cpu, memory, timeoutSeconds } = chatterbox;
-	const caps = ["-p", `CPUQuota=${cpu * 100}%`, "-p", `MemoryMax=${memory}`, "-p", "MemorySwapMax=0"];
+	const caps = ["-p", `CPUQuota=${cpu * 100}%`, "-p", `MemoryMax=${memory}`, "-p", "MemorySwapMax=0", "-p", `RuntimeMaxSec=${timeoutSeconds + 60}`];
 	const argv = ["systemd-run", "--user", "--scope", "--quiet", "--collect", ...caps, "--", python, "-I", "-c", PROGRAM, language, reference, wav, String(cpu)];
 	const done = await jobs.run("local", argv, timeoutSeconds, `${textLines(text).join("\n")}\n`);
 	if (done.code === 0) return;

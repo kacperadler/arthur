@@ -27,7 +27,12 @@ function routed(t: TestContext, agents: Readonly<Record<string, Chat>> = { shop:
 	const handlers: [string, (event: Event) => void][] = [];
 	const events = { ...fake.host.events, on: (name: string, fn: (event: Event) => void) => (handlers.push([name, fn]), fake.host.events.on(name, fn)) };
 	const folder = (session = "coordinator") => (session === "coordinator" ? fake.host.folder : join(fake.host.folder, "agents", session));
-	const sessions: Box[] = [{ name: "coordinator", folder: folder() }, ...Object.entries(agents).map(([project, chat]) => ({ name: `agent:${project}`, project, chat, folder: folder(project) }))];
+	// A key `<project>+<agent>` is a role agent's, as its folder's name is.
+	const session = ([key, chat]: [string, Chat]): Box => {
+		const [project = "", agent] = key.split("+");
+		return { name: `agent:${key.replace("+", "/")}`, project, agent, chat, folder: folder(key) };
+	};
+	const sessions: Box[] = [{ name: "coordinator", folder: folder() }, ...Object.entries(agents).map(session)];
 	const run = inbox({ ...fake.host, events }, sessions);
 	t.after(() => run.stop());
 	const box = (session: string | undefined, step: string) => join(folder(session), "inbox", step);
@@ -116,7 +121,7 @@ test("at the start, a removed agent's queued and handed messages move to the coo
 });
 
 test("a removed role agent's unanswered messages and unsent replies go to its project's lead, once; the ends of its jobs and a tell for it too", (t) => {
-	const box = routed(t, { blog: BLOG });
+	const box = routed(t, { blog: BLOG, "blog+app": { plugin: "discord", place: "8" } });
 	const write = (session: string, step: string, name: string, message: object) => {
 		mkdirSync(join(box.folder(session), step), { recursive: true });
 		writeFileSync(join(box.folder(session), step, name), JSON.stringify(message));
@@ -127,6 +132,8 @@ test("a removed role agent's unanswered messages and unsent replies go to its pr
 	write("blog+seo", ".", "silent-ask", {});
 	// A role agent whose project has no lead any more.
 	write("gone+seo", "inbox/queued", "7-1000", { channel: "discord", text: "Orphaned." });
+	// A live role agent's messages stay its own.
+	write("blog+app", "inbox/queued", "8-1000", { channel: "discord", text: "App's." });
 	mkdirSync(join(box.fake.host.folder, "owners"), { recursive: true });
 	writeFileSync(join(box.fake.host.folder, "owners", "2026-01-01-worker-0000000a"), "agent:blog/seo");
 	box.run.start();
@@ -141,6 +148,7 @@ test("a removed role agent's unanswered messages and unsent replies go to its pr
 	for (const event of [end, told]) box.move("blog", box.name(event), "queued", "answered");
 	for (const event of [end, told]) box.replay(event);
 	assert.deepEqual([Object.keys(box.inbox("blog")), Object.keys(box.inbox())], [["5-1000", "6-1000"], ["7-1000"]]);
+	assert.deepEqual(box.inbox("blog+app"), { "8-1000": { channel: "discord", text: "App's." } });
 });
 
 test("an agent's reply and notice go to its chat: its channel, bot and place; while silent its reply to the owner goes and one to Arthur alone is held", async (t) => {

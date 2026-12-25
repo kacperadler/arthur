@@ -7012,9 +7012,9 @@
   {
     "id": "AR0870",
     "title": "Two marketing-meta failure lines carry the text Meta sent without masking a token in it",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0870-two-marketing-meta-failure-lines-carry-the-text-meta-sent-without-masking-a/ticket.md",
-    "updated": "2026-12-25T12:27:25.773Z",
+    "updated": "2026-12-25T14:29:42.496Z",
     "after": [
       "AR0853",
       "AR0867"
@@ -7023,9 +7023,9 @@
   {
     "id": "AR0871",
     "title": "dokploy can show the end of an env value in an error line when a shorter value padded with spaces is part of it",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0871-dokploy-can-show-the-end-of-an-env-value-in-an-error-line-when-a-shorter-value/ticket.md",
-    "updated": "2026-12-25T14:19:27.421Z",
+    "updated": "2026-12-25T14:29:41.736Z",
     "after": [
       "AR0853"
     ]

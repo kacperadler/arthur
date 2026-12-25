@@ -42,3 +42,4 @@ Out:
 ## Decisions
 
 - 2026-12-25: Source: F1 of AR0853; nothing starts until the owner approves it.
+- 2026-12-25: Ticket approved by the owner: AR0870, two more marketing-meta failure lines mask a token, budget $8.64; the owner: "AR-D934 yes" (AR-D934)

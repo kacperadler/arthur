@@ -39,3 +39,4 @@ Out:
 ## Decisions
 
 - 2026-12-25: Source: the first note of the review of AR0853; nothing starts until the owner approves it.
+- 2026-12-25: Ticket approved by the owner: AR0871, a dokploy error line no longer shows the end of a sent env value, budget $8.64; the owner: "AR-D935 yes" (AR-D935)

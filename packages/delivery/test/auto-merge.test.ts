@@ -368,7 +368,7 @@ test("CI passed on the tip after a new commit: the run of the old tip no longer 
 	assert.deepEqual(messages(), []);
 });
 
-test("a run 1 below the tip, on the branch's own commit, that hangs past 30 minutes is cancelled, and its end wakes the coordinator as delivery's cancel, once", async (t) => {
+test("a run 1 below the tip, on the branch's own commit, that hangs past 30 minutes is cancelled, and its end wakes the job's owner as delivery's cancel, once", async (t) => {
 	const { fake, commit, worker, review, merge, answers, cancels, messages } = await load(t);
 	const job = await worker(1);
 	commit(job.worktree, { "late.ts": "export const late = 1;\n" });
@@ -386,7 +386,7 @@ test("a run 1 below the tip, on the branch's own commit, that hangs past 30 minu
 	assert.deepEqual(fake.collect<boolean>("delivery.ciEnded", { project: "acme", branch: job.branch, below: 1, run: ciRun(job.tip, job.branch, { attempt: 2, below: 1, conclusion: "failure" }) }), [false], "a rerun delivery did not cancel stays github's");
 });
 
-test("a waiting branch's CI end, as github's poll asks delivery.ciEnded, wakes the coordinator with its verdict once per run end, a rerun's end again, and answers true; the poll never wakes on an end; a run on main, another branch or project, or no wait answers false", async (t) => {
+test("a waiting branch's CI end, as github's poll asks delivery.ciEnded, wakes the job's owner with its verdict once per run end, a rerun's end again, and answers true; the poll never wakes on an end; a run on main, another branch or project, or no wait answers false", async (t) => {
 	const { fake, worker, review, merge, answers, asked, messages, projects, jobs, waiting, set } = await load(t);
 	const job = await worker(1);
 	await review(job.id, "PASS");
@@ -425,7 +425,7 @@ test("a waiting branch's CI end, as github's poll asks delivery.ciEnded, wakes t
 	assert.equal(asked.length, before, "no wait, nothing asked");
 });
 
-test("a run that hangs is cancelled 30 minutes after its start, once, across a restart; a refused cancel wakes the coordinator; a new commit or a pruned job ends the wait; a broken wait is said once", async (t) => {
+test("a run that hangs is cancelled 30 minutes after its start, once, across a restart; a refused cancel wakes the job's owner; a new commit or a pruned job ends the wait; a broken wait is said once", async (t) => {
 	const { fake, commit, worker, review, merge, answers, cancels, messages, projects, jobs, waiting, git, root } = await load(t);
 	const job = await worker(1);
 	await review(job.id, "PASS");

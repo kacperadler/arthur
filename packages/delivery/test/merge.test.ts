@@ -72,7 +72,7 @@ test("a branch with a PASS on its tip goes in: checks pass, its review filed, ou
 	assert.equal((await merge(other.id, "--decision", OWNER)).err, `arthur merge: AC0001 is merged; a merge is of a ticket in-progress, review or done`);
 });
 
-test("a key that may name a program, set in the repository's config while the checks ran, keeps the spec: commit from running it: the merge is in, the commit left to the coordinator", async (t) => {
+test("a key that may name a program, set in the repository's config while the checks ran, keeps the spec: commit from running it: the merge is in, the commit left to whoever acts on the merge", async (t) => {
 	const { root, git, worker, merge, head } = await load(t);
 	const [ran, program] = [join(temporaryFolder(), "ran"), join(temporaryFolder(), "program")];
 	writeFileSync(program, `#!/bin/sh\necho program >> '${ran}'\ncat\n`, { mode: 0o755 });

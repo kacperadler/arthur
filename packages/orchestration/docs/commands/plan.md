@@ -12,7 +12,7 @@ Wrong usage (no id, more than one word, anything but letters then digits): `usag
 
 ## Planning of large tickets
 
-A ticket with the line `- Plan: yes` under its `## Goal` gets a plan the owner approves before any code. The flow, which the coordinator follows from the procedure its wake carries (`packages/orchestration/roles/coordinator/plan-ended.md`):
+A ticket with the line `- Plan: yes` under its `## Goal` gets a plan the owner approves before any code. The flow, written here for the coordinator, is followed by whichever session owns each job, from the procedure its wake carries (`packages/orchestration/roles/coordinator/plan-ended.md`):
 
 1. `arthur spawn --kind plan 'Ticket: spec/features/<id>-<slug>/ticket.md'` starts a planner: role `planner` (`packages/orchestration/roles/planner.md`), read-only, in a detached checkout of HEAD, on `roles.planner` of the options or the agent's own model. Lines below the `Ticket:` line, such as what the owner wants changed in an earlier plan, are the planner's too. Its final message is the plan: approach, what is not available directly, files, risks, how to test, open questions. Its budget is `plan.budgetUsd` (default 5), with one resume at the budget, the budget doubled (`arthur spawn --help`); `--budget` wins.
 2. `arthur ticket file <id> <plan job>` files it as the ticket's `plan.md` (below); the coordinator commits it (`arthur commit-board`) and sends the owner the plan in a few lines.
@@ -44,7 +44,7 @@ Each refusal comes before any worktree or record exists, as `refused by orchestr
 - A plan replaces `spec/features/<id>-<slug>/plan.md`, so a ticket planned again keeps one `plan.md`, its earlier versions in Git history. The file is `# <id> - Plan`, the lines `- Job: <job>` and `- Planned at: <commit it started from>`, a blank line, then the final message byte for byte. It is written to `.plan.md.<pid>` in the folder and renamed, so a reader never sees half of it.
 - A plan review becomes the next `plan-review-N.md` in the ticket's folder, one above the highest N there, so the numbers go on after a gap: `# <id> - Plan review <N>`, `- Job: <job>`, `- Plan reviewed: <folder>/plan.md at <commit>`, `- Verdict: PASS`, `FAIL` or `none` (the last non-empty line of the final message, exactly one of the two), a blank line, then the final message. It never replaces a file: a job already filed is refused (`<job> is already filed as <path>`), and a second filer that took the same N meanwhile is refused (`<path> was written meanwhile; file <job> again`).
 
-The coordinator commits what was filed with `arthur commit-board` (`arthur commit-board --help`); a worker's spawn reads `plan.md` at HEAD.
+Whoever files it commits what was filed with `arthur commit-board` (`arthur commit-board --help`); a worker's spawn reads `plan.md` at HEAD.
 
 ## Options
 

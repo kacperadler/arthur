@@ -86,7 +86,7 @@ test("a continue or review refused at maxAgents waits for the next end of a run,
 	assert.equal(reviews(fake).length, 2);
 });
 
-test("a drop ends the hand-back of its ticket's worker, which goes with its branch, and tells the coordinator nothing; a refusal by delivery itself, which no freed slot lifts, ends the hand-back and tells the coordinator once", async (t) => {
+test("a drop ends the hand-back of its ticket's worker, which goes with its branch, and tells its owner nothing; a refusal by delivery itself, which no freed slot lifts, ends the hand-back and tells the worker's owner once", async (t) => {
 	const { root, fake, git, worker, review, ended, field, step } = await load(t, { start: true });
 	let [full, asked] = [false, 0];
 	fake.beforeSpawn((spawn) => (asked++, full && spawn.kind === "worker" ? "maxAgents is 1 and 1 job is in a run: other; spawn again once one ends" : undefined));
@@ -124,7 +124,7 @@ test("a drop ends the hand-back of its ticket's worker, which goes with its bran
 	assert.deepEqual([step(two.id), reviews(fake)], [undefined, [second.id]], "no review after the second; the first went with its dropped ticket's prune");
 });
 
-test("a review in its run when its ticket is dropped is kept, then pruned when it ends: its FAIL hands nothing back, files nothing, its wake says just that, and the coordinator gets no other word", async (t) => {
+test("a review in its run when its ticket is dropped is kept, then pruned when it ends: its FAIL hands nothing back, files nothing, its wake says just that, and its owner gets no other word", async (t) => {
 	const { root, fake, git, worker, review, ended, agent, state, step, home } = await load(t, { start: true });
 	const told = () => fake.emitted.flatMap((event) => (event.name === "coordinator-message" && typeof event.data === "object" && event.data !== null && "text" in event.data ? [String(event.data.text)] : []));
 	const one = await worker(`Ticket: ${OTHER}`);
@@ -213,7 +213,7 @@ test("stop-all cancels the hand-back: between the worker's end and its review, b
 	assert.equal(step(three.id), undefined);
 });
 
-test("a hand-back that cannot go on stops and tells the coordinator: the worker's worktree gone", async (t) => {
+test("a hand-back that cannot go on stops and tells the worker's owner: the worker's worktree gone", async (t) => {
 	const { fake, worker, review, field, step, home } = await load(t, { start: true });
 	const job = await worker();
 	// A newer job record of another project: the message names the worker's project, never another job's.
@@ -223,7 +223,7 @@ test("a hand-back that cannot go on stops and tells the coordinator: the worker'
 	utimesSync(join(other, "kind"), new Date(Date.now() + 3_600_000), new Date(Date.now() + 3_600_000));
 	rmSync(field(job.id, "worktree") ?? "", { recursive: true });
 	const failed = await review("Missing test.\n\nFAIL", job.id);
-	await until("the coordinator told", () => fake.emitted.some((event) => event.name === "coordinator-message"));
+	await until("the owner told", () => fake.emitted.some((event) => event.name === "coordinator-message"));
 	assert.deepEqual(fake.emitted.filter((event) => event.name === "coordinator-message").map((event) => event.data), [
 		{
 			text: `Delivery's hand-back of ${job.branch} after FAIL ${failed.id} stopped: ${job.id}: its worktree was pruned; spawn a new job on its branch ${job.branch}. Hand it back yourself: arthur continue ${job.id} '<the findings of ${failed.id}>', then arthur review ${job.id} once it ends.`,
@@ -241,7 +241,7 @@ test("a hand-back that cannot go on stops and tells the coordinator: the worker'
 	assert.match(said[0] ?? "", new RegExp(`^delivery: hand-back: ${join(fake.host.folder, "hand-backs", "broken.json")}: not a hand-back record \\(.+\\); remove it$`));
 });
 
-test("a FAIL delivery cannot file, its ticket's folder read-only, tells the coordinator so, naming the project, and the hand-back goes on", async (t) => {
+test("a FAIL delivery cannot file, its ticket's folder read-only, tells the job's owner so, naming the project, and the hand-back goes on", async (t) => {
 	const { root, fake, worker, review, step } = await load(t, { start: true });
 	const job = await worker();
 	chmodSync(join(root, FOLDER), 0o555);
@@ -290,7 +290,7 @@ test("a worker's run that ends blocked keeps its hand-back, one that fails ends 
 	assert.equal(reviews(fake).length, count, "no review of a run that failed");
 });
 
-test("a review starts only on a tip whose check, test and mutate passed there: arthur review refuses one without each, the hand-back continues its worker once to run them, and a second miss goes to the coordinator", async (t) => {
+test("a review starts only on a tip whose check, test and mutate passed there: arthur review refuses one without each, the hand-back continues its worker once to run them, and a second miss goes to the worker's owner", async (t) => {
 	const { root, fake, git, worker, review, home, ended, field, step, agent, state } = await load(t, { start: true });
 	writeFileSync(join(root, "package.json"), `${JSON.stringify({ scripts: { check: "tsc", test: "node --test", mutate: "node mutate.ts" } })}\n`);
 	git(root, "add", "package.json");
@@ -355,7 +355,7 @@ test("a review starts only on a tip whose check, test and mutate passed there: a
 	await until("the next review", () => step(job.id) === "reviewing");
 	const [next = ""] = reviews(fake).filter((id) => id !== first.id);
 	assert.equal(readFileSync(join(home, "jobs", next, "task"), "utf8").split("\n\n")[0], `Ticket: ${TICKET}\nBranch: ${job.branch}\nCommit: ${second}`);
-	// Its FAIL hands back again: a fix committed, a continue to run the checks, which the worker ends without: the coordinator is told.
+	// Its FAIL hands back again: a fix committed, a continue to run the checks, which the worker ends without: its owner is told.
 	await until("review 2's run", () => state(next) === "ended");
 	fake.emit("job-ended", { id: next, state: "ended" });
 	await until("the worker continued with review 2's findings", () => field(job.id, "continue")?.startsWith(`Review ${next} `) === true && step(job.id) === "continued");
@@ -398,7 +398,7 @@ test("a hand-back whose worker's tip conflicts with main starts no review: the w
 	assert.deepEqual(told(fake), []);
 });
 
-test("a hand-back whose worker's tip cannot be read for its next review stops and tells the coordinator once", async (t) => {
+test("a hand-back whose worker's tip cannot be read for its next review stops and tells the worker's owner once", async (t) => {
 	const { fake, worker, review, ended, step, home } = await load(t, { start: true });
 	const job = await worker();
 	const failed = await review("Missing test.\n\nFAIL", job.id);

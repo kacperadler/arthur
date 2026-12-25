@@ -9,18 +9,18 @@ import { fakeMerge, forwarded, load, OTHER, told, toldJobs, toldProjects } from 
 
 // A PASS forwarded in arthur run (review-setup.ts): the merge it starts, and a merge that died half done.
 
-test("in arthur run with autoMerge on, a PASS and then CI passed on a waiting branch each run arthur merge --auto as a child and wake the coordinator once with what it printed; a repeated end runs none, nor a PASS without autoMerge", async (t) => {
+test("in arthur run with autoMerge on, a PASS and then CI passed on a waiting branch each run arthur merge --auto as a child and wake the job's owner once with what it printed; a repeated end runs none, nor a PASS without autoMerge", async (t) => {
 	const merge = fakeMerge(t);
 	const { fake, worker, review, setAutoMerge } = await load(t, { start: true });
 	const off = await worker();
 	const unmerged = await review("Clean.\n\nPASS", off.id);
-	assert.match(String(fake.collect("coordinator.wake", { id: unmerged.id, kind: "review" })[0]), /File it: arthur ticket file AC0001 /, "without autoMerge the coordinator files it");
+	assert.match(String(fake.collect("coordinator.wake", { id: unmerged.id, kind: "review" })[0]), /File it: arthur ticket file AC0001 /, "without autoMerge the review's owner files it");
 	assert.equal(await forwarded(fake.host.folder, off.id), "", "and no merge runs");
 	setAutoMerge(true);
 	const job = await worker(`Ticket: ${OTHER}`);
 	merge.answer("merged arthur/x into main: 1a2b3c4\n\n# After a merge that went in\n", "", 0);
 	const passed = await review("Clean.\n\nPASS", job.id);
-	await until("the coordinator woken", () => told(fake).length === 1);
+	await until("the owner woken", () => told(fake).length === 1);
 	assert.deepEqual(merge.asked(), [["--auto", job.id]]);
 	const ran = `acme merges on its own (autoMerge), so delivery ran arthur merge --auto ${job.id}`;
 	assert.deepEqual(told(fake), [`Review ${passed.id} says PASS on AC0002, ${job.branch} at ${job.commit.slice(0, 7)}. ${ran}: it went in; follow the procedure it printed last. What it printed:\n\nmerged arthur/x into main: 1a2b3c4\n\n# After a merge that went in`]);
@@ -32,16 +32,16 @@ test("in arthur run with autoMerge on, a PASS and then CI passed on a waiting br
 	startWait(fake.host, { job: job.id, project: "acme", branch: job.branch, tip: job.commit, own: 1 });
 	const run = { id: 7, attempt: 1, sha: job.commit, branch: job.branch, status: "completed", conclusion: "success", url: "https://github.com/acme/shop/actions/runs/7", startedAt: "2026-01-01T00:00:00Z", below: 0 };
 	assert.deepEqual(fake.collect("delivery.ciEnded", { project: "acme", branch: job.branch, below: 0, run }), [true]);
-	await until("the coordinator woken again", () => told(fake).length === 2);
+	await until("the owner woken again", () => told(fake).length === 2);
 	assert.deepEqual(merge.asked(), [["--auto", job.id], ["--auto", job.id]]);
 	assert.equal(
 		told(fake)[1],
 		`CI passed on ${job.branch} (run 7, attempt 1, on ${job.commit.slice(0, 7)}): ${run.url}. ${ran}: exit 1, it did not go in; act on its last line as arthur merge --help, "What the coordinator does with the result", says. What it printed:\n\narthur merge: --auto merges no held path: x changes roles/a.md (a role); its merge waits for the owner: arthur merge x --decision <the owner's decision id>; main is unchanged`,
 	);
-	// A rerun that passes, attempt 2 of the same run: its own cause, so the merge runs again and wakes the coordinator again.
+	// A rerun that passes, attempt 2 of the same run: its own cause, so the merge runs again and wakes the job's owner again.
 	assert.deepEqual(fake.collect("delivery.ciEnded", { project: "acme", branch: job.branch, below: 0, run: { ...run, attempt: 2 } }), [true]);
 	assert.equal(await forwarded(fake.host.folder, job.id), `${passed.id}\nci 7/1\nci 7/2\n`, "each run attempt is a cause of its own");
-	await until("the coordinator woken a third time", () => told(fake).length === 3);
+	await until("the owner woken a third time", () => told(fake).length === 3);
 	assert.equal(merge.asked().length, 3);
 	assert.match(told(fake)[2] ?? "", new RegExp(`^CI passed on ${job.branch} \\(run 7, attempt 2, `));
 });
@@ -62,7 +62,7 @@ test("a no review of arthur review-needed, in its own process, is merged by arth
 	assert.equal(await needed(), `no review: 1 file, all docs (*.md)\nAC0001 moves to done.\nacme merges on its own (autoMerge): arthur run runs arthur merge --auto ${job.id} and wakes you with what it printed; nothing to do until then.`);
 	assert.equal(await forwarded(fake.host.folder, job.id), "", "a process arthur run did not start runs no merge");
 	await plugin.start?.();
-	await until("the coordinator woken", () => told(fake).length === 1);
+	await until("the owner woken", () => told(fake).length === 1);
 	assert.deepEqual(merge.asked(), [["--auto", job.id]]);
 	assert.match(told(fake)[0] ?? "", new RegExp(`^arthur review-needed answered no review for AC0001, ${job.branch} at ${job.commit.slice(0, 7)}\\. acme merges on its own \\(autoMerge\\), so delivery ran arthur merge --auto ${job.id}: exit 1, it did not go in; .*What it printed:\n\narthur merge: --auto merges only with CI passed on the branch: no run built the tip yet; `));
 	await needed();
@@ -74,7 +74,7 @@ test("a no review of arthur review-needed, in its own process, is merged by arth
 	assert.deepEqual([existsSync(join(fake.host.folder, "..", "outside")), existsSync(join(fake.host.folder, "--unreviewed"))], [false, false], "an id that is no job's is never a path or a flag");
 });
 
-test("a merge delivery started outlives its arthur run: killed with its process group mid-merge, the merge ends all the same, and the next arthur run wakes the coordinator once with what it printed", async (t) => {
+test("a merge delivery started outlives its arthur run: killed with its process group mid-merge, the merge ends all the same, and the next arthur run wakes the job's owner once with what it printed", async (t) => {
 	const merge = fakeMerge(t);
 	const { fake, worker, setAutoMerge, plugin } = await load(t);
 	t.after(() => plugin.stop?.());
@@ -94,7 +94,7 @@ test("a merge delivery started outlives its arthur run: killed with its process 
 	await plugin.start?.();
 	assert.deepEqual(told(fake), [], "a merge still running wakes nobody yet");
 	writeFileSync(gate, "");
-	await until("the coordinator woken", () => told(fake).length === 1);
+	await until("the owner woken", () => told(fake).length === 1);
 	const ran = `Review x says PASS. acme merges on its own (autoMerge), so delivery ran arthur merge --auto ${job.id}`;
 	assert.deepEqual(told(fake), [`${ran}: it went in; follow the procedure it printed last. What it printed:\n\nmerged arthur/x into main: 1a2b3c4\ngithub: pushed main to origin`]);
 	assert.deepEqual(readdirSync(join(fake.host.folder, "merge-runs")), [], "told once: its folder is gone");
@@ -104,7 +104,7 @@ test("a merge delivery started outlives its arthur run: killed with its process 
 	await until("the second merge started", () => merge.asked().length === 2);
 	const [folder = ""] = readdirSync(join(fake.host.folder, "merge-runs"));
 	process.kill(-JSON.parse(readFileSync(join(fake.host.folder, "merge-runs", folder, "run.json"), "utf8")).pid, "SIGKILL");
-	await until("the coordinator woken again", () => told(fake).length === 2);
+	await until("the owner woken again", () => told(fake).length === 2);
 	assert.match(told(fake)[1] ?? "", new RegExp(`so delivery ran arthur merge --auto ${job.id}: killed before its end, it did not go in; act on its last line .*What it printed:\n\n$`));
 });
 
@@ -167,7 +167,7 @@ test("arthur run's start rolls back a merge that died half done, keeping the boa
 		undo();
 	}
 	assert.notEqual(board, git(root, "show", "HEAD:spec/build.json"), "the board has moves main does not hold");
-	// A local change to a file the merge brought: Git refuses to move the files, so main stays on the merge commit, and the coordinator is told.
+	// A local change to a file the merge brought: Git refuses to move the files, so main stays on the merge commit, and the job's owner is told.
 	const file = join(root, `${job.id}.ts`);
 	writeFileSync(file, "export const shop = 2;\n");
 	holder(dead);
@@ -189,14 +189,14 @@ test("arthur run's start rolls back a merge that died half done, keeping the boa
 	t.after(() => plugin.stop?.());
 	assert.deepEqual([git(root, "rev-parse", "HEAD"), readFileSync(join(root, "spec/build.json"), "utf8")], [before, board], "main at the merge's first parent, the board kept");
 	assert.deepEqual([existsSync(join(own, "merge.lock")), existsSync(join(own, "merging")), existsSync(file)], [false, false, false], "the files the merge brought gone with it");
-	await until("the coordinator woken", () => told(fake).length === 2);
+	await until("the owner woken", () => told(fake).length === 2);
 	assert.deepEqual(merge.asked(), [["--auto", job.id]]);
 	const why = `The merge of ${job.id} on acme died half done, its process gone: main went back from its merge commit ${merged.slice(0, 7)} to ${before.slice(0, 7)}, the board kept.`;
 	assert.deepEqual(told(fake).slice(1), [`${why} acme merges on its own (autoMerge), so delivery ran arthur merge --auto ${job.id}: it went in; follow the procedure it printed last. What it printed:\n\nmerged again`], "one wake, the rerun's; none for the killed run");
 	assert.equal(existsSync(killed), false);
 });
 
-test("a merge that died half done is left as it is, run again by nothing, while the checkout is not on the main its merging records, or it records none; the coordinator is told, naming the branches; a reset Git refuses is told too", async (t) => {
+test("a merge that died half done is left as it is, run again by nothing, while the checkout is not on the main its merging records, or it records none; the job's owner is told, naming the branches; a reset Git refuses is told too", async (t) => {
 	const merge = fakeMerge(t);
 	const { root, fake, git, worker, setAutoMerge, plugin } = await load(t);
 	setAutoMerge(true);
@@ -233,7 +233,7 @@ test("a merge that died half done is left as it is, run again by nothing, while 
 		git(root, "checkout", "--quiet", "main");
 		spawnSync("git", ["-C", root, "branch", "--quiet", "-D", "experiment"]);
 	}
-	// Git's lock on main, another git process's: main and its files stay on the merge commit, and the coordinator is told.
+	// Git's lock on main, another git process's: main and its files stay on the merge commit, and the job's owner is told.
 	writeFileSync(join(own, "merge.lock"), `${spawnSync("true").pid ?? 0}\n`);
 	writeFileSync(join(own, "merging"), `${job.id}\nmain\n`);
 	writeFileSync(join(root, ".git/refs/heads/main.lock"), "");
@@ -257,7 +257,7 @@ test("a merge that died half done is left as it is, run again by nothing, while 
 	assert.equal(told(fake).at(-1), `${why}: main still holds its merge commit ${merged.slice(0, 7)}, as ${refused}; reset main to ${to} in ${root}, then arthur merge --auto ${job.id}`);
 });
 
-test("a merge that died half done in a project whose autoMerge is off since is rolled back, not run again: the coordinator is told it waits for the owner's decision", async (t) => {
+test("a merge that died half done in a project whose autoMerge is off since is rolled back, not run again: the job's owner is told it waits for the owner's decision", async (t) => {
 	const merge = fakeMerge(t);
 	const { root, fake, git, worker, setAutoMerge, plugin } = await load(t);
 	const job = await worker();
@@ -271,7 +271,7 @@ test("a merge that died half done in a project whose autoMerge is off since is r
 	setAutoMerge(false);
 	await plugin.start?.();
 	t.after(() => plugin.stop?.());
-	await until("the coordinator told", () => told(fake).length === 1);
+	await until("the job's owner told", () => told(fake).length === 1);
 	assert.equal(git(root, "rev-parse", "HEAD"), before);
 	const why = `The merge of ${job.id} on acme died half done, its process gone: main went back from its merge commit ${merged.slice(0, 7)} to ${before.slice(0, 7)}, the board kept.`;
 	assert.deepEqual(told(fake), [`${why} acme no longer merges on its own (autoMerge off): its merge waits for the owner: arthur merge ${job.id} --decision <the owner's decision id>`]);

@@ -453,17 +453,22 @@ test("start refuses a hash that differs from the owner's yes, a decision the log
 	assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), gate.why);
 	assert.deepEqual(graph.seen.filter((each) => each.method === "POST"), [], "a refused decision sends nothing");
 	gate.why = "";
-	// An account with neither a spending limit nor is_prepay_account refuses the start (AR-D803).
-	const bare = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0" } });
+	// An account with neither a spending limit nor is_prepay_account refuses the start (AR-D803), before the owner is
+	// asked and before his yes is used (AR0864).
+	const account = { ...ACCOUNT, spend_cap: "0" };
+	const bare = await fakeGraph(t, { account });
 	const unlimited = await load(t, bare.url);
 	await unlimited.run("ads", "create", PATH);
 	await unlimited.key();
 	bare.seen.length = 0;
-	assert.equal(
-		await refusal(unlimited.run("ads", "start", "spring", "--decision", "SH-D2")),
-		`ad account ${ACCOUNT.id} has no spending limit and is not prepaid (is_prepay_account): set one in Billing, where Meta stops all delivery, then start again`,
-	);
-	assert.deepEqual(bare.seen.filter((each) => each.method === "POST"), [], "nothing goes ACTIVE without a limit");
+	const noLimit = `ad account ${ACCOUNT.id} has no spending limit and is not prepaid (is_prepay_account): set one in Billing, where Meta stops all delivery, then start again`;
+	assert.equal(await refusal(unlimited.run("ads", "start", "spring")), noLimit, "no line to ask the owner with");
+	assert.equal(await refusal(unlimited.run("ads", "start", "spring", "--decision", "SH-D2")), noLimit);
+	assert.deepEqual([bare.seen.filter((each) => each.method === "POST"), unlimited.uses], [[], []], "nothing goes ACTIVE without a limit, and no decision is used");
+	// The limit set in Billing: the same yes starts the campaign.
+	account.spend_cap = ACCOUNT.spend_cap;
+	assert.equal((await unlimited.run("ads", "start", "spring", "--decision", "SH-D2")).code, 0);
+	assert.equal(unlimited.uses.length, 1);
 	// A prepaid account with no spending limit counts as limited by its funds and starts.
 	const prepaid = await fakeGraph(t, { account: { ...ACCOUNT, spend_cap: "0", is_prepay_account: true, funding_source_details: STORED_BALANCE } });
 	const funded = await load(t, prepaid.url);

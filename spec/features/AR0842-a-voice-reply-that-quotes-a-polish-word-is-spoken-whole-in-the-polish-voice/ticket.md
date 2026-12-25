@@ -37,4 +37,5 @@ Out:
 - speak's own guess for `arthur say`: unchanged.
 
 ## Decisions
+- 2026-12-25: Ticket approved by the owner: AR0842, every voice reply is spoken with the English voice, budget $9.87; the owner: "AR-D900 yes" (AR-D900)
 

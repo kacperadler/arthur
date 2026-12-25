@@ -42,3 +42,4 @@ Out:
 
 - 2026-12-25: Source: audit spec/quality/2026-12-25.md
 - 2026-12-25: Source: F1 of AR0841
+- 2026-12-25: Ticket approved by the owner: AR0867, ads status names the right step for a missing permission, budget $2.36; the owner: "AR-D932 yes" (AR-D932)

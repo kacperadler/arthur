@@ -39,3 +39,4 @@ Out:
 - The three lists of `host.secrets` that AR0855's review calls incomplete (`packages/orchestration/docs/commands/coordinator.md:44`, `packages/orchestration/docs/commands/decision.md:22`, `packages/session/docs/session.md:104`): what they describe is correct.
 
 ## Decisions
+- 2026-12-25: Ticket approved by the owner: AR0857, check whether a job transcript shows a token whole and correct the docs, budget $5.21; the owner: "AR-D920 yes" (AR-D920)

@@ -6764,9 +6764,12 @@
   {
     "id": "AR0842",
     "title": "A voice reply that quotes a Polish word is spoken whole in the Polish voice",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0842-a-voice-reply-that-quotes-a-polish-word-is-spoken-whole-in-the-polish-voice/ticket.md",
-    "updated": "2026-12-21T15:14:00.359Z"
+    "updated": "2026-12-25T09:51:00.733Z",
+    "after": [
+      "AR0851"
+    ]
   },
   {
     "id": "AR0843",
@@ -6811,19 +6814,20 @@
   {
     "id": "AR0847",
     "title": "marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0847-marketing-meta-video-drafts-and-facebook-reels-on-the-owner-word-roadmap-133/ticket.md",
-    "updated": "2026-12-21T15:23:15.877Z",
+    "updated": "2026-12-25T09:51:02.042Z",
     "after": [
-      "AR0846"
+      "AR0867",
+      "AR0853"
     ]
   },
   {
     "id": "AR0848",
     "title": "marketing-meta: Instagram Reels (roadmap 134)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0848-marketing-meta-instagram-reels-roadmap-134/ticket.md",
-    "updated": "2026-12-21T15:23:16.352Z",
+    "updated": "2026-12-25T09:51:03.321Z",
     "after": [
       "AR0847"
     ]
@@ -6831,9 +6835,9 @@
   {
     "id": "AR0849",
     "title": "marketing-meta: Stories on Facebook and Instagram (roadmap 135)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0849-marketing-meta-stories-on-facebook-and-instagram-roadmap-135/ticket.md",
-    "updated": "2026-12-21T15:23:16.825Z",
+    "updated": "2026-12-25T09:51:04.641Z",
     "after": [
       "AR0848"
     ]
@@ -6841,16 +6845,16 @@
   {
     "id": "AR0850",
     "title": "Role agents: who owns a job, who is woken, who answers where (roadmap 117)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0850-role-agents-who-owns-a-job-who-is-woken-who-answers-where-roadmap-117/ticket.md",
-    "updated": "2026-12-21T20:41:51.211Z"
+    "updated": "2026-12-25T09:51:05.927Z"
   },
   {
     "id": "AR0851",
     "title": "Role agents talk to each other: arthur agent tell reaches a project role agent, with a hop limit (roadmap 118)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0851-role-agents-talk-to-each-other-arthur-agent-tell-reaches-a-project-role-agent/ticket.md",
-    "updated": "2026-12-21T20:41:51.686Z",
+    "updated": "2026-12-25T09:51:07.239Z",
     "after": [
       "AR0850"
     ]
@@ -6858,23 +6862,23 @@
   {
     "id": "AR0852",
     "title": "A reel whose voice runs past its scenes is cut at the film end, and neither the sheet nor the render says so",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0852-a-reel-whose-voice-runs-past-its-scenes-is-cut-at-the-film-end-and-neither-the/ticket.md",
-    "updated": "2026-12-22T01:17:15.280Z"
+    "updated": "2026-12-25T09:51:08.530Z"
   },
   {
     "id": "AR0853",
     "title": "dokploy and marketing-meta mask the token before they drop control characters, so a server text can rebuild a token in the error line",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0853-dokploy-and-marketing-meta-mask-the-token-before-they-drop-control-characters-so/ticket.md",
-    "updated": "2026-12-22T01:17:15.768Z"
+    "updated": "2026-12-25T09:51:09.822Z"
   },
   {
     "id": "AR0854",
     "title": "The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
-    "updated": "2026-12-22T01:17:16.243Z"
+    "updated": "2026-12-25T09:51:11.135Z"
   },
   {
     "id": "AR0855",
@@ -6896,9 +6900,9 @@
   {
     "id": "AR0857",
     "title": "A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0857-a-job-transcript-in-its-record-keeps-the-long-lived-claude-token-unmasked-though/ticket.md",
-    "updated": "2026-12-23T11:49:45.552Z"
+    "updated": "2026-12-25T09:51:12.454Z"
   },
   {
     "id": "AR0858",
@@ -6946,16 +6950,19 @@
   {
     "id": "AR0863",
     "title": "arthur meta ads: a campaign Meta stops at its old spending limit after the cap is raised ends without a money notice",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0863-arthur-meta-ads-a-campaign-meta-stops-at-its-old-spending-limit-after-the-cap-is/ticket.md",
-    "updated": "2026-12-25T01:14:38.379Z"
+    "updated": "2026-12-25T09:50:55.498Z"
   },
   {
     "id": "AR0864",
     "title": "arthur meta ads start uses up the owner yes before it checks the account limit, and turns on ad sets he paused without saying so",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0864-arthur-meta-ads-start-uses-up-the-owner-yes-before-it-checks-the-account-limit/ticket.md",
-    "updated": "2026-12-25T01:14:38.860Z"
+    "updated": "2026-12-25T09:50:56.801Z",
+    "after": [
+      "AR0863"
+    ]
   },
   {
     "id": "AR0865",
@@ -6967,15 +6974,21 @@
   {
     "id": "AR0866",
     "title": "arthur meta ads create makes a second campaign or ad set after an answer Meta never gave, though its docs say it never does",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0866-arthur-meta-ads-create-makes-a-second-campaign-or-ad-set-after-an-answer-meta/ticket.md",
-    "updated": "2026-12-25T01:14:39.832Z"
+    "updated": "2026-12-25T09:50:58.113Z",
+    "after": [
+      "AR0864"
+    ]
   },
   {
     "id": "AR0867",
     "title": "arthur meta ads status tells the owner to make a new token when the ad account MANAGE task is what is missing",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0867-arthur-meta-ads-status-tells-the-owner-to-make-a-new-token-when-the-ad-account/ticket.md",
-    "updated": "2026-12-25T01:14:40.318Z"
+    "updated": "2026-12-25T09:50:59.412Z",
+    "after": [
+      "AR0866"
+    ]
   }
 ]

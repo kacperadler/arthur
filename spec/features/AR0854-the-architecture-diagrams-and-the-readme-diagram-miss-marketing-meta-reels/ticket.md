@@ -43,3 +43,4 @@ Out:
 
 - 2026-12-22: Source: audit spec/quality/2026-12-22.md
 - 2026-12-22: Source: F3 of AR0820
+- 2026-12-25: Ticket approved by the owner: AR0854, the diagrams show marketing-meta, reels-editor and umami, budget $5.21; the owner: "AR-D913 yes" (AR-D913)

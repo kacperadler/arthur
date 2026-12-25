@@ -41,3 +41,4 @@ Out:
 - Adding the client's project and ad account to the owner's config: his steps, then a config chore.
 
 ## Decisions
+- 2026-12-25: Not yet: AR0844, the history of an ad account past campaigns, stays in planning; the owner: "AR-D903 not yet" (AR-D903)

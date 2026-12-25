@@ -4,7 +4,8 @@
 {
   "id": "AR0852",
   "title": "A reel whose voice runs past its scenes is cut at the film end, and neither the sheet nor the render says so",
-  "date": "2026-12-22"
+  "date": "2026-12-22",
+  "machine": "local"
 }
 ```
 
@@ -46,3 +47,4 @@ Out:
 
 - 2026-12-22: Source: audit spec/quality/2026-12-22.md
 - 2026-12-22: Source: F1 of AR0820
+- 2026-12-25: Ticket approved by the owner: AR0852, a reel says when its voice runs past its scenes, budget $2.36; the owner: "AR-D911 yes" (AR-D911)

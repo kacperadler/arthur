@@ -34,3 +34,4 @@ Out:
 - Entries 119 to 121: their own tickets later.
 
 ## Decisions
+- 2026-12-25: Ticket approved by the owner: AR0850, a job a role agent started wakes that agent (roadmap 117), budget $16.60; the owner: "AR-D909 yes" (AR-D909)

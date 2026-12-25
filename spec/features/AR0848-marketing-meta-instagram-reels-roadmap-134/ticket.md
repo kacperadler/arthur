@@ -36,3 +36,4 @@ Out:
 - Stories (roadmap 135, AR0849).
 
 ## Decisions
+- 2026-12-25: Ticket approved by the owner: AR0848, Instagram Reels (roadmap 134), budget $16.60; the owner: "AR-D907 yes" (AR-D907)

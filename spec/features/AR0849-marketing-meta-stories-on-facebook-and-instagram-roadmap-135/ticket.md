@@ -36,3 +36,4 @@ Out:
 - Comments and messages (AR0771).
 
 ## Decisions
+- 2026-12-25: Ticket approved by the owner: AR0849, Stories on Facebook and Instagram (roadmap 135), budget $16.60; the owner: "AR-D908 yes" (AR-D908)

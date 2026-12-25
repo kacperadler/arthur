@@ -49,3 +49,4 @@ Out:
 ## Decisions
 
 - 2026-12-25: Source: audit spec/quality/2026-12-25.md
+- 2026-12-25: Ticket approved by the owner: AR0866, ads create stops after a lost answer instead of making a second campaign, budget $9.87; the owner: "AR-D931 yes" (AR-D931)

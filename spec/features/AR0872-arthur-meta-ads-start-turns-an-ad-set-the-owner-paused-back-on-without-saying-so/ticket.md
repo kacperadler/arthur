@@ -47,3 +47,4 @@ Out:
 ## Decisions
 
 - 2026-12-25: Source: F1 of AR0864
+- 2026-12-25: Ticket approved by the owner: AR0872, a start after a failed first start leaves what he paused off and names it, budget $9.87; the owner: "AR-D936 yes" (AR-D936)

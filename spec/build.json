@@ -6876,9 +6876,9 @@
   {
     "id": "AR0854",
     "title": "The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0854-the-architecture-diagrams-and-the-readme-diagram-miss-marketing-meta-reels/ticket.md",
-    "updated": "2026-12-25T09:51:11.135Z"
+    "updated": "2026-12-25T09:52:38.331Z"
   },
   {
     "id": "AR0855",
@@ -6900,9 +6900,9 @@
   {
     "id": "AR0857",
     "title": "A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0857-a-job-transcript-in-its-record-keeps-the-long-lived-claude-token-unmasked-though/ticket.md",
-    "updated": "2026-12-25T09:51:12.454Z"
+    "updated": "2026-12-25T09:52:39.581Z"
   },
   {
     "id": "AR0858",

@@ -97,7 +97,7 @@ ad set warsaw:
 - ...
 ```
 
-The campaign line shows the spend against the lower of `capPerCampaign` and the campaign's `spend_cap` on Meta, named as "The money watch" names it: a campaign created at 500 PLN, its `capPerCampaign` raised since, says `spent 400 PLN of the 500 PLN Meta stops it at (spend_cap, set when the campaign was created)`.
+The campaign line shows the spend against the lower of `capPerCampaign` and the campaign's `spend_cap` on Meta, named as "The money watch" names it: a campaign created at 500 PLN, its `capPerCampaign` raised since, says `spent 400 PLN of the 500 PLN Meta stops it at (spend_cap, set when the campaign was created)`. When Meta refuses the read of `spend_cap`, the report still shows the campaign's numbers, verdicts and proposals, whatever its state, judged by `capPerCampaign` alone, and the line after the campaign line says so with Meta's refusal; a budget move proposed then is one `ads budget` may still refuse.
 
 **Least data before it judges an ad**, all three: 3 days of delivery (days with at least one impression, today included), 1000 impressions, and a spend since the start of at least twice the ad set's current cost per outcome (the ad set's spend divided by its outcomes), so an ad with none has had the money for two. Below that the ad is `too early`, naming what it lacks. An ad set with no outcome at all has no cost to measure by: its ads are `too early` until one of them has one.
 

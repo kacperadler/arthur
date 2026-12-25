@@ -10,8 +10,7 @@ import type { Served } from "./meta-page.ts";
 // The money watch (spec/roadmap.md, entry 128), only in `arthur run`: each hour, each started campaign's spend since its
 // start against the lower of the piece's capPerCampaign and Meta's spend_cap, and its ads' effective_status. One notice
 // at 80% of that limit; at 100% or more one notice and a coordinator-message to the project's agent proposing `ads end`;
-// one notice per ad Meta disapproved.
-// The reads are apart: what Meta refuses of one holds back nothing the others tell (AR0860).
+// one notice per ad Meta disapproved. The reads are apart: what Meta refuses of one holds back nothing the others tell (AR0860).
 // What was told is kept in watch.json beside campaign.json, written by the watch alone, so it never writes over a
 // command's record. Nothing is changed on Meta. docs/commands/meta.md.
 

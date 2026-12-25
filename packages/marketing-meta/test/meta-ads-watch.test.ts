@@ -8,8 +8,8 @@ import { marketingMeta } from "../src/marketing-meta.ts";
 import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, TOKEN } from "./fake-graph.ts";
 
 // The money watch on the fake host, against the fake Marketing API (spec/roadmap.md, entry 128): in `arthur run` each
-// started campaign's spend once an hour, one notice at 80% of the cap, one at 100% or more with a message to the
-// project's agent, one per disapproved ad, nothing changed on Meta. No test reaches the real Meta API.
+// started campaign's spend once an hour, one notice at 80% of the lower of capPerCampaign and Meta's spend_cap, one at
+// 100% or more of it with a message to the project's agent, one per disapproved ad, nothing changed on Meta. No test reaches the real Meta API.
 
 const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN, ARTHUR_MARKETING_META_ADS_TOKEN: ADS_TOKEN };
 const PATH = "marketing/ads/spring.json";

@@ -491,6 +491,29 @@ test("a campaign never started, ended or past its dates shows its verdicts and n
 	assert.match((await over.report("spring")).join("\n"), /ads end spring/);
 });
 
+test("with the read of spend_cap refused the report of a started, paused or ended campaign keeps its numbers, goes by capPerCampaign and says why", async (t) => {
+	const { report, graph, record } = await load(t, THREE);
+	const { ids } = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { campaign: string } };
+	const holds = async (cap: string) => {
+		const form = new FormData();
+		form.set("spend_cap", cap);
+		await fetch(`${graph.url}/${ids.campaign}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
+	};
+	const said = "Meta's spend_cap could not be read, so this goes by capPerCampaign alone: instance (unnamed): error 2 for campaign shop/spring: Service temporarily unavailable: A title: A message";
+	for (const state of ["started", "paused", "ended"]) {
+		writeFileSync(record("spring"), readFileSync(record("spring"), "utf8").replace(/"state": "\w+"/, `"state": "${state}"`));
+		await holds("60000");
+		const byCap = await report("spring");
+		assert.equal(byCap[0], `${HEAD}, spent 292 PLN of its cap of 600 PLN (capPerCampaign)`, state);
+		assert.equal(Object.keys(verdicts(byCap)).length, 3, state);
+		// Refused, Meta's 200 is unknown: the same numbers, verdicts and proposals as by the cap, and the refusal after the campaign line.
+		await holds("20000");
+		graph.scripted.set("campaign-read", graphError(500, 2, "Service temporarily unavailable"));
+		assert.deepEqual(await report("spring"), byCap.toSpliced(1, 0, said), state);
+		graph.scripted.delete("campaign-read");
+	}
+});
+
 test("without a name every started campaign is reported, a broken record or a campaign Meta refuses one line, the others not hidden", async (t) => {
 	const { report, record, graph, call } = await load(t, THREE);
 	const beside = (name: string, content: string) => {

@@ -82,9 +82,10 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 					return { name: recorded ?? text(field(held, "name")), recorded: recorded !== undefined, goal, held, spent, ads: judge(numbers, measureOf(unit, goal), money, unavailable) };
 				});
 				const spent = run.whole.reduce<number>((sum, row) => sum + minor(field(row, "spend")), 0);
-				// The lower of the cap and Meta's spend_cap: what Meta lets the campaign spend, and what `ads budget` checks.
-				const limit = lowerLimit(cap, await spendCap(adsView(instance), kept, which), money);
+				const held = await spendCap(adsView(instance), kept, which).catch((error: Error) => error);
+				const limit = lowerLimit(cap, held instanceof Error ? 0 : held, money);
 				lines.push(`campaign ${which}: since ${run.since}, through ${calendar.today} (${calendar.zone}), spent ${money(spent)} of ${limit.named}`);
+				if (held instanceof Error) lines.push(`Meta's spend_cap could not be read, so this goes by capPerCampaign alone: ${held.message}`);
 				if (unit === "result") lines.push("by Meta's results only");
 				// Why the command failed is left to `ads stats`: this text goes into the event log and a message.
 				if (typeof run.counts === "string") lines.push(`sign-ups unavailable: no ad is called good or weak today; arthur meta ads stats ${campaign} --project ${project} says why`);

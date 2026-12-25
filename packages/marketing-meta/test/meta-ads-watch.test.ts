@@ -8,8 +8,8 @@ import { marketingMeta } from "../src/marketing-meta.ts";
 import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, TOKEN } from "./fake-graph.ts";
 
 // The money watch on the fake host, against the fake Marketing API (spec/roadmap.md, entry 128): in `arthur run` each
-// started campaign's spend once an hour, one notice at 80% of the cap, one at 100% or more with a message to the
-// project's agent, one per disapproved ad, nothing changed on Meta. No test reaches the real Meta API.
+// started campaign's spend once an hour, one notice at 80% of the lower of capPerCampaign and Meta's spend_cap, one at
+// 100% or more of it with a message to the project's agent, one per disapproved ad, nothing changed on Meta. No test reaches the real Meta API.
 
 const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN, ARTHUR_MARKETING_META_ADS_TOKEN: ADS_TOKEN };
 const PATH = "marketing/ads/spring.json";
@@ -58,12 +58,22 @@ async function load(t: TestContext, { start = true } = {}) {
 	const folder = (name: string) => join(fake.host.folder, "ads", "shop", name);
 	const errors: string[] = [];
 	t.mock.method(console, "error", (line: string) => void errors.push(line));
-	return { graph, plugin, fake, run, make, capped, watch, told, folder, errors, spend, effective, feedback };
+	// Meta's spend_cap of spring changed on its side, in minor units, as the owner may in Ads Manager.
+	const holds = async (cap: string) => {
+		const { ids } = JSON.parse(readFileSync(join(folder("spring"), "campaign.json"), "utf8")) as { ids: { campaign: string } };
+		const form = new FormData();
+		form.set("spend_cap", cap);
+		await fetch(`${graph.url}/${ids.campaign}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
+	};
+	return { graph, plugin, fake, run, make, capped, watch, told, folder, errors, spend, effective, feedback, holds };
 }
 
-const NEAR = (name: string, spent: string, cap = "600") => ["notice", { text: `marketing-meta: campaign shop/${name} has spent ${spent} PLN, 80% or more of its cap of ${cap} PLN (capPerCampaign)` }];
-const REACHED = (name: string, spent: string, cap = "600") => {
-	const said = `marketing-meta: campaign shop/${name} has spent ${spent} PLN, its cap of ${cap} PLN (capPerCampaign) or more`;
+const CAP = (cap: string) => `its cap of ${cap} PLN (capPerCampaign)`;
+// Meta's limit: the spend_cap the campaign got from capPerCampaign at its creation.
+const META = (held: string) => `the ${held} PLN Meta stops it at (spend_cap, set when the campaign was created)`;
+const NEAR = (name: string, spent: string, cap = "600", limit = CAP(cap)) => ["notice", { text: `marketing-meta: campaign shop/${name} has spent ${spent} PLN, 80% or more of ${limit}` }];
+const REACHED = (name: string, spent: string, cap = "600", limit = CAP(cap)) => {
+	const said = `marketing-meta: campaign shop/${name} has spent ${spent} PLN, ${limit} or more`;
 	return [
 		["notice", { text: `${said}; Arthur changes nothing on Meta by itself` }],
 		["coordinator-message", { text: `${said}. Propose to the owner to end it: arthur meta ads end ${name} --project shop prints the line to ask him with; after his yes run it with --decision <id>`, project: "shop" }],
@@ -127,7 +137,7 @@ test("what was told survives a restart; a broken watch.json tells it again rathe
 	writeFileSync(join(folder("spring"), "watch.json"), "{broken");
 	await again();
 	assert.deepEqual(told(), [NEAR("spring", "480"), NEAR("spring", "480")]);
-	assert.deepEqual(JSON.parse(readFileSync(join(folder("spring"), "watch.json"), "utf8")), { near: true, reached: false, cap: 60000, disapproved: [] });
+	assert.deepEqual(JSON.parse(readFileSync(join(folder("spring"), "watch.json"), "utf8")), { near: true, reached: false, cap: 60000, meta: false, held: 60000, disapproved: [] });
 });
 
 test("only a started campaign is read: one never started or ended costs no request", async (t) => {
@@ -233,31 +243,93 @@ test("with the spend read refused a disapproved ad is still told, once, and what
 	assert.deepEqual(told(), [NEAR("spring", "480"), ["notice", { text: "marketing-meta: Meta disapproved ad a2 of campaign shop/spring: Meta gave no reason" }]]);
 });
 
-test("a raised capPerCampaign is told at 80% and 100% of the new cap once each, and so is any other changed cap", async (t) => {
-	const { watch, capped, told, spend } = await load(t);
+test("a campaign created at 600 PLN with capPerCampaign raised to 1000 is told at 80% and 100% of Meta's 600, once each, naming Meta's limit", async (t) => {
+	const { capped, told, spend } = await load(t);
+	const raised = capped(1000);
+	for (const spent of ["479.99", "480", "480", "599.99", "600", "600"]) {
+		spend.warsaw = spent;
+		await raised();
+	}
+	assert.deepEqual(told(), [NEAR("spring", "480", "600", META("600")), ...REACHED("spring", "600", "600", META("600"))]);
+});
+
+test("a raised capPerCampaign tells that Meta still stops at 600; with Meta's spend_cap over it, each changed cap is told as its own", async (t) => {
+	const { watch, capped, told, spend, holds } = await load(t);
 	spend.warsaw = "600";
 	await watch();
 	const raised = capped(1000);
 	await raised();
-	assert.deepEqual(told(), REACHED("spring", "600"), "600 is 60% of the new cap");
+	await raised();
+	assert.deepEqual(told(), [...REACHED("spring", "600"), ...REACHED("spring", "600", "600", META("600"))]);
+	await holds("200000");
+	await raised();
+	assert.equal(told().length, 4, "600 is 60% of the new cap");
 	for (const spent of ["800", "800", "1000", "1000"]) {
 		spend.warsaw = spent;
 		await raised();
 	}
-	assert.deepEqual(told().slice(2), [NEAR("spring", "800", "1000"), ...REACHED("spring", "1000", "1000")]);
+	assert.deepEqual(told().slice(4), [NEAR("spring", "800", "1000"), ...REACHED("spring", "1000", "1000")]);
 	// Raised again with the spend already over 80% of it: told at once, though nothing else moved. Then lowered: the lower cap's own.
 	await capped(1200)();
 	await capped(1200)();
 	await capped(900)();
 	await capped(900)();
-	assert.deepEqual(told().slice(5), [NEAR("spring", "1000", "1200"), ...REACHED("spring", "1000", "900")]);
+	assert.deepEqual(told().slice(7), [NEAR("spring", "1000", "1200"), ...REACHED("spring", "1000", "900")]);
+});
+
+test("with capPerCampaign under Meta's spend_cap, or no spend_cap on Meta, the notices are for capPerCampaign", async (t) => {
+	const { capped, told, spend, holds, graph } = await load(t);
+	for (const spent of ["400", "500"]) {
+		spend.warsaw = spent;
+		await capped(500)();
+	}
+	assert.deepEqual(told(), [NEAR("spring", "400", "500"), ...REACHED("spring", "500", "500")]);
+	await holds("0");
+	spend.warsaw = "800";
+	await capped(1000)();
+	assert.deepEqual(told().slice(3), [NEAR("spring", "800", "1000")]);
+	// Meta's answer without the field is no spend_cap either: 900 is told of the cap raised to 1100, not of a limit of nothing.
+	graph.scripted.set("campaign-read", { status: 200, body: { id: "1" } });
+	spend.warsaw = "900";
+	await capped(1100)();
+	assert.deepEqual(told().slice(4), [NEAR("spring", "900", "1100")]);
+});
+
+const REFUSED = "marketing-meta: the money watch of shop/spring: instance (unnamed): error 2 for campaign shop/spring: Service temporarily unavailable: A title: A message";
+
+test("with the read of spend_cap refused the notices for capPerCampaign are still sent, and each failed read is logged", async (t) => {
+	const { capped, told, spend, graph, errors, folder } = await load(t);
+	graph.scripted.set("campaign-read", graphError(500, 2, "Service temporarily unavailable"));
+	for (const spent of ["800", "800", "1000", "1000"]) {
+		spend.warsaw = spent;
+		await capped(1000)();
+	}
+	assert.deepEqual(told(), [NEAR("spring", "800", "1000"), ...REACHED("spring", "1000", "1000")]);
+	// A watch.json written before Meta's spend_cap was kept holds none, as no watch.json holds none.
+	writeFileSync(join(folder("spring"), "watch.json"), JSON.stringify({ near: false, reached: false, disapproved: [] }));
+	await capped(1000)();
+	assert.deepEqual(told().slice(3), REACHED("spring", "1000", "1000"));
+	assert.deepEqual(errors, [REFUSED, REFUSED, REFUSED, REFUSED, REFUSED]);
+});
+
+test("a refused read of spend_cap goes by the one last read, so nothing is told twice", async (t) => {
+	const { capped, told, spend, graph, errors } = await load(t);
+	spend.warsaw = "600";
+	// 600 is over 80% of 700: judged by 700 alone it would be told again, and Meta's again after that.
+	await capped(700)();
+	graph.scripted.set("campaign-read", graphError(500, 2, "Service temporarily unavailable"));
+	await capped(700)();
+	graph.scripted.delete("campaign-read");
+	await capped(700)();
+	assert.deepEqual(told(), REACHED("spring", "600", "600", META("600")));
+	assert.deepEqual(errors, [REFUSED]);
 });
 
 // A watch.json as AR0845 wrote it names no cap.
 const legacy = (folder: string, near: boolean, reached: boolean) => writeFileSync(join(folder, "watch.json"), JSON.stringify({ near, reached, disapproved: [] }));
 
 test("a watch.json without its cap does not repeat what was told where the spend is still at that mark, and records today's cap", async (t) => {
-	const { watch, capped, told, spend, folder } = await load(t);
+	const { watch, capped, told, spend, folder, holds } = await load(t);
 	// Exactly at the marks: 80% told stays told, 100% told stays told.
 	legacy(folder("spring"), true, false);
 	spend.warsaw = "480";
@@ -270,13 +342,15 @@ test("a watch.json without its cap does not repeat what was told where the spend
 	await watch();
 	assert.deepEqual(told().length, 2);
 	// The cap is recorded now, so a later raise is told, though the spend alone would not show it.
+	await holds("200000");
 	spend.warsaw = "850";
 	await capped(1000)();
 	assert.deepEqual(told().slice(2), [NEAR("spring", "850", "1000")]);
 });
 
 test("a watch.json without its cap whose mark the spend is under was told for a lower cap: the new one is told", async (t) => {
-	const { capped, told, spend, folder } = await load(t);
+	const { capped, told, spend, folder, holds } = await load(t);
+	await holds("200000");
 	legacy(folder("spring"), true, false);
 	spend.warsaw = "479";
 	await capped(600)();
@@ -289,4 +363,13 @@ test("a watch.json without its cap whose mark the spend is under was told for a 
 	await capped(700)();
 	await capped(700)();
 	assert.deepEqual(told().slice(1), [NEAR("spring", "600", "700")]);
+});
+
+test("a watch.json without its cap, the cap since raised over Meta's spend_cap, is told of Meta's limit once", async (t) => {
+	const { capped, told, spend, folder } = await load(t);
+	legacy(folder("spring"), true, true);
+	spend.warsaw = "600";
+	await capped(1000)();
+	await capped(1000)();
+	assert.deepEqual(told(), REACHED("spring", "600", "600", META("600")));
 });

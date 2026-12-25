@@ -249,6 +249,22 @@ test("the campaign is proposed to end, alone, when every judged ad is weak or it
 	assert.doesNotMatch((await report("spring")).join("\n"), /ads end/);
 });
 
+test("with Meta's spend_cap under capPerCampaign the campaign line and the end proposal go by Meta's limit, and say so", async (t) => {
+	const spent = (spend: number) => ({ warsaw: { ads: { a1: { spend, signups: 60 }, a2: { spend: 0, days: 0 } } } });
+	const { report, set, graph, record } = await load(t, spent(500));
+	const { ids } = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { campaign: string } };
+	// Meta's spend_cap as it was set at creation, lower than the piece's cap of 600 raised since.
+	const form = new FormData();
+	form.set("spend_cap", "50000");
+	await fetch(`${graph.url}/${ids.campaign}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
+	const limit = "the 500 PLN Meta stops it at (spend_cap, set when the campaign was created)";
+	const lines = await report("spring");
+	assert.equal(lines[0], `${HEAD}, spent 500 PLN of ${limit}`);
+	assert.deepEqual(proposed(lines), [`- end the campaign: it spent 500 PLN, ${limit} or more`, "  arthur meta ads end spring --project shop"]);
+	set(spent(499.99));
+	assert.doesNotMatch((await report("spring")).join("\n"), /ads end/);
+});
+
 // Two ad sets of two ads each: warsaw at 10 PLN a sign-up, krakow at `dear` / 6 PLN, spending `dear` PLN.
 const pair = (dear = 90, warsaw: Sets[string]["budget"] = { total: 200 }, krakow: Sets[string]["budget"] = { total: 300 }): Sets => ({
 	warsaw: { budget: warsaw, ads: { a1: { spend: 50, signups: 5, results: 5 }, a2: { spend: 50, signups: 5, results: 5 } } },
@@ -473,6 +489,29 @@ test("a campaign never started, ended or past its dates shows its verdicts and n
 	assert.deepEqual(proposed(late), ["proposals: none"]);
 	over.set({ warsaw: { ads: { a1: { spend: 600, signups: 1 }, a2: {}, a3: {} } } });
 	assert.match((await over.report("spring")).join("\n"), /ads end spring/);
+});
+
+test("with the read of spend_cap refused the report of a started, paused or ended campaign keeps its numbers, goes by capPerCampaign and says why", async (t) => {
+	const { report, graph, record } = await load(t, THREE);
+	const { ids } = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { campaign: string } };
+	const holds = async (cap: string) => {
+		const form = new FormData();
+		form.set("spend_cap", cap);
+		await fetch(`${graph.url}/${ids.campaign}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
+	};
+	const said = "Meta's spend_cap could not be read, so this goes by capPerCampaign alone: instance (unnamed): error 2 for campaign shop/spring: Service temporarily unavailable: A title: A message";
+	for (const state of ["started", "paused", "ended"]) {
+		writeFileSync(record("spring"), readFileSync(record("spring"), "utf8").replace(/"state": "\w+"/, `"state": "${state}"`));
+		await holds("60000");
+		const byCap = await report("spring");
+		assert.equal(byCap[0], `${HEAD}, spent 292 PLN of its cap of 600 PLN (capPerCampaign)`, state);
+		assert.equal(Object.keys(verdicts(byCap)).length, 3, state);
+		// Refused, Meta's 200 is unknown: the same numbers, verdicts and proposals as by the cap, and the refusal after the campaign line.
+		await holds("20000");
+		graph.scripted.set("campaign-read", graphError(500, 2, "Service temporarily unavailable"));
+		assert.deepEqual(await report("spring"), byCap.toSpliced(1, 0, said), state);
+		graph.scripted.delete("campaign-read");
+	}
 });
 
 test("without a name every started campaign is reported, a broken record or a campaign Meta refuses one line, the others not hidden", async (t) => {

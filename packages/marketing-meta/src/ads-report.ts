@@ -1,6 +1,5 @@
 import type { Host } from "@arthur/core/plugin";
-import { type Kept, readKept } from "./ads-campaign.ts";
-import { spendCap } from "./ads-changes.ts";
+import { type Kept, lowerLimit, readKept, spendCap } from "./ads-campaign.ts";
 import { keptCampaign, unfinished } from "./ads-commands.ts";
 import { judge, type Judged, measureOf } from "./ads-judge.ts";
 import { alsoCounted, namesElsewhere } from "./ads-names.ts";
@@ -83,7 +82,10 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 					return { name: recorded ?? text(field(held, "name")), recorded: recorded !== undefined, goal, held, spent, ads: judge(numbers, measureOf(unit, goal), money, unavailable) };
 				});
 				const spent = run.whole.reduce<number>((sum, row) => sum + minor(field(row, "spend")), 0);
-				lines.push(`campaign ${which}: since ${run.since}, through ${calendar.today} (${calendar.zone}), spent ${money(spent)} of its cap of ${money(cap)} (capPerCampaign)`);
+				const held = await spendCap(adsView(instance), kept, which).catch((error: Error) => error);
+				const limit = lowerLimit(cap, held instanceof Error ? 0 : held, money);
+				lines.push(`campaign ${which}: since ${run.since}, through ${calendar.today} (${calendar.zone}), spent ${money(spent)} of ${limit.named}`);
+				if (held instanceof Error) lines.push(`Meta's spend_cap could not be read, so this goes by capPerCampaign alone: ${held.message}`);
 				if (unit === "result") lines.push("by Meta's results only");
 				// Why the command failed is left to `ads stats`: this text goes into the event log and a message.
 				if (typeof run.counts === "string") lines.push(`sign-ups unavailable: no ad is called good or weak today; arthur meta ads stats ${campaign} --project ${project} says why`);
@@ -91,9 +93,7 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 				else {
 					if (ended) lines.push("its run has ended: nothing of it delivers");
 					else if (!sets.some((set) => set.ads.some((ad) => ad.status === "ACTIVE"))) lines.push("no running ad: nothing to pause or move");
-					// What `ads budget` lets the campaign spend: the cap, or Meta's spend_cap under it.
-					const most = Math.min(cap, (await spendCap(adsView(instance), kept, which)) || cap);
-					const proposed = proposals({ campaign, project, sets, unit, spent, cap, most, least: Number(field(calendar.account, "min_daily_budget") ?? 0), now, money });
+					const proposed = proposals({ campaign, project, sets, unit, spent, limit, least: Number(field(calendar.account, "min_daily_budget") ?? 0), now, money });
 					lines.push(...(proposed.length === 0 ? ["proposals: none"] : ["proposals:", ...proposed]));
 				}
 				const of = wanted.length > 1 ? ` of campaign ${which}` : "";

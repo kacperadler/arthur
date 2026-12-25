@@ -335,8 +335,8 @@ export default defineConfig({
 		// create|show|discard`, and `ads start` only on the owner's recorded decision (roadmap 126); each ad's stats,
 		// `arthur meta ads stats`, beside the sign-ups of the piece's `ads.outcomes` command (roadmap 127); `ads
 		// pause|resume|budget|end`, each only on the owner's recorded decision, `ads add` for a new paused ad, and `arthur run`'s
-		// hourly watch of the money spent against `capPerCampaign` (roadmap 128); `arthur meta ads report` and the phone's
-		// `/ads` judge the ads and propose changes, and `ads: { reportAt: "09:00" }` sends that report each day to each
+		// hourly watch of the money spent against the lower of `capPerCampaign` and Meta's `spend_cap` (roadmap 128); `arthur meta ads report`
+		// and the phone's `/ads` judge the ads and propose changes, and `ads: { reportAt: "09:00" }` sends that report each day to each
 		// project with a running campaign (roadmap 129; needs schedule). One instance per Meta app
 		// of the owner; each holds a long-lived
 		// Page token in the variable its tokenEnv names, the unnamed one's in ARTHUR_MARKETING_META_TOKEN, a named one's in

@@ -38,3 +38,4 @@ Out:
 ## Decisions
 
 - 2026-12-25: Source: the coordinator, from the undone merge of AR0854; nothing starts until the owner approves it.
+- 2026-12-25: Ticket approved by the owner: AR0868, a Discord test waits for the channels before it sends, budget $4.53; the owner: "AR-D933 yes" (AR-D933)

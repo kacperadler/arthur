@@ -217,7 +217,7 @@ test("each Dokploy error is one line naming the instance, the token never in it:
 	main.scripted.set("deployment.all", { status: 502, body: "Bad Gateway" });
 	assert.equal(await refusal(run(undefined, "status")), "instance (unnamed): 502 for the deployments of app kXx3shopWeb01: Bad Gateway");
 	// A blank message says nothing: the HTTP reason stands in.
-	main.scripted.set("deployment.all", { status: 502, body: JSON.stringify({ message: " \n " }) });
+	main.scripted.set("deployment.all", { status: 502, body: { message: " \n " } });
 	assert.equal(await refusal(run(undefined, "status")), "instance (unnamed): 502 for the deployments of app kXx3shopWeb01: Bad Gateway");
 	main.scripted.set("application.one", "not-json");
 	assert.equal(await refusal(run(undefined, "app")), "instance (unnamed): the answer for app kXx3shopWeb01 is not JSON");

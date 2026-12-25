@@ -6997,5 +6997,27 @@
     "status": "done",
     "path": "spec/features/AR0868-a-discord-test-sends-to-a-channel-before-the-fake-discord-named-the-channels-so/ticket.md",
     "updated": "2026-12-25T11:31:10.052Z"
+  },
+  {
+    "id": "AR0869",
+    "title": "A money watch test of marketing-meta fails now and then on a busy server, so it can undo a merge or stop a mutate run",
+    "status": "planning",
+    "path": "spec/features/AR0869-a-money-watch-test-of-marketing-meta-fails-now-and-then-on-a-busy-server-so-it/ticket.md",
+    "updated": "2026-12-25T12:27:25.072Z",
+    "after": [
+      "AR0853",
+      "AR0863"
+    ]
+  },
+  {
+    "id": "AR0870",
+    "title": "Two marketing-meta failure lines carry the text Meta sent without masking a token in it",
+    "status": "planning",
+    "path": "spec/features/AR0870-two-marketing-meta-failure-lines-carry-the-text-meta-sent-without-masking-a/ticket.md",
+    "updated": "2026-12-25T12:27:25.773Z",
+    "after": [
+      "AR0853",
+      "AR0867"
+    ]
   }
 ]

@@ -76,18 +76,26 @@ flowchart TD
     deliv[delivery and trackers<br/>delivery, github, youtrack, dokploy]
     self[Arthur itself<br/>manage, develop, stats]
   end
+  subgraph MARKET[Marketing plugins]
+    meta[marketing-meta<br/>partly built]
+    reels[reels-editor]
+    umami[umami]
+  end
   later[later plugins<br/>signal, slack, whatsapp<br/>server, own apps, knowledge base, company edition]
   core <-->|events, commands| FIRST
   core <-.->|events, commands| later
+  core <-->|events, commands| MARKET
   core -->|a worktree and an omp agent per job| repos[(project repositories)]
+  meta -->|Graph API| fb[(Meta)]
+  umami -->|reads| um[(Umami)]
   classDef built fill:#d8f5d8,stroke:#2d7a2d,stroke-width:2px,color:#000;
   classDef partial fill:#f0f9e0,stroke:#2d7a2d,stroke-width:2px,color:#000;
   classDef planned fill:#eee,stroke:#888,stroke-dasharray:5 4,color:#555;
   classDef outside fill:#e3edfa,stroke:#4a6fa5,color:#000;
-  class coord,proj,self,media,chan,deliv built;
-  class core,res partial;
+  class coord,proj,self,media,chan,deliv,reels,umami built;
+  class core,res,meta partial;
   class later planned;
-  class owner,repos outside;
+  class owner,repos,fb,um outside;
 ```
 
 ## Try it

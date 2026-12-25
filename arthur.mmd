@@ -89,6 +89,13 @@ flowchart TD
       end
     end
 
+    subgraph MARKET[Marketing plugins]
+      meta[marketing-meta<br/>a project's Facebook Page, Instagram and ads<br/>every write on the owner's word]
+      reels[reels-editor<br/>1080x1920 reels from a script, by ffmpeg<br/>voice by speak or a recording, words by listen]
+      umami[umami<br/>reads self-hosted Umami, never writes<br/>visitors, pages, weekly report]
+      meta ~~~ reels ~~~ umami
+    end
+
     subgraph LATER[Later plugins]
       signal[signal<br/>a channel, signal-cli]
       slack[slack<br/>a channel, Socket Mode]
@@ -115,6 +122,8 @@ flowchart TD
     sl[(Slack)]
     sites[(client sites<br/>HTTP, HTTPS)]
     dk[(Dokploy servers)]
+    fb[(Meta)]
+    um[(Umami<br/>self-hosted)]
   end
 
   subgraph LEGEND["Legend"]
@@ -130,6 +139,7 @@ flowchart TD
   OUT ~~~ LEGEND
 
   host <-->|events, commands| FIRST
+  host <-->|events, commands| MARKET
   host <-.->|events, commands| LATER
 
   runner -->|spawns| omp
@@ -146,6 +156,8 @@ flowchart TD
   slack -.->|Socket Mode| sl
   uptime -->|checks| sites
   dokploy -->|calls its API| dk
+  meta -->|calls the Graph API| fb
+  umami -->|reads| um
 
   classDef built fill:#d8f5d8,stroke:#2d7a2d,stroke-width:2px,color:#000;
   classDef partial fill:#f0f9e0,stroke:#2d7a2d,stroke-width:2px,color:#000;
@@ -188,6 +200,8 @@ flowchart TD
 
   class events built;
 
+  class fb outside;
+
   class files built;
 
   class findings built;
@@ -222,6 +236,8 @@ flowchart TD
 
   class manage built;
 
+  class meta partial;
+
   class models built;
 
   class nvm built;
@@ -241,6 +257,8 @@ flowchart TD
   class providers outside;
 
   class remote outside;
+
+  class reels built;
 
   class repos outside;
 
@@ -274,6 +292,10 @@ flowchart TD
 
   class tg outside;
 
+  class um outside;
+
+  class umami built;
+
   class uptime built;
 
   class video built;
@@ -289,6 +311,7 @@ flowchart TD
   style CORE fill:#f2fbf2,stroke:#2d7a2d
   style PLUGINS fill:#fcfcfc,stroke:#777
   style FIRST fill:#f5f5f5,stroke:#999
+  style MARKET fill:#f5f5f5,stroke:#999
   style CHAN fill:#fff,stroke:#bbb
   style COORD fill:#fff,stroke:#bbb
   style PROJ fill:#fff,stroke:#bbb

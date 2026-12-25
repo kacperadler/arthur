@@ -69,7 +69,7 @@ export function coordinatorCommands(host: Host, list: readonly Session[]): Comma
 				const running = host.jobs.running().filter((id) => session.project === undefined || records.some((job) => job.id === id && job.project === session.project));
 				if (running.length > 0) {
 					const jobs = `${running.length} job${running.length === 1 ? "" : "s"}${session.project === undefined ? "" : ` of ${session.project}`} running: ${running.join(", ")}`;
-					const hears = session.project === undefined ? "the coordinator is who hears their end" : `the agent of project ${session.project} directs them`;
+					const hears = session.project === undefined ? "the coordinator directs them" : `the agent of project ${session.project} directs them`;
 					console.error(`arthur coordinator stop: refused: ${jobs}; ${hears}; stop them first (arthur stop <id>, or arthur stopall)`);
 					return 1;
 				}

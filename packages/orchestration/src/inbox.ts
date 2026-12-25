@@ -12,13 +12,13 @@ import { silentEnd } from "./silent-end.ts";
 import { voiceReplies } from "./voice-reply.ts";
 import { turn, wake } from "./wake.ts";
 
-// Each session's inbox, the plugin's side (spec/roadmap.md, entries 24, 49 and 86): every message for a session becomes one
-// file `<its folder>/inbox/queued/<event's number>-<its time in ms>`, which the inbox extension (inbox-extension.ts) hands to
-// its agent; the coordinator's, unless it came from a project agent's chat, names that agent's project, or is told to it
-// (`agent-told`, agent-command.ts). An owner's message waits in the coordinator's `inbox/received/` until its parts are
-// resolved (`turnText`), one message at a time in the order of their numbers, so none overtakes one before it and a restart
-// resolves what it cut. The replies the extension writes to `<folder>/outbox/` are emitted here: docs/commands/coordinator.md,
-// "The coordinator's inbox".
+// Each session's inbox, the plugin's side (spec/roadmap.md, entries 24, 49, 86 and 117): every message for a session becomes one
+// file `<its folder>/inbox/queued/<event's number>-<its time in ms>`, which the inbox extension (inbox-extension.ts) hands to its
+// agent: a job's end and a plugin's message naming a job go to the job's owner (owners.ts), one naming only a project to its lead, a
+// chat's message to its agent, an `agent-told` to the session it names, the rest to the coordinator. An owner's message waits in the
+// coordinator's `inbox/received/` until its parts are resolved (`turnText`), one message at a time in the order of their numbers, so
+// none overtakes one before it and a restart resolves what it cut. The replies the extension writes to `<folder>/outbox/` are
+// emitted here: docs/commands/coordinator.md, "The coordinator's inbox".
 
 // A queued message: a human's from a channel, another session's (`from`), or Arthur's own: a job's end, or a plugin's, which names it.
 export type Message = { readonly channel?: string; readonly plugin?: string; readonly from?: string; readonly text: string };

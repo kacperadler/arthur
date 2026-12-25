@@ -8,7 +8,7 @@ import { alive, recoverMerge } from "./merge-recovery.ts";
 
 // The merge without the coordinator (AR0576): after a PASS, a `no review` or CI passed on a waiting branch, with `autoMerge` on,
 // `arthur run` starts `arthur merge --auto <job>` (the core's CLI, in the folder it runs in), so the checks on main never hold
-// its loop; its output wakes the coordinator once. Only `arthur run` acts (`start`); `<folder>/<job>/forwarded` keeps each
+// its loop; its output wakes the job's owner once. Only `arthur run` acts (`start`); `<folder>/<job>/forwarded` keeps each
 // cause, so a repeated event runs no second merge. The merge outlives `arthur run` (AR0629): a session of its own, in a systemd
 // scope of its own where a user manager makes one, its output and exit status in `<folder>/merge-runs/<job>-<x>/`, which the
 // next `arthur run` reads; one killed half done is rolled back and run again (merge-recovery.ts). docs/commands/merge.md, "On its own".
@@ -49,7 +49,7 @@ export function passForward(host: Host): PassForward {
 		renameSync(join(folder, "run.tmp"), join(folder, "run.json"));
 		child.on("exit", check).on("error", check).unref();
 	};
-	// Each merge that ended (an exit status, or its process gone) wakes the coordinator, its folder removed; one killed half done
+	// Each merge that ended (an exit status, or its process gone) wakes the job's owner, its folder removed; one killed half done
 	// is run again instead, when its merge commit went back.
 	function check() {
 		for (const name of existsSync(runs) ? readdirSync(runs) : []) {

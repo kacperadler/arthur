@@ -72,8 +72,8 @@ export function sessionList(host: Host, coordinator: Coordinator): Session[] {
 // The session this process runs in, by the folder its supervisor set; undefined outside every session (a terminal, a job).
 export const sessionOf = (list: readonly Session[], env: NodeJS.ProcessEnv = process.env): Session | undefined => list.find((each) => each.folder === env.ARTHUR_ORCHESTRATION_FOLDER);
 
-// The session a message goes to: the agent whose chat is the channel, bot and place it came from, or, for Arthur's own (no
-// channel), the agent of the project it names; else the coordinator, first in the list (spec/roadmap.md, entry 86). A chat
+// The session a message goes to: the agent whose chat is the channel, bot and place it came from, or, for no channel, the lead of
+// the project it names (where a job with no owner is heard, owners.ts); else the coordinator, first in the list (entry 86). A chat
 // that names no bot is its channel's main one, whose name `main` holds by channel (`channel.main`), none for an unnamed one.
 export function sessionFor<T extends Pick<Session, "project" | "chat">>(list: readonly T[], to: Readonly<Record<string, unknown>>, main: Readonly<Record<string, unknown>> = {}): T {
 	const found = list.find(({ project, chat }) => chat !== undefined && (to.channel === undefined ? project === to.project : chat.plugin === to.channel && (chat.instance ?? main[chat.plugin]) === to.instance && chat.place === to.place));

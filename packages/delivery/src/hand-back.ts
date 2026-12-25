@@ -9,8 +9,8 @@ import { failsSincePass, LIMIT, type Review, type Verdict } from "./review-recor
 // worker continued with the findings and a new budget, the next review spawned when the worker's run finished, each through
 // the host, so every `beforeSpawn` (`maxAgents`) holds. Another plugin's refusal keeps the step for the next `job-ended`,
 // when a slot may be free; the core's or delivery's own, which no freed slot lifts, and any other error drop the hand-back
-// and tell the coordinator. `stop-all` drops every hand-back, and a job a step started meanwhile is stopped. The fourth FAIL
-// (LIMIT) since the last PASS starts none: the limit's procedure goes to the coordinator. docs/commands/review.md, "Hand-back".
+// and tell the worker's owner. `stop-all` drops every hand-back, and a job a step started meanwhile is stopped. The fourth FAIL
+// (LIMIT) since the last PASS starts none: the limit's procedure comes in the review's wake. docs/commands/review.md, "Hand-back".
 
 // `continue`: the worker is to be continued; `continued`: its run goes on; `review`: the next review is to start; `reviewing`: it runs; `missed`: it was continued once to run its checks.
 type Step = "continue" | "continued" | "review" | "reviewing";
@@ -124,7 +124,7 @@ export function handBack(host: Host, scale: BudgetScale): HandBack {
 			generation++;
 			rmSync(folder, { recursive: true, force: true });
 		},
-		// The worker's wake line while its hand-back goes on, so the coordinator starts no review of its own.
+		// The worker's wake line while its hand-back goes on, so its owner starts no review of its own.
 		wake(id: unknown): string | undefined {
 			const record = typeof id === "string" ? read(id) : undefined;
 			const job = host.jobs.list().find((each) => each.id === id);

@@ -6,7 +6,7 @@ import type { Forward } from "./pass-forward.ts";
 
 // A branch waiting for its CI (spec/roadmap.md, entry 59): `arthur merge --auto` refused it only for CI not yet passed, and
 // left `<folder>/<job>/ci-wait`. A run's end is told by github's poll, which asks `delivery.ciEnded` (AR0257, one wake per run
-// end): a wait that counts the run wakes the coordinator with its verdict, once per run attempt, `<folder>/<job>/ci-told`
+// end): a wait that counts the run wakes the job's owner with its verdict, once per run attempt, `<folder>/<job>/ci-told`
 // keeping each one told across a restart, and github leaves the branch out of its own wake. While `arthur run` runs, every
 // POLL_MS each wait asks `github.ci` for the run that built its branch: one going HANG_MINUTES after its start is cancelled
 // through `github.cancel`, once. A wait ends with its branch's merge, its job pruned, or a commit on its branch past the tip
@@ -58,7 +58,7 @@ export function endWait(host: Host, id: string): void {
 	for (const file of Object.values(paths(host, id))) rmSync(file, { force: true });
 }
 
-// The verdict a run that built a waiting branch ended on, as the coordinator's wake says it.
+// The verdict a run that built a waiting branch ended on, as the wake says it.
 function ended(wait: Wait, run: CiEnd["run"], cancelled: boolean): string {
 	const where = `${wait.branch} (run ${run.id}, attempt ${run.attempt}, on ${run.sha.slice(0, 7)}): ${run.url}`;
 	if (run.conclusion === "success") return `CI passed on ${where}.`;
@@ -68,7 +68,7 @@ function ended(wait: Wait, run: CiEnd["run"], cancelled: boolean): string {
 }
 
 // `delivery.ciEnded`: the end of a run on a waiting branch's tip, or of one delivery cancelled at any depth (AR0437), wakes the
-// coordinator once per run attempt and answers true, a success through the merge it runs (pass-forward.ts) unless autoMerge went
+// job's owner once per run attempt and answers true, a success through the merge it runs (pass-forward.ts) unless autoMerge went
 // off; any other end, one below the tip included (AR0359), answers false, and github's wake tells it. The wait ends in a round.
 export function ciEnded(host: Host, { project, branch, below, run }: CiEnd, forward: Forward): boolean {
 	for (const id of waiting(host)) {

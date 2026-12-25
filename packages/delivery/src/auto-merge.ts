@@ -79,7 +79,7 @@ export async function ciRefusal(host: Host, { job, root, tip, before }: { readon
 	}
 	const own = Number(git(root, "rev-list", "--first-parent", "--count", `${before}..${tip}`));
 	if (!auto && (run === undefined || run.below >= own || run.status !== "completed")) return "";
-	const waits = "; it waits: when that run ends, the coordinator is woken with its verdict";
+	const waits = "; it waits: when that run ends, the job's owner is woken with its verdict";
 	if (run === undefined || run.below !== 0 || (auto && run.sha !== tip)) {
 		startWait(host, { job: job.id, project: job.project, branch: job.branch, tip, own });
 		const nearest = run === undefined ? "" : ` (the nearest, ${run.id}, ran on ${run.sha.slice(0, 7)}, ${run.below === 0 ? `not the tip ${tip.slice(0, 7)}` : `${run.below} below the tip`})`;

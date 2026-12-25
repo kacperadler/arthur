@@ -323,7 +323,11 @@ test("arthur coordinator stop <project> is refused while a job of that project r
 		out: [],
 		err: [`arthur coordinator stop: refused: 1 job of shop running: ${job.id}; the agent of project shop directs them; stop them first (arthur stop <id>, or arthur stopall)`],
 	});
-	assert.equal((await box.command("coordinator", ["stop"])).code, 1, "the coordinator hears every job's end");
+	assert.deepEqual(await box.command("coordinator", ["stop"]), {
+		code: 1,
+		out: [],
+		err: [`arthur coordinator stop: refused: 1 job running: ${job.id}; the coordinator directs them; stop them first (arthur stop <id>, or arthur stopall)`],
+	});
 	assert.deepEqual(await box.command("coordinator", ["stop", "blog"]), { code: 0, out: [ended("coord-blog")], err: [] });
 	await until("its end seen", () => box.out.some((line) => line.text === "orchestration: the project agent blog ended; arthur coordinator stop blog asked, so it stays stopped until arthur run starts again"));
 	const looks = () => box.tmux.calls().filter((call) => call.includes("=coord-blog:")).length;

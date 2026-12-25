@@ -51,7 +51,7 @@ test("a no review of arthur review-needed, in its own process, is merged by arth
 	const { fake, worker, setAutoMerge, plugin } = await load(t);
 	setAutoMerge(true);
 	const job = await worker(undefined, "notes.md");
-	merge.answer("", "arthur merge: --auto merges only with CI passed on the branch: no run built the tip yet; it waits: when that run ends, the coordinator is woken with its verdict; main is unchanged\n", 1);
+	merge.answer("", "arthur merge: --auto merges only with CI passed on the branch: no run built the tip yet; it waits: when that run ends, the job's owner is woken with its verdict; main is unchanged\n", 1);
 	const needed = async () => {
 		const out: string[] = [];
 		t.mock.method(console, "log", (text: string) => out.push(text));

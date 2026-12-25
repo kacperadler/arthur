@@ -11,7 +11,7 @@ import { lastMerge } from "./take-main.ts";
 // records beside its job (AR0763), is still its merge commit of that job, its checks not passed (`last-merge` is not it) and on no
 // remote branch. Main goes back to the merge's first parent while the checkout is on it (below), and a dead lock goes with its `merging`,
 // as a merge's own end removes both. Returns the job and the cause of its merge's next run; undefined when nothing went back: no lock,
-// a live holder, a main of another kind, or one Arthur may not or Git would not move, which the coordinator is told. docs/commands/merge.md, "On its own".
+// a live holder, a main of another kind, or one Arthur may not or Git would not move, which the job's owner is told. docs/commands/merge.md, "On its own".
 export function recoverMerge(host: Host, project: string): { readonly job: string; readonly hash: string; readonly why: string } | undefined {
 	const own = join(host.folder, project);
 	if (!existsSync(join(own, "merge.lock"))) return undefined;

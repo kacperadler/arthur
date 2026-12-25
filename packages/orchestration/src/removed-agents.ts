@@ -3,11 +3,10 @@ import { basename, join } from "node:path";
 import { type Box, sessionFor } from "./sessions.ts";
 import { ASK } from "./silent-end.ts";
 
-// What `arthur run`'s start (inbox.ts) does with the folders of agents no project file names any more: each one's messages not
-// yet answered go to the queue of its project's lead (a role agent's folder is `agents/<project>+<agent>`), else the
-// coordinator's, and its replies and notices not yet sent (`.json` files, not its drafts nor `sent/` and `held/`) to that
-// session's outbox, its ask with them, so none is lost. A message of its turn that a reply it wrote answers stays, as its own
-// restart would take it as answered (inbox-extension.ts).
+// What `arthur run`'s start (inbox.ts) does with the folders of agents no project file names any more: each one's messages not yet
+// answered go to the queue of its project's lead (a role agent's folder is `agents/<project>+<agent>`), else the coordinator's, and
+// its replies and notices not yet sent (`.json` files, not its drafts nor `sent/` and `held/`) to that session's outbox, its ask with
+// them, so none is lost. A message of its turn that a reply it wrote answers stays, as its own restart would take it as answered.
 
 const list = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []);
 

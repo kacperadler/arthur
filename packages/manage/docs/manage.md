@@ -93,7 +93,7 @@ Otherwise it spawns the audit with `audit.model` and prints `manage: audit: star
 
 `arthur ticket file <audit job>`, with no ticket (`arthur ticket --help`), files an audit that finished as `spec/quality/<date>.md` in the project's folder and prints that path: `<date>` the day its job started in `core.timeZone`, its id's first part; a second audit that day is `<date>-2.md`, a third `-3.md`. The file holds `# Audit <date>`, `- Job: <job>`, `- Commit audited: <commit>`, then `## Final message` and the final message as it is. It never replaces a file and never files a job twice: `<job> is already filed as spec/quality/<name>`; a second filer that took the name first: `spec/quality/<name> was written meanwhile; file <job> again`. An audit that did not finish, one stopped at its budget after its one resume among them, is refused by the core and never filed. Filing commits nothing.
 
-When an audit ends, the coordinator's wake carries the procedure `packages/manage/roles/coordinator/audit-ended.md`: file it, a `planning` ticket per proposal with `Source: audit spec/quality/<file>.md` under its Decisions (the source orchestration's autopilot accepts), the findings it takes up settled, autopilot for a bug or cleanup its criteria let through, a plan question to the owner in the same turn for each ticket left at `planning`, one commit of the report, the tickets and the board, then `arthur prune <job>`.
+When an audit ends, its wake carries the procedure `packages/manage/roles/coordinator/audit-ended.md`: file it, a `planning` ticket per proposal with `Source: audit spec/quality/<file>.md` under its Decisions (the source orchestration's autopilot accepts), the findings it takes up settled, autopilot for a bug or cleanup its criteria let through, a plan question to the owner in the same turn for each ticket left at `planning`, one commit of the report, the tickets and the board, then `arthur prune <job>`.
 
 ## The retro
 
@@ -128,7 +128,7 @@ Otherwise it spawns the retro and prints `manage: retro: started job <id>`. A sp
 
 `/retro` on a channel sends the newest page as a file, and `arthur retro` prints its path (`arthur retro --help`); with no page yet both say so.
 
-When a retro ends, the coordinator's wake carries the procedure `packages/manage/roles/coordinator/retro-ended.md`: file it, a `planning` ticket per proposal with `Source: retro spec/retro/<file>.md` under its Decisions and no autopilot, a `Kind: class` proposal recorded with `arthur decision class propose` and asked of the owner instead of a ticket, one commit of the report, its page, the tickets and the board, then `arthur prune <job>`, and a reply that ends with `/retro` for the owner to tap.
+When a retro ends, its wake carries the procedure `packages/manage/roles/coordinator/retro-ended.md`: file it, a `planning` ticket per proposal with `Source: retro spec/retro/<file>.md` under its Decisions and no autopilot, a `Kind: class` proposal recorded with `arthur decision class propose` and asked of the owner instead of a ticket, one commit of the report, its page, the tickets and the board, then `arthur prune <job>`, and a reply that ends with `/retro` for the owner to tap.
 
 ## The pyramid audit
 
@@ -150,7 +150,7 @@ The job ends with `## Layers`, at most 10 proposals in the form its role gives (
 
 `arthur ticket file <pyramid job>` files it as `spec/pyramid/<date>.md`, named as an audit's report is, holding `# Pyramid <date>`, `- Job: <job>`, `- Commit audited: <commit>`, then `## Final message` and the final message as it is, and writes its before and after page beside it, `spec/pyramid/<date>.html`: the report style of `.agents/arthur/criteria/report.md`, the title and the job's lines in the header, each `##` a section, the quoted lines after `Before:` and `After:` side by side (one column on a phone; a block fenced in them with backticks or tildes as typed, its backticks and `**` too, without its fence lines), and the layer of `Now at:` and `Move to:` as its tag. Its own folder keeps it out of the next audit's range and the next retro's period, and the commit of its report, ticket and board is no commit for the next audit.
 
-When it ends, the coordinator's wake carries the procedure `packages/manage/roles/coordinator/pyramid-ended.md`: file it, one `planning` ticket with every proposal and `Source: pyramid spec/pyramid/<file>.md` under its Decisions, none pre-approved, one commit, the page checked and sent, the job pruned.
+When it ends, its wake carries the procedure `packages/manage/roles/coordinator/pyramid-ended.md`: file it, one `planning` ticket with every proposal and `Source: pyramid spec/pyramid/<file>.md` under its Decisions, none pre-approved, one commit, the page checked and sent, the job pruned.
 
 ## Repeats
 

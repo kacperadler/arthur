@@ -306,7 +306,7 @@ test("--auto CI: failed refused, pending or no run of the tip waits (one on main
 	await review(job.id, "PASS");
 	const start = head();
 	const rule = (why: string) => `arthur merge: --auto merges only with CI passed on the branch: ${why}; main is unchanged`;
-	const waits = "; it waits: when that run ends, the coordinator is woken with its verdict";
+	const waits = "; it waits: when that run ends, the job's owner is woken with its verdict";
 	answers.ci = ciRun(job.tip, job.branch, { conclusion: "failure" });
 	assert.equal((await merge(job.id, "--auto")).err, rule(`run 7, attempt 1, on ${job.tip.slice(0, 7)}, the tip, ended failure: https://github.com/acme/shop/actions/runs/7; why: arthur ci ${job.branch} --project acme`));
 	assert.equal(waiting(job.id), false, "a failed run leaves no wait");
@@ -361,7 +361,7 @@ test("CI passed on the tip after a new commit: the run of the old tip no longer 
 	answers.ci = ciRun(docs.tip, docs.branch, { below: 1 });
 	assert.notEqual(late, docs.tip);
 	const below = await merge(docs.id, "--auto");
-	assert.equal(below.err, `arthur merge: --auto merges only with CI passed on the branch: no run built the tip yet (the nearest, 7, ran on ${docs.tip.slice(0, 7)}, 1 below the tip); it waits: when that run ends, the coordinator is woken with its verdict; main is unchanged`);
+	assert.equal(below.err, `arthur merge: --auto merges only with CI passed on the branch: no run built the tip yet (the nearest, 7, ran on ${docs.tip.slice(0, 7)}, 1 below the tip); it waits: when that run ends, the job's owner is woken with its verdict; main is unchanged`);
 	assert.equal(waiting(docs.id), true);
 	const end = { project: "acme", branch: docs.branch, below: 1, run: ciRun(docs.tip, docs.branch) };
 	assert.deepEqual(fake.collect<boolean>("delivery.ciEnded", end), [false], "an end 1 below the tip, on the branch's own commit, wakes nobody");

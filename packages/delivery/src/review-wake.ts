@@ -27,7 +27,7 @@ export function named(job: Readonly<Record<string, unknown>>, result: unknown): 
 	return { review: { id: String(job.id), ticket, branch, commit }, verdict, project: String(job.project ?? ""), autoMerge: autoMerge === true, reason: typeof job.reason === "string" ? job.reason : undefined, fails: () => 1 };
 }
 
-// What the coordinator's wake adds for an ended review: its verdict and the ticket's move, how to file it, or for a FAIL that
+// What the wake adds for an ended review: its verdict and the ticket's move, how to file it, or for a FAIL that
 // delivery files it and below the limit hands the branch back (hand-back.ts), and at the limit the procedure.
 export function wake({ review, verdict, project, autoMerge, reason, fails: place }: Seen, procedure: URL): string {
 	const worker = review.branch.slice("arthur/".length);

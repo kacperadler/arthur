@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type AdSet, type Brief, type BriefAd, most, readBrief } from "./ads-brief.ts";
 import { claim, refuseTaken } from "./ads-names.ts";
-import { adsView, field, type Instance, send, text } from "./graph-api.ts";
+import { adsView, call, field, type Instance, send, text } from "./graph-api.ts";
 import { adsOf, amount, MINOR, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
 
@@ -47,6 +47,18 @@ export function readKept(folder: string, project: string, name: string): Kept | 
 // The state written over the record as it is now, so an ad another command added meanwhile is kept.
 export function setState(folder: string, project: string, name: string, kept: Kept, state: Kept["state"]): void {
 	writeKept(folder, project, name, { ...(readKept(folder, project, name) ?? kept), state });
+}
+
+// The spend_cap Meta holds for the campaign, set from capPerCampaign when it was created, in minor units; 0: none.
+export async function spendCap(view: Instance, kept: Kept, which: string): Promise<number> {
+	return Number(field(await call(view, kept.ids.campaign ?? "", { fields: "spend_cap" }, `campaign ${which}`, "ads_read"), "spend_cap") ?? 0);
+}
+
+// What a campaign's money is judged by: the lower of the piece's cap and Meta's spend_cap (`held`, 0: none), `meta` when it is Meta's, and its name in a message.
+export function lowerLimit(cap: number, held: number, money: (units: number) => string): { readonly units: number; readonly meta: boolean; readonly named: string } {
+	const meta = held > 0 && held < cap;
+	const units = meta ? held : cap;
+	return { units, meta, named: meta ? `the ${money(units)} Meta stops it at (spend_cap, set when the campaign was created)` : `its cap of ${money(units)} (capPerCampaign)` };
 }
 
 // Meta's targeting of one ad set: the ages, the places and interests by their ids, and the placements, unless "auto"

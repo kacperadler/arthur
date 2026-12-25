@@ -249,6 +249,22 @@ test("the campaign is proposed to end, alone, when every judged ad is weak or it
 	assert.doesNotMatch((await report("spring")).join("\n"), /ads end/);
 });
 
+test("with Meta's spend_cap under capPerCampaign the campaign line and the end proposal go by Meta's limit, and say so", async (t) => {
+	const spent = (spend: number) => ({ warsaw: { ads: { a1: { spend, signups: 60 }, a2: { spend: 0, days: 0 } } } });
+	const { report, set, graph, record } = await load(t, spent(500));
+	const { ids } = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { campaign: string } };
+	// Meta's spend_cap as it was set at creation, lower than the piece's cap of 600 raised since.
+	const form = new FormData();
+	form.set("spend_cap", "50000");
+	await fetch(`${graph.url}/${ids.campaign}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
+	const limit = "the 500 PLN Meta stops it at (spend_cap, set when the campaign was created)";
+	const lines = await report("spring");
+	assert.equal(lines[0], `${HEAD}, spent 500 PLN of ${limit}`);
+	assert.deepEqual(proposed(lines), [`- end the campaign: it spent 500 PLN, ${limit} or more`, "  arthur meta ads end spring --project shop"]);
+	set(spent(499.99));
+	assert.doesNotMatch((await report("spring")).join("\n"), /ads end/);
+});
+
 // Two ad sets of two ads each: warsaw at 10 PLN a sign-up, krakow at `dear` / 6 PLN, spending `dear` PLN.
 const pair = (dear = 90, warsaw: Sets[string]["budget"] = { total: 200 }, krakow: Sets[string]["budget"] = { total: 300 }): Sets => ({
 	warsaw: { budget: warsaw, ads: { a1: { spend: 50, signups: 5, results: 5 }, a2: { spend: 50, signups: 5, results: 5 } } },

@@ -1,5 +1,5 @@
 import type { Host } from "@arthur/core/plugin";
-import { type Kept, setState } from "./ads-campaign.ts";
+import { type Kept, setState, spendCap } from "./ads-campaign.ts";
 import { adLine, CAMPAIGN_FIELDS, campaignLine, CREATIVE_FIELDS, digest, every, keptCampaign, SET_FIELDS, setLine, unfinished } from "./ads-commands.ts";
 import { feedback } from "./ads-watch.ts";
 import { adsView, call, field, type Instance, send, text } from "./graph-api.ts";
@@ -29,11 +29,6 @@ export function idOf(ids: Readonly<Record<string, string>>, target: string, what
 	const id = Object.hasOwn(ids, target) ? ids[target] : undefined;
 	if (id === undefined) throw new Error(`campaign ${project}/${name} has no ${what} ${target}; arthur meta ads show ${name} lists them`);
 	return id;
-}
-
-// The spend_cap Meta holds for the campaign, set from capPerCampaign when it was created, in minor units; 0: none.
-export async function spendCap(view: Instance, kept: Kept, which: string): Promise<number> {
-	return Number(field(await call(view, kept.ids.campaign ?? "", { fields: "spend_cap" }, `campaign ${which}`, "ads_read"), "spend_cap") ?? 0);
 }
 
 // The lines to print and the exit code; a refusal throws one line. The caller checked the verb, words and flags.

@@ -197,8 +197,9 @@ test("an owner file is written once and whole: never in place, a replayed or for
 	box.as("shop+app");
 	box.fake.emit("job-started", { id, project: "shop" });
 	assert.equal(box.owner(id), "agent:shop", "a later start, a continue or a replay, keeps the owner");
-	for (const data of [{ id: "../escape", project: "shop" }, { project: "shop" }, null]) box.fake.emit("job-started", data);
+	for (const data of [{ id: "../escape", project: "shop" }, { project: "shop" }, { id: 7, project: "shop" }, null]) box.fake.emit("job-started", data);
 	assert.deepEqual([list(owners), existsSync(join(box.fake.host.folder, "escape"))], [[id, real].sort(), false]);
+	assert.deepEqual(box.err.filter((line) => line.startsWith("plugin orchestration: handler of job-started")), [], "ignored, never a handler that fails on them");
 });
 
 test("the owner answers one agent's question in another's chat: that agent records it, and every agent of the project sees it answered for a day", async (t) => {

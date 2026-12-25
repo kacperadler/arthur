@@ -37,3 +37,4 @@ Out:
 ## Decisions
 
 - 2026-12-25: Source: F2 of AR0853
+- 2026-12-25: Pre-approved by policy: test from F2 of AR0853, 1 Scope file, budget $3 of the $3 cap

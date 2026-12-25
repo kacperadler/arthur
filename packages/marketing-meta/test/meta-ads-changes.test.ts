@@ -415,7 +415,7 @@ async function byHand(graph: { readonly url: string }, id: string, fields: Reado
 	await fetch(`${graph.url}/${id}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
 }
 
-test("ads start of a campaign started before leaves the paused ads paused and says so before and after; a resumed one goes ACTIVE", async (t) => {
+test("ads start of a campaign started before leaves the paused ads paused and says so before and after; a resumed one stays ACTIVE", async (t) => {
 	const { run, record, graph, posts, gate, key, read } = await load(t);
 	const { ids } = record();
 	const [a1, a2, campaign] = [ids.ads.a1 ?? "", ids.ads.a2 ?? "", ids.campaign ?? ""];
@@ -432,12 +432,44 @@ test("ads start of a campaign started before leaves the paused ads paused and sa
 	gate.approved = await key("start", "spring");
 	graph.seen.length = 0;
 	assert.deepEqual((await run("ads", "start", "spring", "--decision", "SH-D3")).out.split("\n"), [
-		"campaign shop/spring started: its ad sets went ACTIVE first, the campaign last, each ad left as it was; Meta now reviews each ad before it delivers",
+		"campaign shop/spring started: only the campaign went ACTIVE, each ad set and ad left as it was; Meta now reviews each ad before it delivers",
 		"ad a2 stays paused: arthur meta ads resume spring <ad> starts one, on the owner's yes",
 	]);
-	// No ad is written: a pause made while the start runs is not undone either.
-	assert.deepEqual(activated(), [ids.adSets.warsaw, ids.adSets.krakow, campaign]);
+	// No ad set or ad is written: a pause made while the start runs is not undone either.
+	assert.deepEqual(activated(), [campaign]);
 	assert.deepEqual([(await read(a1)).status, (await read(a2)).status], ["ACTIVE", "PAUSED"]);
+});
+
+test("ads start of a campaign started before leaves an ad set paused in Ads Manager paused, and ads show, the ask line and the output name it", async (t) => {
+	const { run, record, graph, posts, gate, key, read } = await load(t);
+	const { ids } = record();
+	const [warsaw, krakow, campaign] = [ids.adSets.warsaw ?? "", ids.adSets.krakow ?? "", ids.campaign ?? ""];
+	await byHand(graph, krakow, { status: "PAUSED" });
+	await byHand(graph, campaign, { status: "PAUSED" });
+	graph.seen.length = 0;
+	const shown = (await run("ads", "show", "spring")).out;
+	assert.match(shown, /^ad set krakow stays paused: ads start does not turn it on; turn it on in Ads Manager, Arthur has no command for it\nkey: /m);
+	assert.doesNotMatch(shown, /warsaw stays/);
+	const asked = await run("ads", "start", "spring");
+	assert.match(asked.out.split("\n")[1] ?? "", / --question '<what he decides> \(ad set krakow stays paused, to be turned on in Ads Manager\)' --option /);
+	gate.approved = await key("start", "spring");
+	graph.seen.length = 0;
+	assert.deepEqual((await run("ads", "start", "spring", "--decision", "SH-D1")).out.split("\n"), [
+		"campaign shop/spring started: only the campaign went ACTIVE, each ad set and ad left as it was; Meta now reviews each ad before it delivers",
+		"ad set krakow stays paused: turn it on in Ads Manager, Arthur has no command for it",
+	]);
+	assert.deepEqual(posts(), [[campaign, { status: "ACTIVE" }]]);
+	const statuses = async () => ((await read(`${campaign}/adsets`)).data as Record<string, unknown>[]).map((set) => set.status);
+	assert.deepEqual(await statuses(), ["ACTIVE", "PAUSED"], "warsaw, krakow as they were");
+	// Both ad sets and an ad paused: each kind is named, the ad sets first.
+	for (const id of [warsaw, ids.ads.a2 ?? "", campaign]) await byHand(graph, id, { status: "PAUSED" });
+	gate.approved = undefined;
+	assert.match((await run("ads", "show", "spring")).out, /^ad sets warsaw, krakow stay paused: ads start does not turn them on; turn them on in Ads Manager, Arthur has no command for it\nad a2 stays paused: ads start does not turn it on\nkey: /m);
+	assert.match((await run("ads", "start", "spring")).out, /\(ad sets warsaw, krakow stay paused, to be turned on in Ads Manager; ad a2 stays paused\)'/);
+	assert.deepEqual((await run("ads", "start", "spring", "--decision", "SH-D2")).out.split("\n").slice(1), [
+		"ad sets warsaw, krakow stay paused: turn them on in Ads Manager, Arthur has no command for it",
+		"ad a2 stays paused: arthur meta ads resume spring <ad> starts one, on the owner's yes",
+	]);
 });
 
 test("an ad added to a started campaign and never resumed stays paused at its next start", async (t) => {
@@ -447,7 +479,7 @@ test("an ad added to a started campaign and never resumed stays paused at its ne
 	graph.seen.length = 0;
 	assert.equal((await run("ads", "start", "spring", "--decision", "SH-D1")).code, 0);
 	assert.ok(!posts().some(([id]) => id === record().ids.ads.a3), "a3 is not turned on");
-	assert.equal(posts().length, 2 + 1);
+	assert.equal(posts().length, 1, "the campaign alone");
 });
 
 test("ads budget refuses what could pass the spend_cap Meta holds, set at creation, though capPerCampaign allows it", async (t) => {

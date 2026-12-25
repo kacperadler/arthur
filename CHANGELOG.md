@@ -12,6 +12,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Changed
 
+- AR0857 A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked (a7ecb0e9)
 - AR0862 Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox (48843846)
 
 ### 2026-12-24

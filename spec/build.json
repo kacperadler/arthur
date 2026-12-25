@@ -6900,9 +6900,9 @@
   {
     "id": "AR0857",
     "title": "A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0857-a-job-transcript-in-its-record-keeps-the-long-lived-claude-token-unmasked-though/ticket.md",
-    "updated": "2026-12-25T10:10:28.372Z"
+    "updated": "2026-12-25T10:20:09.438Z"
   },
   {
     "id": "AR0858",

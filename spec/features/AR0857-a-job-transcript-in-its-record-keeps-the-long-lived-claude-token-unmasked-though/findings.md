@@ -12,4 +12,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: the token reaches the coordinator too (`docs/deploy.md:37`). Its agent is an omp that keeps its conversations on disk, the coordinator's under omp's default session folder (step 4 gives no `--session-dir`), a project agent's in `<home>/orchestration/agents/<project>/sessions/`. A real `omp -p` (18.18.7) kept a printed made-up token raw in its session file; that the interactive coordinator does the same is inferred, not run. These files are in no job record, so `arthur prune` and the merge do not remove them.
 - Suggestion: one sentence in `docs/deploy.md` beside the job transcript's, naming both folders, after checking a coordinator session with a made-up value; masking omp's files stays out.
 - Budget: 1.5
-- Status: open
+- Status: deferred (client summary)

@@ -12,7 +12,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: both build a thrown line from Meta's text through `text()` alone, which drops control characters and masks nothing: the Instagram container's `status`, and an ad set's `name`. The container's line is rethrown by `instagram-post.ts:41`, kept in the draft by `meta-writes.ts:63` and, for a slot, told and logged by `instagram-slots.ts`; none of these pass the `print` of `meta-command.ts:65` that masks. A token in that text would show whole. Read from those lines, not run.
 - Suggestion: mask `instance.hide` in the two lines after `text()`, with a test row each; the marketing-meta line budget is full.
 - Budget: 3
-- Status: open
+- Status: deferred (client summary)
 
 ## F2. meta-ads-watch.test.ts failed once under npm run mutate with no mutant applied
 
@@ -21,4 +21,12 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/marketing-meta/test/meta-ads-watch.test.ts`
 - What: on `c0ea7135`, `npm run mutate` refused: the file failed without any mutant. On the same commit it had passed in `npm test`, then passed alone (14 of 14), and the next `npm run mutate` ran (24 of 24 caught). The refusal names the file only, not the test case or its error.
 - Suggestion: run the file repeatedly under load to get the failing case, then make it wait for the state it asserts.
-- Status: open
+- Status: deferred (client summary)
+
+## F3. cleaning after the sort can leave the tail of a sent value visible
+
+- Kind: security
+- Found by: 2026-12-25-review-a0099f0c (review), 2026-12-25
+- Where: `packages/dokploy/src/dokploy-api.ts:55`
+- What: `dokploy-env.ts:56` sorts the hidden values longest first by raw length, but line 55 shortens them without sorting again. A value padded with spaces or control characters can then mask first inside a longer one. With `"s3cr3t         "` and `"s3cr3t Tail"` hidden, the base printed `params: [hidden]` and the tip prints `params: [hidden]Tail`. It needs one padded value whose cleaned form is part of another value; sorting by length after `hide.map(clean)` fixes it.
+- Status: deferred (client summary)

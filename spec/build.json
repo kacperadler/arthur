@@ -6869,9 +6869,9 @@
   {
     "id": "AR0853",
     "title": "dokploy and marketing-meta mask the token before they drop control characters, so a server text can rebuild a token in the error line",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0853-dokploy-and-marketing-meta-mask-the-token-before-they-drop-control-characters-so/ticket.md",
-    "updated": "2026-12-25T14:19:05.819Z"
+    "updated": "2026-12-25T14:28:25.939Z"
   },
   {
     "id": "AR0854",

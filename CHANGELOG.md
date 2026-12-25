@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0853 dokploy and marketing-meta mask the token before they drop control characters, so a server text can rebuild a token in the error line (0f5f1360)
 - AR0865 A Chatterbox run keeps going without a time limit when the command that started it is killed (5f160ad3)
 
 #### Changed

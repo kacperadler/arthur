@@ -40,3 +40,4 @@ Out:
 
 - 2026-12-25: Source: the first note of the review of AR0853; nothing starts until the owner approves it.
 - 2026-12-25: Ticket approved by the owner: AR0871, a dokploy error line no longer shows the end of a sent env value, budget $8.64; the owner: "AR-D935 yes" (AR-D935)
+- 2026-12-25: The coordinator, on Done means point 2: marking every place a sent value stands, in place of sorting by cleaned length, meets it, since no order of the values can leave a part of one readable. The API key hidden as `[hidden]` on a write that hides values is part of the same Goal.

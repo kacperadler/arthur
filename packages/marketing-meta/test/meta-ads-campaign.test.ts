@@ -322,6 +322,51 @@ test("a creation cut short is picked up by the next create where it stopped, not
 	assert.equal(record().state, "paused");
 });
 
+// The answer to one creation lost after Meta made the object: not JSON here, a timeout or a dropped connection alike.
+for (const { what, route, asked, campaign } of [
+	{ what: "campaign", route: "campaign-create", asked: "the campaign", campaign: true },
+	{ what: "ad set", route: "adset-create", asked: "ad set warsaw", campaign: false },
+	{ what: "ad", route: "ad-create", asked: "ad a1", campaign: false },
+]) {
+	test(`after a lost ${what} answer, ads create sends nothing and names what may exist; discard works, and a create after it starts clean`, async (t) => {
+		const graph = await fakeGraph(t);
+		const { run, write, record } = await load(t, graph.url);
+		graph.scripted.set(route, "not-json");
+		assert.match(await refusal(run("ads", "create", PATH)), /is not JSON/);
+		graph.scripted.delete(route);
+		const id = record().ids.campaign;
+		graph.seen.length = 0;
+		const stray = campaign ? "delete the campaign spring in Ads Manager if it is there, then " : "";
+		const line = `campaign shop/spring: no answer of Meta to the creation of ${asked} is recorded, so it may exist: ${stray}arthur meta ads discard spring, then create again`;
+		for (const verb of [["create", PATH], ["create", PATH], ["show", "spring"], ["start", "spring"]]) assert.equal(await refusal(run("ads", ...verb)), line, verb.join(" "));
+		// A brief edited meanwhile gets the same line: its own would not name a stray campaign.
+		write({ ...BRIEF, ads: [{ ...BRIEF.ads[0], text: "Other words" }, BRIEF.ads[1]] });
+		assert.equal(await refusal(run("ads", "create", PATH)), line);
+		write(BRIEF);
+		assert.deepEqual(graph.seen, [], "nothing is asked of Meta");
+		const gone = campaign ? "; its creation got no answer from Meta: delete the campaign spring in Ads Manager if it is there" : ` and deleted on Meta (${id})`;
+		assert.deepEqual(await run("ads", "discard", "spring"), { code: 0, out: `campaign shop/spring discarded${gone}`, err: "" });
+		assert.deepEqual(graph.seen.map(({ method, path }) => [method, path]), campaign ? [] : [["DELETE", `/v27.0/${id}`]]);
+		assert.equal((await run("ads", "create", PATH)).code, 0);
+		assert.deepEqual([record().state, record().asked], ["paused", undefined]);
+		const shown = (await run("ads", "show", "spring")).out;
+		assert.deepEqual([shown.match(/^ad set /gm)?.length, shown.match(/^ad a\d/gm)?.length], [2, 2], "no object of the lost run is in the new campaign");
+	});
+}
+
+test("a campaign, ad set or ad Meta refused with an error is picked up by the next create", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, record } = await load(t, graph.url);
+	for (const route of ["campaign-create", "adset-create", "ad-create"]) {
+		graph.scripted.set(route, graphError(400, 100, "Invalid parameter"));
+		assert.match(await refusal(run("ads", "create", PATH)), /error 100 for /, route);
+		assert.equal(record().asked, undefined, route);
+		graph.scripted.delete(route);
+	}
+	assert.equal((await run("ads", "create", PATH)).code, 0);
+	assert.equal(record().state, "paused");
+});
+
 test("ads show reads everything back from Meta, not from the brief, and prints the campaign, each ad's text, link with UTM tags, picture and preview link, and the key", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, checkout, record } = await load(t, graph.url);
@@ -589,7 +634,7 @@ test("ads discard deletes a campaign never started on Meta and removes the recor
 	// A hand-edited record is one line naming the file, never half-read.
 	mkdirSync(join(folder, "ads", "shop", "spring"), { recursive: true });
 	const sound = { brief: PATH, hash: "0123456789ab", state: "paused", ids: { adSets: {}, images: {}, creatives: {}, ads: {} } };
-	const rows = ["{broken", JSON.stringify({ ...sound, hash: undefined }), JSON.stringify({ ...sound, brief: 7 }), JSON.stringify({ ...sound, state: "live" }), JSON.stringify({ ...sound, ids: { ...sound.ids, images: null } }), ...["adSets", "images", "creatives", "ads"].map((map) => JSON.stringify({ ...sound, ids: { ...sound.ids, [map]: undefined } }))];
+	const rows = ["{broken", JSON.stringify({ ...sound, hash: undefined }), JSON.stringify({ ...sound, brief: 7 }), JSON.stringify({ ...sound, state: "live" }), JSON.stringify({ ...sound, asked: 7 }), JSON.stringify({ ...sound, ids: { ...sound.ids, images: null } }), ...["adSets", "images", "creatives", "ads"].map((map) => JSON.stringify({ ...sound, ids: { ...sound.ids, [map]: undefined } }))];
 	for (const broken of rows) {
 		writeFileSync(join(folder, "ads", "shop", "spring", "campaign.json"), broken);
 		assert.match(await refusal(run("ads", "show", "spring")), /campaign shop\/spring has a broken record: .*campaign\.json is not what arthur meta wrote; fix or remove it/, broken.slice(0, 60));

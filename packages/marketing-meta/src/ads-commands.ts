@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import type { Host } from "@arthur/core/plugin";
-import { create, type Kept, readKept, setState, whereCampaign } from "./ads-campaign.ts";
+import { create, type Kept, lost, readKept, setState, whereCampaign } from "./ads-campaign.ts";
 import { adsView, call, field, type Instance, send, text } from "./graph-api.ts";
 import { adsOf, amount, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
@@ -69,7 +69,7 @@ export function keptCampaign(folder: string, project: string, name: string): Kep
 	return kept;
 }
 
-export const unfinished = (kept: Kept, project: string, name: string): string => `campaign ${project}/${name} is not finished creating: run arthur meta ads create ${kept.brief} again, or discard it`;
+export const unfinished = (kept: Kept, project: string, name: string): string => (kept.asked === undefined ? `campaign ${project}/${name} is not finished creating: run arthur meta ads create ${kept.brief} again, or discard it` : lost(kept, project, name));
 
 // `discard` deletes a campaign never started, on Meta first, then the record; it is also the way out of a record
 // whose brief changed or whose creation will not be finished.
@@ -77,7 +77,8 @@ async function discard(folder: string, instance: Instance, project: string, name
 	if (kept.state === "started" || kept.state === "ended") throw new Error(`campaign ${project}/${name} was started: discard deletes only a campaign never started${kept.state === "started" ? `; arthur meta ads end ${name} pauses it for good` : ""}`);
 	if (kept.ids.campaign !== undefined) await send(adsView(instance), "DELETE", kept.ids.campaign, {}, `the campaign ${project}/${name}`, "ads_management");
 	rmSync(whereCampaign(folder, project, name), { recursive: true, force: true });
-	return { code: 0, lines: [`campaign ${project}/${name} discarded${kept.ids.campaign === undefined ? "" : ` and deleted on Meta (${kept.ids.campaign})`}`] };
+	const stray = kept.asked !== undefined && kept.ids.campaign === undefined ? `; its creation got no answer from Meta: delete the campaign ${name} in Ads Manager if it is there` : "";
+	return { code: 0, lines: [`campaign ${project}/${name} discarded${kept.ids.campaign === undefined ? stray : ` and deleted on Meta (${kept.ids.campaign})`}`] };
 }
 
 // Every item of a campaign's edge, a page at a time: `paging.next` is asked on the configured server by its `after` cursor, never at its URL (it may hold the token).

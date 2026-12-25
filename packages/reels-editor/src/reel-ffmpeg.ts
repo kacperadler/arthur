@@ -72,7 +72,18 @@ async function tool(host: Pick<Host, "jobs">, options: ReelOptions, file: string
 function timing(folder: string, name: string, spec: Spec, options: ReelOptions) {
 	const made = existsSync(join(folder, "voice.wav")) ? current(join(folder, "words.json"), voicePart(spec, options.engine), options.maxSeconds) : undefined;
 	if (made === undefined) throw new Error(`reel ${name} has no voice made for its spec; run arthur reel voice ${name} first`);
-	return { made, timed: cuts(spec.scenes, made.seconds) };
+	const timed = cuts(spec.scenes, made.seconds);
+	return { made, timed, past: overrun(name, timed, made.seconds, made.words) };
+}
+
+// The line for a voice longer, by a frame as cuts counts it, than scenes that all give their seconds: the film ends first (AR0852).
+function overrun(name: string, timed: readonly Cut[], seconds: number, words: readonly Word[]): string | undefined {
+	const frames = timed.reduce((sum, each) => sum + each.frames, 0);
+	if (timed.some(({ scene }) => scene.seconds === undefined) || Math.round(seconds * FPS) <= frames) return undefined;
+	const end = frames / FPS;
+	const lost = words.find((word) => word.end > end);
+	const cut = lost === undefined ? "cutting no word" : `cut from "${lost.word}" on`;
+	return `reel ${name}: the voice runs ${hundredth(seconds - end)} s past the film's end at ${hundredth(end)} s, ${cut}; give the scenes more seconds, or leave one scene without its own seconds`;
 }
 
 // `captions.ass` for the timed scenes, written under a temporary name and renamed; its path.
@@ -90,7 +101,7 @@ export async function reelSheet(host: Pick<Host, "folder" | "jobs">, options: Re
 	const [sheet, voice, temporary] = [join(folder, "sheet.jpg"), join(folder, "voice.wav"), join(folder, `.sheet.${process.pid}.jpg`)];
 	try {
 		const spec = readSpec(folder, name);
-		const { made, timed } = timing(folder, name, spec, options);
+		const { made, timed, past } = timing(folder, name, spec, options);
 		// The sheet of the inputs before goes first: a failure below leaves no sheet, never one the key printed now does not pin.
 		rmSync(sheet, { force: true });
 		const ass = writeCaptions(folder, spec, made.words, timed, options.font);
@@ -103,6 +114,7 @@ export async function reelSheet(host: Pick<Host, "folder" | "jobs">, options: Re
 		renameSync(temporary, sheet);
 		const times = frames.map((frame) => `${hundredth(frame / FPS)} s`).join(", ");
 		console.log(`reel ${name} sheet made: ${sheet}, ${frames.length} key frame${frames.length === 1 ? "" : "s"} at ${times}`);
+		if (past !== undefined) console.log(past);
 		console.log(`captions: ${ass}\nvoice: ${voice}\nkey: ${reelKey(folder, spec)}`);
 		return 0;
 	} catch (error) {
@@ -123,7 +135,7 @@ export async function reelRender(host: Pick<Host, "folder" | "jobs">, options: R
 		const spec = readSpec(folder, name);
 		const voiced = existsSync(join(folder, "voice.wav")) && existsSync(join(folder, "words.json"));
 		if (!voiced || reelKey(folder, spec) !== key) throw new Error(`the reel changed since sheet ${key}; make a new sheet`);
-		const { made, timed } = timing(folder, name, spec, options);
+		const { made, timed, past } = timing(folder, name, spec, options);
 		const { inputs, graph } = film(folder, timed, writeCaptions(folder, spec, made.words, timed, options.font));
 		const [seconds, voice] = [timed.reduce((sum, { frames }) => sum + frames, 0) / FPS, timed.length];
 		// The music looped under the voice, ducked while it speaks; in stereo, as the film holds it, so its true peak is the film's.
@@ -158,6 +170,7 @@ export async function reelRender(host: Pick<Host, "folder" | "jobs">, options: R
 		if (!watched) rmSync(watch[0], { force: true });
 		for (const [file, temporary] of watched ? [cover, watch, reel] : [cover, reel]) renameSync(temporary, file);
 		console.log(`reel ${name} rendered: ${reel[0]}, 1080x1920, ${hundredth(length)} s, ${(size / MIB).toFixed(1)} MiB, ${loudness} LUFS`);
+		if (past !== undefined) console.log(past);
 		console.log(`cover: ${cover[0]}${watched ? `\nwatch: ${watch[0]}, 720x1280, since reel.mp4 is over 20 MiB` : ""}`);
 		console.log(`arthur meta draft new --kind reel --video ${reel[0]} --cover ${cover[0]}${spec.voice.file ? "" : " --ai"} --text-file <caption> --project <p>`);
 		return 0;

@@ -16,6 +16,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0854 The architecture diagrams and the README diagram miss marketing-meta, reels-editor and umami (237e4d14)
 - AR0857 A job transcript in its record keeps the long-lived Claude token unmasked, though the docs say the record is masked (a7ecb0e9)
 - AR0862 Mutate counts every mutant as caught when the unchanged tests already fail in its sandbox (48843846)
+- AR0868 A discord test sends to a channel before the fake Discord named the channels, so it fails now and then and undoes a merge (3fad6c2b)
 
 ### 2026-12-24
 

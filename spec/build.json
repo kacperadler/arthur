@@ -6994,9 +6994,9 @@
   {
     "id": "AR0868",
     "title": "A discord test sends to a channel before the fake Discord named the channels, so it fails now and then and undoes a merge",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0868-a-discord-test-sends-to-a-channel-before-the-fake-discord-named-the-channels-so/ticket.md",
-    "updated": "2026-12-25T14:07:55.364Z"
+    "updated": "2026-12-25T14:16:12.654Z"
   },
   {
     "id": "AR0869",

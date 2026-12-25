@@ -6942,5 +6942,40 @@
     "status": "merged",
     "path": "spec/features/AR0862-mutate-counts-every-mutant-as-caught-when-the-unchanged-tests-already-fail-in/ticket.md",
     "updated": "2026-12-24T23:57:49.011Z"
+  },
+  {
+    "id": "AR0863",
+    "title": "arthur meta ads: a campaign Meta stops at its old spending limit after the cap is raised ends without a money notice",
+    "status": "planning",
+    "path": "spec/features/AR0863-arthur-meta-ads-a-campaign-meta-stops-at-its-old-spending-limit-after-the-cap-is/ticket.md",
+    "updated": "2026-12-25T01:14:38.379Z"
+  },
+  {
+    "id": "AR0864",
+    "title": "arthur meta ads start uses up the owner yes before it checks the account limit, and turns on ad sets he paused without saying so",
+    "status": "planning",
+    "path": "spec/features/AR0864-arthur-meta-ads-start-uses-up-the-owner-yes-before-it-checks-the-account-limit/ticket.md",
+    "updated": "2026-12-25T01:14:38.860Z"
+  },
+  {
+    "id": "AR0865",
+    "title": "A Chatterbox run keeps going without a time limit when the command that started it is killed",
+    "status": "planned",
+    "path": "spec/features/AR0865-a-chatterbox-run-keeps-going-without-a-time-limit-when-the-command-that-started/ticket.md",
+    "updated": "2026-12-25T01:16:05.262Z"
+  },
+  {
+    "id": "AR0866",
+    "title": "arthur meta ads create makes a second campaign or ad set after an answer Meta never gave, though its docs say it never does",
+    "status": "planning",
+    "path": "spec/features/AR0866-arthur-meta-ads-create-makes-a-second-campaign-or-ad-set-after-an-answer-meta/ticket.md",
+    "updated": "2026-12-25T01:14:39.832Z"
+  },
+  {
+    "id": "AR0867",
+    "title": "arthur meta ads status tells the owner to make a new token when the ad account MANAGE task is what is missing",
+    "status": "planning",
+    "path": "spec/features/AR0867-arthur-meta-ads-status-tells-the-owner-to-make-a-new-token-when-the-ad-account/ticket.md",
+    "updated": "2026-12-25T01:14:40.318Z"
   }
 ]

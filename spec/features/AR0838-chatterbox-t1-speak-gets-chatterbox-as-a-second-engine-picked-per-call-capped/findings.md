@@ -12,7 +12,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: `chatterbox.timeoutSeconds` is a timer in the process that calls `speak.say` (`execute`), and the scope's argv names no time limit of its own. When that process is killed (a shell's own timeout on `arthur reel voice`), the timer goes with it; [INFERENCE: not run] the python keeps running to its end, about 10 min a reel at 4 cores, and its WAV stays in `.arthur/speak/`.
 - Suggestion: `-p RuntimeMaxSec=<timeoutSeconds>` on the scope (systemd.scope, 244 and later); AR0838's Done means fixes the argv, so it was left. Removing a WAV left so stays out.
 - Budget: 1.5
-- Status: deferred (client summary)
+- Status: ticket AR0865
 
 ## F2. A mutation run can leave a file in the checkout, written by speak's fake piper
 

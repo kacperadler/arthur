@@ -12,4 +12,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: when Meta refuses `funding_source_details` (error 10 or 200 to 299 but 270), `arthur meta ads status` prints `... the token lacks the MANAGE task on the ad account; generate the system user's token anew ... with it`, while the doctor's line now names the task assignment in Business Settings. A new token grants no task. This ticket kept the `ads status` output unchanged (its Scope's Out).
 - Suggestion: print the doctor's next step in `ads status` too (`funds()` already holds both texts in `meta-ads.ts`); the other refusals stay.
 - Budget: 1
-- Status: deferred (client summary)
+- Status: ticket AR0867

@@ -12,7 +12,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: from the code, not reproduced: a non-2xx answer whose JSON has no `error.code` (a gateway's own 502 or 504 body) is thrown without the cause `unanswered`, so `ads create` clears the record's `asked` and the next run posts the object again. Inference: Meta's transient errors 1 and 2 may likewise follow a creation that went through; AR0866 treats every error Meta answers as a refusal, as its Done means says.
 - Suggestion: in `request`, mark a 5xx without Meta's error object `unanswered`; the other writes then record `unknown` on it too.
 - Budget: 1.5
-- Status: open
+- Status: deferred (client summary)
 
 ## F2. Two ads create of one brief at once can post an object twice
 
@@ -22,7 +22,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: from the code, not reproduced: nothing locks a campaign's record, so two runs that both read it before either wrote `asked` both post, and the one that finishes last overwrites the other's ids and `asked`.
 - Suggestion: hold `@arthur/core/lock` on the campaign's folder for the whole of `create`, as `drafts.ts` locks a draft.
 - Budget: 1.5
-- Status: open
+- Status: deferred (client summary)
 
 ## F3. ads-campaign.ts holds the campaign record and the creation
 
@@ -32,4 +32,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: the record (`Kept`, `whereCampaign`, `writeKept`, `readKept`, `setState`, `lost`) has its own callers in seven other files and is a job apart from `create`.
 - Suggestion: move the record into `ads-record.ts`; no behavior changes.
 - Budget: 1
-- Status: open
+- Status: deferred (client summary)

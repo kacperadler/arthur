@@ -6974,9 +6974,9 @@
   {
     "id": "AR0866",
     "title": "arthur meta ads create makes a second campaign or ad set after an answer Meta never gave, though its docs say it never does",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0866-arthur-meta-ads-create-makes-a-second-campaign-or-ad-set-after-an-answer-meta/ticket.md",
-    "updated": "2026-12-26T00:27:03.927Z",
+    "updated": "2026-12-26T00:34:56.347Z",
     "after": [
       "AR0864"
     ]

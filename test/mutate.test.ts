@@ -383,6 +383,25 @@ test("a run takes the newest commit's hunks first, round-robin within it, then e
 	assert.match(whole.stdout, /\nsurvived: packages\/c\/src\/old\.ts:2: hunk reverted to the base\nmutate: 28 mutants, \d+ caught, \d+ survived\n$/);
 });
 
+test("a commit ranks by the history: a child whose clock is behind its parent's still comes first", () => {
+	// X's two children, Y on work and Z on a side branch, merged; by the clocks alone Z is older than its parent X.
+	const root = repo({ ...TESTS, "packages/c/package.json": "{}\n", "packages/c/src/keep.ts": "export const keep = 1;\n" });
+	const dated = (year: number, ...args: string[]) => execFileSync("git", args, { cwd: root, env: { ...process.env, GIT_COMMITTER_DATE: `${year}-01-01T00:00:00Z` } });
+	const add = (name: string, year: number) => {
+		writeFileSync(join(root, `packages/c/src/${name}.ts`), `export const ${name} = 1;\n`);
+		git(root, "add", "--all");
+		dated(year, "commit", "--quiet", "-m", name);
+	};
+	add("x", 2031);
+	git(root, "checkout", "--quiet", "-b", "side");
+	add("z", 2000);
+	git(root, "checkout", "--quiet", "work");
+	add("y", 2032);
+	dated(2033, "merge", "--quiet", "--no-ff", "-m", "side", "side");
+	const run = mutate(root, "--max", "12");
+	assert.deepEqual(Array.from(run.stdout.matchAll(/^survived: packages\/c\/src\/(\w+)\.ts:/gm), (m) => m[1]).slice(8), ["x", "x", "x", "x"]);
+});
+
 test("a capped run takes a new file's mutants in an order their text fixes, its revert first, so they spread over all its lines", () => {
 	// Package c has no tests, so each of wide.ts's mutants survives and is named; limit.ts's 12 take the cap's other half.
 	const root = repo({ ...TESTS, "packages/c/package.json": "{}\n", "packages/c/src/keep.ts": "export const keep = 1;\n" });

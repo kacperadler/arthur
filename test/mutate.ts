@@ -98,21 +98,21 @@ const changes = files.map((file) => ({ file, lines: readFileSync(join(root, file
 const spread = (mutant: Mutant) => createHash("sha1").update(`${mutant.line}\0${mutant.what}`).digest("hex");
 // Oldest first, a parent before its child: by the history, not the clock, which can give two commits one second.
 const commits = git(root, "rev-list", "--reverse", "--topo-order", `${base}..HEAD`).split("\n");
-const all = changes.flatMap(({ file, lines, hunks }) => {
-	// Each line's commit as its place in `commits` from 1; 0 for a line blamed on the base or before.
-	const ages = Array.from(git(root, "blame", "--porcelain", `${base}..HEAD`, "--", file).matchAll(/^([\da-f]{40,}) \d+ \d+/gm), ([, commit = ""]) => commits.indexOf(commit) + 1);
-	return hunks.map(({ at, size, old }) => ({
-		file,
-		age: Math.max(0, ...ages.slice(at, at + size)),
-		mutants: [
-			...([...lines.slice(at, at + size), ...old].some((line) => !INERT.test(line.trim())) ? [{ file, line: at + 1, what: "hunk reverted to the base", text: [...lines.slice(0, at), ...old, ...lines.slice(at + size)].join("\n") }] : []),
-			...lines.slice(at, at + size).flatMap((line, index) => lineMutants(line).map((mutated): Mutant => ({ file, line: at + index + 1, what: `${line.trim()} => ${mutated.trim() || "(deleted)"}`, text: [...lines.slice(0, at + index), mutated, ...lines.slice(at + index + 1)].join("\n") }))).toSorted((a, b) => spread(a).localeCompare(spread(b))),
-		],
-	}));
+// Each hunk with its newest line's place in `commits`: -1 for the base's, -Infinity for a hunk that only deletes.
+const aged = changes.map(({ file, lines, hunks }) => {
+	const ages = Array.from(git(root, "blame", "--porcelain", `${base}..HEAD`, "--", file).matchAll(/^([\da-f]+) \d+ \d+/gm), ([, commit = ""]) => commits.indexOf(commit));
+	return { file, lines, hunks: hunks.map((hunk) => ({ ...hunk, age: Math.max(...ages.slice(hunk.at, hunk.at + hunk.size)) })) };
 });
-const mutants = [...Map.groupBy(all, (hunk) => hunk.age)]
-	.toSorted(([a], [b]) => b - a)
-	.flatMap(([, group]) => interleave([...Map.groupBy(group, (hunk) => hunk.file).values()].map((file) => interleave(file.map((hunk) => hunk.mutants)))));
+const mutants = [...new Set(aged.flatMap(({ hunks }) => hunks.map((hunk) => hunk.age)))].toSorted((a, b) => b - a).flatMap((newest) => interleave(
+	aged.map(({ file, lines, hunks }) =>
+		interleave(
+			hunks.filter((hunk) => hunk.age === newest).map(({ at, size, old }) => [
+				...([...lines.slice(at, at + size), ...old].some((line) => !INERT.test(line.trim())) ? [{ file, line: at + 1, what: "hunk reverted to the base", text: [...lines.slice(0, at), ...old, ...lines.slice(at + size)].join("\n") }] : []),
+				...lines.slice(at, at + size).flatMap((line, index) => lineMutants(line).map((mutated): Mutant => ({ file, line: at + index + 1, what: `${line.trim()} => ${mutated.trim() || "(deleted)"}`, text: [...lines.slice(0, at + index), mutated, ...lines.slice(at + index + 1)].join("\n") }))).toSorted((a, b) => spread(a).localeCompare(spread(b))),
+			]),
+		),
+	),
+));
 const run = mutants.slice(0, max);
 // A run the deadline cut saves how far it got in the worktree's own Git folder, out of the tree, and the next run on the same
 // commit, base and --max goes on from there, its survivors named again, so the summary counts every call (AR0689).

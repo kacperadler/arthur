@@ -5923,9 +5923,9 @@
   {
     "id": "AR0733",
     "title": "The full check's output is read whole, never filtered",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0733-the-full-check-s-output-is-read-whole-never-filtered/ticket.md",
-    "updated": "2026-12-26T22:57:35.083Z"
+    "updated": "2026-12-26T23:13:37.111Z"
   },
   {
     "id": "AR0734",
@@ -7060,9 +7060,9 @@
   {
     "id": "AR0875",
     "title": "A retro's tickets are put to the owner in the same turn",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0875-a-retro-s-tickets-are-put-to-the-owner-in-the-same-turn/ticket.md",
-    "updated": "2026-12-26T22:30:46.658Z"
+    "updated": "2026-12-26T23:13:45.202Z"
   },
   {
     "id": "AR0876",

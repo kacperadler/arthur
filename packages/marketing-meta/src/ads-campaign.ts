@@ -8,16 +8,22 @@ import type { MetaPiece } from "./meta-page.ts";
 
 // A campaign's record and `arthur meta ads create` (spec/roadmap.md, entry 126): every object is created PAUSED, the
 // campaign carrying spend_cap, and each id goes into .arthur/marketing-meta/ads/<project>/<campaign>/campaign.json
-// the moment Meta returns it, written under a temporary name and renamed. A creation cut short (a throttle, a crash)
-// is picked up by the next ads create of the same brief where it stopped, never creating anything twice; a brief
-// changed after creation began is refused, the way out being discard and create again. docs/commands/meta.md.
+// the moment Meta returns it. A creation cut short is picked up by the next ads create of the same brief, unless a
+// campaign, ad set or ad was posted and no id came back: it may exist, so that create sends nothing and says so. A
+// brief changed once creation began is refused too; the way out of both is discard and create again. docs/commands/meta.md.
 
 export type Ids = { campaign?: string; readonly adSets: Record<string, string>; readonly images: Record<string, string>; readonly creatives: Record<string, string>; readonly ads: Record<string, string> };
-// `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists, `ended` after
-// `ads end`, for good; `names` the ad names it holds (ads-names.ts).
-export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started" | "ended"; readonly ids: Ids; names?: readonly string[] };
+// `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists, `ended` after `ads end`, for good; `names`
+// the ad names it holds (ads-names.ts); `asked` the campaign, ad set or ad posted with no id back yet, which may exist on Meta.
+export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started" | "ended"; readonly ids: Ids; names?: readonly string[]; asked?: string };
 
 export const whereCampaign = (folder: string, project: string, name: string): string => join(folder, "ads", project, name);
+
+// The line for a record holding `asked`. Discard deletes a campaign with its ad sets and ads, but not one whose id never came.
+export function lost(kept: Kept, project: string, name: string): string {
+	const stray = kept.ids.campaign === undefined ? `delete the campaign ${name} in Ads Manager if it is there, then ` : "";
+	return `campaign ${project}/${name}: no answer of Meta to the creation of ${kept.asked} is recorded, so it may exist: ${stray}arthur meta ads discard ${name}, then create again`;
+}
 
 // Written whole under a temporary name and renamed, so a reader never sees half a record.
 export function writeKept(folder: string, project: string, name: string, kept: Kept): void {
@@ -35,7 +41,7 @@ export function readKept(folder: string, project: string, name: string): Kept | 
 	try {
 		const parsed = JSON.parse(readFileSync(path, "utf8")) as Kept;
 		const maps = [parsed.ids?.adSets, parsed.ids?.images, parsed.ids?.creatives, parsed.ids?.ads];
-		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started", "ended"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) && (parsed.names === undefined || Array.isArray(parsed.names)) ? parsed : undefined;
+		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started", "ended"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) && (parsed.names === undefined || Array.isArray(parsed.names)) && (parsed.asked === undefined || typeof parsed.asked === "string") ? parsed : undefined;
 	} catch (error) {
 		// Anything else that throws (a hand edit, a broken write) left `kept` unassigned, the broken-record line below.
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
@@ -96,8 +102,12 @@ export const tags = (campaign: string, ad: string): string => `utm_source=meta&u
 
 type Made = (edge: string, form: Readonly<Record<string, string | Buffer>>, what: string) => Promise<string>;
 
-// One object made under the ad account, answered with its id.
-export const maker = (view: Instance, account: string): Made => async (edge, form, what) => text(field(await send(view, "POST", `${account}/${edge}`, form, what, "ads_management"), "id"));
+// One object made under the ad account, answered with its id; an answer without one tells nothing of the object, as one that never came.
+export const maker = (view: Instance, account: string): Made => async (edge, form, what) => {
+	const id = text(field(await send(view, "POST", `${account}/${edge}`, form, what, "ads_management"), "id"));
+	if (id === "" || id === "unknown") throw new Error(`instance ${view.label}: the answer for ${what} has no id`, { cause: "unanswered" });
+	return id;
+};
 
 // POST /act_<id>/adimages takes the JPEG as base64 `bytes` and answers its `hash`, which the creatives name.
 export async function upload(view: Instance, account: string, bytes: Buffer, what: string): Promise<string> {
@@ -118,6 +128,8 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 	const ads = adsOf(instance, piece, project);
 	const brief = readBrief(checkout, path);
 	const before = readKept(folder, project, brief.name);
+	// Before anything is asked of Meta, and before the brief's hash: that refusal would not name a stray campaign.
+	if (before?.asked !== undefined) throw new Error(lost(before, project, brief.name));
 	const kept = before ?? { brief: path, hash: brief.hash, state: "creating" as const, ids: { adSets: {}, images: {}, creatives: {}, ads: {} } };
 	if (kept.state === "started" || kept.state === "ended") throw new Error(`campaign ${project}/${brief.name} was started already; a new campaign needs a new name`);
 	if (kept.hash !== brief.hash) throw new Error(`the brief changed after creation began: arthur meta ads discard ${brief.name}, then create again`);
@@ -132,18 +144,33 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 	const made = maker(view, ads.account);
 	const minor = (value: number) => String(Math.round(value * (MINOR[currency] ?? 100)));
 	const keep = () => writeKept(folder, project, brief.name, kept);
+	// Recorded before the POST; Meta's answer takes it away, an id (written by the caller's keep) or a refusal.
+	const ask = async (what: string, edge: string, form: Readonly<Record<string, string>>, said: string): Promise<string> => {
+		kept.asked = what;
+		keep();
+		const id = await made(edge, form, said).catch((error: Error) => {
+			if (error.cause !== "unanswered") {
+				delete kept.asked;
+				keep();
+			}
+			throw error;
+		});
+		delete kept.asked;
+		return id;
+	};
 	kept.names = names;
 	if (before === undefined) claim(folder, project, brief.name, kept, names);
 	else keep();
 	if (kept.ids.campaign === undefined) {
 		// Meta requires it since v24 when the budgets are the ad sets' (AR0813); false: each spends exactly its own budget.
-		kept.ids.campaign = await made("campaigns", { name: brief.name, objective: brief.objective, special_ad_categories: JSON.stringify(brief.special), status: "PAUSED", spend_cap: minor(ads.capPerCampaign), is_adset_budget_sharing_enabled: "false" }, `the campaign ${project}/${brief.name}`);
+		kept.ids.campaign = await ask("the campaign", "campaigns", { name: brief.name, objective: brief.objective, special_ad_categories: JSON.stringify(brief.special), status: "PAUSED", spend_cap: minor(ads.capPerCampaign), is_adset_budget_sharing_enabled: "false" }, `the campaign ${project}/${brief.name}`);
 		keep();
 	}
 	for (const set of brief.adSets.filter((set) => !Object.hasOwn(kept.ids.adSets, set.name))) {
 		// readBrief held the budget to exactly one of the two, so `daily` is a number when `total` is not.
 		const budget: Readonly<Record<string, string>> = set.budget.total === undefined ? { daily_budget: minor(set.budget.daily as number) } : { lifetime_budget: minor(set.budget.total) };
-		kept.ids.adSets[set.name] = await made(
+		kept.ids.adSets[set.name] = await ask(
+			`ad set ${set.name}`,
 			"adsets",
 			{ name: set.name, campaign_id: kept.ids.campaign, ...budget, start_time: `${brief.start}T00:00:00Z`, end_time: `${brief.end}T00:00:00Z`, targeting: JSON.stringify(targetingOf(set)), optimization_goal: set.optimize, billing_event: "IMPRESSIONS", bid_strategy: "LOWEST_COST_WITHOUT_CAP", dsa_payor: ads.payor, dsa_beneficiary: ads.beneficiary, status: "PAUSED" },
 			`the ad set ${set.name} of ${project}/${brief.name}`,
@@ -159,7 +186,7 @@ export async function create(folder: string, instance: Instance, piece: MetaPiec
 		keep();
 	}
 	for (const ad of brief.ads.filter((ad) => !Object.hasOwn(kept.ids.ads, ad.name))) {
-		kept.ids.ads[ad.name] = await made("ads", { name: ad.name, adset_id: kept.ids.adSets[ad.adSet] ?? "", creative: JSON.stringify({ creative_id: kept.ids.creatives[ad.name] }), status: "PAUSED" }, `the ad ${ad.name} of ${project}/${brief.name}`);
+		kept.ids.ads[ad.name] = await ask(`ad ${ad.name}`, "ads", { name: ad.name, adset_id: kept.ids.adSets[ad.adSet] ?? "", creative: JSON.stringify({ creative_id: kept.ids.creatives[ad.name] }), status: "PAUSED" }, `the ad ${ad.name} of ${project}/${brief.name}`);
 		keep();
 	}
 	kept.state = "paused";

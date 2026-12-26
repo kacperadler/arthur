@@ -5916,9 +5916,9 @@
   {
     "id": "AR0732",
     "title": "Mutate kills the processes a mutant's test run left behind",
-    "status": "planning",
+    "status": "dropped",
     "path": "spec/features/AR0732-mutate-kills-the-processes-a-mutant-s-test-run-left-behind/ticket.md",
-    "updated": "2026-11-20T21:38:16.039Z"
+    "updated": "2026-12-26T06:42:55.236Z"
   },
   {
     "id": "AR0733",

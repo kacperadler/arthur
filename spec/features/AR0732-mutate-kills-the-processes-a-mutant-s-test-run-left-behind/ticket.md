@@ -73,3 +73,4 @@ Out:
 ## Decisions
 
 - 2026-11-20: Source: retro spec/retro/2026-11-20.md
+- 2026-12-26: Dropped: already built. `test/mutate.ts` gives each test run its own TMPDIR, kills the processes left in it and removes it, and `test/mutate.test.ts` holds it with detached processes.

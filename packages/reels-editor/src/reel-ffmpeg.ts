@@ -172,7 +172,7 @@ export async function reelRender(host: Pick<Host, "folder" | "jobs">, options: R
 		console.log(`reel ${name} rendered: ${reel[0]}, 1080x1920, ${hundredth(length)} s, ${(size / MIB).toFixed(1)} MiB, ${loudness} LUFS`);
 		if (past !== undefined) console.log(past);
 		console.log(`cover: ${cover[0]}${watched ? `\nwatch: ${watch[0]}, 720x1280, since reel.mp4 is over 20 MiB` : ""}`);
-		console.log(`arthur meta draft new --kind reel --video ${reel[0]} --cover ${cover[0]}${spec.voice.file ? "" : " --ai"} --text-file <caption> --project <p>`);
+		console.log(`arthur meta draft new --kind reel --networks <nets> --video ${reel[0]} --cover ${cover[0]}${spec.voice.file ? "" : " --ai"} --text-file <caption> --project <p>`);
 		return 0;
 	} catch (error) {
 		for (const [, temporary] of [reel, cover, watch]) rmSync(temporary, { force: true });

@@ -1,4 +1,4 @@
-import { request as http } from "node:http";
+import { type ClientRequest, request as http } from "node:http";
 import { request as https } from "node:https";
 import { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -22,14 +22,18 @@ export async function upload(instance: Instance, route: "video-upload" | "ig-api
 	// A client's response always has its status; its type alone says it may not.
 	const answered = Promise.withResolvers<readonly [number | undefined, string]>();
 	let response: readonly [number | undefined, string];
+	let sent: ClientRequest | undefined;
 	try {
-		const sent = (url.protocol === "https:" ? https : http)(url, { method: "POST", headers, signal }, (incoming) => void text(incoming).then((body) => answered.resolve([incoming.statusCode, body]), answered.reject));
+		sent = (url.protocol === "https:" ? https : http)(url, { method: "POST", headers, signal }, (incoming) => void text(incoming).then((body) => answered.resolve([incoming.statusCode, body]), answered.reject));
 		sent.on("error", answered.reject);
 		pipeline(Readable.from(chunksOf(video.fd, offset)), sent).catch(answered.reject);
 		response = await answered.promise;
 	} catch (error) {
 		if (signal.aborted) throw failed(instance, `no answer in ${UPLOAD_TIMEOUT_SECONDS} s from ${origin} for ${what}`);
 		throw failed(instance, `${what} was cut off (${(error as NodeJS.ErrnoException).code ?? (error as Error).message})`);
+	} finally {
+		// A host that refuses before it holds the whole body leaves the request open, never read again: it would stay beside the resume and hold the command.
+		if (sent?.writableFinished === false) sent.destroy();
 	}
 	const [status, body] = response;
 	let answer: unknown;

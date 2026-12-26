@@ -18,7 +18,7 @@ key: 3f9c0a17b2e4
 $ arthur reel render launch --sheet 3f9c0a17b2e4
 reel launch rendered: /home/owner/arthur/.arthur/reels-editor/launch/reel.mp4, 1080x1920, 12 s, 4.4 MiB, -14.1 LUFS
 cover: /home/owner/arthur/.arthur/reels-editor/launch/cover.jpg
-arthur meta draft new --kind reel --video /home/owner/arthur/.arthur/reels-editor/launch/reel.mp4 --cover /home/owner/arthur/.arthur/reels-editor/launch/cover.jpg --ai --text-file <caption> --project <p>
+arthur meta draft new --kind reel --networks <nets> --video /home/owner/arthur/.arthur/reels-editor/launch/reel.mp4 --cover /home/owner/arthur/.arthur/reels-editor/launch/cover.jpg --ai --text-file <caption> --project <p>
 $ arthur reel list
 launch: 3 scenes, 12 s given, pl, voice from text
 $ arthur reel drop launch
@@ -141,7 +141,7 @@ Refused, exit code 1, on stderr:
 
 Each ffmpeg and ffprobe call runs under `nice -n 10`, killed after `timeoutSeconds` (default 600). Each file is made under a temporary name and renamed only once every step passed, `reel.mp4` last; a failure leaves the `reel.mp4`, `cover.jpg` and `watch.mp4` of the render before as they were. On this server's 2 CPUs a 30 s reel (two test pictures, a clip, a 30 s tone as the recording, and music) rendered in 30 s, came to 3.3 MiB and read -14.1 LUFS (AR0820); with the gliding zoom such a reel renders in 44 s, against 32 s with `zoompan`, and its sheet takes 24 s, against 7 s (AR0828). A 6 s voice like speech (sharp pulses at 120 Hz, in phrases with pauses between them) read -18.3 LUFS with `loudnorm` alone and -14.0 LUFS, true peak -1.9 dB, as above; a steady tone -14.0 LUFS both ways (AR0829, `test/reel-loudness.test.ts`).
 
-It prints the reel's path, its size, length and loudness, the cover's path, the watch copy's when made, and the line that hands the reel to the marketing-meta plugin: `arthur meta draft new --kind reel --video <reel.mp4> --cover <cover.jpg> [--ai] --text-file <caption> --project <p>`, with `--ai` when the speak plugin said the voice (Meta asks that AI-made content be marked, AR-D821), never for a recording. The coordinator writes `<caption>` and names `<p>`. That line needs roadmap 133 (`--kind reel` in `arthur meta draft new`), which is not built yet: until it is, the handoff is the path alone, `arthur send <reel.mp4>` (`watch.mp4` when made) to the owner. Publishing stays marketing-meta's, on its own recorded decision.
+It prints the reel's path, its size, length and loudness, the cover's path, the watch copy's when made, and the line that hands the reel to the marketing-meta plugin: `arthur meta draft new --kind reel --networks <nets> --video <reel.mp4> --cover <cover.jpg> [--ai] --text-file <caption> --project <p>`, with `--ai` when the speak plugin said the voice (Meta asks that AI-made content be marked, AR-D821), never for a recording. The coordinator writes `<caption>`, names `<p>`, and gives `<nets>`: `facebook`, since a reel for Instagram is not published yet (`arthur meta --help`). Publishing stays marketing-meta's, on its own recorded decision.
 
 Refused, exit code 1, on stderr, the reel before left as it was:
 

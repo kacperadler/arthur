@@ -49,8 +49,12 @@ export function writeVideo(folder: string, project: string, n: string, source: s
 	const [mp4, mov] = NAMES;
 	const [name, other] = head(source).slice(8) === "qt  " ? [mov, mp4] : [mp4, mov];
 	const temporary = join(where(folder, project, n), `.${name}.${process.pid}`);
-	copyFileSync(source, temporary);
-	renameSync(temporary, join(where(folder, project, n), name));
+	try {
+		copyFileSync(source, temporary);
+		renameSync(temporary, join(where(folder, project, n), name));
+	} finally {
+		rmSync(temporary, { force: true });
+	}
 	rmSync(join(where(folder, project, n), other), { force: true });
 }
 
@@ -87,8 +91,11 @@ export function snapshotVideo(folder: string, project: string, n: string): Video
 	const path = videoOf(folder, project, n);
 	if (path === undefined) return undefined;
 	const copy = join(where(folder, project, n), `.upload.${process.pid}`);
-	copyFileSync(path, copy, constants.COPYFILE_FICLONE);
-	const fd = openSync(copy, "r");
-	rmSync(copy);
-	return { fd, size: fstatSync(fd).size };
+	try {
+		copyFileSync(path, copy, constants.COPYFILE_FICLONE);
+		const fd = openSync(copy, "r");
+		return { fd, size: fstatSync(fd).size };
+	} finally {
+		rmSync(copy, { force: true });
+	}
 }

@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import fs, { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import type { Draft } from "../src/drafts.ts";
 import { slotSweeper } from "../src/instagram-slots.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
@@ -26,8 +30,8 @@ const REEL = ["draft", "new", "--kind", "reel", "--networks", "facebook"];
 
 // The plugin on a fake host at 2026-12-14T12:00:00Z whose apiUrl and uploadUrl are the fake's; `gate.approved` set, the
 // fake `decision.owner` lets only that key through; `gate.then` runs as it answers; `uses` what it was asked.
-async function load(t: TestContext, url: string) {
-	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: url, uploadUrl: `${url}/` });
+async function load(t: TestContext, url: string, uploadUrl = `${url}/`) {
+	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: url, uploadUrl });
 	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env: ENV, now: new Date("2026-12-14T12:00:00Z") });
 	fake.provide("projects", () => PROJECTS);
 	const gate = { approved: undefined as string | undefined, then: () => {} };
@@ -140,7 +144,7 @@ test("a reel is refused without a video, with a picture or alt text, on a video 
 		[[...REEL, "--video", file(MP4), "--cover", file(Buffer.concat([JPEG, Buffer.alloc(8 * MB)]))], /^the cover is 8\.0 MB; at most 8 MB for Instagram$/],
 		[[...REEL, "--video", file(MP4), "--text-file", file("#a ".repeat(31))], /31 hashtags; at most 30$/],
 		[["draft", "new", "--networks", "facebook", "--text-file", file("Words"), "--video", file(MP4)], /^--video and --cover are a reel's/],
-		[["draft", "new", "--networks", "facebook", "--text-file", file("Words"), "--cover", file(JPEG)], /^--video and --cover are a reel's/],
+		[["draft", "new", "--networks", "facebook", "--text-file", file("Words"), "--cover", file(JPEG)], /^--video and --cover are a reel's: make one with arthur meta draft new --kind reel --networks <nets> --video <mp4\|mov>$/],
 		[["draft", "new", "--kind", "story", "--networks", "facebook", "--video", file(MP4)], /^--kind story: reel, or leave it out for a post; Stories are not built yet \(roadmap 135\)$/],
 	];
 	for (const [args, message] of rows) assert.match(await refusal(run(...args)), message, args.join(" "));
@@ -536,6 +540,7 @@ test("a start answering no video id uploads nothing", async (t) => {
 		assert.equal(state("1")?.state, "failed");
 	}
 });
+
 test("a video of several chunks goes up whole, resumed from deep inside it, and its last byte is in the key", async (t) => {
 	const large = video("isom", "");
 	const bytes = Buffer.concat([large, Buffer.from(Array.from({ length: 3 * MB + 17 }, (_, index) => index % 251))]);
@@ -555,4 +560,61 @@ test("a video of several chunks goes up whole, resumed from deep inside it, and 
 	const uploads = graph.seen.filter((each) => each.path.startsWith("/video-upload/"));
 	assert.deepEqual(uploads.map((each) => [each.headers?.offset, each.bytes?.length]), [["0", bytes.length], [String(2 * MB + 5), bytes.length - 2 * MB - 5]]);
 	assert.ok(uploads[0]?.bytes?.equals(bytes) && uploads[1]?.bytes?.equals(bytes.subarray(2 * MB + 5)));
+});
+
+test("an upload the host refuses before it holds the whole video has its connection closed, so it neither stays beside the resume nor holds the command open", async (t) => {
+	const graph = await fakeGraph(t);
+	// An upload host that refuses at the first bytes, stops reading and never closes an idle connection itself.
+	const uploads: IncomingMessage[] = [];
+	const host = createServer((request, response) => {
+		uploads.push(request);
+		request.once("data", () => {
+			request.pause();
+			response.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ debug_info: { retriable: false, type: "ProcessingFailedError", message: "Refused" } }));
+		});
+	});
+	host.keepAliveTimeout = 0;
+	await once(host.listen(0, "127.0.0.1"), "listening");
+	t.after(() => {
+		host.closeAllConnections();
+		host.close();
+	});
+	const { run, file } = await load(t, graph.url, `http://127.0.0.1:${(host.address() as AddressInfo).port}/v27.0`);
+	const large = file(MP4);
+	truncateSync(large, 64 * MB);
+	await run(...REEL, "--video", large);
+	assert.match(await refusal(run("publish", "1", "--decision", "SH-D1")), /answered 400 for the upload of reel \d+ of shop\/1: Refused; facebook recorded failed/);
+	assert.equal(uploads.length, 2, "the upload and its resume");
+	for (const upload of uploads) {
+		// Read on, so the host sees what its sender did with the connection.
+		upload.resume();
+		await until("the refused upload's connection closes", () => upload.socket.destroyed);
+		assert.equal(upload.complete, false, "the rest of the video is never sent");
+	}
+});
+
+test("a copy or a write that fails leaves no partial file in the draft, on edit and on publish", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, folder } = await load(t, graph.url);
+	await run(...REEL, "--video", file(MP4));
+	// A full disk: the copy writes a part, then throws.
+	const copy = t.mock.method(fs, "copyFileSync", (_source: string, target: string) => {
+		writeFileSync(target, "part");
+		throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+	});
+	syncBuiltinESMExports();
+	try {
+		assert.match(await refusal(run("draft", "edit", "1", "--video", file(MOV))), /ENOSPC/);
+		assert.match(await refusal(run("publish", "1", "--decision", "SH-D1")), /ENOSPC/);
+		assert.equal(copy.mock.callCount(), 2);
+	} finally {
+		copy.mock.restore();
+		syncBuiltinESMExports();
+	}
+	assert.deepEqual(readdirSync(folder("1")).toSorted(), ["draft.json", "video.mp4"]);
+	assert.deepEqual(graph.seen, []);
+	// A cover that cannot be renamed into place: a folder holds its name.
+	mkdirSync(join(folder("1"), "cover.jpg"));
+	assert.match(await refusal(run("draft", "edit", "1", "--cover", file(JPEG))), /EISDIR/);
+	assert.deepEqual(readdirSync(folder("1")).toSorted(), ["cover.jpg", "draft.json", "video.mp4"]);
 });

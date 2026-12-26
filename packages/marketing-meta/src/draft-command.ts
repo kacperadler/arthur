@@ -47,7 +47,7 @@ function save(folder: string, piece: MetaPiece, project: string, n: string | und
 	if (given !== undefined && given !== "reel") throw new Error(`--kind ${given}: reel, or leave it out for a post; Stories are not built yet (roadmap 135)`);
 	const reel = (draft?.kind ?? given) === "reel";
 	if (reel && (flags.has("--picture") || flags.has("--alt"))) throw new Error("a reel takes no picture: give --video, and --cover for Instagram");
-	if (!reel && (flags.has("--video") || flags.has("--cover"))) throw new Error("--video and --cover are a reel's: make one with arthur meta draft new --kind reel");
+	if (!reel && (flags.has("--video") || flags.has("--cover"))) throw new Error("--video and --cover are a reel's: make one with arthur meta draft new --kind reel --networks <nets> --video <mp4|mov>");
 	if (flags.has("--ai") && flags.has("--no-ai")) throw new Error("--ai and --no-ai: give one");
 	const networks = flags.has("--networks") || draft === undefined ? parseNetworks(flags.get("--networks") ?? "") : draft.networks;
 	if (networks === undefined) throw new Error(`--networks ${flags.get("--networks")}: a comma-separated list of facebook and instagram, each at most once`);

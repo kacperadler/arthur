@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { withLock } from "@arthur/core/lock";
 
@@ -32,8 +32,12 @@ export const where = (folder: string, project: string, n: string) => join(folder
 function keep(folder: string, name: string, bytes: string | Buffer): void {
 	mkdirSync(folder, { recursive: true });
 	const temporary = join(folder, `.${name}.${process.pid}`);
-	writeFileSync(temporary, bytes);
-	renameSync(temporary, join(folder, name));
+	try {
+		writeFileSync(temporary, bytes);
+		renameSync(temporary, join(folder, name));
+	} finally {
+		rmSync(temporary, { force: true });
+	}
 }
 
 export function writeDraft(folder: string, project: string, n: string, draft: Draft): void {

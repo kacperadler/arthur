@@ -354,11 +354,13 @@ test("an ACTIVE is recorded before its POST, so one Meta never answered counts a
 test("what another command writes into `sent` while a start waits for Meta is kept, after an answer and after a refusal", async (t) => {
 	const { run, record, rewrite, graph } = await load(t, { start: false });
 	const { ids } = record();
-	const meanwhile = () => rewrite((kept) => ({ ...kept, sent: [...(kept.sent ?? []), "99"] }));
-	graph.scripted.set(`object-update:${ids.adSets.warsaw}`, { pages: () => (meanwhile(), { success: true }) });
-	graph.scripted.set(`object-update:${ids.adSets.krakow}`, graphError(400, 100, "Invalid parameter"));
+	const meanwhile = (id: string) => rewrite((kept) => ({ ...kept, sent: [...(kept.sent ?? []), id] }));
+	graph.scripted.set(`object-update:${ids.adSets.warsaw}`, { pages: () => (meanwhile("98"), { success: true }) });
+	// The refusal's status is read as the fake answers: the other command writes after krakow's id, while its POST waits.
+	const { status, body } = graphError(400, 100, "Invalid parameter");
+	graph.scripted.set(`object-update:${ids.adSets.krakow}`, { body, get status() { return meanwhile("99"), status; } });
 	await refusal(run("ads", "start", "spring", "--decision", "SH-D1"));
-	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw, "99"]);
+	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw, "98", "99"]);
 });
 
 test("a record without `sent`, written before AR0872, reads as before; a `sent` that is no list is a broken record", async (t) => {

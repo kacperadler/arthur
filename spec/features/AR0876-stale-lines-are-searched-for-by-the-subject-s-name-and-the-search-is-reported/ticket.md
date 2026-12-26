@@ -45,3 +45,4 @@ After:
 ## Decisions
 
 - 2026-12-25: Source: retro spec/retro/2026-12-25.md
+- 2026-12-26: Ticket approved by the owner: AR0876, stale lines are searched for by the subject name and the search is reported, budget $2.78, after AR0733; the owner: "AR-D942 yes" (AR-D942)

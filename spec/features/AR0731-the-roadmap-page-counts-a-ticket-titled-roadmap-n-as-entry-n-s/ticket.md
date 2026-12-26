@@ -47,3 +47,4 @@ Out:
 ## Decisions
 
 - 2026-11-20: Source: retro spec/retro/2026-11-20.md
+- 2026-12-26: Ticket approved by the owner: AR0731, the roadmap page counts a ticket titled (roadmap N) as entry N, budget $9.87; the owner: "AR-D946 yes" (AR-D946)

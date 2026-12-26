@@ -44,3 +44,4 @@ Out:
 ## Decisions
 
 - 2026-11-20: Source: retro spec/retro/2026-11-20.md
+- 2026-12-26: Ticket approved by the owner: AR0730, a survivor may stay only when it changes no behaviour, budget $2.78; the owner: "AR-D945 yes" (AR-D945)

@@ -45,3 +45,4 @@ Out:
 ## Decisions
 
 - 2026-11-20: Source: retro spec/retro/2026-11-20.md
+- 2026-12-26: Ticket approved by the owner: AR0733, the full check output is read whole, never filtered, budget $5.21; the owner: "AR-D947 yes" (AR-D947)

@@ -53,3 +53,4 @@ After:
 ## Decisions
 
 - 2026-12-25: Source: retro spec/retro/2026-12-25.md
+- 2026-12-26: Ticket approved by the owner: AR0874, a merge runs a failed npm test once more before it is undone, budget $2.78; the owner: "AR-D940 yes" (AR-D940)

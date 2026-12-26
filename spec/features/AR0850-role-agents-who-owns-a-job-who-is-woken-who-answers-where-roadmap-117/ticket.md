@@ -36,3 +36,5 @@ Out:
 ## Decisions
 - 2026-12-25: Ticket approved by the owner: AR0850, a job a role agent started wakes that agent (roadmap 117), budget $16.60; the owner: "AR-D909 yes" (AR-D909)
 - 2026-12-25: Line budget of `orchestration` raised from 3651 to 3756 lines (`test/structure.test.ts`): who owns a job, and its end and question told to that owner.
+- 2026-12-26: Merge AR0850 (a role agent is woken by its own jobs) into main; the owner: "AR-D938 yes" (AR-D938)
+- 2026-12-26: The orchestration plugin line budget goes from 3651 to 3756 for AR0850; the owner: "AR-D937 yes" (AR-D937)

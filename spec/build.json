@@ -5895,23 +5895,23 @@
   {
     "id": "AR0729",
     "title": "Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0729-mutate-tries-the-newest-commit-s-lines-first-so-a-fix-round-s-new-conditions-run/ticket.md",
-    "updated": "2026-11-20T21:37:55.160Z"
+    "updated": "2026-12-26T22:30:51.519Z"
   },
   {
     "id": "AR0730",
     "title": "A survivor may stay only when it changes no behaviour",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0730-a-survivor-may-stay-only-when-it-changes-no-behaviour/ticket.md",
-    "updated": "2026-11-20T21:38:14.587Z"
+    "updated": "2026-12-26T22:30:53.169Z"
   },
   {
     "id": "AR0731",
     "title": "The roadmap page counts a ticket titled `(roadmap N)` as entry N's",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0731-the-roadmap-page-counts-a-ticket-titled-roadmap-n-as-entry-n-s/ticket.md",
-    "updated": "2026-11-20T21:38:15.315Z"
+    "updated": "2026-12-26T22:30:54.787Z"
   },
   {
     "id": "AR0732",
@@ -5923,9 +5923,9 @@
   {
     "id": "AR0733",
     "title": "The full check's output is read whole, never filtered",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0733-the-full-check-s-output-is-read-whole-never-filtered/ticket.md",
-    "updated": "2026-11-20T21:38:16.770Z"
+    "updated": "2026-12-26T22:30:56.418Z"
   },
   {
     "id": "AR0734",
@@ -7043,9 +7043,9 @@
   {
     "id": "AR0873",
     "title": "A review's mutate run tries the mutants the worker's run did not",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0873-a-review-s-mutate-run-tries-the-mutants-the-worker-s-run-did-not/ticket.md",
-    "updated": "2026-12-25T21:41:09.506Z",
+    "updated": "2026-12-26T22:30:43.495Z",
     "after": [
       "AR0729"
     ]
@@ -7053,23 +7053,23 @@
   {
     "id": "AR0874",
     "title": "A merge runs a failed `npm test` once more before it is undone",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0874-a-merge-runs-a-failed-npm-test-once-more-before-it-is-undone/ticket.md",
-    "updated": "2026-12-25T21:41:10.270Z"
+    "updated": "2026-12-26T22:30:45.137Z"
   },
   {
     "id": "AR0875",
     "title": "A retro's tickets are put to the owner in the same turn",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0875-a-retro-s-tickets-are-put-to-the-owner-in-the-same-turn/ticket.md",
-    "updated": "2026-12-25T21:41:11.084Z"
+    "updated": "2026-12-26T22:30:46.658Z"
   },
   {
     "id": "AR0876",
     "title": "Stale lines are searched for by the subject's name, and the search is reported",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0876-stale-lines-are-searched-for-by-the-subject-s-name-and-the-search-is-reported/ticket.md",
-    "updated": "2026-12-25T21:41:11.833Z",
+    "updated": "2026-12-26T22:30:48.199Z",
     "after": [
       "AR0733"
     ]
@@ -7077,9 +7077,9 @@
   {
     "id": "AR0877",
     "title": "Line budgets are held in steps of 50, so two branches rarely conflict over them",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
-    "updated": "2026-12-25T21:41:12.674Z"
+    "updated": "2026-12-26T22:30:49.822Z"
   },
   {
     "id": "AR0878",

@@ -64,3 +64,4 @@ Out:
 ## Decisions
 
 - 2026-11-20: Source: retro spec/retro/2026-11-20.md
+- 2026-12-26: Ticket approved by the owner: AR0729, mutate tries the newest commit lines first, budget $4.53; the owner: "AR-D944 yes" (AR-D944)

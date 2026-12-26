@@ -34,6 +34,7 @@ The events logged, and their text:
 | `job-state` | `<from> -> <to>: <reason>`, only to `blocked` or `ended` |
 | `job-ended` | `<state>: <reason>` |
 | `stop-all` | the job ids |
+| `agent-told` | `to <session>, hop <n>: <text>`, a talk between agents (`arthur agent tell`, `arthur agent --help`), its actor the sender |
 | `ticket-created`, `ticket-moved`, `ticket-after` | `<status>: <title>`, `<from> -> <to>`, `after <ids>` |
 | `ci-finished`, `pull-request-review` | `<workflow> <conclusion> on <branch>: <url>`; `<user> <state> #<pull> of <repo>: <url>`, without the review's body |
 | `cap-reached`, `disk-low` | `<cap>: <spent> of <limit>`; `<machine> <path>: <free> free, floor <floor>` |

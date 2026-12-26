@@ -145,7 +145,7 @@ A project's piece may name role agents beside its agent, the lead: `orchestratio
 
 Refused at load, naming the project and the agent: `agents` without a `chat` (a project with a shared agent included, whose piece names no `chat`), `project <name>: orchestration.project(...): agents needs chat beside it, the project's lead: role agents stand beside a lead, never alone, got <value>`; an agent's name of the wrong form (a capital, a `+`, a `/`, a `.`, empty, a dash at an end or doubled), `... agents: an agent's name is lowercase letters, digits and dashes, never a dash at an end or doubled, got <name>`; an agent's entry of another shape, `... agents.<name>: expected { chat: { plugin, instance?, place } }, each a non-empty string, got <value>`; and two agents in one place of one channel, as "Project agents" says. A project without `agents` behaves exactly as before.
 
-A project-wide message stays the lead's: a plugin's `coordinator-message` naming the project and no job. A role agent gets its own chat's messages, what `arthur agent tell` sends it and everything about the jobs it owns. Agents telling each other is roadmap entry 118's.
+A project-wide message stays the lead's: a plugin's `coordinator-message` naming the project and no job. A role agent gets its own chat's messages, what `arthur agent tell <project>/<agent>` sends it and everything about the jobs it owns. The sessions tell each other, at most 4 tells in a row with no message of the owner or of Arthur (`arthur agent --help`, "The hop limit").
 
 ### Who owns a job
 

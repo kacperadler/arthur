@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { handOver } from "./hand-over.ts";
+import { keepChain } from "./hops.ts";
 import type { Message } from "./inbox.ts";
 
 // The coordinator's inbox, the agent's side (spec/roadmap.md, entry 24): an OMP extension the coordinator's `omp` loads with
@@ -20,6 +21,7 @@ type Continuation = { continue: true; additionalContext: string } | undefined;
 type ExtensionApi = {
 	on(event: "session_start" | "agent_start" | "tool_result", handler: (event: unknown, ctx: Context) => void): void;
 	on(event: "session_stop", handler: (event: unknown, ctx: Context) => Continuation): void;
+	on(event: "before_agent_start", handler: (event: { readonly prompt: string }, ctx: Context) => void): void;
 	on(event: "agent_end", handler: (event: Ended, ctx: Context) => void): void;
 	sendUserMessage(content: string, options?: { readonly deliverAs?: "aside"; readonly attribution?: "agent" }): void;
 };
@@ -81,6 +83,8 @@ export default function inbox(pi: ExtensionApi): void {
 	// The turn's messages, each marked with when it came unless it came while idle (hand-over.ts).
 	const compose = (names: readonly string[], mark: string) => {
 		const messages = names.map((name) => ({ ...read(TURN, name), when: waiting.get(name) || mark }));
+		// What the turn holds with these, for `arthur agent tell`'s count of hops, kept before the agent can run it.
+		keepChain(folder, [...handed.map((name) => read(TURN, name)), ...messages]);
 		return { content: handOver(messages), human: messages.some((message) => message.channel !== undefined) };
 	};
 	// The third hand-over in a row that fails, at once or with no turn, is told once.
@@ -187,6 +191,8 @@ export default function inbox(pi: ExtensionApi): void {
 		handed.push(...names);
 		return { continue: true, additionalContext: `${content}\n\n${readFileSync(AGAIN, "utf8").trim()}` };
 	});
+	// A `[Arthur]` prompt no file of the inbox holds, the session plugin's own (entries 35 and 36), starts that count again too.
+	pi.on("before_agent_start", (event, ctx) => void (ctx.hasUI && event.prompt.startsWith("[Arthur]") && keepChain(folder, [])));
 	pi.on("agent_end", (event, ctx) => {
 		if (!ctx.hasUI) return;
 		if (event.willContinue !== true) return end(event);

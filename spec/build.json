@@ -7103,5 +7103,15 @@
       "AR0872",
       "AR0878"
     ]
+  },
+  {
+    "id": "AR0880",
+    "title": "arthur meta cannot remove a Facebook Reel that Meta failed to process after it was sent",
+    "status": "planning",
+    "path": "spec/features/AR0880-arthur-meta-cannot-remove-a-facebook-reel-that-meta-failed-to-process-after-it/ticket.md",
+    "updated": "2026-12-26T17:00:25.634Z",
+    "after": [
+      "AR0847"
+    ]
   }
 ]

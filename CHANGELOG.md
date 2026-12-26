@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-27
 
+#### Fixed
+
+- AR0878 A gateway error of Meta counts as a refusal, so arthur meta ads create can still make a second campaign or ad set (61a9e171)
+
 #### Changed
 
 - AR0733 The full check's output is read whole, never filtered (e6475a94)

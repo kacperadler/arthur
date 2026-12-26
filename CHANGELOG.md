@@ -10,6 +10,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0866 arthur meta ads create makes a second campaign or ad set after an answer Meta never gave, though its docs say it never does (ceae54db)
 - AR0870 Two marketing-meta failure lines carry the text Meta sent without masking a token in it (613628bf)
+- AR0872 arthur meta ads start turns an ad set the owner paused back on without saying so, when the first start failed partway (aae25d50)
 
 #### Changed
 

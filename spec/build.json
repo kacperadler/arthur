@@ -7033,9 +7033,9 @@
   {
     "id": "AR0872",
     "title": "arthur meta ads start turns an ad set the owner paused back on without saying so, when the first start failed partway",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0872-arthur-meta-ads-start-turns-an-ad-set-the-owner-paused-back-on-without-saying-so/ticket.md",
-    "updated": "2026-12-26T12:04:41.678Z",
+    "updated": "2026-12-26T12:13:13.446Z",
     "after": [
       "AR0870"
     ]

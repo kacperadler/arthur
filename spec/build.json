@@ -5895,9 +5895,9 @@
   {
     "id": "AR0729",
     "title": "Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0729-mutate-tries-the-newest-commit-s-lines-first-so-a-fix-round-s-new-conditions-run/ticket.md",
-    "updated": "2026-12-26T22:30:51.519Z"
+    "updated": "2026-12-26T22:40:43.492Z"
   },
   {
     "id": "AR0730",
@@ -5923,9 +5923,9 @@
   {
     "id": "AR0733",
     "title": "The full check's output is read whole, never filtered",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0733-the-full-check-s-output-is-read-whole-never-filtered/ticket.md",
-    "updated": "2026-12-26T22:30:56.418Z"
+    "updated": "2026-12-26T22:40:44.796Z"
   },
   {
     "id": "AR0734",
@@ -6852,9 +6852,9 @@
   {
     "id": "AR0851",
     "title": "Role agents talk to each other: arthur agent tell reaches a project role agent, with a hop limit (roadmap 118)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0851-role-agents-talk-to-each-other-arthur-agent-tell-reaches-a-project-role-agent/ticket.md",
-    "updated": "2026-12-25T09:51:07.239Z",
+    "updated": "2026-12-26T22:40:42.236Z",
     "after": [
       "AR0850"
     ]
@@ -7084,9 +7084,9 @@
   {
     "id": "AR0878",
     "title": "A gateway error of Meta counts as a refusal, so arthur meta ads create can still make a second campaign or ad set",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0878-a-gateway-error-of-meta-counts-as-a-refusal-so-arthur-meta-ads-create-can-still/ticket.md",
-    "updated": "2026-12-26T06:42:27.307Z",
+    "updated": "2026-12-26T22:40:46.077Z",
     "after": [
       "AR0847",
       "AR0870"

@@ -6,7 +6,7 @@ import { adsReport } from "./ads-report.ts";
 import { statsOfAds } from "./ads-stats.ts";
 import { draftCommand } from "./draft-command.ts";
 import { type Draft, numbers, readDraft } from "./drafts.ts";
-import { call, field, type Instance, PERMISSIONS, text } from "./graph-api.ts";
+import { call, field, type Instance, mask, PERMISSIONS, text } from "./graph-api.ts";
 import { adsStatus, targeting } from "./meta-ads.ts";
 import { deleteCommand } from "./meta-delete.ts";
 import { instagramUser, type MetaPiece, type Project, publishingLimit, readPage, type Served } from "./meta-page.ts";
@@ -62,7 +62,7 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 	const { piece, instance } = servedOf(servers, projects, target);
 	// A printed line never holds a token, whatever Meta's text held: the instance's, and the Page's own `access_token`
 	// once a read of the Page carried it (`instance.hide`).
-	const print = (line: string) => console.log(instance.hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
+	const print = (line: string) => console.log(mask(instance.hide, line));
 	if (verb === "status") for (const line of await status(instance, piece, target)) print(line);
 	if (verb === "posts") for (const line of await posts(instance, piece, target, network, limit)) print(line);
 	if (verb === "scheduled") for (const line of await scheduled(host.folder, instance, piece, target)) print(line);
@@ -123,14 +123,15 @@ export function servedOf(servers: readonly Instance[], projects: readonly Projec
 
 // One published post as a line: network, id, time, link, first line of its text; the sort key is its time.
 type Line = { readonly at: number; readonly line: string };
-function line(network: string, item: unknown, time: string, link: string, caption: string): Line {
-	const first = firstLine(field(item, caption));
+function line(hide: readonly string[], network: string, item: unknown, time: string, link: string, caption: string): Line {
+	const first = firstLine(hide, field(item, caption));
 	const when = text(field(item, time));
 	return { at: Date.parse(when) || 0, line: `${network} ${text(field(item, "id"))} ${when} ${text(field(item, link))}${first === "" ? "" : ` ${first}`}` };
 }
 
-function firstLine(value: unknown): string {
-	return typeof value === "string" ? text(value.split("\n")[0] ?? "") : "";
+// Masked before the cut at the line's end, which would otherwise leave a token's first part.
+function firstLine(hide: readonly string[], value: unknown): string {
+	return typeof value === "string" ? text(mask(hide, value).split("\n")[0] ?? "") : "";
 }
 
 function items(answer: unknown): readonly unknown[] {
@@ -145,13 +146,13 @@ async function posts(instance: Instance, piece: MetaPiece, project: string, netw
 	const all: Line[] = [];
 	if (network !== "instagram") {
 		const answer = await call(instance, `${piece.page}/published_posts`, { fields: "id,created_time,message,permalink_url", limit: String(limit) }, `the posts of ${project}`, "pages_read_engagement");
-		all.push(...items(answer).map((item) => line("facebook", item, "created_time", "permalink_url", "message")));
+		all.push(...items(answer).map((item) => line(instance.hide, "facebook", item, "created_time", "permalink_url", "message")));
 	}
 	if (network !== "facebook" && piece.instagram !== undefined) {
 		// The read of the Page that checks the linked account, before anything of Instagram is asked.
 		await readPage(instance, piece, project);
 		const answer = await call(instance, `${piece.instagram}/media`, { fields: "id,caption,timestamp,permalink", limit: String(limit) }, `the Instagram posts of ${project}`, "instagram_basic");
-		all.push(...items(answer).map((item) => line("instagram", item, "timestamp", "permalink", "caption")));
+		all.push(...items(answer).map((item) => line(instance.hide, "instagram", item, "timestamp", "permalink", "caption")));
 	}
 	const newest = all.toSorted((a, b) => b.at - a.at).slice(0, limit);
 	return newest.length === 0 ? ["no posts"] : newest.map((each) => each.line);
@@ -164,7 +165,7 @@ async function scheduled(folder: string, instance: Instance, piece: MetaPiece, p
 	const lines = items(answer).map((item) => {
 		const at = field(item, "scheduled_publish_time");
 		const when = typeof at === "number" ? new Date(at * 1000).toISOString() : "unknown";
-		const first = firstLine(field(item, "message"));
+		const first = firstLine(instance.hide, field(item, "message"));
 		return `facebook ${text(field(item, "id"))} ${when}${first === "" ? "" : ` ${first}`}`;
 	});
 	for (const n of numbers(folder, project)) {
@@ -174,7 +175,7 @@ async function scheduled(folder: string, instance: Instance, piece: MetaPiece, p
 		} catch {
 			continue;
 		}
-		const [slot, first] = [draft?.states.instagram, firstLine(draft?.text)];
+		const [slot, first] = [draft?.states.instagram, firstLine(instance.hide, draft?.text)];
 		if (slot?.state === "scheduled") lines.push(`instagram ${project}/${n} ${slot.at}${first === "" ? "" : ` ${first}`}`);
 	}
 	return lines.length === 0 ? ["no scheduled posts"] : lines;

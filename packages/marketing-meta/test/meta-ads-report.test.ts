@@ -567,7 +567,8 @@ test("a token in an ad's name is masked in the /ads reply and the daily message"
 	const kept = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { ads: Record<string, string> } };
 	delete kept.ids.ads.a2;
 	writeFileSync(record("spring"), JSON.stringify(kept));
-	graph.scripted.set("campaign-ads-stats", { status: 200, body: { data: held.data.map((ad) => ({ ...ad, effective_status: "ACTIVE", ...(ad.name === "a2" ? { name: `old ${ADS_TOKEN}` } : {}) })) } });
+	// The zero-width space is no control character `text` drops, and no printed line's mask runs on these two: the report's own has to see past it.
+	graph.scripted.set("campaign-ads-stats", { status: 200, body: { data: held.data.map((ad) => ({ ...ad, effective_status: "ACTIVE", ...(ad.name === "a2" ? { name: `old ${ADS_TOKEN.slice(0, 8)}\u200b${ADS_TOKEN.slice(8)}` } : {}) })) } });
 	await entries[0]?.run();
 	for (const message of [await fake.host.commands.route("/ads"), sent()[0]?.text ?? ""]) {
 		assert.match(message, /^- ad old \[token\] \(ACTIVE\): /m);

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { ACCOUNT, ADS_TOKEN, type FakeAccount, fakeGraph, graphError, PAGE, PAGE_TOKEN, STORED_BALANCE, type Scripted, TOKEN, usageHeader } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, type FakeAccount, fakeGraph, graphError, PAGE, PAGE_TOKEN, split, STORED_BALANCE, type Scripted, TOKEN, usageHeader } from "./fake-graph.ts";
 
 // `arthur meta ads status|targeting` on the fake host, against the fake Marketing API answering in the shape Meta's
 // v27.0 documentation shows (spec/roadmap.md, entry 125): the ads token goes only in the Authorization header, and
@@ -218,6 +218,17 @@ test("a currency outside the table is refused naming it, and a Meta error echoin
 	echo.scripted.set("ad-account", graphError(400, 1, `token ${ADS_TOKEN} rejected`));
 	const masked = await load(t, echo.url);
 	assert.match(await refusal(masked("shop", "ads", "status")), /token \[token\] rejected/);
+});
+
+test("an account's currency and a prepaid account's display_string echoing a token show [token], in the refusal and in the doctor's line (AR0870)", async (t) => {
+	const currency = await fakeGraph(t, { account: { ...ACCOUNT, currency: split(ADS_TOKEN) } });
+	const refused = await load(t, currency.url);
+	assert.equal(await refusal(refused("shop", "ads", "status")), `instance (unnamed): ad account ${ACCOUNT.id} is in [token], which is outside marketing-meta's currency table (EUR, GBP, PLN, USD)`);
+	const funds = await fakeGraph(t, { account: { ...ACCOUNT, is_prepay_account: true, funding_source_details: { ...STORED_BALANCE, display_string: split(ADS_TOKEN) } } });
+	const run = await load(t, funds.url);
+	const [requirements = []] = run.fake.collect<readonly { name: string; check(): Promise<string> }[]>("doctor");
+	const account = requirements.find(({ name }) => name === "meta ads account (shop)");
+	assert.equal(await account?.check(), "ok (PLN, spending limit 2000 PLN, prepaid funds [token] (funding_source_details), spent 350 PLN, payment method on file)");
 });
 
 test("ads verbs keep the actor rule and the usage gate: another project's agent is refused, wrong words exit 2 before Meta is asked", async (t) => {

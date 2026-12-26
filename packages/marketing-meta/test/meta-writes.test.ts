@@ -5,7 +5,7 @@ import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import type { Draft } from "../src/drafts.ts";
-import { fakeGraph, graphError, MEDIA, PAGE, PHOTO, SCHEDULED, type Scripted, TOKEN } from "./fake-graph.ts";
+import { fakeGraph, graphError, MEDIA, PAGE, PHOTO, SCHEDULED, type Scripted, split, TOKEN } from "./fake-graph.ts";
 
 // `arthur meta publish|schedule|unschedule|delete` on the fake host, against the fake Graph API (spec/roadmap.md,
 // entry 123): each write goes out only on the owner's recorded `outside` decision, asked of `decision.owner` with the
@@ -76,6 +76,16 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 	assert.ok(!error.message.includes(TOKEN), `the token appears in: ${error.message}`);
 	return error.message;
 }
+
+test("a Facebook post id echoing a token is printed and kept as [token] (AR0870)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, state } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("Plain words"));
+	graph.scripted.set("feed", { status: 200, body: { id: `${PAGE.id}_${split(TOKEN)}` } });
+	const link = `https://www.facebook.com/${PAGE.id}_[token]`;
+	assert.deepEqual(await run("publish", "1", "--decision", "SH-D1"), { code: 0, out: `facebook: published ${PAGE.id}_[token] ${link}`, err: "" });
+	assert.deepEqual(state("1"), { state: "published", id: `${PAGE.id}_[token]`, link });
+});
 
 test("without --decision nothing is sent and the exact ask line prints; with one, publish posts the picture as source with the message and records published", async (t) => {
 	const graph = await fakeGraph(t);

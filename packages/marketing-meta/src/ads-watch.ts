@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
 import { lowerLimit, readKept, spendCap, whereCampaign } from "./ads-campaign.ts";
 import { every } from "./ads-commands.ts";
-import { adsView, call, field, text } from "./graph-api.ts";
+import { adsView, call, field, mask, text } from "./graph-api.ts";
 import { amount, keptNames } from "./meta-ads.ts";
 import type { Served } from "./meta-page.ts";
 
@@ -24,7 +24,7 @@ export function feedback(ad: unknown, hide: readonly string[]): string {
 	const specific = field(review, "placement_specific");
 	const maps = [field(review, "global"), ...(typeof specific === "object" && specific !== null ? Object.values(specific) : [])];
 	const reasons = maps.flatMap((map) => (typeof map === "object" && map !== null ? Object.entries(map).map(([key, said]) => `${text(key)}: ${text(said)}`) : []));
-	const line = hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), reasons.join("; "));
+	const line = mask(hide, reasons.join("; "));
 	return line === "" ? "Meta gave no reason" : line.slice(0, 300);
 }
 
@@ -61,8 +61,7 @@ async function watch(host: Host, { name: project, instance }: Served, name: stri
 		const answer = await call(view, `${id}/insights`, { fields: "spend,account_currency", date_preset: "maximum" }, `the spend of ${which}`, "ads_read");
 		const row = (field(answer, "data") as readonly unknown[] | undefined)?.[0];
 		await spendCap(view, kept, which).then((held) => void (told.held = held), failed);
-		const money = (units: number) => amount(units, text(field(row, "account_currency")));
-		// In hundredths, the minor units of every currency the plugin takes, as spend_cap comes.
+		const money = (units: number) => amount(units, mask(instance.hide, text(field(row, "account_currency"))));
 		const [spent, limit] = [Math.round(Number(field(row, "spend") ?? 0) * 100), lowerLimit(Math.round(capPerCampaign * 100), told.held, money)];
 		const cap = limit.units;
 		// A file from before AR0860 names no cap: what it told stays told, unless the spend is under that mark, which a raised cap explains.
@@ -85,7 +84,7 @@ async function watch(host: Host, { name: project, instance }: Served, name: stri
 		for (const ad of ads) {
 			const adId = String(field(ad, "id"));
 			if (field(ad, "effective_status") !== "DISAPPROVED" || told.disapproved.includes(adId)) continue;
-			const adName = Object.entries(kept.ids.ads).find(([, each]) => each === adId)?.[0] ?? text(field(ad, "name"));
+			const adName = Object.entries(kept.ids.ads).find(([, each]) => each === adId)?.[0] ?? mask(instance.hide, text(field(ad, "name")));
 			host.events.emit("notice", { text: `marketing-meta: Meta disapproved ad ${adName} of campaign ${which}: ${feedback(ad, instance.hide)}` });
 			told.disapproved.push(adId);
 		}

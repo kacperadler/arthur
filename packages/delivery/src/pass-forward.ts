@@ -8,7 +8,7 @@ import { alive, recoverMerge } from "./merge-recovery.ts";
 
 // The merge without the coordinator (AR0576): after a PASS, a `no review` or CI passed on a waiting branch, with `autoMerge` on,
 // `arthur run` starts `arthur merge --auto <job>` (the core's CLI, in the folder it runs in), so the checks on main never hold
-// its loop; its output wakes the coordinator once. Only `arthur run` acts (`start`); `<folder>/<job>/forwarded` keeps each
+// its loop; its output wakes the job's owner once. Only `arthur run` acts (`start`); `<folder>/<job>/forwarded` keeps each
 // cause, so a repeated event runs no second merge. The merge outlives `arthur run` (AR0629): a session of its own, in a systemd
 // scope of its own where a user manager makes one, its output and exit status in `<folder>/merge-runs/<job>-<x>/`, which the
 // next `arthur run` reads; one killed half done is rolled back and run again (merge-recovery.ts). docs/commands/merge.md, "On its own".
@@ -49,7 +49,7 @@ export function passForward(host: Host): PassForward {
 		renameSync(join(folder, "run.tmp"), join(folder, "run.json"));
 		child.on("exit", check).on("error", check).unref();
 	};
-	// Each merge that ended (an exit status, or its process gone) wakes the coordinator, its folder removed; one killed half done
+	// Each merge that ended (an exit status, or its process gone) wakes the job's owner, its folder removed; one killed half done
 	// is run again instead, when its merge commit went back.
 	function check() {
 		for (const name of existsSync(runs) ? readdirSync(runs) : []) {
@@ -68,7 +68,7 @@ export function passForward(host: Host): PassForward {
 			if (code === "" && rerun(started.project)) continue;
 			const ran = `${started.why} ${started.project} merges on its own (autoMerge), so delivery ran arthur merge --auto ${started.job}`;
 			const end = code === "0" ? "it went in; follow the procedure it printed last" : `${code === "" ? "killed before its end" : `exit ${code}`}, it did not go in; act on its last line as arthur merge --help, "What the coordinator does with the result", says`;
-			host.events.emit("coordinator-message", { text: `${ran}: ${end}. What it printed:\n\n${printed}`, project: started.project });
+			host.events.emit("coordinator-message", { text: `${ran}: ${end}. What it printed:\n\n${printed}`, project: started.project, job: started.job });
 		}
 	}
 	const forward: Forward = (project, job, why, key) => {
@@ -80,7 +80,7 @@ export function passForward(host: Host): PassForward {
 	const rerun = (project: string) => {
 		const dead = recoverMerge(host, project);
 		if (dead !== undefined && !forward(project, dead.job, dead.why, `rerun ${dead.hash}`))
-			host.events.emit("coordinator-message", { text: `${dead.why} ${project} no longer merges on its own (autoMerge off): its merge waits for the owner: arthur merge ${dead.job} --decision <the owner's decision id>`, project });
+			host.events.emit("coordinator-message", { text: `${dead.why} ${project} no longer merges on its own (autoMerge off): its merge waits for the owner: arthur merge ${dead.job} --decision <the owner's decision id>`, project, job: dead.job });
 		return dead !== undefined;
 	};
 	// `arthur review-needed`'s `no review`, emitted in its own process (review-needed.ts) and delivered here from the log.

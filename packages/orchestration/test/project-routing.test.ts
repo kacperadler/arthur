@@ -27,7 +27,12 @@ function routed(t: TestContext, agents: Readonly<Record<string, Chat>> = { shop:
 	const handlers: [string, (event: Event) => void][] = [];
 	const events = { ...fake.host.events, on: (name: string, fn: (event: Event) => void) => (handlers.push([name, fn]), fake.host.events.on(name, fn)) };
 	const folder = (session = "coordinator") => (session === "coordinator" ? fake.host.folder : join(fake.host.folder, "agents", session));
-	const sessions: Box[] = [{ name: "coordinator", folder: folder() }, ...Object.entries(agents).map(([project, chat]) => ({ name: `agent:${project}`, project, chat, folder: folder(project) }))];
+	// A key `<project>+<agent>` is a role agent's, as its folder's name is.
+	const session = ([key, chat]: [string, Chat]): Box => {
+		const [project = "", agent] = key.split("+");
+		return { name: `agent:${key.replace("+", "/")}`, project, agent, chat, folder: folder(key) };
+	};
+	const sessions: Box[] = [{ name: "coordinator", folder: folder() }, ...Object.entries(agents).map(session)];
 	const run = inbox({ ...fake.host, events }, sessions);
 	t.after(() => run.stop());
 	const box = (session: string | undefined, step: string) => join(folder(session), "inbox", step);
@@ -68,7 +73,7 @@ test("a message in a project agent's chat goes to its inbox; the main chat, anot
 	assert.deepEqual(Object.keys(box.inbox()), rest);
 });
 
-test("a job's end and a plugin's message naming a project wake its agent, any other the coordinator; a tell goes to the session it names", (t) => {
+test("the end of a job with no owner and a plugin's message naming a project wake its agent, any other the coordinator; a tell goes to the session it names", (t) => {
 	const box = routed(t);
 	const end = (project: string) => box.fake.emit("job-ended", { id: "2026-01-01-worker-0000000a", kind: "worker", project, state: "ended", reason: "finished" });
 	const [shop, docs] = [end("shop"), end("docs")];
@@ -98,7 +103,7 @@ test("nothing is queued twice across a restart of either session: each event rep
 	assert.deepEqual([box.inbox("shop"), box.inbox("blog"), box.inbox(), box.inbox(undefined, "received")], [{}, {}, {}, {}]);
 });
 
-test("at the start, a removed agent's queued and handed messages move to the coordinator's queue; its project's job then wakes the coordinator", (t) => {
+test("at the start, a removed lead's queued and handed messages move to the coordinator's queue; its project's job then wakes the coordinator", (t) => {
 	const box = routed(t, { blog: BLOG });
 	const write = (session: string, step: string, name: string, message: object) => {
 		mkdirSync(join(box.folder(session), "inbox", step), { recursive: true });
@@ -113,6 +118,38 @@ test("at the start, a removed agent's queued and handed messages move to the coo
 	assert.deepEqual([box.inbox("shop"), box.inbox("shop", "turn"), Object.keys(box.inbox("shop", "answered")), Object.keys(box.inbox("blog"))], [{}, {}, ["4-1000"], ["7-1000"]]);
 	const end = box.fake.emit("job-ended", { id: "2026-01-01-worker-0000000a", kind: "worker", project: "shop", state: "ended", reason: "finished" });
 	assert.deepEqual(Object.keys(box.inbox()), [box.name(end), "5-1000", "6-1000"]);
+});
+
+test("a removed role agent's unanswered messages and unsent replies go to its project's lead, once; the ends of its jobs and a tell for it too", (t) => {
+	const box = routed(t, { blog: BLOG, "blog+app": { plugin: "discord", place: "8" } });
+	const write = (session: string, step: string, name: string, message: object) => {
+		mkdirSync(join(box.folder(session), step), { recursive: true });
+		writeFileSync(join(box.folder(session), step, name), JSON.stringify(message));
+	};
+	write("blog+seo", "inbox/queued", "5-1000", { channel: "discord", text: "Waiting." });
+	write("blog+seo", "inbox/turn", "6-1000", { channel: "discord", text: "Handed." });
+	// A reply that names a message still queued does not keep it: only a turn's message is taken as answered.
+	write("blog+seo", "outbox", "1000-000001.json", { text: "Unsent.", answers: ["5-1000"], channels: ["discord"] });
+	write("blog+seo", ".", "silent-ask", {});
+	// A role agent whose project has no lead any more.
+	write("gone+seo", "inbox/queued", "7-1000", { channel: "discord", text: "Orphaned." });
+	// A live role agent's messages stay its own.
+	write("blog+app", "inbox/queued", "8-1000", { channel: "discord", text: "App's." });
+	mkdirSync(join(box.fake.host.folder, "owners"), { recursive: true });
+	writeFileSync(join(box.fake.host.folder, "owners", "2026-01-01-worker-0000000a"), "agent:blog/seo");
+	box.run.start();
+	box.run.stop();
+	assert.deepEqual(box.inbox("blog"), { "5-1000": { channel: "discord", text: "Waiting." }, "6-1000": { channel: "discord", text: "Handed." } });
+	assert.deepEqual(box.inbox(), { "7-1000": { channel: "discord", text: "Orphaned." } });
+	assert.deepEqual([list(box.folder("blog+seo")), list(join(box.folder("blog+seo"), "outbox")), list(join(box.folder("blog"), "outbox", "sent")), existsSync(join(box.folder("blog"), "silent-ask"))], [["inbox", "outbox"], [], ["1000-000001.json"], true]);
+	const end = box.fake.emit("job-ended", { id: "2026-01-01-worker-0000000a", kind: "worker", project: "blog", state: "ended", reason: "finished" });
+	const told = box.fake.emit("agent-told", { to: "agent:blog/seo", from: "coordinator", text: "For seo." });
+	assert.deepEqual(Object.keys(box.inbox("blog")), [box.name(end), box.name(told), "5-1000", "6-1000"].sort());
+	// Replayed after blog's agent took them: queued in no session again.
+	for (const event of [end, told]) box.move("blog", box.name(event), "queued", "answered");
+	for (const event of [end, told]) box.replay(event);
+	assert.deepEqual([Object.keys(box.inbox("blog")), Object.keys(box.inbox())], [["5-1000", "6-1000"], ["7-1000"]]);
+	assert.deepEqual(box.inbox("blog+app"), { "8-1000": { channel: "discord", text: "App's." } });
 });
 
 test("an agent's reply and notice go to its chat: its channel, bot and place; while silent its reply to the owner goes and one to Arthur alone is held", async (t) => {
@@ -185,8 +222,9 @@ test("each reply Arthur sends ends with the jobs not ended, read from their reco
 	assert.equal(replies().at(-1), "And now?\n\nJobs now: 1 blocked (worker 0a1b2c3d), 1 working (worker 1b2c3d4e), 1 no state (audit 3d4e5f60)");
 });
 
-// AR0713: an ask is its session's own, so a removed agent's goes to the coordinator with the reply it was run for.
-test("while silent, a removed agent's ask moves to the coordinator's folder with its unsent reply, which is sent; a coordinator's own ask stays instead", (t) => {
+// AR0713: an ask is its session's own, so a removed agent's goes with the reply it was run for: to its project's lead when it
+// still has one (a role agent's, the role test above), else, as here, to the coordinator.
+test("while silent, a removed lead's ask moves to the coordinator's folder with its unsent reply, which is sent; a coordinator's own ask stays instead", (t) => {
 	for (const own of [undefined, "3000"]) {
 		const box = routed(t, {});
 		const [ask, gone] = [join(box.folder(), "silent-ask"), join(box.folder("shop"), "silent-ask")];

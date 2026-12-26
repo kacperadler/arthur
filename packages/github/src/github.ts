@@ -99,7 +99,7 @@ export function github(options: GithubOptions): Plugin {
 					const fresh = !told.has(key(run));
 					told.add(key(run));
 					const { project, repo, workflow } = each;
-					// A branch whose CI wait delivery woke the coordinator for (`delivery.ciEnded`) is left out: one wake per run end; a passed run wakes no one.
+					// A branch whose CI wait delivery woke the job's owner for (`delivery.ciEnded`) is left out: one wake per run end; a passed run wakes no one.
 					const rest = ends.flatMap(({ branch, below }) => (host.collect<boolean>("delivery.ciEnded", { project, branch, below, run }).includes(true) ? [] : [branch]));
 					if (!fresh) continue;
 					host.events.emit("ci-finished", { project, repo, workflow, run: run.id, attempt: run.attempt, sha: run.sha, branch: run.branch, branches: ends.map((end) => end.branch), conclusion: run.conclusion, url: run.url });

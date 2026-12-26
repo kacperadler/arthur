@@ -323,7 +323,11 @@ test("arthur coordinator stop <project> is refused while a job of that project r
 		out: [],
 		err: [`arthur coordinator stop: refused: 1 job of shop running: ${job.id}; the agent of project shop directs them; stop them first (arthur stop <id>, or arthur stopall)`],
 	});
-	assert.equal((await box.command("coordinator", ["stop"])).code, 1, "the coordinator hears every job's end");
+	assert.deepEqual(await box.command("coordinator", ["stop"]), {
+		code: 1,
+		out: [],
+		err: [`arthur coordinator stop: refused: 1 job running: ${job.id}; the coordinator directs them; stop them first (arthur stop <id>, or arthur stopall)`],
+	});
 	assert.deepEqual(await box.command("coordinator", ["stop", "blog"]), { code: 0, out: [ended("coord-blog")], err: [] });
 	await until("its end seen", () => box.out.some((line) => line.text === "orchestration: the project agent blog ended; arthur coordinator stop blog asked, so it stays stopped until arthur run starts again"));
 	const looks = () => box.tmux.calls().filter((call) => call.includes("=coord-blog:")).length;
@@ -388,7 +392,7 @@ test("arthur agent tell: from one session to another, marked [from]; refused out
 	assert.deepEqual(queued(box.folder("blog")), [{ plugin: "test", text: "CI failed on blog." }]);
 });
 
-test("a job of a project with an agent, blocked on the owner, has its notice sent to that agent's chat; one of a project without one, to every channel", async (t) => {
+test("a job with no owner, of a project with an agent, blocked on the owner, has its notice sent to that agent's chat; one of a project without one, to every channel", async (t) => {
 	const box = await load(t, { shop: chat("telegram", "4", "shopbot"), docs: undefined });
 	const notices = () => box.fake.emitted.filter((event) => event.name === "notice").map((event) => event.data);
 	const [shop, docs] = ["2026-01-01-worker-0000000a", "2026-01-01-worker-0000000b"];

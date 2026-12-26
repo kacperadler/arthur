@@ -453,7 +453,7 @@ test("arthur coordinator stop is refused while a job runs, naming it, and the co
 	assert.deepEqual(await command(fake, "coordinator", ["stop"], { out, err }), {
 		code: 1,
 		out: [],
-		err: [`arthur coordinator stop: refused: 1 job running: ${job.id}; the coordinator is who hears their end; stop them first (arthur stop <id>, or arthur stopall)`],
+		err: [`arthur coordinator stop: refused: 1 job running: ${job.id}; the coordinator directs them; stop them first (arthur stop <id>, or arthur stopall)`],
 	});
 	assert.equal(tmux(socket, "has-session", "-t", "=coord").status, 0, "the coordinator still runs");
 	assert.equal(existsSync(join(fake.host.folder, "stopped")), false);

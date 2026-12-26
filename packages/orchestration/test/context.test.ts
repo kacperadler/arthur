@@ -169,8 +169,9 @@ test("a project agent's context: its role, its vision warned about when missing,
 			`## Warnings\n\n${warnings.join("\n")}`,
 			MESSAGE,
 			"### Board of shop\n\n> the board is empty",
-			"### Jobs not ended\n\n> idle:\n> - 2026-10-18-worker-0000000b, since 11:00 on sun 2026-10-18: waits for CI",
+			"### Jobs not ended\n\n> idle:\n> - 2026-10-18-worker-0000000b, owner shop, since 11:00 on sun 2026-10-18: waits for CI",
 			"### Open decisions\n\n> - SH-D1, question, open since 11:00 on sun 2026-10-18: Ship it?",
+			"### Agents of shop\n\n> - shop, the lead (you): down since an unknown time",
 			"### Session\n\n> You are the project agent of shop, its lead: arthur attach, arthur coordinator stop and arthur coordinator context take shop for this session.",
 			"### Slots\n\n> Slots: 2 of 4 in use, every project counted.",
 			"### Time\n\n> 12:00 on sun 2026-10-18 (Europe/Warsaw), day: outside the owner's quiet hours.",
@@ -183,6 +184,27 @@ test("a project agent's context: its role, its vision warned about when missing,
 	const coordinator = await context();
 	assert.ok(coordinator.includes("> working:\n> - 2026-10-18-worker-0000000a, since 11:55 on sun 2026-10-18\n> idle:\n> - 2026-10-18-worker-0000000b, project shop, since 11:00 on sun 2026-10-18: waits for CI\n"), "the coordinator's holds every project's");
 	assert.doesNotMatch(coordinator, /### Slots|### Session/);
+});
+
+test("the one project of a list has its open question in the context", async (t) => {
+	const demo = repository({ "spec/build.json": board("First"), "spec/decisions.jsonl": `${JSON.stringify({ record: "ask", id: "DM-D1", time: "2026-10-18T09:00:00Z", project: "demo", kind: "question", question: "Paint it red?", options: [] })}\n` });
+	const fake = fakeHost({ name: "orchestration" });
+	fake.provide("projects", () => [{ name: "demo", path: demo, prefix: "DM" }]);
+	await fake.setup(orchestration());
+	const printed: string[] = [];
+	t.mock.method(console, "log", (text: string) => void printed.push(text));
+	assert.equal(await fake.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined }), 0);
+	assert.match(printed.join("\n"), /^> - DM-D1, question, open since [^\n]+: Paint it red\?$/m);
+});
+
+test("without a project list the context holds no decisions, and says why there is no board", async (t) => {
+	const fake = fakeHost({ name: "orchestration", root: repository({ "README.md": "# demo\n" }) });
+	await fake.setup(orchestration());
+	const printed: string[] = [];
+	t.mock.method(console, "log", (text: string) => void printed.push(text));
+	assert.equal(await fake.commands.find((command) => command.name === "coordinator")?.run({ args: ["context"], project: undefined }), 0);
+	assert.match(printed.join("\n"), /### Board\n\n> the board was not read: no project list/);
+	assert.doesNotMatch(printed.join("\n"), /^### Open decisions$/m);
 });
 
 // The coordinator's context names each project agent up, while the pid its pid file names runs with the start time written there,
@@ -205,7 +227,7 @@ test("the coordinator's context: each project agent up since its start, or down 
 	assert.doesNotMatch(await context("shop"), /### Project agents/);
 });
 
-test("coordinator.checkoutContext: the main project's role, the vision and board of a copy of its repository, the time at the instant asked, the plugins' lines the scenario sets; no jobs, open decisions or silent mode, which are the live Arthur's", async (t) => {
+test("coordinator.checkoutContext: the main project's role, the vision and board of a copy of its repository, the time at the instant asked, the plugins' lines the scenario sets; no jobs, open or answered decisions or silent mode, which are the live Arthur's", async (t) => {
 	const { fake, demo, context } = await setup(t, "2026-10-18T10:00:00Z");
 	const copy = repository({ "spec/vision.md": "# Fixture\n\nThe fixture's shop.\n", "spec/build.json": board("Copied", "Second") });
 	assert.throws(() => fake.call("coordinator.checkoutContext", { root: copy, at: new Date(), context: { session: "Restart: due." } }), {

@@ -126,7 +126,7 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 			host.jobs.registerExtension(new URL("./checks-extension.ts", import.meta.url));
 			// Asked with a project and paths from its root (orchestration's autopilot): those on the list, the same in every project.
 			host.provide("delivery.alwaysReview", ({ paths }: { readonly paths: readonly string[] }) => paths.filter(held));
-			// Asked by github's poll as a run ends on a branch: true when a CI wait woke the coordinator for it (ci-wait.ts).
+			// Asked by github's poll as a run ends on a branch: true when a CI wait woke the job's owner for it (ci-wait.ts).
 			host.provide("delivery.ciEnded", (end: CiEnd) => ciEnded(host, end, forward));
 			// Asked by session, which makes no restart while a merge runs (AR0691): `{ project, job }` of each merge in a run.
 			host.provide("delivery.merging", () => merging(host));

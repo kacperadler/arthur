@@ -204,7 +204,7 @@ test("an ask lets through only the next reply of the session that ran it; anothe
 	reply("Shop: the next wake.", [], Date.now() + 5, shop);
 	await sweep();
 	assert.deepEqual([replied(), held(shop), asks()], [sent("Merge AR0207?", "Shop: approve SH0001?"), 2, [false, false]], "one ask, one reply of its session");
-	// A session's folder no project names (a removed agent's, another home's): the coordinator's ask.
+	// `ask` run from a session's folder no project names (an agent removed since and still running, another home's) writes the coordinator's mark.
 	process.env.ARTHUR_ORCHESTRATION_FOLDER = join(folder, "agents", "blog");
 	await run("ask");
 	assert.deepEqual(asks(), [true, false]);

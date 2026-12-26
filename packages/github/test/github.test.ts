@@ -271,7 +271,7 @@ test("a branch delivery.ciEnded answers true for is not woken on, one it answers
 	const project = { name: "shop", path: shop.path, prefix: "SH", pieces: github.project({ workflow: "ci.yml" }) };
 	const fake = fakeHost({ name: "github", options: options(api.apiUrl), env: { ARTHUR_GITHUB_TOKEN: TOKEN } });
 	fake.provide("projects", () => [project]);
-	// The test as delivery: the branches whose CI wait it says it woke the coordinator for.
+	// The test as delivery: the branches whose CI wait it says it woke the job's owner for.
 	let waits = ["arthur/old"];
 	const asked: (readonly unknown[])[] = [];
 	fake.provide("delivery.ciEnded", (end: { readonly project: string; readonly branch: string; readonly below: number; readonly run: { readonly id: number; readonly attempt: number } }) => {

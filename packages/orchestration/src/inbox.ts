@@ -4,19 +4,21 @@ import { type Received, received, turnText } from "@arthur/core/parts";
 import type { Event, Host } from "@arthur/core/plugin";
 import { byState, jobsNow } from "./context.ts";
 import { redact } from "./credential.ts";
+import { ownerOf } from "./owners.ts";
+import { handOn } from "./removed-agents.ts";
 import { type Box, mainBots, noticeAt, sessionFor } from "./sessions.ts";
 import { held } from "./silent.ts";
-import { ASK, silentEnd } from "./silent-end.ts";
+import { silentEnd } from "./silent-end.ts";
 import { voiceReplies } from "./voice-reply.ts";
 import { turn, wake } from "./wake.ts";
 
-// Each session's inbox, the plugin's side (spec/roadmap.md, entries 24, 49 and 86): every message for a session becomes one
-// file `<its folder>/inbox/queued/<event's number>-<its time in ms>`, which the inbox extension (inbox-extension.ts) hands to
-// its agent; the coordinator's, unless it came from a project agent's chat, names that agent's project, or is told to it
-// (`agent-told`, agent-command.ts). An owner's message waits in the coordinator's `inbox/received/` until its parts are
-// resolved (`turnText`), one message at a time in the order of their numbers, so none overtakes one before it and a restart
-// resolves what it cut. The replies the extension writes to `<folder>/outbox/` are emitted here: docs/commands/coordinator.md,
-// "The coordinator's inbox".
+// Each session's inbox, the plugin's side (spec/roadmap.md, entries 24, 49, 86 and 117): every message for a session becomes one
+// file `<its folder>/inbox/queued/<event's number>-<its time in ms>`, which the inbox extension (inbox-extension.ts) hands to its
+// agent: a job's end and a plugin's message naming a job go to the job's owner (owners.ts), one naming only a project to its lead, a
+// chat's message to its agent, an `agent-told` to the session it names, the rest to the coordinator. An owner's message waits in the
+// coordinator's `inbox/received/` until its parts are resolved (`turnText`), one message at a time in the order of their numbers, so
+// none overtakes one before it and a restart resolves what it cut. The replies the extension writes to `<folder>/outbox/` are
+// emitted here: docs/commands/coordinator.md, "The coordinator's inbox".
 
 // A queued message: a human's from a channel, another session's (`from`), or Arthur's own: a job's end, or a plugin's, which names it.
 export type Message = { readonly channel?: string; readonly plugin?: string; readonly from?: string; readonly text: string };
@@ -79,14 +81,17 @@ export function inbox(host: Host, sessions: readonly Box[]): { start(): void; st
 	host.events.on("message-received", take);
 	host.events.on("coordinator-message", (event) => {
 		const data = (event.data ?? {}) as Readonly<Record<string, unknown>>;
-		if (text(data.text)) queue(folder, to({ project: data.project }), event, { plugin: event.plugin, text: data.text });
+		if (text(data.text)) queue(folder, ownerOf(host, sessions, data.job, data.project).folder, event, { plugin: event.plugin, text: data.text });
 		else console.error(`orchestration: coordinator-message (event ${event.seq}) ignored: expected { text }, non-empty text`);
 	});
-	host.events.on("job-ended", (event) => queue(folder, to({ project: (event.data as { project?: unknown } | null)?.project }), event, { text: wake(host, event.data) }));
-	// `arthur agent tell`'s message, to the session it names; one removed since goes to the coordinator.
+	host.events.on("job-ended", (event) => {
+		const { id, project } = (event.data ?? {}) as Readonly<Record<string, unknown>>;
+		queue(folder, ownerOf(host, sessions, id, project).folder, event, { text: wake(host, event.data) });
+	});
+	// `arthur agent tell`'s message, to the session it names; a role agent removed since gets it through its lead, any other the coordinator.
 	host.events.on("agent-told", (event) => {
 		const { to: name, from, text: said } = (event.data ?? {}) as Readonly<Record<string, unknown>>;
-		const target = sessions.find((each) => each.name === name) ?? sessions[0];
+		const target = sessions.find((each) => each.name === name) ?? sessions.find((each) => String(name).startsWith(`${each.name}/`)) ?? sessions[0];
 		if (target !== undefined && text(from) && text(said)) queue(folder, target.folder, event, { from, text: said });
 		else console.error(`orchestration: agent-told (event ${event.seq}) ignored: expected { to, from, text }, non-empty text`);
 	});
@@ -98,19 +103,7 @@ export function inbox(host: Host, sessions: readonly Box[]): { start(): void; st
 		take,
 		failure: () => failure,
 		start() {
-			// A removed agent's messages not yet answered go to the coordinator's queue, and its replies and notices not yet sent
-			// (`.json` files, not its drafts nor `sent/` and `held/`) to the coordinator's outbox, its ask with them, so none is lost.
-			// A message of its turn that a reply it wrote answers stays, as its own restart would take it as answered (inbox-extension.ts).
-			for (const each of folders(folder).slice(1).filter((one) => !sessions.some((session) => session.folder === one))) {
-				const replies = ["outbox", "outbox/sent", "outbox/held"].flatMap((box) => list(join(each, box)).filter((one) => one.endsWith(".json")).map((one) => join(each, box, one)));
-				const answered = new Set(replies.flatMap((file) => ((JSON.parse(readFileSync(file, "utf8")) as { answers?: unknown[] }).answers ?? []).map(String)));
-				for (const [from, into] of [["inbox/queued", "inbox/queued"], ["inbox/turn", "inbox/queued"], ["outbox", "outbox"]] as const)
-					for (const name of list(join(each, from)).filter((one) => (from !== "outbox" || one.endsWith(".json")) && !(from === "inbox/turn" && answered.has(one)))) {
-						mkdirSync(join(folder, into), { recursive: true });
-						renameSync(join(each, from, name), join(folder, into, name));
-					}
-				if (existsSync(join(each, ASK)) && !existsSync(join(folder, ASK))) renameSync(join(each, ASK), join(folder, ASK));
-			}
+			handOn(folders(folder).filter((one) => !sessions.some((session) => session.folder === one)), sessions);
 			footer(host, sessions);
 			timer = setInterval(() => sweep(host, sessions, voice), SWEEP_MS);
 			started = true;

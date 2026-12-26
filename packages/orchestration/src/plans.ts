@@ -5,14 +5,14 @@ import { decisions, readLog } from "./decision-log.ts";
 import { filePlan, filePlanReview } from "./plan-file.ts";
 
 // Planning of large tickets (spec/roadmap.md, entry 28): the kinds `plan` and `plan-review` with their roles and filing, the
-// refusals before a spawn, and the procedure the coordinator's wake carries when one ends: docs/commands/plan.md.
+// refusals before a spawn, and the procedure the wake carries when one ends: docs/commands/plan.md.
 
 export const PLAN = "plan";
 const PLAN_REVIEW = "plan-review";
 // A plan's budget when `plan.budgetUsd` is left out: plans of the harness Arthur replaces stopped at $2 twice.
 export const PLAN_BUDGET = 5;
-// The ticket a task's `Ticket:` path lies in, and its folder: `spec/features/<id>-<slug>/...`.
-const FEATURE = /(?:^|\/)(spec\/features\/([A-Z]+\d{4,})-[^/]+)\//;
+// The ticket a task's `Ticket:` path lies in, and its folder: `spec/features/<id>-<slug>/...`; owners.ts matches jobs by it too.
+export const FEATURE = /(?:^|\/)(spec\/features\/([A-Z]+\d{4,})-[^/]+)\//;
 const TICKET = /^spec\/features\/[A-Z]+\d{4,}-[^/]+\/ticket\.md$/;
 // Under a ticket's Goal: it gets a plan the owner approves before a worker; any spelling, case or language but `- Plan: yes` is refused.
 const MARK = /^\s*(?:[-*+–]|\d+[.)])\s*\**plan\**\s*:/i;

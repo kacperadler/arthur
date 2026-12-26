@@ -26,7 +26,7 @@ test("What went in: the worker's own lines, `- <path>: not described` for each f
 	assert.equal(git(root, "status", "--porcelain", "--", dirname(before.path)), `?? ${dirname(before.path)}/`);
 });
 
-test("a review filed and pruned before the merge, as its wake tells the coordinator, still has its cost in outcome.md", async (t) => {
+test("a review filed and pruned before the merge, as its wake tells its owner, still has its cost in outcome.md", async (t) => {
 	const { root, fake, home, worker, review, merge } = await load(t);
 	const job = await worker();
 	const passed = await review(job.id, "Clean.\n\nPASS", 0.37);

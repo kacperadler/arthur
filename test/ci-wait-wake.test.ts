@@ -11,7 +11,7 @@ import { projects } from "@arthur/projects";
 import { projectFolders } from "./project-folders.ts";
 import { type FakeRun, fakeGithub } from "../packages/github/test/fake-github.ts";
 
-// AR0257: the end of a CI run on a branch `arthur merge --auto` left waiting wakes the coordinator once, delivery's wake, not
+// AR0257: the end of a CI run on a branch `arthur merge --auto` left waiting wakes the job's owner once, delivery's wake, not
 // github's too. A plugin's own tests never load another plugin; this one, outside every package, loads projects, delivery and
 // github together on one fake host, against the fake GitHub REST API of github's tests, polled every second. AR0576: in arthur
 // run delivery runs that merge itself, the core's CLI in the folder it runs in, here one whose config holds a fake `merge`.
@@ -21,11 +21,11 @@ const TOKEN = "github_pat_11ARTHUR0test0Never0Printed0abcdefghijklmnopqrstuvwxyz
 const RUNS = "/repos/acme/shop/actions/workflows/ci.yml/runs";
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
-test("a waiting branch's CI end wakes the coordinator once, delivery's wake; the merge it asks for ends the wait and no later poll wakes again", async (t) => {
+test("a waiting branch's CI end wakes the job's owner once, delivery's wake; the merge it asks for ends the wait and no later poll wakes again", async (t) => {
 	const api = await fakeGithub(t);
 	const folder = temporaryFolder();
 	writeFileSync(join(folder, "merge.md"), "# arthur merge\n");
-	const said = "arthur merge: --auto merges only with CI passed on the branch: no run built the tip yet; it waits: when that run ends, the coordinator is woken with its verdict; main is unchanged";
+	const said = "arthur merge: --auto merges only with CI passed on the branch: no run built the tip yet; it waits: when that run ends, the job's owner is woken with its verdict; main is unchanged";
 	const merge = `{ name: "merge", doc: new URL("./merge.md", import.meta.url), run() { console.error(${JSON.stringify(said)}); return 1; } }`;
 	writeFileSync(join(folder, "arthur.config.ts"), `export default { plugins: [{ name: "orchestration", setup() {} }, { name: "fake", setup(host) { host.commands.register(${merge}); } }] };\n`);
 	const cwd = process.cwd();

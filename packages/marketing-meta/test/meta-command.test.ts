@@ -328,4 +328,6 @@ test("a token split by a newline, a tab or a zero-width space is masked in a fai
 test("a token holding every character a regex reads is masked whole, as written", () => {
 	const token = Array.from({ length: 94 }, (_, at) => String.fromCharCode(33 + at)).join("");
 	assert.equal(mask([token], `said ${token} twice ${token}`), "said [token] twice [token]");
+	// One at a time, beside text a regex that read the character would take for the token.
+	for (const char of "\\^$.*+?()[]{}|/") assert.equal(mask([`a${char}b`], `ab axb a${char}b`), "ab axb [token]", char);
 });

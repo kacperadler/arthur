@@ -10,6 +10,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0866 arthur meta ads create makes a second campaign or ad set after an answer Meta never gave, though its docs say it never does (ceae54db)
 
+#### Changed
+
+- AR0867 arthur meta ads status tells the owner to make a new token when the ad account MANAGE task is what is missing (8c7f4f59)
+
 ### 2026-12-25
 
 #### Fixed

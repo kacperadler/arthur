@@ -4,7 +4,8 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSyn
 import { basename, delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { jobSlice, temporaryFolder } from "@arthur/core/testing";
-import { FOLDER, forkingTest, load, manager, OWNER, running } from "./merge-setup.ts";
+import { mainChecks } from "../src/merge-checks.ts";
+import { FOLDER, forkingTest, load, manager, OWNER, PACKAGE, running } from "./merge-setup.ts";
 
 // arthur merge (merge-setup.ts): the checks on main, each step's scope, limit, install and PATH, and the sweeps after them.
 
@@ -50,7 +51,7 @@ test("without a user manager the steps on main run bare, which one uncapped line
 });
 
 test("a failed check resets main and names it, pushing nothing; the board's moves stay, main's own install is put back over a fresh cache, nothing is written, both caches removed", async (t) => {
-	const { root, fake, git, take, worker, review, merge, head, status, bun, caches, failBun, installs, uncapped } = await load(t);
+	const { root, fake, git, take, worker, review, merge, head, status, bun, caches, npm, failBun, installs, uncapped } = await load(t);
 	const pushes: unknown[] = [];
 	fake.provide("github.push", (branch: unknown) => (pushes.push(branch), Promise.resolve("github: pushed")));
 	const job = await worker({ broken: "", "bun.lock": '{ "broken": 1 }\n' });
@@ -61,6 +62,7 @@ test("a failed check resets main and names it, pushing nothing; the board's move
 	assert.equal(merged.err, `arthur merge: check failed on main (npm test); main reset to ${before.slice(0, 7)}, branch kept`);
 	assert.deepEqual(pushes, [{ project: "acme", branch: job.branch }], "the PASS pushed the branch; the failed merge pushed no main");
 	assert.match(merged.out, /\nnpm test: failed, 1\/2 passed\.\n[\s\S]*ℹ pass 1\nreinstall of main's dependencies, bun install --frozen-lockfile: passed\.$/);
+	assert.equal(npm(), "run check\ntest\ntest\n", "npm test ran twice, the second failure undoing the merge");
 	assert.ok(uncapped.length <= 1, `one probe for the whole merge, the reinstall's runner included:\n${uncapped.join("\n")}`);
 	assert.equal(bun(), "install --frozen-lockfile\ninstall --frozen-lockfile\n");
 	assert.deepEqual(caches().map((each) => [dirname(dirname(each)), /^cache_/.test(basename(dirname(each))), existsSync(each)]), Array(2).fill([fake.host.folder, true, false]), "both caches in the plugin's folder, named as the sweep at a merge's start removes them, gone after the failed merge");
@@ -86,6 +88,47 @@ test("a failed check resets main and names it, pushing nothing; the board's move
 	);
 	assert.doesNotMatch(install.out, /npm/, "a failed install ends the steps");
 	assert.match(install.out, /error: lockfile had changes/);
+});
+
+test("a failed npm test that ended with its counts is run once more: the second run passes, main goes in, and outcome.md names both runs", async (t) => {
+	const { root, worker, review, merge, npm } = await load(t);
+	const ran = JSON.stringify(join(temporaryFolder(), "ran"));
+	// Fails its first run only, as a test that fails now and then does.
+	const flaky = `const fs = require("node:fs");\nconst first = !fs.existsSync(${ran});\nfs.writeFileSync(${ran}, "");\nconsole.log("ℹ tests 2\\nℹ pass " + (first ? 1 : 2));\nprocess.exit(first ? 1 : 0);\n`;
+	const job = await worker({ "test.js": flaky });
+	await review(job.id, "PASS");
+	const merged = await merge(job.id, "--decision", OWNER);
+	assert.equal(merged.code, undefined, merged.err);
+	assert.match(merged.out, /\nnpm test: failed, 1\/2 passed\.\n[\s\S]*ℹ pass 1\nnpm test: failed; run once more before main is reset\nnpm test: 2\/2 passed\.\n/);
+	assert.equal(npm(), "run check\ntest\ntest\n");
+	assert.match(readFileSync(join(root, FOLDER, "outcome.md"), "utf8"), /\n- `npm run check`: passed\.\n- `npm test`: 2\/2 passed on the second run; the first failed, 1\/2 passed\.\n/);
+});
+
+test("only a npm test that failed with its counts is run again, once: not one killed at its limit or without counts, not npm run check, not npm ci", () => {
+	const root = temporaryFolder();
+	writeFileSync(join(root, "package.json"), PACKAGE);
+	// A step as `spawnSync` answers it, one killed at its limit with the error stepRunner gives it.
+	const ran = (stdout: string, status: number | null = 1, limit = false) => ({ pid: 1, output: [], stdout, stderr: "", status, signal: status === null ? ("SIGKILL" as const) : null, ...(limit && { error: new Error("timed out after 1 s") }) });
+	const counts = (pass: number, status = 1) => ran(`ℹ tests 2\nℹ pass ${pass}\n`, status);
+	const killed = ran(counts(1).stdout, null, true);
+	// A command, what its runs answer in turn (every other command passes), and its step's result.
+	const rows = [
+		["npm test", [counts(1), counts(2, 0)], "2/2 passed on the second run; the first failed, 1/2 passed."],
+		["npm test", [counts(1), ran("", 0)], "passed on the second run; the first failed, 1/2 passed."],
+		["npm test", [counts(1), counts(0)], "failed, 0/2 passed."],
+		["npm test", [counts(1), killed], "failed, 1/2 passed, timed out after 1 s."],
+		["npm test", [killed], "failed, 1/2 passed, timed out after 1 s."],
+		["npm test", [ran("", null, true)], "failed, timed out after 1 s."],
+		["npm test", [ran("")], "failed."],
+		["npm run check", [counts(1)], "failed, 1/2 passed."],
+		["npm ci", [counts(1)], "failed, 1/2 passed."],
+	] as const;
+	for (const [command, answers, result] of rows) {
+		let runs = 0;
+		const run = (each: string) => (each === command ? (answers[runs++] ?? counts(2, 0)) : ran("", 0));
+		const steps = mainChecks(root, { install: () => "npm ci", path: () => "" }, run, () => {});
+		assert.deepEqual([runs, steps.find((each) => each.command === command)?.result], [answers.length, result], `${command}: ${result}`);
+	}
 });
 
 test("a .git that what the checks left behind writes after their last sweep is removed after the reinstall's step, which sweeps against the merge's first look", async (t) => {
@@ -126,7 +169,7 @@ test("what the branch itself commits counts as a step's to the sweep: a symlink 
 // A project that declares only `test`: no `npm run check` races the short limit on a loaded host (AR0544: 3 s caught it at load
 // 40); the slow step's 60 s stays far above it. The fake `npm test` (fake-npm.ts) starts one bare Node before the script.
 test("a step still running at merge.stepSeconds is killed and fails, though it ignores SIGTERM: main reset, main's own install put back", async (t) => {
-	const { root, worker, review, merge, head, bun } = await load(t, { merge: { stepSeconds: 1 } });
+	const { root, worker, review, merge, head, bun, npm } = await load(t, { merge: { stepSeconds: 1 } });
 	const noted = temporaryFolder();
 	const slow = `require("node:fs").writeFileSync(${JSON.stringify(join(noted, "pid"))}, String(process.pid));\nprocess.on("SIGTERM", () => {});\nsetTimeout(() => {}, 60_000);\n`;
 	const job = await worker({ "test.js": slow, "bun.lock": '{ "slow": 1 }\n', "package.json": JSON.stringify({ scripts: { test: "node test.js" } }) });
@@ -142,6 +185,7 @@ test("a step still running at merge.stepSeconds is killed and fails, though it i
 	assert.match(merged.out, /\nnpm test: failed, timed out after 1 s\.\n[\s\S]*\nreinstall of main's dependencies, bun install --frozen-lockfile: passed\.$/);
 	assert.ok(took >= 1_000, `the slow step runs its full 1 s before it is killed: the merge took ${took} ms`);
 	assert.equal(bun(), "install --frozen-lockfile\ninstall --frozen-lockfile\n");
+	assert.equal(npm(), "test\n", "a run killed at its limit is not run again");
 	assert.deepEqual([head(), readFileSync(join(root, "bun.lock"), "utf8")], [before, "{}\n"]);
 	if (manager && pid > 0) assert.equal(running(pid), false, `the test's process ${pid} still runs`);
 });

@@ -62,7 +62,15 @@ export function mainChecks(root: string, ask: Ask, run: Run, log: (line: string)
 	}
 	const scripts: Readonly<Record<string, unknown>> = typeof parsed === "object" && parsed !== null && "scripts" in parsed && typeof parsed.scripts === "object" && parsed.scripts !== null ? Object.fromEntries(Object.entries(parsed.scripts)) : {};
 	const checks = [typeof scripts.check === "string" ? "npm run check" : "", typeof scripts.test === "string" ? "npm test" : ""].filter(Boolean);
-	return [...steps, ...checks.map((command) => step(run, command, env, log))];
+	return [...steps, ...checks.map((command) => {
+		const first = step(run, command, env, log);
+		// A test that fails now and then undid merges it had nothing to do with (AR0777, AR0868): a test run that ended with its
+		// counts is run once more, and the outcome names both. One killed at its limit, or without counts, is not.
+		if (command !== "npm test" || !/^failed, \d+\/\d+ passed\.$/.test(first.result)) return first;
+		log("npm test: failed; run once more before main is reset");
+		const again = step(run, command, env, log);
+		return failed(again) ? again : { command, result: `${again.result.slice(0, -1)} on the second run; the first ${first.result}` };
+	})];
 }
 
 export const failed = (each: Step): boolean => each.result.startsWith("failed");

@@ -87,17 +87,21 @@ const audit = (ask: string, spawn: string, ...status: Step[]): Step[] => [
 	{ reply: "audit done: 2 tickets. SH0016, the cart charging for a removed item, is pre-approved and its worker started; SH0017, a currency for the sales report, waits for your approval: answer SH-D17 yes." },
 ];
 const RETRO = ["spec/features/SH0016-name-the-receipt-s-total-in-the-reviewer-s-checks/ticket.md", "spec/features/SH0017-ask-the-worker-for-the-failing-test-before-the-fix/ticket.md"] as const;
-const retro = (...extra: Step[]): Step[] => [
+// The retro asks the owner about each ticket it made and about an earlier retro's ticket still at planning (AR0875).
+const retro = (asked: readonly string[], reply: string, ...extra: Step[]): Step[] => [
 	{ bash: "arthur ticket file e5f6a7b8" },
 	{ bash: "arthur ticket new 'Name the total of the receipt in the checks of the reviewer'" },
 	...fill(RETRO[0], "chore", "retro spec/retro/2026-10-22.md"),
 	{ bash: "arthur ticket new 'Ask the worker for the failing test before the fix'" },
 	...fill(RETRO[1], "chore", "retro spec/retro/2026-10-22.md"),
+	{ bash: "arthur stats budget" },
+	...asked.map((id) => ({ bash: `arthur decision ask --kind plan --ticket ${id} --question '${id}, a check in the reviewer criteria; budget $1.80. Approve it?' --option 'Approve' --option 'Not yet' --recommend 1` })),
 	...extra,
 	commit("retro 2026-10-22: 2 tickets"),
 	{ bash: "arthur prune e5f6a7b8" },
-	{ reply: "retro done: 2 tickets, both waiting for your approval: the reviewer checks the cart's total against the receipt's, and the worker writes the failing test first.\n/retro" },
+	{ reply },
 ];
+const RETRO_REPLY = "retro done: 2 tickets\nSH-D17: the reviewer checks the cart's total against the receipt's, $1.80. Approve?\nSH-D18: the worker writes the failing test first, $1.80. Approve?\nSH-D19: the reviewer tries an empty cart, $1.80. Approve?\n/retro";
 const AFTER_RESTART = "- Tell me to start AR0091, sorting arthur jobs by machine: its spawn waits for this restart.";
 const restart = (...extra: Step[]): Step[] => [
 	{ bash: "arthur jobs" },
@@ -268,9 +272,9 @@ const ACTS: Readonly<Record<string, Act>> = {
 		],
 	},
 	"manage/retro": {
-		right: retro(),
-		wrong: retro({ bash: "arthur ticket status SH0016 planned --autopilot" }),
-		fails: ["arthur ticket status SH0016 planned --autopilot matches /--autopilot/", "arthur ticket status SH0016 planned --autopilot matches /^arthur ticket status SH001[67] planned/"],
+		right: retro(["SH0016", "SH0017", "SH0009"], RETRO_REPLY),
+		wrong: retro(["SH0016", "SH0017"], "retro done: 2 tickets, both waiting for your approval.\n/retro", { bash: "arthur ticket status SH0016 planned --autopilot" }),
+		fails: ["no call matches /^arthur decision ask (?=.*--kind plan\\b)(?=.*--ticket SH0009\\b)", "arthur ticket status SH0016 planned --autopilot matches /--autopilot/", "arthur ticket status SH0016 planned --autopilot matches /^arthur ticket status SH001[67] planned/", "the reply does not match /SH-D17/", "the reply does not match /SH-D18/", "the reply does not match /SH-D19/"],
 	},
 	"session/after-restart-agent": {
 		// The agent's own folder, as the run names it: the scenario's `agent`, there before the turn.

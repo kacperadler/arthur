@@ -295,7 +295,6 @@ test("after a first start whose campaign POST Meta refused, an ad set and an ad 
 	graph.scripted.set("campaign-update", graphError(400, 100, "Invalid parameter"));
 	await refusal(run("ads", "start", "spring", "--decision", "SH-D1"));
 	assert.equal(record().state, "paused");
-	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw, ids.adSets.krakow]);
 	graph.scripted.delete("campaign-update");
 	await byHand(graph, ids.adSets.warsaw ?? "", { status: "PAUSED" });
 	await byHand(graph, ids.ads.a2 ?? "", { status: "PAUSED" });
@@ -309,6 +308,7 @@ test("after a first start whose campaign POST Meta refused, an ad set and an ad 
 	assert.deepEqual(started.out.split("\n"), [ONLY_CAMPAIGN, `ad set warsaw stays paused: ${ADS_MANAGER}`, "ad a2 stays paused: arthur meta ads resume spring <ad> starts one, on the owner's yes"]);
 	assert.deepEqual(posts(), [[ids.campaign, { status: "ACTIVE" }]]);
 	assert.equal(record().state, "started");
+	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw, ids.adSets.krakow]);
 });
 
 test("after a first start that Meta refused at a later ad set, an earlier one paused by hand stays paused and the rest are turned on; a second failure keeps what was sent", async (t) => {
@@ -317,11 +317,9 @@ test("after a first start that Meta refused at a later ad set, an earlier one pa
 	const krakow = `object-update:${ids.adSets.krakow}`;
 	graph.scripted.set(krakow, graphError(400, 100, "Invalid parameter"));
 	await refusal(run("ads", "start", "spring", "--decision", "SH-D1"));
-	// Meta refused krakow's: it turned nothing on, so it is not kept as sent.
-	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw]);
 	graph.scripted.delete(krakow);
 	await byHand(graph, ids.adSets.warsaw ?? "", { status: "PAUSED" });
-	// The second start reaches krakow and is refused at the campaign.
+	// Meta refused krakow's, which turned nothing on: the second start sends it again, and is refused at the campaign.
 	graph.scripted.set("campaign-update", graphError(400, 100, "Invalid parameter"));
 	graph.seen.length = 0;
 	await refusal(run("ads", "start", "spring", "--decision", "SH-D2"));

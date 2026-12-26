@@ -46,3 +46,4 @@ After:
 
 - 2026-12-25: Source: retro spec/retro/2026-12-25.md
 - 2026-12-26: Ticket approved by the owner: AR0876, stale lines are searched for by the subject name and the search is reported, budget $2.78, after AR0733; the owner: "AR-D942 yes" (AR-D942)
+- 2026-12-27: Two corrections by the coordinator, not the owner's words, after the worker's first run (F1). The After's search command is `git grep -nF -e '<its name>' -- '*.md' '*.ts' '*.mmd'`: as first written it failed on an option's name and read brackets as a pattern. The sentence "Search the repository for each one you changed before the final message" stays in `packages/core/roles/worker.md`: it is the rule for the workers of every project, and step 4 says how it is done in this one.

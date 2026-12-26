@@ -98,11 +98,11 @@ async function request(instance: Instance, method: string, path: string, query: 
 		throw fail(`the answer for ${what} is not JSON`, "unanswered");
 	}
 	if (response.ok) return answer;
-	// Meta's error body: { error: { message, type, code, error_subcode, error_user_title, error_user_msg, fbtrace_id } }
-	// (https://developers.facebook.com/docs/graph-api/guides/error-handling/).
+	// { error: { message, code, fbtrace_id, ... } } (https://developers.facebook.com/docs/graph-api/guides/error-handling/): a 5xx without is a gateway's.
 	const error = field(answer, "error");
 	const [message, code, subcode] = [field(error, "message"), field(error, "code"), field(error, "error_subcode")];
 	const said = typeof message === "string" && message.trim() !== "" ? message : response.statusText || "no reason given";
+	if (response.status >= 500 && !field(error, "fbtrace_id")) throw fail(`error ${Number(code) || response.status} for ${what}: ${said}`, "unanswered");
 	// The reason a human can act on (AR0813): `error_user_msg`, after `error_user_title` when Meta sends one too.
 	const [title, detail] = ["error_user_title", "error_user_msg"].map((key) => field(error, key)).map((value) => (typeof value === "string" ? value.trim() : ""));
 	const reason = [said, ...(detail === "" ? [] : [title, detail])].filter((part) => part !== "").join(": ");

@@ -59,7 +59,7 @@ async function load(t: TestContext, url: string) {
 	};
 	const path = (n: string, project = "shop") => join(fake.host.folder, "drafts", project, n, "draft.json");
 	const draft = (n: string, project = "shop") => JSON.parse(readFileSync(path(n, project), "utf8")) as Draft;
-	const instance = { name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: url, token: TOKEN, hide: [TOKEN] };
+	const instance = { name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: url, uploads: { origin: "http://127.0.0.1:9", version: "v27.0" }, token: TOKEN, hide: [TOKEN] };
 	return {
 		plugin,
 		fake,

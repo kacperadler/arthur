@@ -5,14 +5,14 @@ import type { Instance } from "./graph-api.ts";
 import { slotSweeper } from "./instagram-slots.ts";
 import { metaCommand } from "./meta-command.ts";
 import { requirements } from "./meta-doctor.ts";
-import { API_URL, checkOptions } from "./meta-options.ts";
+import { API_URL, checkOptions, UPLOAD_URL } from "./meta-options.ts";
 import { checkAds, type MetaPiece, type Project, type Served } from "./meta-page.ts";
 import { dailyCheck } from "./meta-token.ts";
 
-// The marketing-meta plugin (spec/roadmap.md, entries 122 to 129): a project's Facebook Page and the Instagram account
+// The marketing-meta plugin (spec/roadmap.md, entries 122 to 129 and 133): a project's Facebook Page and the Instagram account
 // linked to it, each instance a Meta app whose long-lived Page token lives in the variable its `tokenEnv` names, the
 // system user's ads token in its `adsTokenEnv`. `arthur meta` reads the token's health, the published and the
-// scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts, writes to Facebook and
+// scheduled posts, each post's stats, the ad account and the targeting search, keeps drafts (of posts and of reels), writes to Facebook and
 // Instagram, creates, shows, starts and changes a project's ad campaigns, each write, start and change only on the owner's
 // recorded decision of kind `outside`, reads each ad's stats and judges the ads; `arthur run` watches the money spent and,
 // at `ads.reportAt`, sends the daily ads report; `/ads` answers it on the phone. docs/marketing-meta.md,
@@ -20,7 +20,7 @@ import { dailyCheck } from "./meta-token.ts";
 
 export type InstanceOptions = { readonly name?: string; readonly tokenEnv: string; readonly adsTokenEnv?: string };
 
-export type MarketingMetaOptions = { readonly enabled?: boolean; readonly instances: readonly InstanceOptions[]; readonly apiUrl?: string; readonly ads?: { readonly reportAt: string } };
+export type MarketingMetaOptions = { readonly enabled?: boolean; readonly instances: readonly InstanceOptions[]; readonly apiUrl?: string; readonly uploadUrl?: string; readonly ads?: { readonly reportAt: string } };
 
 // A day in milliseconds: how often `start()` reads each token's health; an hour: each started campaign's spend; a minute:
 // how often it sweeps the Instagram slots.
@@ -53,10 +53,12 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 			return undefined;
 		},
 		setup(host) {
-			const { instances, apiUrl = API_URL, ads } = host.options as MarketingMetaOptions;
+			const { instances, apiUrl = API_URL, uploadUrl = UPLOAD_URL, ads } = host.options as MarketingMetaOptions;
 			const parsed = new URL(apiUrl);
 			const base = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
-			servers = instances.map((each, index) => server(host.env, each, index, base));
+			const to = new URL(uploadUrl);
+			const uploads = { origin: to.origin, version: to.pathname.replace(/^\/+|\/+$/g, "") };
+			servers = instances.map((each, index) => server(host.env, each, index, { base, uploads }));
 			const [list] = host.collect<readonly { readonly name: string; readonly path?: string; readonly pieces?: { readonly "marketing-meta"?: MetaPiece } }[]>("projects");
 			const projects: Project[] = (list ?? []).map(({ name, path, pieces }) => ({ name, path, piece: pieces?.["marketing-meta"] }));
 			const served = projects.flatMap(({ name, piece }): Served[] => {
@@ -95,12 +97,12 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 
 // The instance at `instances[index]`, its tokens from the variables it names; a token a header cannot carry refuses
 // the load, naming the option and the variable, never the value. `hide`: every token the client meets, masked everywhere.
-function server(env: Readonly<Record<string, string>>, { name, tokenEnv, adsTokenEnv }: InstanceOptions, index: number, base: string): Instance {
+function server(env: Readonly<Record<string, string>>, { name, tokenEnv, adsTokenEnv }: InstanceOptions, index: number, { base, uploads }: Pick<Instance, "base" | "uploads">): Instance {
 	const token = env[tokenEnv] ?? "";
 	if (!/^[\x21-\x7e]+$/.test(token)) throw new Error(`instances[${index}].tokenEnv: ${tokenEnv} is empty or holds a space or a character outside ASCII, which a header cannot carry`);
 	const ads = adsTokenEnv === undefined ? undefined : { tokenEnv: adsTokenEnv, token: env[adsTokenEnv] ?? "" };
 	if (ads !== undefined && !/^[\x21-\x7e]+$/.test(ads.token)) throw new Error(`instances[${index}].adsTokenEnv: ${ads.tokenEnv} is empty or holds a space or a character outside ASCII, which a header cannot carry`);
-	return { name, label: name ?? "(unnamed)", tokenEnv, base, token, ads, hide: ads === undefined ? [token] : [token, ads.token] };
+	return { name, label: name ?? "(unnamed)", tokenEnv, base, uploads, token, ads, hide: ads === undefined ? [token] : [token, ads.token] };
 }
 
 // A project file's piece: `marketingMeta.project({ page: "134895793791914", instagram: "17841405822304914", ads? })`;

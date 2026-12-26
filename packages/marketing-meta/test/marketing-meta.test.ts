@@ -12,7 +12,7 @@ const INSTANCES = [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }];
 const ENV = { ARTHUR_MARKETING_META_TOKEN: TOKEN };
 
 test("checkOptions refuses an unknown option, a wrong instance list and a doubled or doubled-unnamed name, naming each path", () => {
-	assert.deepEqual(checkOptions({ instances: INSTANCES, nope: 1 }), [{ path: "nope", problem: "unknown option; options: instances, apiUrl, ads" }]);
+	assert.deepEqual(checkOptions({ instances: INSTANCES, nope: 1 }), [{ path: "nope", problem: "unknown option; options: instances, apiUrl, uploadUrl, ads" }]);
 	// Entry 129's daily report: { reportAt } alone, a time of day.
 	for (const reportAt of ["00:00", "09:00", "23:59"]) assert.deepEqual(checkOptions({ instances: INSTANCES, ads: { reportAt } }), [], reportAt);
 	for (const reportAt of ["24:00", "9:00", "09:60", "09:00 ", " 09:00", 9, undefined])
@@ -55,6 +55,14 @@ test("apiUrl takes https anywhere and http on loopback alone; off loopback it is
 		assert.deepEqual(checkOptions({ instances: INSTANCES, apiUrl: bad }).map(({ path }) => path), ["apiUrl"], String(bad));
 	assert.deepEqual(checkOptions({ instances: INSTANCES, apiUrl: "http://10.0.0.5:3000" }), [
 		{ path: "apiUrl", problem: 'expected an https URL, or an http one on loopback (localhost, 127.0.0.0/8, ::1), got "http://10.0.0.5:3000"' },
+	]);
+});
+
+// Entry 133: the video's bytes and the token go to uploadUrl, checked as apiUrl is.
+test("uploadUrl takes https anywhere and http on loopback alone; off loopback it is refused at load", () => {
+	for (const good of ["https://rupload.facebook.com/v27.0", "http://127.0.0.1:8080/v27.0"]) assert.deepEqual(checkOptions({ instances: INSTANCES, uploadUrl: good }), [], good);
+	assert.deepEqual(checkOptions({ instances: INSTANCES, uploadUrl: "http://rupload.facebook.com/v27.0" }), [
+		{ path: "uploadUrl", problem: 'expected an https URL, or an http one on loopback (localhost, 127.0.0.0/8, ::1), got "http://rupload.facebook.com/v27.0"' },
 	]);
 });
 

@@ -69,7 +69,7 @@ How it runs:
 - It runs at nice 10 and offline (`HF_HUB_OFFLINE=1`): the model is the cached one, and nothing is sent anywhere.
 - **Cost.** About 10 times the length of the voice on 4 cores (a 60 s voice takes about 10 min), about 26 times on 2; its memory peaked at 6.6 GiB. A long text may need a larger `chatterbox.timeoutSeconds`, and a shell that waits for it its own long timeout.
 - **Watermark.** Chatterbox marks every voice it makes with Resemble's inaudible watermark (PerTh); the program refuses to run without it. The mark survives the Opus voice note.
-- **AI label.** A voice it speaks is made by AI (Meta asks that AI-made content be marked): mark what you publish with it. For a reel, `arthur reel render` prints its `arthur meta draft new` line with `--ai` for any voice this plugin said; that line needs roadmap 133, which is not built yet, so until then mark the post as AI-made where you publish it.
+- **AI label.** A voice it speaks is made by AI (Meta asks that AI-made content be marked): mark what you publish with it. For a reel, `arthur reel render` prints its `arthur meta draft new` line with `--ai` for any voice this plugin said, and the reel so marked goes up as AI-made (`packages/marketing-meta/docs/commands/meta.md`).
 
 It fails, once it ran, with `chatterbox: <the last line it printed on stderr>` (without one, `chatterbox: exited with code <n>`), `chatterbox: timed out after <chatterbox.timeoutSeconds> s`, or `chatterbox: killed (over memory <memory>, or a signal)`. No WAV or voice note is left.
 

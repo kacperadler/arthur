@@ -129,7 +129,7 @@ test("render: the sound measured, reel.mp4 encoded from the sheet's film and the
 		out: [
 			`reel launch rendered: ${video}, 1080x1920, 3.5 s, 0.0 MiB, -14.1 LUFS`,
 			`cover: ${cover}`,
-			`arthur meta draft new --kind reel --video ${video} --cover ${cover} --ai --text-file <caption> --project <p>`,
+			`arthur meta draft new --kind reel --networks <nets> --video ${video} --cover ${cover} --ai --text-file <caption> --project <p>`,
 		].join("\n"),
 		err: "",
 	});

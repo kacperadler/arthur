@@ -122,7 +122,7 @@ test("draft edit rechecks everything, resets each network to draft and changes t
 	const { run, file, folder, draft } = await load(t, (await fakeGraph(t)).url);
 	await run("shop", "draft", "new", "--networks", "facebook", "--text-file", file("First try"));
 	const before = (await run("shop", "draft", "show", "1")).out;
-	assert.equal(await refusal(run("shop", "draft", "edit", "1")), "nothing to change: give --text-file, --picture, --networks or --alt");
+	assert.equal(await refusal(run("shop", "draft", "edit", "1")), "nothing to change: give --text-file, --picture, --video, --cover, --ai, --no-ai, --networks or --alt");
 	assert.deepEqual(await run("shop", "draft", "edit", "1", "--text-file", file("Second try"), "--networks", "facebook,instagram"), { code: 0, out: "draft shop/1 edited: its key changed, so an old decision no longer fits", err: "" });
 	const after = (await run("shop", "draft", "show", "1")).out;
 	assert.notEqual(/key: (\w+)/.exec(after)?.[1], /key: (\w+)/.exec(before)?.[1], "the key follows the content");

@@ -342,8 +342,10 @@ export default defineConfig({
 		// Page token in the variable its tokenEnv names, the unnamed one's in ARTHUR_MARKETING_META_TOKEN, a named one's in
 		// ARTHUR_MARKETING_META_<INSTANCE>_TOKEN; adsTokenEnv, optional, names the system user's ads token the same way
 		// (ARTHUR_MARKETING_META_ADS_TOKEN, or ARTHUR_MARKETING_META_<INSTANCE>_ADS_TOKEN), without it arthur meta ads is
-		// refused. `apiUrl` defaults to https://graph.facebook.com/v27.0 (https, or http on
-		// loopback only); a project's Page is its `marketingMeta.project({ instance?, page, instagram?, ads? })`.
+		// refused. `apiUrl` defaults to https://graph.facebook.com/v27.0, and `uploadUrl`, where a reel's video goes, to
+		// https://rupload.facebook.com/v27.0 (each https, or http on loopback only); a project's Page is its
+		// `marketingMeta.project({ instance?, page, instagram?, ads? })`. `arthur meta draft new --kind reel` keeps a short vertical
+		// video that goes on the Page as a Facebook Reel, on the same recorded decision as a post (roadmap 133).
 		// packages/marketing-meta/docs/marketing-meta.md.
 		marketingMeta({
 			instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN" }],

@@ -43,6 +43,20 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	const bare = await fakeGraph(t, { page: { id: PAGE.id, name: PAGE.name } });
 	const unpaid = await fakeGraph(t, { account: { ...ACCOUNT, funding_source: undefined } });
 	const get = async (base: string, path: string, key = TOKEN) => (await fetch(`${base}/${path}`, { headers: { Authorization: `Bearer ${key}` } })).json();
+	// Entry 133's reel: the start, the upload to the rupload host, the finish, and the video's reads.
+	const failing = await fakeGraph(t, { processingError: "Resolution too low. Video must have a minimum resolution of 540p." });
+	const reel = async (base: string) => {
+		const form = (fields: Readonly<Record<string, string>>) => {
+			const body = new FormData();
+			for (const [name, value] of Object.entries(fields)) body.set(name, value);
+			return { method: "POST", body, headers: { Authorization: `Bearer ${TOKEN}` } };
+		};
+		const started = (await (await fetch(`${base}/${PAGE.id}/video_reels`, form({ upload_phase: "start" }))).json()) as { video_id: string };
+		const id = started.video_id;
+		const uploaded = await (await fetch(`${new URL(base).origin}/video-upload/v27.0/${id}`, { method: "POST", body: new Uint8Array([1, 2]), headers: { Authorization: `OAuth ${TOKEN}`, offset: "0", file_size: "2" } })).json();
+		const finished = await (await fetch(`${base}/${PAGE.id}/video_reels`, form({ upload_phase: "finish", video_id: id, video_state: "PUBLISHED" }))).json();
+		return { started, uploaded, finished, status: await get(base, `${id}?fields=status`), permalink: await get(base, `${id}?fields=permalink_url`), from: await get(base, `${id}?fields=from`) };
+	};
 	const act = async (path: string, method: string, form?: FormData) => (await fetch(`${full.url}/${path}`, { method, body: form, headers: { Authorization: `Bearer ${TOKEN}` } })).json();
 	const photo = new FormData();
 	photo.set("message", "Winter sale");
@@ -76,7 +90,15 @@ test("every route of the fake Graph API answers with the fields Meta's v27.0 doc
 	const second = await post(`${ACCOUNT.id}/adsets`, { name: "krakow", campaign_id: idOf(campaign), daily_budget: "1000", status: "PAUSED" });
 	await post(`${ACCOUNT.id}/ads`, { name: "a2", adset_id: idOf(second), creative: JSON.stringify({ creative_id: idOf(creative) }), status: "PAUSED" });
 	const insightsOf = (increment: string) => `${idOf(campaign)}/insights?level=ad&limit=1&time_increment=${increment}&time_range=${encodeURIComponent('{"since":"2026-12-20","until":"2026-12-23"}')}&fields=ad_id,ad_name,adset_id,spend,impressions,reach,frequency,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions,cost_per_action_type,optimization_goal`;
+	const [published, errored] = [await reel(full.url), await reel(failing.url)];
 	const routes: [string, unknown][] = [
+		["reels-start", published.started],
+		["reels-finish", published.finished],
+		["rupload-video-upload", published.uploaded],
+		["video-status", published.status],
+		["video-status-error", errored.status],
+		["video-permalink", published.permalink],
+		["video-from", published.from],
 		["instagram-container", await get(full.url, `${CONTAINER}?fields=status_code,status`)],
 		["instagram-container-create", await act(`${PAGE.instagram?.id}/media`, "POST", container)],
 		["instagram-media-publish", await act(`${PAGE.instagram?.id}/media_publish`, "POST", publish)],

@@ -10,9 +10,11 @@ import { type MetaPiece, publishingLimit, readPage } from "./meta-page.ts";
 // How often, and how many times, a container still `IN_PROGRESS` is read again before the post counts as failed.
 const [POLL_MS, POLLS] = [1000, 10];
 
-// Why the draft cannot go to Instagram, checked before the decision and before any request: no Instagram account in
-// the piece, no picture (Instagram posts one), or a picture or caption over Instagram's limits (a hand-edited draft too).
+// Why the draft cannot go to Instagram, checked before the decision and before any request: a reel (not built yet), no
+// Instagram account in the piece, no picture (Instagram posts one), or a picture or caption over Instagram's limits (a
+// hand-edited draft too).
 export function instagramRefusal(piece: MetaPiece, project: string, n: string, draft: Draft, picture: Buffer | undefined): string | undefined {
+	if (draft.kind === "reel") return `draft ${project}/${n} is a reel, and Instagram Reels are not built yet (roadmap 134): arthur meta draft edit ${n} --networks facebook`;
 	if (piece.instagram === undefined) return `project ${project} names no instagram in its marketingMeta.project(...); its Facebook Page alone`;
 	if (picture === undefined) return `draft ${project}/${n} has no picture, which an Instagram post needs: arthur meta draft edit ${n} --picture <jpeg>`;
 	return badPicture(picture, ["instagram"]) ?? badText(draft.text);
@@ -34,7 +36,8 @@ export async function instagramPost(instance: Instance, piece: MetaPiece, projec
 		const url = field(images.toSorted((a, b) => Number(field(b, "width")) - Number(field(a, "width")))[0], "source");
 		if (typeof url !== "string" || !url.startsWith("https://")) throw new Error(`instance ${instance.label}: Meta gave no https URL of the temporary photo of ${project}/${n}`);
 		instance.hide.push(url);
-		const made = await send(instance, "POST", `${ig}/media`, { image_url: url, caption: draft.text, ...(draft.alt === undefined ? {} : { alt_text: draft.alt }) }, `the Instagram container of ${project}/${n}`, "instagram_content_publish");
+		const fields = { image_url: url, caption: draft.text, ...(draft.alt === undefined ? {} : { alt_text: draft.alt }), ...(draft.ai === true ? { is_ai_generated: "true" } : {}) };
+		const made = await send(instance, "POST", `${ig}/media`, fields, `the Instagram container of ${project}/${n}`, "instagram_content_publish");
 		container = text(field(made, "id"));
 		await finished(instance, container, project, n);
 	} catch (error) {

@@ -5923,9 +5923,9 @@
   {
     "id": "AR0733",
     "title": "The full check's output is read whole, never filtered",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0733-the-full-check-s-output-is-read-whole-never-filtered/ticket.md",
-    "updated": "2026-12-26T22:40:44.796Z"
+    "updated": "2026-12-26T22:57:35.083Z"
   },
   {
     "id": "AR0734",

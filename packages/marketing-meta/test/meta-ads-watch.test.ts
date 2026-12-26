@@ -50,7 +50,7 @@ async function load(t: TestContext, { start = true } = {}) {
 	};
 	await make("spring");
 	graph.seen.length = 0;
-	const instance = { name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: graph.url, token: TOKEN, ads: { tokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN", token: ADS_TOKEN }, hide: [TOKEN, ADS_TOKEN] };
+	const instance = { name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: graph.url, uploads: { origin: "http://127.0.0.1:9", version: "v27.0" }, token: TOKEN, ads: { tokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN", token: ADS_TOKEN }, hide: [TOKEN, ADS_TOKEN] };
 	// A watch of the piece with this capPerCampaign, as `arthur run` makes after the owner changed it.
 	const capped = (cap: number) => spendWatch(fake.host, [{ name: "shop", instance, piece: { ...piece, ads: { ...piece.ads, capPerCampaign: cap } } }]);
 	const watch = capped(600);
@@ -130,7 +130,7 @@ test("what was told survives a restart; a broken watch.json tells it again rathe
 	const { watch, told, spend, fake, graph, folder } = await load(t);
 	spend.warsaw = "480";
 	await watch();
-	const instance = { name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: graph.url, token: TOKEN, ads: { tokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN", token: ADS_TOKEN }, hide: [] };
+	const instance = { name: undefined, label: "(unnamed)", tokenEnv: "ARTHUR_MARKETING_META_TOKEN", base: graph.url, uploads: { origin: "http://127.0.0.1:9", version: "v27.0" }, token: TOKEN, ads: { tokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN", token: ADS_TOKEN }, hide: [] };
 	const again = spendWatch(fake.host, [{ name: "shop", instance, piece: { page: PAGE.id, ads: { account: ACCOUNT.id, capPerCampaign: 600, payor: "p", beneficiary: "b" } } }]);
 	await again();
 	assert.deepEqual(told(), [NEAR("spring", "480")]);

@@ -13,9 +13,12 @@ export const tools: readonly Tool[] = [];
 // The Graph API version the plugin is built against (Meta's v27.0 documentation); apiUrl's default.
 export const API_URL = "https://graph.facebook.com/v27.0";
 
+// uploadUrl's default: the host a video's bytes go to (entry 133), with the same version.
+export const UPLOAD_URL = "https://rupload.facebook.com/v27.0";
+
 const variable: Check = (value) => (typeof value === "string" && value !== "" ? undefined : "the name of an env variable");
 
-// The Graph API's address: https anywhere, http on loopback only, the same check as telegram's apiUrl, so the token
+// The Graph API's address and the upload host: https anywhere, http on loopback only, the same check as telegram's apiUrl, so the token
 // never crosses the network in plain text.
 const address: Check = (value) => { const url = typeof value === "string" ? URL.parse(value) : null; return url?.protocol === "https:" || (url?.protocol === "http:" && /^(localhost|127(\.\d+){3}|\[::1\])$/.test(url.hostname)) ? undefined : "an https URL, or an http one on loopback (localhost, 127.0.0.0/8, ::1)"; };
 
@@ -31,6 +34,7 @@ const time: Check = (value) => (typeof value === "string" && /^([01]\d|2[0-3]):[
 export const table: OptionTable = {
 	instances: { about: "The Meta apps, each { name?, tokenEnv, adsTokenEnv? }; at most one without a name", check: instanceList, each: INSTANCE },
 	apiUrl: { about: "The Graph API's address; a test points it at its fake", default: API_URL, check: address },
+	uploadUrl: { about: "Where a video's bytes are uploaded, its path the API version; a test points it at its fake", default: UPLOAD_URL, check: address },
 	ads: {
 		about: "The daily ads report, a schedule entry; arthur meta ads report and /ads give it on demand all the same",
 		default: "none: no daily report",
@@ -42,8 +46,9 @@ export function checkOptions(options: Options): OptionProblem[] {
 	const problems: OptionProblem[] = Object.keys(options)
 		.filter((key) => !Object.hasOwn(table, key))
 		.map((key) => ({ path: key, problem: `unknown option; options: ${Object.keys(table).join(", ")}` }));
-	const { instances, apiUrl } = options;
-	if (apiUrl !== undefined && address(apiUrl) !== undefined) problems.push({ path: "apiUrl", problem: `expected ${address(apiUrl)}, got ${describe(apiUrl)}` });
+	const { instances, apiUrl, uploadUrl } = options;
+	for (const [path, value] of Object.entries({ apiUrl, uploadUrl }))
+		if (value !== undefined && address(value) !== undefined) problems.push({ path, problem: `expected ${address(value)}, got ${describe(value)}` });
 	const ads = options.ads as Readonly<Record<string, unknown>> | null | undefined;
 	if (ads !== undefined) {
 		if (typeof ads !== "object" || ads === null || Array.isArray(ads)) problems.push({ path: "ads", problem: `expected { reportAt }, got ${describe(ads)}` });

@@ -12,10 +12,10 @@ import { deleteCommand } from "./meta-delete.ts";
 import { instagramUser, type MetaPiece, type Project, publishingLimit, readPage, type Served } from "./meta-page.ts";
 import { statsCommand } from "./meta-stats.ts";
 import { expiry, missing, tokenHealth } from "./meta-token.ts";
-import { SPEC, USAGE } from "./meta-usage.ts";
+import { BARE, SPEC, USAGE } from "./meta-usage.ts";
 import { writeCommand } from "./meta-writes.ts";
 
-// `arthur meta` (spec/roadmap.md, entries 122 to 129): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
+// `arthur meta` (spec/roadmap.md, entries 122 to 129 and 133): the reads (status, posts, scheduled, stats, ads status, ads targeting), the drafts, the
 // campaigns (ads create, show, discard, start, add, pause, resume, budget, end, each ad's stats and the report) and
 // the writes to Facebook and Instagram, each only on the owner's
 // recorded decision: docs/commands/meta.md. A project's own agent (`agent:<p>`, a role agent `agent:<p>/<name>` too) runs it only for its own project; the
@@ -42,11 +42,12 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 			words.push(flag);
 			continue;
 		}
-		const value = rest[++index];
+		const value = BARE.includes(flag) ? "" : rest[++index];
 		if (!spec.flags.includes(flag) || flags.has(flag) || value === undefined || value.startsWith("-")) return usage();
 		flags.set(flag, value);
 	}
 	if (words.length < spec.words || words.length > (spec.most ?? spec.words) || (spec.need ?? []).some((flag) => !flags.has(flag))) return usage();
+	if (verb === "draft new" && !flags.has("--kind") && !flags.has("--text-file")) return usage();
 	if (verb === "ads targeting" && words[0] !== "interest" && words[0] !== "place") return usage();
 	const network = flags.get("--network");
 	const limit = Number(flags.get("--limit") ?? SHOWN);

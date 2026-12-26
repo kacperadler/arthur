@@ -16,6 +16,8 @@ export type Instance = {
 	readonly word?: "page" | "ads";
 	// The ads token and the variable it came from; absent when the instance has no `adsTokenEnv`.
 	readonly ads?: { readonly tokenEnv: string; readonly token: string };
+	// Where uploads go: the configured uploadUrl's origin and its version path (entry 133).
+	readonly uploads: { readonly origin: string; readonly version: string };
 	// Every token the client holds, masked in each failing and printed line: the instance's own, and what a read's
 	// answer carried (`readPage` adds the Page node's `access_token`), so Meta's text echoing one never reaches a line.
 	readonly hide: string[];
@@ -63,14 +65,18 @@ export async function send(instance: Instance, method: "POST" | "DELETE", path: 
 	return request(instance, method, path, {}, method === "POST" ? body : undefined, what, permission);
 }
 
+// The line a call fails with, naming the instance; every token the client holds is masked in the cleaned text, so none
+// is rebuilt. `unanswered` marks a failure that leaves Meta's verdict unknown: the write may have gone through;
+// `throttled` a throttle, which the Instagram slot timer tries again each minute (entry 124); `missing` an id Meta holds
+// no object for; `denied` a permission the token lacks, whose next step a caller may replace (AR0841).
+export function failed({ label, hide }: Instance, said: string, cause?: "unanswered" | "throttled" | "missing" | "denied"): Error {
+	return new Error(`instance ${label}: ${hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), text(said.replace(/\s+/g, " "))).slice(0, 300)}`, cause === undefined ? undefined : { cause });
+}
+
 async function request(instance: Instance, method: string, path: string, query: Readonly<Record<string, string>>, form: FormData | undefined, what: string, permission?: string): Promise<unknown> {
-	const { label, tokenEnv, token, base, hide } = instance;
+	const { tokenEnv, token, base } = instance;
 	const url = new URL(`${base}/${path}`);
-	// `unanswered` marks a failure that leaves Meta's verdict unknown: the write may have gone through; `throttled` a
-	// throttle, which the Instagram slot timer tries again each minute (entry 124); `missing` an id Meta holds no object for;
-	// `denied` a permission the token lacks, whose next step a caller may replace (AR0841). Tokens are masked in the cleaned text, so none is rebuilt.
-	const fail = (said: string, cause?: "unanswered" | "throttled" | "missing" | "denied") =>
-		new Error(`instance ${label}: ${hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), text(said.replace(/\s+/g, " "))).slice(0, 300)}`, cause === undefined ? undefined : { cause });
+	const fail = (said: string, cause?: "unanswered" | "throttled" | "missing" | "denied") => failed(instance, said, cause);
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 	let response: Response;
 	let body: string;

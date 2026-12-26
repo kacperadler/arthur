@@ -38,8 +38,8 @@ export type Scripted =
 	| "not-json"
 	| "hang";
 // A request: its path without the query, the query itself, the Authorization header it came with and, for a POST,
-// its form's text fields and file parts (the picture's bytes).
-export type Seen = { readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; readonly auth: string | undefined; readonly fields?: Readonly<Record<string, string>>; readonly files?: Readonly<Record<string, Buffer>> };
+// its form's text fields and file parts (the picture's bytes); an upload its headers and its bytes.
+export type Seen = { readonly method: string; readonly path: string; readonly query: Readonly<Record<string, string>>; readonly auth: string | undefined; readonly fields?: Readonly<Record<string, string>>; readonly files?: Readonly<Record<string, Buffer>>; readonly headers?: Readonly<Record<string, string | undefined>>; readonly bytes?: Buffer };
 
 export const PAGE: FakePage = { id: "134895793791914", name: "Acme Shop", instagram: { id: "17841405822304914", username: "acmeshop" } };
 
@@ -124,10 +124,13 @@ const only = (row: Readonly<Record<string, unknown>>, fields: string | undefined
 // adset-create, adimage-create, creative-create, ad-create, campaign-read, campaign-adsets, campaign-ads, creative-read,
 // object-update, campaign-delete, entry 127's campaign-adsets-stats, campaign-ads-stats, campaign-insights-daily, campaign-insights,
 // entry 128's ad-read, campaign-update, campaign-ads-watch, campaign-insights-spend, campaign-insights-adset,
-// and entry 124's photo, container-create, container, media-publish, media-node, media-delete); `seen`: every request, in order.
+// and entry 124's photo, container-create, container, media-publish, media-node, media-delete, entry 133's reels-start,
+// reels-finish, rupload, video-status, video-permalink, video-from); `seen`: every request, in order. Entry 133's reel:
+// `cuts`, the bytes each upload attempt keeps before the connection drops; `processing`, the processing_phase.status a
+// video answers read after read (the last one kept), and `processingError` the error message it holds.
 export async function fakeGraph(
 	t: TestContext,
-	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN, statuses = ["FINISHED"] as readonly string[], others = [] as readonly string[], bareSchedule = false, insights = [] as readonly FakeInsight[], effective = {} as Readonly<Record<string, string>>, spend = {} as Readonly<Record<string, string>>, feedback = {} as Readonly<Record<string, unknown>> } = {},
+	{ page = PAGE as FakePage, posts = [] as readonly FakePost[], scheduled = [] as readonly FakeScheduled[], media = [] as readonly FakeMedia[], quotaUsed = 2, token = {} as FakeToken, adsToken = {} as FakeToken, account = ACCOUNT as FakeAccount, interests = INTERESTS as readonly unknown[], places = PLACES as readonly unknown[], key = TOKEN, adsKey = ADS_TOKEN, statuses = ["FINISHED"] as readonly string[], others = [] as readonly string[], bareSchedule = false, insights = [] as readonly FakeInsight[], effective = {} as Readonly<Record<string, string>>, spend = {} as Readonly<Record<string, string>>, feedback = {} as Readonly<Record<string, unknown>>, cuts = [] as readonly number[], processing = ["complete"] as readonly string[], processingError = "" } = {},
 ) {
 	const scripted = new Map<string, Scripted>();
 	const seen: Seen[] = [];
@@ -139,6 +142,10 @@ export async function fakeGraph(
 	const minted = () => `12021000000000${String(++counter).padStart(4, "0")}`;
 	// How many times the container was read: the index into `statuses`.
 	let reads = 0;
+	// Entry 133's videos, the bytes Meta holds of each, and how often a status was read.
+	const videos = new Map<string, Buffer>();
+	const dropped = [...cuts];
+	let processed = 0;
 	// A route's name and body, and its status when it is not 200 (a refusal Meta makes on its own).
 	const routes = (path: string, method: string, query: Readonly<Record<string, string>>, fields: Readonly<Record<string, string>>): [string, unknown, number?] | undefined => {
 		const paging = (list: readonly unknown[], edge: string) => ({ cursors: CURSORS, ...(list.length === 0 ? {} : { next: `${url}/${edge}?limit=25&after=${CURSORS.after}&access_token=${key}` }) });
@@ -181,6 +188,27 @@ export async function fakeGraph(
 			};
 			return ["debug_token_ads", { data }];
 		}
+		if (method === "POST" && path === `${page.id}/video_reels` && fields.upload_phase === "start") {
+			const id = minted();
+			videos.set(id, Buffer.alloc(0));
+			// The guide's upload_url, on a port nothing answers: the client builds the upload URL from its own uploadUrl.
+			return ["reels-start", { video_id: id, upload_url: `http://127.0.0.1:1/video-upload/${id}` }];
+		}
+		if (method === "POST" && path === `${page.id}/video_reels`) return ["reels-finish", { success: true }];
+		const video = videos.get(path);
+		if (method === "GET" && video !== undefined && query.fields === "status") {
+			const step = processing[Math.min(processed++, processing.length - 1)] ?? "complete";
+			// The guide's sample: a processing error sits in processing_phase, the video still `processing`.
+			const state = {
+				video_status: step === "complete" && processingError === "" ? "ready" : "processing",
+				uploading_phase: { status: "complete", bytes_transfered: video.length },
+				processing_phase: processingError === "" ? { status: step } : { status: "not_started", error: { message: processingError } },
+				publishing_phase: { status: "not_started", publish_status: "draft", publish_time: 1798761600 },
+			};
+			return ["video-status", { status: state, id: path }];
+		}
+		if (method === "GET" && video !== undefined && query.fields === "permalink_url") return ["video-permalink", { permalink_url: `/reel/${path}/`, id: path }];
+		if (method === "GET" && video !== undefined && query.fields === "from") return ["video-from", { from: { name: page.name, id: page.id }, id: path }];
 		if (path === "debug_token") {
 			const bad = token.is_valid === false;
 			// Every documented field of https://developers.facebook.com/docs/graph-api/reference/debug_token/; `error` only on a bad token.
@@ -346,14 +374,33 @@ export async function fakeGraph(
 			const asked = new URL(request.url ?? "/", "http://127.0.0.1");
 			const query = Object.fromEntries(asked.searchParams);
 			const [auth, method] = [request.headers.authorization, request.method ?? ""];
-			const form = method === "POST" ? parseForm(Buffer.concat(chunks), request.headers["content-type"] ?? "") : undefined;
-			seen.push({ method, path: asked.pathname, query, auth, ...form });
+			const upload = /^\/video-upload\/v27\.0\/(\d+)$/.exec(asked.pathname)?.[1];
+			const form = method === "POST" && upload === undefined ? parseForm(Buffer.concat(chunks), request.headers["content-type"] ?? "") : undefined;
+			const header = (name: string) => request.headers[name]?.toString();
+			const sent = upload === undefined ? {} : { headers: { offset: header("offset"), file_size: header("file_size"), "content-type": header("content-type"), "content-length": header("content-length") }, bytes: Buffer.concat(chunks) };
+			seen.push({ method, path: asked.pathname, query, auth, ...form, ...sent });
 			const answer = (status: number, body: unknown, headers: Readonly<Record<string, string>> = {}) => {
 				response.writeHead(status, { "Content-Type": "application/json; charset=UTF-8", ...headers });
 				response.end(typeof body === "string" ? body : JSON.stringify(body));
 			};
 			// The guard this fake exists for: a token in a URL is a leak, never answered as Meta would.
 			if (asked.searchParams.has("access_token")) return answer(500, { fake: "the token came in the URL; it goes in the Authorization header alone" });
+			// rupload (entry 133): the token as `OAuth`, the bytes from the offset Meta holds; a `cuts` entry keeps that many and drops the line.
+			if (upload !== undefined) {
+				const script = scripted.get("rupload");
+				if (script === "hang") return;
+				if (script === "not-json") return answer(200, "<html>not json</html>");
+				if (typeof script === "object" && "redirect" in script) return answer(302, {}, { Location: script.redirect });
+				if (typeof script === "object" && "status" in script) return answer(script.status, script.body);
+				const held = videos.get(upload);
+				if (auth !== `OAuth ${key}`) return answer(401, { debug_info: { retriable: false, type: "NotAuthorizedError", message: "User not authorized to perform this action" } });
+				if (held === undefined || Number(header("offset")) !== held.length) return answer(400, { debug_info: { retriable: false, type: "OffsetInvalidError", message: "Request starting offset is invalid" } });
+				const kept = dropped.shift();
+				const bytes = Buffer.concat(chunks);
+				videos.set(upload, Buffer.concat([held, kept === undefined ? bytes : bytes.subarray(0, kept)]));
+				if (kept !== undefined) return void request.socket.destroy();
+				return answer(200, { success: true });
+			}
 			const route = routes(asked.pathname.replace(/^\/v27\.0\//, ""), method, query, form?.fields ?? {});
 			if (route === undefined) return answer(404, graphError(404, 803, `(#803) Some of the aliases you requested do not exist: ${asked.pathname}`).body);
 			const [name, body, status = 200] = route;

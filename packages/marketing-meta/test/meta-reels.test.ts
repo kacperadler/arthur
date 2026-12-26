@@ -524,3 +524,20 @@ test("a start answering no video id uploads nothing", async (t) => {
 		assert.equal(state("1")?.state, "failed");
 	}
 });
+test("a video of several chunks goes up whole, resumed from deep inside it, and its last byte is in the key", async (t) => {
+	const large = video("isom", "");
+	const bytes = Buffer.concat([large, Buffer.from(Array.from({ length: 3 * MB + 17 }, (_, index) => index % 251))]);
+	const graph = await fakeGraph(t, { cuts: [2 * MB + 5] });
+	const { run, file, key } = await load(t, graph.url);
+	await run(...REEL, "--video", file(bytes));
+	const hash = await key("1");
+	const last = Buffer.from(bytes);
+	last[last.length - 1] = 255;
+	await run(...REEL, "--video", file(last));
+	assert.notEqual(await key("2"), hash);
+	graph.seen.length = 0;
+	assert.equal((await run("publish", "1", "--decision", "SH-D1")).code, 0);
+	const uploads = graph.seen.filter((each) => each.path.startsWith("/video-upload/"));
+	assert.deepEqual(uploads.map((each) => [each.headers?.offset, each.bytes?.length]), [["0", bytes.length], [String(2 * MB + 5), bytes.length - 2 * MB - 5]]);
+	assert.ok(uploads[0]?.bytes?.equals(bytes) && uploads[1]?.bytes?.equals(bytes.subarray(2 * MB + 5)));
+});

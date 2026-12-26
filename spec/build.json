@@ -7053,9 +7053,9 @@
   {
     "id": "AR0874",
     "title": "A merge runs a failed `npm test` once more before it is undone",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0874-a-merge-runs-a-failed-npm-test-once-more-before-it-is-undone/ticket.md",
-    "updated": "2026-12-26T22:30:45.137Z"
+    "updated": "2026-12-26T22:41:33.740Z"
   },
   {
     "id": "AR0875",
@@ -7077,9 +7077,9 @@
   {
     "id": "AR0877",
     "title": "Line budgets are held in steps of 50, so two branches rarely conflict over them",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
-    "updated": "2026-12-26T22:30:49.822Z"
+    "updated": "2026-12-26T22:41:32.516Z"
   },
   {
     "id": "AR0878",

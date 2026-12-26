@@ -7084,9 +7084,9 @@
   {
     "id": "AR0878",
     "title": "A gateway error of Meta counts as a refusal, so arthur meta ads create can still make a second campaign or ad set",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0878-a-gateway-error-of-meta-counts-as-a-refusal-so-arthur-meta-ads-create-can-still/ticket.md",
-    "updated": "2026-12-26T22:40:46.077Z",
+    "updated": "2026-12-26T23:08:10.493Z",
     "after": [
       "AR0847",
       "AR0870"

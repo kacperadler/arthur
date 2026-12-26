@@ -12,4 +12,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: `npm test` runs after a failed `npm run check`, and a failure with counts is run again, though main is reset whatever that second run says. It costs one more test run (12 min on 3 cores for Arthur, AR0578) and prints `run once more before main is reset`. Read from the code; the ticket's Scope gives this statement as it is, so it was not changed.
 - Suggestion: skip the second run when an earlier check of the same merge failed. No change to what counts as a failed merge.
 - Budget: 1
-- Status: open
+- Status: deferred (client summary)

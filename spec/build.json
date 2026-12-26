@@ -7053,16 +7053,16 @@
   {
     "id": "AR0874",
     "title": "A merge runs a failed `npm test` once more before it is undone",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0874-a-merge-runs-a-failed-npm-test-once-more-before-it-is-undone/ticket.md",
-    "updated": "2026-12-26T23:46:49.375Z"
+    "updated": "2026-12-26T23:56:52.108Z"
   },
   {
     "id": "AR0875",
     "title": "A retro's tickets are put to the owner in the same turn",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0875-a-retro-s-tickets-are-put-to-the-owner-in-the-same-turn/ticket.md",
-    "updated": "2026-12-26T23:35:07.322Z"
+    "updated": "2026-12-26T23:55:56.032Z"
   },
   {
     "id": "AR0876",

@@ -13,6 +13,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Changed
 
 - AR0733 The full check's output is read whole, never filtered (e6475a94)
+- AR0874 A merge runs a failed `npm test` once more before it is undone (efe55c55)
 
 ### 2026-12-26
 

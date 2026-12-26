@@ -358,7 +358,8 @@ test("a package over its line budget, or without one, fails; tests do not count"
 // The repository's own test, run from a copy of this file in a tree of its own with that one budget for every package there.
 test("the repository's budgets hold up to the next 50: that many lines pass, one more fails naming it", () => {
 	const read = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
-	const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+	// Not NODE_OPTIONS either: CI's two reporters and destinations there and the child's tap do not pair up, and node exits on that.
+	const { NODE_TEST_CONTEXT: _, NODE_OPTIONS: __, ...env } = process.env;
 	const run = (budget: number, count: number) =>
 		inTree({
 			"test/structure.ts": read("structure.ts"),

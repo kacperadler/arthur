@@ -54,3 +54,4 @@ After:
 
 - 2026-12-25: Source: retro spec/retro/2026-12-25.md
 - 2026-12-26: Ticket approved by the owner: AR0874, a merge runs a failed npm test once more before it is undone, budget $2.78; the owner: "AR-D940 yes" (AR-D940)
+- 2026-12-27: Line budget of `delivery` raised from 2658 to 2666 lines (`test/structure.test.ts`): the second run of a failed `npm test` on main.

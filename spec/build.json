@@ -6814,9 +6814,9 @@
   {
     "id": "AR0847",
     "title": "marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133)",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0847-marketing-meta-video-drafts-and-facebook-reels-on-the-owner-word-roadmap-133/ticket.md",
-    "updated": "2026-12-26T09:34:05.874Z",
+    "updated": "2026-12-26T11:02:22.955Z",
     "after": [
       "AR0867",
       "AR0853"

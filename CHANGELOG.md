@@ -9,6 +9,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0847 marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133) (ac7392b6)
+- AR0850 Role agents: who owns a job, who is woken, who answers where (roadmap 117) (eca20750)
 
 #### Fixed
 

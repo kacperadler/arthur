@@ -140,7 +140,7 @@ export function field(item: unknown, key: string): unknown {
 // a zero-width space), so neither dropping them nor showing the line makes it whole again.
 export function mask(hide: readonly string[], line: string): string {
 	// In a `u` regex only syntax characters may be escaped. No token is empty: the load and `readPage` see to it.
-	return hide.reduce((kept, secret) => kept.replace(new RegExp([...secret].map((char) => char.replace(/[\\^$.*+?()[\]{}|/]/, "\\$&")).join("[\\p{Cc}\\p{Cf}]*"), "gu"), "[token]"), line);
+	return hide.reduce((kept, secret) => kept.replace(new RegExp([...secret].map((char) => char.replace(/[\\^$.*+?()[\]{}|]/, "\\$&")).join("[\\p{Cc}\\p{Cf}]*"), "gu"), "[token]"), line);
 }
 
 // Meta's text as one line that may be printed: control characters, which could drive the terminal, dropped; `unknown`

@@ -6816,7 +6816,7 @@
     "title": "marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133)",
     "status": "in-progress",
     "path": "spec/features/AR0847-marketing-meta-video-drafts-and-facebook-reels-on-the-owner-word-roadmap-133/ticket.md",
-    "updated": "2026-12-26T03:02:51.594Z",
+    "updated": "2026-12-26T11:02:22.955Z",
     "after": [
       "AR0867",
       "AR0853"
@@ -7033,9 +7033,9 @@
   {
     "id": "AR0872",
     "title": "arthur meta ads start turns an ad set the owner paused back on without saying so, when the first start failed partway",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0872-arthur-meta-ads-start-turns-an-ad-set-the-owner-paused-back-on-without-saying-so/ticket.md",
-    "updated": "2026-12-25T21:02:03.718Z",
+    "updated": "2026-12-26T12:13:13.446Z",
     "after": [
       "AR0870"
     ]

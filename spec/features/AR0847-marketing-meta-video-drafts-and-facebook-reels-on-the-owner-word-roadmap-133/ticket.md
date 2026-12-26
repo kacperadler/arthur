@@ -37,3 +37,4 @@ Out:
 
 ## Decisions
 - 2026-12-25: Ticket approved by the owner: AR0847, video drafts and Facebook Reels (roadmap 133), budget $16.60; the owner: "AR-D906 yes" (AR-D906)
+- 2026-12-26: marketing-meta's line budget in `test/structure.test.ts` goes from 3248 (with AR0870) to 3652, 404 more: the measured size of the reel draft and its checks, the upload client, the Reel's publish, processing, link and owner check, and the reel branches of publish, schedule, unschedule and delete. The Facebook writes moved from `meta-writes.ts` to `meta-facebook.ts`, which keeps `meta-writes.ts` out of the red zone.

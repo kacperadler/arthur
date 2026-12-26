@@ -48,3 +48,4 @@ Out:
 
 - 2026-12-25: Source: F1 of AR0864
 - 2026-12-25: Ticket approved by the owner: AR0872, a start after a failed first start leaves what he paused off and names it, budget $9.87; the owner: "AR-D936 yes" (AR-D936)
+- 2026-12-26: marketing-meta's line budget in `test/structure.test.ts` goes from 3248 to 3264, 16 more, for the record of what a start sent `ACTIVE`; the package was at its budget. AR0847 raises the same line on its own branch: the second merge adds both.

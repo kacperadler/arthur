@@ -379,6 +379,44 @@ for (const { route, asked, campaign, body } of [
 	});
 }
 
+// A server between Arthur and Meta answering its own 5xx in JSON (AR0878): the line as before, the creation lost. The
+// last two rows hold parts of an `error` object, one a throttle's code, but no `fbtrace_id` of Meta's.
+for (const { status, body, line } of [
+	{ status: 500, body: { message: "Internal server error" }, line: "error 500 for the campaign shop/spring: Internal Server Error" },
+	{ status: 502, body: { error: "Bad Gateway" }, line: "error 502 for the campaign shop/spring: Bad Gateway" },
+	{ status: 503, body: { error: { code: 17, message: "upstream busy" } }, line: "error 17 for the campaign shop/spring: upstream busy" },
+	{ status: 504, body: { error: { type: "about:blank", message: "upstream timed out" } }, line: "error 504 for the campaign shop/spring: upstream timed out" },
+]) {
+	test(`a ${status} answering ${JSON.stringify(body)} is no answer of Meta: the next ads create sends nothing`, async (t) => {
+		const graph = await fakeGraph(t);
+		const { run, record } = await load(t, graph.url);
+		graph.scripted.set("campaign-create", { status, body });
+		assert.equal(await refusal(run("ads", "create", PATH)), `instance (unnamed): ${line}`);
+		graph.scripted.delete("campaign-create");
+		graph.seen.length = 0;
+		assert.equal(await refusal(run("ads", "create", PATH)), mayExist("the campaign", true));
+		assert.deepEqual([record().asked, graph.seen], ["the campaign", []]);
+	});
+}
+
+// Meta's own error, a 5xx one too, and any answer below 500 are refusals: the next create posts again.
+for (const { answer, line } of [
+	{ answer: graphError(500, 1, "An unknown error occurred", undefined, undefined, {}), line: "error 1 for the campaign shop/spring: An unknown error occurred" },
+	{ answer: graphError(503, 2, "Service temporarily unavailable", undefined, undefined, {}), line: "error 2 for the campaign shop/spring: Service temporarily unavailable" },
+	{ answer: { status: 400, body: { message: "no" } }, line: "error 400 for the campaign shop/spring: Bad Request" },
+	{ answer: { status: 499, body: {} }, line: "error 499 for the campaign shop/spring: unknown" },
+]) {
+	test(`a ${answer.status} answering ${JSON.stringify(answer.body)} is a refusal: the next ads create posts again`, async (t) => {
+		const graph = await fakeGraph(t);
+		const { run, record } = await load(t, graph.url);
+		graph.scripted.set("campaign-create", answer);
+		assert.equal(await refusal(run("ads", "create", PATH)), `instance (unnamed): ${line}`);
+		assert.equal(record().asked, undefined);
+		graph.scripted.delete("campaign-create");
+		assert.equal((await run("ads", "create", PATH)).code, 0);
+	});
+}
+
 test("a campaign, ad set or ad Meta refused with an error is picked up by the next create", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, record } = await load(t, graph.url);

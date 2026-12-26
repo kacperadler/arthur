@@ -59,9 +59,9 @@ async function funds(instance: Instance, account: string, project: string): Prom
 	const read = await call(adsView(instance), account, { fields: "funding_source_details" }, `the prepaid funds of ${project}`, "the MANAGE task on the ad account")
 		.catch((error: Error) => error);
 	if (read instanceof Error) {
-		const phrase = `prepaid funds unreadable: ${read.message}`;
-		// A new token grants no task, so the doctor names the assignment; the cut drops that advice even when the message's length limit shortened it.
-		return { phrase, unshown: read.cause === "denied" ? `${phrase.split("; the token lacks")[0]}; ${ASSIGN_MANAGE}` : phrase };
+		// A new token grants no task, so the assignment takes that advice's place; the split drops it even when the message's length limit shortened it.
+		const phrase = `prepaid funds unreadable: ${read.cause === "denied" ? `${read.message.split("; the token lacks")[0]}; ${ASSIGN_MANAGE}` : read.message}`;
+		return { phrase, unshown: phrase };
 	}
 	const shown = field(field(read, "funding_source_details"), "display_string");
 	const clean = typeof shown === "string" ? text(shown).trim() : "";

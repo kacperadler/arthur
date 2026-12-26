@@ -106,7 +106,7 @@ test("ads status and the doctor show a prepaid account's funds left from funding
 			"prepaid, the funds refused",
 			{ is_prepay_account: true },
 			REFUSED,
-			`spending limit 2000 PLN, prepaid funds unreadable: instance (unnamed): may not read the prepaid funds of shop (error 200): (#200) Requires the MANAGE task on the ad account; the token lacks the MANAGE task on the ad account; ${RENEW} with it, spent 350 PLN`,
+			"spending limit 2000 PLN, prepaid funds unreadable: instance (unnamed): may not read the prepaid funds of shop (error 200): (#200) Requires the MANAGE task on the ad account; in Business Settings assign the system user the ad account with the task that grants MANAGE, spent 350 PLN",
 		],
 	];
 	for (const [name, account, script, money] of cases) {

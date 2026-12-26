@@ -7012,9 +7012,9 @@
   {
     "id": "AR0870",
     "title": "Two marketing-meta failure lines carry the text Meta sent without masking a token in it",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0870-two-marketing-meta-failure-lines-carry-the-text-meta-sent-without-masking-a/ticket.md",
-    "updated": "2026-12-26T06:41:57.023Z",
+    "updated": "2026-12-26T07:31:50.760Z",
     "after": [
       "AR0853",
       "AR0867"

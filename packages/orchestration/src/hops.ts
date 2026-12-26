@@ -13,8 +13,8 @@ const fileOf = (folder: string) => join(folder, "inbox", "chain");
 
 // Keeps the chain of a turn of `messages`: none with a message of the owner's or of Arthur's (no `from`), else its tells' longest.
 export function keepChain(folder: string, messages: readonly Message[]): void {
-	const chains = messages.map(({ from = "", chain = [from] }) => chain);
-	const longest = messages.some(({ from }) => from === undefined) ? [] : chains.reduce<readonly string[]>((most, chain) => (chain.length > most.length ? chain : most), []);
+	const tells = messages.some(({ from }) => from === undefined) ? [] : messages.map(({ from = "", chain = [from] }) => chain);
+	const [longest = []] = tells.toSorted((a, b) => b.length - a.length);
 	mkdirSync(join(folder, "inbox"), { recursive: true });
 	writeFileSync(`${fileOf(folder)}.new`, JSON.stringify(longest));
 	renameSync(`${fileOf(folder)}.new`, fileOf(folder));

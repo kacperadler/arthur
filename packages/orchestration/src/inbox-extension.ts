@@ -83,8 +83,8 @@ export default function inbox(pi: ExtensionApi): void {
 	// The turn's messages, each marked with when it came unless it came while idle (hand-over.ts).
 	const compose = (names: readonly string[], mark: string) => {
 		const messages = names.map((name) => ({ ...read(TURN, name), when: waiting.get(name) || mark }));
-		// What the turn holds with these, for `arthur agent tell`'s count of hops, kept before the agent can run it.
-		keepChain(folder, [...handed.map((name) => read(TURN, name)), ...messages]);
+		// The turn's count of hops for `arthur agent tell`, kept before the agent can run it; one joining a running turn is the owner's, which starts it again.
+		keepChain(folder, messages);
 		return { content: handOver(messages), human: messages.some((message) => message.channel !== undefined) };
 	};
 	// The third hand-over in a row that fails, at once or with no turn, is told once.

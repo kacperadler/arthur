@@ -158,6 +158,13 @@ test("the session plugin's own [Arthur] prompt starts the count again; another p
 	assert.equal(box.emitted("agent-told").at(-1)?.hop, 1);
 });
 
+test("the session plugin's [Arthur] prompt to an agent no message ever reached is taken; its tells are hop 1", async (t) => {
+	const box = talk(t);
+	box.agent("blog").fire("before_agent_start", { prompt: "[Arthur] Restarted; go on from it:" });
+	await box.tell("blog", "shop", "Up again.");
+	assert.equal(box.emitted("agent-told").at(-1)?.hop, 1);
+});
+
 test("a role agent is told by its name and, down, gets it once it is up; itself, an unknown name and a terminal are refused, naming those there are", async (t) => {
 	const box = talk(t);
 	assert.deepEqual(await box.tell("coordinator", "shop/marketing", "Read", "the numbers."), { code: 0, line: "arthur agent tell: queued for agent:shop/marketing, marked [from coordinator]" });

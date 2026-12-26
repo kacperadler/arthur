@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { checkStructure, type Structure } from "./structure.ts";
 
-// The line budget of each package: the number of lines its src/ may hold. They live here only.
+// The line budget of each package: the number of lines its src/ may hold, up to the next 50. They live here only.
 // One budget per line in name order, a blank line after each, so Git merges raises to two neighbours, and two new budgets with an
 // existing budget's name sorting between theirs, without a conflict.
 const BUDGETS = {
@@ -134,12 +135,8 @@ const BASE: Readonly<Record<string, string>> = {
 	"packages/telegram/test/telegram.test.ts": 'import { fakeHost } from "@arthur/core/testing";\nimport "../src/telegram.ts";\n',
 };
 
-function structureOf(
-	files: Readonly<Record<string, string | undefined>>,
-	budgets: Readonly<Record<string, number>> = { core: 100, "core/testing": 100, telegram: 300 },
-	waits: Readonly<Record<string, number>> = {},
-	red: readonly string[] = [],
-): Structure {
+// `use` on a tree of BASE with `files` over it, removed after; a file given as undefined is left out.
+function inTree<T>(files: Readonly<Record<string, string | undefined>>, use: (root: string) => T): T {
 	const root = mkdtempSync(join(tmpdir(), "arthur-structure-test-"));
 	try {
 		for (const [path, text] of Object.entries({ ...BASE, ...files })) {
@@ -147,10 +144,19 @@ function structureOf(
 			mkdirSync(dirname(join(root, path)), { recursive: true });
 			writeFileSync(join(root, path), text);
 		}
-		return checkStructure(root, budgets, waits, red);
+		return use(root);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+}
+
+function structureOf(
+	files: Readonly<Record<string, string | undefined>>,
+	budgets: Readonly<Record<string, number>> = { core: 100, "core/testing": 100, telegram: 300 },
+	waits: Readonly<Record<string, number>> = {},
+	red: readonly string[] = [],
+): Structure {
+	return inTree(files, (root) => checkStructure(root, budgets, waits, red));
 }
 
 const check = (files: Readonly<Record<string, string | undefined>>, budgets?: Readonly<Record<string, number>>, waits?: Readonly<Record<string, number>>) =>
@@ -158,7 +164,10 @@ const check = (files: Readonly<Record<string, string | undefined>>, budgets?: Re
 
 // The yellow and red files' lines, printed on every run, so the coordinator and the owner see them in the checks' output.
 test("the repository keeps every rule", (t) => {
-	const { problems, zones } = checkStructure(join(import.meta.dirname, ".."), BUDGETS, FIXED_WAITS, RED_FILES);
+	// Each budget holds up to the next 50, so two branches that add a few lines to one package edit no line here and do not conflict;
+	// a raise is written as a multiple of 50.
+	const held = Object.fromEntries(Object.entries(BUDGETS).map(([name, budget]) => [name, Math.ceil(budget / 50) * 50]));
+	const { problems, zones } = checkStructure(join(import.meta.dirname, ".."), held, FIXED_WAITS, RED_FILES);
 	for (const line of zones) t.diagnostic(line);
 	assert.deepEqual(problems, []);
 	assert.deepEqual(Object.keys(BUDGETS), Object.keys(BUDGETS).toSorted(), "BUDGETS in name order, as arthur plugin new inserts");
@@ -344,6 +353,32 @@ test("a package over its line budget, or without one, fails; tests do not count"
 		"packages/telegram: has 10 source lines, over its line budget of 9",
 	]);
 	assert.deepEqual(check({}, { core: 3, "core/testing": 2 }), ["packages/telegram: has no line budget; add one to test/structure.test.ts"]);
+});
+
+// The repository's own test, run from a copy of this file in a tree of its own with that one budget for every package there.
+test("the repository's budgets hold up to the next 50: that many lines pass, one more fails naming it", () => {
+	const read = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
+	const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+	const run = (budget: number, count: number) =>
+		inTree({
+			"test/structure.ts": read("structure.ts"),
+			"test/structure.test.ts": read("structure.test.ts")
+				.replace(/^const BUDGETS = \{\n(?:\t.+,\n\n)*\};$/m, `const BUDGETS = {\n\tcore: ${budget},\n\n\t"core/testing": ${budget},\n\n\ttelegram: ${budget},\n\n};`)
+				.replace(/^const RED_FILES: readonly string\[\] = \[\n(?:\t.+,\n\n)*\];$/m, "const RED_FILES: readonly string[] = [\n];"),
+			// Beside BASE's one line of source and two of the test kit: `count` of each.
+			"packages/core/src/extra.ts": lines(count - 1),
+			"packages/core/src/until.ts": lines(count - 2),
+		}, (root) => spawnSync(process.execPath, ["--test", "--test-reporter=tap", "--test-name-pattern=^the repository keeps every rule$", "test/structure.test.ts"], { cwd: root, env, encoding: "utf8" }));
+	// A budget, and the lines it holds: rounded up to the next 50, a multiple of 50 as written.
+	for (const [budget, held] of [[101, 150], [149, 150], [150, 150], [151, 200]] as const) {
+		const passed = run(budget, held);
+		assert.match(passed.stdout, /^# pass 1$/m, `budget ${budget}: ${passed.stdout}`);
+		const failed = run(budget, held + 1);
+		assert.equal(failed.status, 1, `budget ${budget}: ${failed.stdout}`);
+		const over = `lines, over its line budget of ${held}`;
+		assert.ok(failed.stdout.includes(`packages/core: has ${held + 1} source ${over}`), `budget ${budget}: ${failed.stdout}`);
+		assert.ok(failed.stdout.includes(`packages/core: its test kit (src/testing.ts, src/test-env.ts, src/fake-agent.ts, src/until.ts) has ${held + 1} ${over}`), `budget ${budget}: ${failed.stdout}`);
+	}
 });
 
 test("the core's test kit, testing.ts, test-env.ts, fake-agent.ts and until.ts, counts against core/testing alone, and needs that budget", () => {

@@ -276,8 +276,10 @@ export async function fakeGraph(
 		}
 		const object = [...made.campaigns, ...made.adsets, ...made.creatives, ...made.ads].find((each) => each.id === path);
 		if (method === "POST" && object !== undefined) {
-			// A scripted answer changes nothing here, as a refused write changes nothing on Meta.
-			const route = made.campaigns.includes(object) ? "campaign-update" : "object-update";
+			// A scripted answer changes nothing here, as a refused write changes nothing on Meta; one ad's or ad set's write alone
+			// is scripted by its id, `object-update:<id>`.
+			const one = `object-update:${object.id}`;
+			const route = made.campaigns.includes(object) ? "campaign-update" : scripted.has(one) ? one : "object-update";
 			if (!scripted.has(route)) Object.assign(object, fields);
 			return [route, { success: true }];
 		}

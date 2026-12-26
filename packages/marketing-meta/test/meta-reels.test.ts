@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
@@ -339,6 +340,12 @@ test("delete takes a reel draft's video id, checks its Page and frees the draft;
 	assert.equal((await run("delete", "facebook", id, "--decision", "SH-D4")).out, `facebook ${id} deleted`);
 	assert.deepEqual(asked(graph.seen), [`GET ${id} from`, `DELETE ${id}`]);
 	assert.deepEqual(state("1"), { state: "draft" });
+	// A post's delete reads no photo for the bare video id a reel draft holds.
+	await run("publish", "1", "--decision", "SH-D4b");
+	graph.seen.length = 0;
+	await run("delete", "facebook", `${PAGE.id}_42`, "--decision", "SH-D4c");
+	assert.deepEqual(asked(graph.seen), [`DELETE ${PAGE.id}_42`]);
+	await run("delete", "facebook", state("1")?.id ?? "", "--decision", "SH-D4d");
 	// A scheduled reel whose slot passed is live: only delete removes it.
 	await run("schedule", "1", "--at", "2026-12-20T17:00Z", "--decision", "SH-D5");
 	const live = state("1")?.id ?? "";
@@ -535,6 +542,9 @@ test("a video of several chunks goes up whole, resumed from deep inside it, and 
 	last[last.length - 1] = 255;
 	await run(...REEL, "--video", file(last));
 	assert.notEqual(await key("2"), hash);
+	// The key is over the video's sha256, the post's fields after it.
+	const digest = createHash("sha256").update(bytes).digest("hex");
+	assert.equal(hash, createHash("sha256").update(`reel - ${digest} -\nfacebook\n\n\n`).digest("hex").slice(0, 12));
 	graph.seen.length = 0;
 	assert.equal((await run("publish", "1", "--decision", "SH-D1")).code, 0);
 	const uploads = graph.seen.filter((each) => each.path.startsWith("/video-upload/"));

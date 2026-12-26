@@ -18,14 +18,15 @@ export async function upload(instance: Instance, route: "video-upload" | "ig-api
 	const url = new URL(`${origin}/${route}/${version}/${id}`);
 	const headers = { Authorization: `OAuth ${instance.token}`, offset: String(offset), file_size: String(video.size), "Content-Type": "application/octet-stream", "Content-Length": String(video.size - offset) };
 	const signal = AbortSignal.timeout(UPLOAD_TIMEOUT_SECONDS * 1000);
-	const answered = Promise.withResolvers<readonly [number, string]>();
-	let response: readonly [number, string];
+	// A client's response always has its status; its type alone says it may not.
+	const answered = Promise.withResolvers<readonly [number | undefined, string]>();
+	let response: readonly [number | undefined, string];
 	try {
 		const sent = (url.protocol === "https:" ? https : http)(url, { method: "POST", headers, signal }, (incoming) => {
 			let body = "";
 			incoming.setEncoding("utf8");
 			incoming.on("data", (chunk: string) => void (body += chunk));
-			incoming.on("end", () => answered.resolve([incoming.statusCode ?? 0, body]));
+			incoming.on("end", () => answered.resolve([incoming.statusCode, body]));
 			incoming.on("error", answered.reject);
 		});
 		sent.on("error", answered.reject);

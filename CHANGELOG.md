@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-26
 
+#### Added
+
+- AR0847 marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133) (ac7392b6)
+
 #### Fixed
 
 - AR0866 arthur meta ads create makes a second campaign or ad set after an answer Meta never gave, though its docs say it never does (ceae54db)

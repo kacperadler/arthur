@@ -5923,9 +5923,9 @@
   {
     "id": "AR0733",
     "title": "The full check's output is read whole, never filtered",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0733-the-full-check-s-output-is-read-whole-never-filtered/ticket.md",
-    "updated": "2026-12-26T23:13:37.111Z"
+    "updated": "2026-12-26T23:25:46.968Z"
   },
   {
     "id": "AR0734",
@@ -7077,9 +7077,9 @@
   {
     "id": "AR0877",
     "title": "Line budgets are held in steps of 50, so two branches rarely conflict over them",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
-    "updated": "2026-12-26T23:01:29.350Z"
+    "updated": "2026-12-26T23:25:31.441Z"
   },
   {
     "id": "AR0878",

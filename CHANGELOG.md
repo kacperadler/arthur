@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-27
+
+#### Changed
+
+- AR0733 The full check's output is read whole, never filtered (e6475a94)
+
 ### 2026-12-26
 
 #### Added

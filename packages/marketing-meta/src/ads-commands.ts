@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import type { Host } from "@arthur/core/plugin";
-import { create, type Kept, lost, readKept, setState, whereCampaign } from "./ads-campaign.ts";
+import { create, type Kept, lost, readKept, setState, whereCampaign, writeKept } from "./ads-campaign.ts";
 import { adsView, call, field, type Instance, send, text } from "./graph-api.ts";
 import { adsOf, amount, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
@@ -11,8 +11,8 @@ import { type Done, gate } from "./meta-writes.ts";
 // prints the key, `meta ads start <project>/<campaign>` with a hash of what Meta holds; start refuses ad sets or ads
 // other than the record's and an account with neither a spending limit nor is_prepay_account true (AR-D803: a prepaid
 // account counts as limited by its balance), and sends nothing without the owner's `outside` decision for that exact key
-// (`decision.owner`, used once); on a campaign started before it writes no ad set or ad, and says which stay paused
-// (AR0860, AR0864); discard deletes only a campaign never started. ads-changes.ts (entry 128) keys its changes
+// (`decision.owner`, used once); it writes no ad set or ad an earlier start sent ACTIVE (none of a campaign started
+// before), and says which of those stay paused (AR0860, AR0864, AR0872); discard deletes only a campaign never started. ads-changes.ts (entry 128) keys its changes
 // on the same lines of what Meta holds.
 
 type Back = { readonly campaign: unknown; readonly sets: readonly unknown[]; readonly ads: readonly { readonly ad: unknown; readonly creative: unknown }[] };
@@ -31,11 +31,12 @@ export async function campaignCommand(host: Host, instance: Instance, piece: Met
 	const running = kept.state === "started" && field(back.campaign, "status") === "ACTIVE";
 	if (verb === "ads start" && running) throw new Error(`campaign ${project}/${name} is started already`);
 	const key = `meta ads start ${project}/${name} ${hashOfBack(back)}`;
-	// Of a campaign started before, an ad set or ad Meta does not show ACTIVE was paused since (`ads pause`, Ads Manager) or
-	// added and never resumed: `start` writes none of such a campaign's, and these are the ones to say stay paused.
-	const before = kept.state === "started";
-	const offSets = before ? notActive("ad set", kept.ids.adSets, back.sets) : undefined;
-	const offAds = before ? notActive("ad", kept.ids.ads, back.ads.map(({ ad }) => ad)) : undefined;
+	// The ids no `start` writes again: every ad set and ad of a campaign started before, else those a start sent ACTIVE
+	// (`sent`). One of these that Meta does not show ACTIVE was turned off since (`ads pause`, Ads Manager) or added and never
+	// resumed: it is left so, and said to stay paused.
+	const done = kept.state === "started" ? [...Object.values(kept.ids.adSets), ...Object.values(kept.ids.ads)] : (kept.sent ?? []);
+	const offSets = notActive("ad set", kept.ids.adSets, done, back.sets);
+	const offAds = notActive("ad", kept.ids.ads, done, back.ads.map(({ ad }) => ad));
 	if (verb === "ads show") {
 		const currency = text(field(await readAccount(instance, ads.account, project), "currency"));
 		const notes = [
@@ -49,13 +50,13 @@ export async function campaignCommand(host: Host, instance: Instance, piece: Met
 	const read = [...back.sets, ...back.ads.map(({ ad }) => ad)].map((each) => String(field(each, "id"))).toSorted();
 	if (JSON.stringify(read) !== JSON.stringify([...Object.values(kept.ids.adSets), ...Object.values(kept.ids.ads)].toSorted()))
 		throw new Error(`campaign ${project}/${name}: Meta holds other ad sets or ads than its record; arthur meta ads show ${name} prints them, or discard it`);
-	return start(host, instance, ads.account, project, name, kept, key, flags, offSets, offAds);
+	return start(host, instance, ads.account, project, name, kept, key, flags, done, offSets, offAds);
 }
 
-// The record's names of `ids` whose object in `held` Meta does not show ACTIVE; undefined when there is none.
+// The record's names of the `sent` ids whose object in `held` Meta does not show ACTIVE; undefined when there is none.
 type Off = { readonly line: string; readonly it: "it" | "them" } | undefined;
-function notActive(word: "ad set" | "ad", ids: Readonly<Record<string, string>>, held: readonly unknown[]): Off {
-	const names = Object.entries(ids).filter(([, id]) => held.some((each) => field(each, "id") === id && field(each, "status") !== "ACTIVE")).map(([name]) => name);
+function notActive(word: "ad set" | "ad", ids: Readonly<Record<string, string>>, sent: readonly string[], held: readonly unknown[]): Off {
+	const names = Object.entries(ids).filter(([, id]) => sent.includes(id) && held.some((each) => field(each, "id") === id && field(each, "status") !== "ACTIVE")).map(([name]) => name);
 	if (names.length === 0) return undefined;
 	const one = names.length === 1;
 	return { line: `${word}${one ? "" : "s"} ${names.join(", ")} stay${one ? "s" : ""} paused`, it: one ? "it" : "them" };
@@ -150,7 +151,7 @@ function shown({ campaign, sets, ads }: Back, kept: Kept, project: string, name:
 // `start`: an account without a limit is refused before the owner is asked or his yes is used (AR0864); then nothing
 // without his decision for this exact key, the hash read back already, checked and used once, and only then anything goes
 // ACTIVE.
-async function start(host: Host, instance: Instance, account: string, project: string, name: string, kept: Kept, key: string, flags: ReadonlyMap<string, string>, offSets: Off, offAds: Off): Promise<Done> {
+async function start(host: Host, instance: Instance, account: string, project: string, name: string, kept: Kept, key: string, flags: ReadonlyMap<string, string>, done: readonly string[], offSets: Off, offAds: Off): Promise<Done> {
 	// AR-D803: an account with a spending limit, or a prepaid one limited by its balance, may start; any other is refused.
 	const read = await readAccount(instance, account, project);
 	if (!(Number(field(read, "spend_cap") ?? 0) > 0) && field(read, "is_prepay_account") !== true)
@@ -160,11 +161,23 @@ async function start(host: Host, instance: Instance, account: string, project: s
 	const refused = gate(host, flags, project, key, `meta ads start ${project}/${name}`, note);
 	if (refused !== undefined) return refused;
 	const view = adsView(instance);
-	// A first start: the ads and ad sets go ACTIVE while the campaign is still paused, the campaign last, so nothing
-	// delivers half set up. A campaign started before has them as the owner left them, a paused one paused (AR0860,
-	// AR0864): none is written, so a pause made meanwhile is not undone either.
-	const before = kept.state === "started";
-	for (const [what, ids] of before ? [] : ([["ad", kept.ids.ads], ["ad set", kept.ids.adSets]] as const)) for (const [each, one] of Object.entries(ids)) await send(view, "POST", one, { status: "ACTIVE" }, `the ${what} ${each} of ${project}/${name}`, "ads_management");
+	// The ads and ad sets no earlier start sent ACTIVE go ACTIVE while the campaign is still paused, the campaign last, so
+	// nothing delivers half set up. Those sent (every one, of a campaign started before) stay as the owner left them, a paused
+	// one paused (AR0860, AR0864, AR0872): none is written, so a pause made meanwhile is not undone either.
+	const unsent = ([["ad", kept.ids.ads], ["ad set", kept.ids.adSets]] as const).flatMap(([what, ids]) => Object.entries(ids).filter(([, one]) => !done.includes(one)).map(([each, one]) => ({ what, each, one })));
+	// Changed in the record as it is now, so what another command wrote meanwhile is kept.
+	const mark = (change: (sent: readonly string[]) => readonly string[]) => {
+		const now = readKept(host.folder, project, name) ?? kept;
+		writeKept(host.folder, project, name, { ...now, sent: change(now.sent ?? []) });
+	};
+	for (const { what, each, one } of unsent) {
+		// Recorded before its POST, so an answer that never came counts as sent; one Meta refused turned nothing on.
+		mark((sent) => [...sent, one]);
+		await send(view, "POST", one, { status: "ACTIVE" }, `the ${what} ${each} of ${project}/${name}`, "ads_management").catch((error: Error) => {
+			if (error.cause !== "unanswered") mark((sent) => sent.toSpliced(sent.lastIndexOf(one), 1));
+			throw error;
+		});
+	}
 	// Recorded `started` before the campaign goes ACTIVE: a POST Meta never answered may have gone through, and the money
 	// watch reads started campaigns; one Meta refused leaves the record as it was.
 	setState(host.folder, project, name, kept, "started");
@@ -172,7 +185,8 @@ async function start(host: Host, instance: Instance, account: string, project: s
 		if (error.cause !== "unanswered") setState(host.folder, project, name, kept, kept.state);
 		throw error;
 	});
-	const turned = before ? "only the campaign went ACTIVE, each ad set and ad left as it was" : "its ads and ad sets went ACTIVE first, the campaign last";
+	const partly = "the ads and ad sets no earlier start had sent ACTIVE went ACTIVE first, the campaign last, each other one left as it was";
+	const turned = unsent.length === 0 ? "only the campaign went ACTIVE, each ad set and ad left as it was" : done.length === 0 ? "its ads and ad sets went ACTIVE first, the campaign last" : partly;
 	const paused = [
 		...(offSets ? [`${offSets.line}: turn ${offSets.it} on in Ads Manager, Arthur has no command for it`] : []),
 		...(offAds ? [`${offAds.line}: arthur meta ads resume ${name} <ad> starts one, on the owner's yes`] : []),

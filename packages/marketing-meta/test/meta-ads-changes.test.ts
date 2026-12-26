@@ -286,6 +286,97 @@ test("a start whose last POST Meta never answered is recorded started, so it is 
 	assert.equal(await refusal(run("ads", "start", "spring", "--decision", "SH-D4")), "campaign shop/spring is started already");
 });
 
+const ADS_MANAGER = "turn it on in Ads Manager, Arthur has no command for it";
+const ONLY_CAMPAIGN = "campaign shop/spring started: only the campaign went ACTIVE, each ad set and ad left as it was; Meta now reviews each ad before it delivers";
+
+test("after a first start whose campaign POST Meta refused, an ad set and an ad paused by hand stay paused, and the next start names them (AR0872)", async (t) => {
+	const { run, key, gate, record, graph, posts } = await load(t, { start: false });
+	const { ids } = record();
+	graph.scripted.set("campaign-update", graphError(400, 100, "Invalid parameter"));
+	await refusal(run("ads", "start", "spring", "--decision", "SH-D1"));
+	assert.equal(record().state, "paused");
+	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw, ids.adSets.krakow]);
+	graph.scripted.delete("campaign-update");
+	await byHand(graph, ids.adSets.warsaw ?? "", { status: "PAUSED" });
+	await byHand(graph, ids.ads.a2 ?? "", { status: "PAUSED" });
+	const shown = (await run("ads", "show", "spring")).out.split("\n");
+	assert.deepEqual(shown.slice(-3, -1), [`ad set warsaw stays paused: ads start does not turn it on; ${ADS_MANAGER}`, "ad a2 stays paused: ads start does not turn it on"]);
+	const asked = (await run("ads", "start", "spring")).out;
+	assert.match(asked, /--question '<what he decides> \(ad set warsaw stays paused, to be turned on in Ads Manager; ad a2 stays paused\)'/);
+	gate.approved = await key("start", "spring");
+	graph.seen.length = 0;
+	const started = await run("ads", "start", "spring", "--decision", "SH-D2");
+	assert.deepEqual(started.out.split("\n"), [ONLY_CAMPAIGN, `ad set warsaw stays paused: ${ADS_MANAGER}`, "ad a2 stays paused: arthur meta ads resume spring <ad> starts one, on the owner's yes"]);
+	assert.deepEqual(posts(), [[ids.campaign, { status: "ACTIVE" }]]);
+	assert.equal(record().state, "started");
+});
+
+test("after a first start that Meta refused at a later ad set, an earlier one paused by hand stays paused and the rest are turned on; a second failure keeps what was sent", async (t) => {
+	const { run, record, graph, posts } = await load(t, { start: false });
+	const { ids } = record();
+	const krakow = `object-update:${ids.adSets.krakow}`;
+	graph.scripted.set(krakow, graphError(400, 100, "Invalid parameter"));
+	await refusal(run("ads", "start", "spring", "--decision", "SH-D1"));
+	// Meta refused krakow's: it turned nothing on, so it is not kept as sent.
+	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw]);
+	graph.scripted.delete(krakow);
+	await byHand(graph, ids.adSets.warsaw ?? "", { status: "PAUSED" });
+	// The second start reaches krakow and is refused at the campaign.
+	graph.scripted.set("campaign-update", graphError(400, 100, "Invalid parameter"));
+	graph.seen.length = 0;
+	await refusal(run("ads", "start", "spring", "--decision", "SH-D2"));
+	assert.deepEqual(posts(), [[ids.adSets.krakow, { status: "ACTIVE" }], [ids.campaign, { status: "ACTIVE" }]]);
+	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw, ids.adSets.krakow]);
+	graph.scripted.delete("campaign-update");
+	graph.seen.length = 0;
+	const started = await run("ads", "start", "spring", "--decision", "SH-D3");
+	assert.deepEqual(started.out.split("\n"), [ONLY_CAMPAIGN, `ad set warsaw stays paused: ${ADS_MANAGER}`]);
+	assert.deepEqual(posts(), [[ids.campaign, { status: "ACTIVE" }]]);
+});
+
+test("an ACTIVE is recorded before its POST, so one Meta never answered counts as sent; the next start leaves it and turns on those never reached", async (t) => {
+	const { run, record, graph, posts } = await load(t, { start: false });
+	const { ids } = record();
+	const warsaw = `object-update:${ids.adSets.warsaw}`;
+	// Read while the POST is in flight: a process killed then must leave the id behind.
+	let noted: readonly string[] | undefined;
+	graph.scripted.set(warsaw, { pages: () => ((noted = record().sent), "<html>not json</html>") });
+	assert.match(await refusal(run("ads", "start", "spring", "--decision", "SH-D1")), /is not JSON/);
+	assert.deepEqual([noted, record().sent], [[ids.ads.a1, ids.ads.a2, ids.adSets.warsaw], [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw]]);
+	graph.scripted.delete(warsaw);
+	graph.seen.length = 0;
+	const started = await run("ads", "start", "spring", "--decision", "SH-D2");
+	assert.deepEqual(started.out.split("\n"), [
+		"campaign shop/spring started: the ads and ad sets no earlier start had sent ACTIVE went ACTIVE first, the campaign last, each other one left as it was; Meta now reviews each ad before it delivers",
+		`ad set warsaw stays paused: ${ADS_MANAGER}`,
+	]);
+	assert.deepEqual(posts(), [[ids.adSets.krakow, { status: "ACTIVE" }], [ids.campaign, { status: "ACTIVE" }]]);
+});
+
+test("what another command writes into `sent` while a start waits for Meta is kept, after an answer and after a refusal", async (t) => {
+	const { run, record, rewrite, graph } = await load(t, { start: false });
+	const { ids } = record();
+	const meanwhile = () => rewrite((kept) => ({ ...kept, sent: [...(kept.sent ?? []), "99"] }));
+	graph.scripted.set(`object-update:${ids.adSets.warsaw}`, { pages: () => (meanwhile(), { success: true }) });
+	graph.scripted.set(`object-update:${ids.adSets.krakow}`, graphError(400, 100, "Invalid parameter"));
+	await refusal(run("ads", "start", "spring", "--decision", "SH-D1"));
+	assert.deepEqual(record().sent, [ids.ads.a1, ids.ads.a2, ids.adSets.warsaw, "99"]);
+});
+
+test("a record without `sent`, written before AR0872, reads as before; a `sent` that is no list is a broken record", async (t) => {
+	const { run, record, rewrite, graph, posts } = await load(t);
+	const { ids } = record();
+	rewrite(({ sent: _, ...kept }) => kept);
+	await byHand(graph, ids.campaign ?? "", { status: "PAUSED" });
+	await byHand(graph, ids.adSets.warsaw ?? "", { status: "PAUSED" });
+	graph.seen.length = 0;
+	const started = await run("ads", "start", "spring", "--decision", "SH-D1");
+	assert.deepEqual(started.out.split("\n"), [ONLY_CAMPAIGN, `ad set warsaw stays paused: ${ADS_MANAGER}`]);
+	assert.deepEqual([posts(), record().sent], [[[ids.campaign, { status: "ACTIVE" }]], undefined]);
+	rewrite((kept) => ({ ...kept, sent: "all" }) as unknown as typeof kept);
+	assert.match(await refusal(run("ads", "show", "spring")), /^campaign shop\/spring has a broken record: /);
+});
+
 test("a campaign never started is not paused, resumed, given a budget or ended; an unknown ad or ad set is refused", async (t) => {
 	const paused = await load(t, { start: false });
 	const never = "campaign shop/spring was never started, nothing of it runs: arthur meta ads start spring starts it";

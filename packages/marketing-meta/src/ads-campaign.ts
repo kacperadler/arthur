@@ -14,8 +14,8 @@ import type { MetaPiece } from "./meta-page.ts";
 
 export type Ids = { campaign?: string; readonly adSets: Record<string, string>; readonly images: Record<string, string>; readonly creatives: Record<string, string>; readonly ads: Record<string, string> };
 // `hash` is the brief file's, as readBrief computes it; `state` is `creating` until the last ad exists, `ended` after `ads end`, for good; `names`
-// the ad names it holds (ads-names.ts); `asked` the campaign, ad set or ad posted with no id back yet, which may exist on Meta.
-export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started" | "ended"; readonly ids: Ids; names?: readonly string[]; asked?: string };
+// the ad names it holds (ads-names.ts); `asked` the campaign, ad set or ad posted with no id back yet; `sent` the ids a start sent ACTIVE.
+export type Kept = { readonly brief: string; readonly hash: string; state: "creating" | "paused" | "started" | "ended"; readonly ids: Ids; names?: readonly string[]; asked?: string; sent?: readonly string[] };
 
 export const whereCampaign = (folder: string, project: string, name: string): string => join(folder, "ads", project, name);
 
@@ -41,7 +41,7 @@ export function readKept(folder: string, project: string, name: string): Kept | 
 	try {
 		const parsed = JSON.parse(readFileSync(path, "utf8")) as Kept;
 		const maps = [parsed.ids?.adSets, parsed.ids?.images, parsed.ids?.creatives, parsed.ids?.ads];
-		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started", "ended"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) && (parsed.names === undefined || Array.isArray(parsed.names)) && (parsed.asked === undefined || typeof parsed.asked === "string") ? parsed : undefined;
+		kept = typeof parsed.brief === "string" && typeof parsed.hash === "string" && ["creating", "paused", "started", "ended"].includes(parsed.state) && maps.every((map) => typeof map === "object" && map !== null) && (parsed.names === undefined || Array.isArray(parsed.names)) && (parsed.asked === undefined || typeof parsed.asked === "string") && (parsed.sent === undefined || Array.isArray(parsed.sent)) ? parsed : undefined;
 	} catch (error) {
 		// Anything else that throws (a hand edit, a broken write) left `kept` unassigned, the broken-record line below.
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;

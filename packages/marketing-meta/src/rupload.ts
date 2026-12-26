@@ -1,6 +1,7 @@
 import { request as http } from "node:http";
 import { request as https } from "node:https";
 import { Readable } from "node:stream";
+import { text } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { chunksOf, type Video } from "./draft-video.ts";
 import { failed, field, type Instance } from "./graph-api.ts";
@@ -22,13 +23,7 @@ export async function upload(instance: Instance, route: "video-upload" | "ig-api
 	const answered = Promise.withResolvers<readonly [number | undefined, string]>();
 	let response: readonly [number | undefined, string];
 	try {
-		const sent = (url.protocol === "https:" ? https : http)(url, { method: "POST", headers, signal }, (incoming) => {
-			let body = "";
-			incoming.setEncoding("utf8");
-			incoming.on("data", (chunk: string) => void (body += chunk));
-			incoming.on("end", () => answered.resolve([incoming.statusCode, body]));
-			incoming.on("error", answered.reject);
-		});
+		const sent = (url.protocol === "https:" ? https : http)(url, { method: "POST", headers, signal }, (incoming) => void text(incoming).then((body) => answered.resolve([incoming.statusCode, body]), answered.reject));
 		sent.on("error", answered.reject);
 		pipeline(Readable.from(chunksOf(video.fd, offset)), sent).catch(answered.reject);
 		response = await answered.promise;

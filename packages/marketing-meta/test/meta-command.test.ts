@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { fakeHost } from "@arthur/core/testing";
+import { mask } from "../src/graph-api.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { USAGE } from "../src/meta-usage.ts";
 import { fakeGraph, graphError, PAGE, PAGE_TOKEN, TOKEN, usageHeader } from "./fake-graph.ts";
@@ -318,4 +319,13 @@ test("a token split by a newline, a tab or a zero-width space is masked in a fai
 		const { out } = await run(undefined, "posts", "--network", "facebook");
 		assert.ok(out.endsWith(" [token] rest"), out);
 	}
+	// A link is not cut at a line's end: the printed line's own mask sees past the zero-width space.
+	graph.scripted.set("published_posts", { status: 200, body: { data: [{ ...POSTS[0], permalink_url: `https://www.facebook.com/${TOKEN.slice(0, 20)}\u200b${TOKEN.slice(20)}` }] } });
+	assert.match((await run(undefined, "posts", "--network", "facebook")).out, / https:\/\/www\.facebook\.com\/\[token\]$/);
+});
+
+// A token is any printable ASCII, and the mask makes a regex of it.
+test("a token holding every character a regex reads is masked whole, as written", () => {
+	const token = Array.from({ length: 94 }, (_, at) => String.fromCharCode(33 + at)).join("");
+	assert.equal(mask([token], `said ${token} twice ${token}`), "said [token] twice [token]");
 });

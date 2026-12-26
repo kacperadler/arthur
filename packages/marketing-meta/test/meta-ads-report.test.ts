@@ -546,7 +546,8 @@ test("an ad Arthur's record lacks is judged under Meta's name, any token in it m
 	const kept = JSON.parse(readFileSync(record("spring"), "utf8")) as { ids: { ads: Record<string, string> } };
 	delete kept.ids.ads.a2;
 	writeFileSync(record("spring"), JSON.stringify(kept));
-	graph.scripted.set("campaign-ads-stats", { status: 200, body: { data: held.data.map((ad) => ({ ...ad, effective_status: "ACTIVE", ...(ad.name === "a2" ? { name: `old ${ADS_TOKEN}` } : {}) })) } });
+	// The zero-width space is no control character `text` drops: the report's own mask has to see past it.
+	graph.scripted.set("campaign-ads-stats", { status: 200, body: { data: held.data.map((ad) => ({ ...ad, effective_status: "ACTIVE", ...(ad.name === "a2" ? { name: `old ${ADS_TOKEN.slice(0, 8)}\u200b${ADS_TOKEN.slice(8)}` } : {}) })) } });
 	const lines = await report("spring");
 	assert.match(lines.join("\n"), /^- ad old \[token\] \(ACTIVE\): weak: /m);
 	assert.doesNotMatch(lines.join("\n"), /ads pause/);

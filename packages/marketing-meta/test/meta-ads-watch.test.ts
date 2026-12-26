@@ -113,10 +113,15 @@ test("a spend that passes the cap between two reads is told once, as reached, ne
 });
 
 test("an ad Meta disapproved is told once with its feedback, under its record's name", async (t) => {
-	const { watch, told, effective, feedback } = await load(t);
-	effective.a2 = "DISAPPROVED";
-	feedback.a2 = { global: { "Personal attributes": `Asserts an attribute ${ADS_TOKEN}` } };
-	await watch();
+	const { graph, watch, told, effective, feedback, folder } = await load(t);
+	// The fake keys both by the ad's name on Meta, `renamed` below.
+	effective.renamed = "DISAPPROVED";
+	feedback.renamed = { global: { "Personal attributes": `Asserts an attribute ${ADS_TOKEN.slice(0, 8)}\u200b${ADS_TOKEN.slice(8)}` } };
+	// Renamed in Ads Manager: the record's name is still the one told.
+	const { ids } = JSON.parse(readFileSync(join(folder("spring"), "campaign.json"), "utf8")) as { ids: { ads: Record<string, string> } };
+	const form = new FormData();
+	form.set("name", "renamed");
+	await fetch(`${graph.url}/${ids.ads.a2}`, { method: "POST", headers: { Authorization: `Bearer ${ADS_TOKEN}` }, body: form });
 	await watch();
 	effective.a1 = "DISAPPROVED";
 	await watch();

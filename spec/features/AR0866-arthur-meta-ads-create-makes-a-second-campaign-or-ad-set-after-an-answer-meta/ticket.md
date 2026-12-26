@@ -50,4 +50,4 @@ Out:
 
 - 2026-12-25: Source: audit spec/quality/2026-12-25.md
 - 2026-12-25: Ticket approved by the owner: AR0866, ads create stops after a lost answer instead of making a second campaign, budget $9.87; the owner: "AR-D931 yes" (AR-D931)
-- 2026-12-25: Line budget of `marketing-meta` raised from 3211 to 3240 lines (`test/structure.test.ts`): a creation is noted before it is sent, and its refusal line. `ads-campaign.ts` goes yellow, 219 lines: the note and its line live with the record; the split is F3.
+- 2026-12-25: Line budget of `marketing-meta` raised from 3211 to 3240 lines (`test/structure.test.ts`): a creation is noted before it is sent, and its refusal line. `ads-campaign.ts` goes yellow, 220 lines: the note and its line live with the record; the split is F3.

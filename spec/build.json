@@ -6845,9 +6845,9 @@
   {
     "id": "AR0850",
     "title": "Role agents: who owns a job, who is woken, who answers where (roadmap 117)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0850-role-agents-who-owns-a-job-who-is-woken-who-answers-where-roadmap-117/ticket.md",
-    "updated": "2026-12-25T23:01:15.891Z"
+    "updated": "2026-12-26T01:36:14.443Z"
   },
   {
     "id": "AR0851",
@@ -6984,9 +6984,9 @@
   {
     "id": "AR0867",
     "title": "arthur meta ads status tells the owner to make a new token when the ad account MANAGE task is what is missing",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0867-arthur-meta-ads-status-tells-the-owner-to-make-a-new-token-when-the-ad-account/ticket.md",
-    "updated": "2026-12-25T09:50:59.412Z",
+    "updated": "2026-12-26T01:36:19.150Z",
     "after": [
       "AR0866"
     ]

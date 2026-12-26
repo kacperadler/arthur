@@ -7045,7 +7045,10 @@
     "title": "A review's mutate run tries the mutants the worker's run did not",
     "status": "planning",
     "path": "spec/features/AR0873-a-review-s-mutate-run-tries-the-mutants-the-worker-s-run-did-not/ticket.md",
-    "updated": "2026-12-25T21:41:09.506Z"
+    "updated": "2026-12-25T21:41:09.506Z",
+    "after": [
+      "AR0729"
+    ]
   },
   {
     "id": "AR0874",
@@ -7066,7 +7069,10 @@
     "title": "Stale lines are searched for by the subject's name, and the search is reported",
     "status": "planning",
     "path": "spec/features/AR0876-stale-lines-are-searched-for-by-the-subject-s-name-and-the-search-is-reported/ticket.md",
-    "updated": "2026-12-25T21:41:11.833Z"
+    "updated": "2026-12-25T21:41:11.833Z",
+    "after": [
+      "AR0733"
+    ]
   },
   {
     "id": "AR0877",
@@ -7074,5 +7080,16 @@
     "status": "planning",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
     "updated": "2026-12-25T21:41:12.674Z"
+  },
+  {
+    "id": "AR0878",
+    "title": "A gateway error of Meta counts as a refusal, so arthur meta ads create can still make a second campaign or ad set",
+    "status": "planned",
+    "path": "spec/features/AR0878-a-gateway-error-of-meta-counts-as-a-refusal-so-arthur-meta-ads-create-can-still/ticket.md",
+    "updated": "2026-12-26T06:42:27.307Z",
+    "after": [
+      "AR0847",
+      "AR0870"
+    ]
   }
 ]

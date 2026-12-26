@@ -6984,9 +6984,9 @@
   {
     "id": "AR0867",
     "title": "arthur meta ads status tells the owner to make a new token when the ad account MANAGE task is what is missing",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0867-arthur-meta-ads-status-tells-the-owner-to-make-a-new-token-when-the-ad-account/ticket.md",
-    "updated": "2026-12-26T01:36:19.150Z",
+    "updated": "2026-12-26T02:03:23.242Z",
     "after": [
       "AR0866"
     ]

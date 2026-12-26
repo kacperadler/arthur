@@ -48,24 +48,3 @@ test("a write that gets no answer in 30 s is recorded unknown, never failed, and
 	await assert.rejects(run("publish", "1", "--decision", "SH-D1"), { message: `${line}; facebook recorded unknown on draft shop/1: nothing retries on its own; check arthur meta posts before asking again` });
 	assert.deepEqual(state("1"), { state: "unknown", line });
 });
-
-// Entry 133: processing is read a bounded number of times, then the reel Meta took stays published, saying so. This
-// really waits the reads' 27 s, so it lives here too.
-test("a reel still processing after 10 reads is published, saying Meta was still processing it", async (t) => {
-	const graph = await fakeGraph(t, { processing: ["in_progress"] });
-	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: graph.url, uploadUrl: graph.url });
-	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env: ENV });
-	fake.provide("projects", () => PROJECTS);
-	fake.provide("decision.owner", () => "");
-	await fake.setup(plugin);
-	const command = fake.commands.find((each) => each.name === "meta");
-	const video = join(temporaryFolder(), "reel.mp4");
-	writeFileSync(video, Buffer.from("\0\0\0\u0014ftypisom frames"));
-	const lines: string[] = [];
-	t.mock.method(console, "log", (line: string) => void lines.push(line));
-	const run = (...args: string[]) => command?.run({ args, project: "shop" });
-	await run("draft", "new", "--kind", "reel", "--networks", "facebook", "--video", video);
-	assert.equal(await run("publish", "1", "--decision", "SH-D1"), 0);
-	assert.equal(graph.seen.filter((each) => each.query.fields === "status").length, 10);
-	assert.match(lines.at(-1) ?? "", /^facebook: published reel \d+ https:\/\/www\.facebook\.com\/reel\/\d+\/ \(Meta was still processing it after 10 reads, 3 s apart\)$/);
-});

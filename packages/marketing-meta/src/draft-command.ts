@@ -52,7 +52,7 @@ function save(folder: string, piece: MetaPiece, project: string, n: string | und
 	const networks = flags.has("--networks") || draft === undefined ? parseNetworks(flags.get("--networks") ?? "") : draft.networks;
 	if (networks === undefined) throw new Error(`--networks ${flags.get("--networks")}: a comma-separated list of facebook and instagram, each at most once`);
 	if (networks.includes("instagram") && piece.instagram === undefined) throw new Error(`project ${project} names no instagram in its marketingMeta.project(...); its Facebook Page alone`);
-	const picture = reel ? undefined : flags.has("--picture") ? bytesOf("--picture", flags.get("--picture") ?? "") : n === undefined ? undefined : pictureOf(folder, project, n);
+	const picture = flags.has("--picture") ? bytesOf("--picture", flags.get("--picture") ?? "") : n === undefined ? undefined : pictureOf(folder, project, n);
 	const bad = picture === undefined ? undefined : badPicture(picture, networks);
 	if (bad !== undefined) throw new Error(bad);
 	// A reel's video, the one given or else the one kept, is checked again against the networks' caps.

@@ -5916,9 +5916,9 @@
   {
     "id": "AR0732",
     "title": "Mutate kills the processes a mutant's test run left behind",
-    "status": "planning",
+    "status": "dropped",
     "path": "spec/features/AR0732-mutate-kills-the-processes-a-mutant-s-test-run-left-behind/ticket.md",
-    "updated": "2026-11-20T21:38:16.039Z"
+    "updated": "2026-12-26T06:42:55.236Z"
   },
   {
     "id": "AR0733",
@@ -6814,9 +6814,9 @@
   {
     "id": "AR0847",
     "title": "marketing-meta: video drafts, and Facebook Reels on the owner word (roadmap 133)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0847-marketing-meta-video-drafts-and-facebook-reels-on-the-owner-word-roadmap-133/ticket.md",
-    "updated": "2026-12-25T09:51:02.042Z",
+    "updated": "2026-12-26T03:02:51.594Z",
     "after": [
       "AR0867",
       "AR0853"
@@ -7012,9 +7012,9 @@
   {
     "id": "AR0870",
     "title": "Two marketing-meta failure lines carry the text Meta sent without masking a token in it",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0870-two-marketing-meta-failure-lines-carry-the-text-meta-sent-without-masking-a/ticket.md",
-    "updated": "2026-12-25T14:29:42.496Z",
+    "updated": "2026-12-26T07:40:10.953Z",
     "after": [
       "AR0853",
       "AR0867"
@@ -7045,7 +7045,10 @@
     "title": "A review's mutate run tries the mutants the worker's run did not",
     "status": "planning",
     "path": "spec/features/AR0873-a-review-s-mutate-run-tries-the-mutants-the-worker-s-run-did-not/ticket.md",
-    "updated": "2026-12-25T21:41:09.506Z"
+    "updated": "2026-12-25T21:41:09.506Z",
+    "after": [
+      "AR0729"
+    ]
   },
   {
     "id": "AR0874",
@@ -7066,7 +7069,10 @@
     "title": "Stale lines are searched for by the subject's name, and the search is reported",
     "status": "planning",
     "path": "spec/features/AR0876-stale-lines-are-searched-for-by-the-subject-s-name-and-the-search-is-reported/ticket.md",
-    "updated": "2026-12-25T21:41:11.833Z"
+    "updated": "2026-12-25T21:41:11.833Z",
+    "after": [
+      "AR0733"
+    ]
   },
   {
     "id": "AR0877",
@@ -7074,5 +7080,28 @@
     "status": "planning",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
     "updated": "2026-12-25T21:41:12.674Z"
+  },
+  {
+    "id": "AR0878",
+    "title": "A gateway error of Meta counts as a refusal, so arthur meta ads create can still make a second campaign or ad set",
+    "status": "planned",
+    "path": "spec/features/AR0878-a-gateway-error-of-meta-counts-as-a-refusal-so-arthur-meta-ads-create-can-still/ticket.md",
+    "updated": "2026-12-26T06:42:27.307Z",
+    "after": [
+      "AR0847",
+      "AR0870"
+    ]
+  },
+  {
+    "id": "AR0879",
+    "title": "arthur meta ads show can print an access token that Meta sent split by control or invisible characters",
+    "status": "planned",
+    "path": "spec/features/AR0879-arthur-meta-ads-show-can-print-an-access-token-that-meta-sent-split-by-control/ticket.md",
+    "updated": "2026-12-26T07:41:09.400Z",
+    "after": [
+      "AR0847",
+      "AR0872",
+      "AR0878"
+    ]
   }
 ]

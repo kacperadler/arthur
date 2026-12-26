@@ -1,4 +1,4 @@
-import { call, field, type Instance, text } from "./graph-api.ts";
+import { call, field, type Instance, mask, text } from "./graph-api.ts";
 
 // A project's piece and the reads of its Page and Instagram account (spec/roadmap.md, entry 122). At use the Page is
 // read with `fields=access_token,instagram_business_account`, and one with no linked Instagram account while the
@@ -40,15 +40,15 @@ export async function readPage(instance: Instance, piece: MetaPiece, project: st
 	const linked = field(field(answer, "instagram_business_account"), "id");
 	if (piece.instagram !== undefined) {
 		if (typeof linked !== "string") throw new Error(`instance ${instance.label}: Page ${piece.page} has no linked Instagram account, but ${project}'s marketingMeta.project(...) names ${piece.instagram}; link the account in the Page's settings`);
-		if (linked !== piece.instagram) throw new Error(`instance ${instance.label}: Page ${piece.page} is linked to Instagram account ${linked}, not ${piece.instagram}, which ${project}'s marketingMeta.project(...) names`);
+		if (linked !== piece.instagram) throw new Error(`instance ${instance.label}: Page ${piece.page} is linked to Instagram account ${mask(instance.hide, text(linked))}, not ${piece.instagram}, which ${project}'s marketingMeta.project(...) names`);
 	}
-	return { name: text(field(answer, "name")) };
+	return { name: mask(instance.hide, text(field(answer, "name"))) };
 }
 
 // The Instagram account's username (https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user).
 export async function instagramUser(instance: Instance, id: string, project: string): Promise<string> {
 	const answer = await call(instance, id, { fields: "username" }, `the Instagram account of ${project}`, "instagram_basic");
-	return text(field(answer, "username"));
+	return mask(instance.hide, text(field(answer, "username")));
 }
 
 // How many posts the account published through the API in the last 24 hours, out of its quota

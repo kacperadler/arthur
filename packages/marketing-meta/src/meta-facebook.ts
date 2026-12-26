@@ -1,6 +1,6 @@
 import type { Video } from "./draft-video.ts";
 import { type Network, setState } from "./drafts.ts";
-import { field, send, text } from "./graph-api.ts";
+import { field, mask, send, text } from "./graph-api.ts";
 import { scheduledPostOf } from "./meta-post.ts";
 import { finishReel, processingNote, reelLink, uploadReel } from "./meta-reel.ts";
 import type { Write } from "./meta-writes.ts";
@@ -30,7 +30,7 @@ export async function facebookPost(write: Write, when?: When): Promise<string> {
 	let id: string;
 	try {
 		const answer = await send(instance, "POST", `${piece.page}/${picture === undefined ? "feed" : "photos"}`, form, `the ${picture === undefined ? "post" : "photo post"} of ${project}/${n}`, "pages_manage_posts");
-		id = text(field(answer, "post_id") ?? field(answer, "id"));
+		id = mask(instance.hide, text(field(answer, "post_id") ?? field(answer, "id")));
 	} catch (error) {
 		throw failure(write, "facebook", error);
 	}

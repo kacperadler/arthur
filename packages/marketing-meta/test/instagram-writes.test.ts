@@ -8,7 +8,7 @@ import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import type { Draft, NetworkState } from "../src/drafts.ts";
 import { slotSweeper } from "../src/instagram-slots.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { CONTAINER, fakeGraph, graphError, IMAGES, MEDIA, PAGE, PAGE_TOKEN, PHOTO, TOKEN } from "./fake-graph.ts";
+import { CONTAINER, fakeGraph, graphError, IMAGES, MEDIA, PAGE, PAGE_TOKEN, PHOTO, split, TOKEN } from "./fake-graph.ts";
 
 // Instagram's publish, schedule, unschedule and delete (spec/roadmap.md, entry 124) on the fake host and its clock,
 // against the fake Graph API: the picture goes up as an unpublished temporary Page photo whose Meta URL the container
@@ -259,6 +259,51 @@ test("the temporary photo's URL and the tokens are never printed, kept or told: 
 	assert.match(message.text, /Invalid parameter image_url \[token\]/);
 	const kept = readFileSync(join(folder, "drafts", "shop", "1", "draft.json"), "utf8") + readFileSync(join(folder, "drafts", "shop", "2", "draft.json"), "utf8");
 	for (const secret of [WIDE, TOKEN, PAGE_TOKEN]) assert.ok(!kept.includes(secret) && !JSON.stringify(told()).includes(secret), "no draft and no message holds it");
+});
+
+test("a container's status_code or status echoing a token, control characters splitting it, shows [token] in the thrown line (AR0870)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, instagram } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "instagram", "--text-file", file("Sale"), "--picture", file(JPEG));
+	for (const [status_code, status, said] of [["ERROR", `${split(TOKEN)} ${split(PAGE_TOKEN)}`, "ERROR ([token] [token])"], [split(PAGE_TOKEN), "expired", "[token] (expired)"]] as const) {
+		graph.scripted.set("container", { status: 200, body: { status_code, status, id: CONTAINER } });
+		const line = `instance (unnamed): the Instagram container ${CONTAINER} of shop/1 is ${said}`;
+		assert.equal(await refusal(run("publish", "1", "--decision", "SH-D1")), `${line}; instagram recorded failed on draft shop/1: it goes out again only on a new yes`);
+		assert.deepEqual(instagram("1"), { state: "failed", line });
+	}
+});
+
+test("a scheduled post whose container fails echoing a token holds none in its draft, its notice or its log line (AR0870)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, sweep, setNow, told, instagram } = await load(t, graph.url);
+	await run("draft", "new", "--networks", "instagram", "--text-file", file("Hats"), "--picture", file(JPEG));
+	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	graph.scripted.set("container", { status: 200, body: { status_code: "ERROR", status: `${split(TOKEN)} ${split(PAGE_TOKEN)}`, id: CONTAINER } });
+	const logged = t.mock.method(console, "error", () => {});
+	await sweep();
+	const line = `instance (unnamed): the Instagram container ${CONTAINER} of shop/1 is ERROR ([token] [token])`;
+	assert.deepEqual(instagram("1"), { state: "failed", at: SLOT, line });
+	const said = `marketing-meta: draft shop/1's Instagram slot ${SLOT} failed: ${line}; it goes out again only on a new yes`;
+	assert.deepEqual(told(), [["coordinator-message", { text: said, project: "shop" }], ["notice", { text: said }]]);
+	assert.equal(logged.mock.callCount(), 0);
+});
+
+test("a published post's id and permalink echoing a token are kept, told and printed as [token] (AR0870)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, sweep, setNow, told, instagram } = await load(t, graph.url);
+	for (const text of ["One", "Two"]) await run("draft", "new", "--networks", "instagram", "--text-file", file(text), "--picture", file(JPEG));
+	graph.scripted.set("media-publish", { status: 200, body: { id: split(TOKEN) } });
+	assert.deepEqual(await run("publish", "1", "--decision", "SH-D1"), { code: 0, out: "instagram: published [token]", err: "" });
+	assert.deepEqual(instagram("1"), { state: "published", id: "[token]" });
+	graph.scripted.delete("media-publish");
+	graph.scripted.set("media-node", { status: 200, body: { owner: { id: IG }, permalink: `https://www.instagram.com/p/${split(TOKEN)}/`, id: MEDIA } });
+	await run("schedule", "2", "--at", "2026-12-20T17:00", "--decision", "SH-D2");
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	await sweep();
+	const link = "https://www.instagram.com/p/[token]/";
+	assert.deepEqual(instagram("2"), { state: "published", id: MEDIA, link });
+	assert.deepEqual(told(), [["coordinator-message", { text: `marketing-meta: draft shop/2's Instagram slot ${SLOT} is published: ${link}`, project: "shop" }]]);
 });
 
 test("delete instagram <media id> needs the owner's key, reads the post's owner, deletes only the project account's post and frees its draft", async (t) => {

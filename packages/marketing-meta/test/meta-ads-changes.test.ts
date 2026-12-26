@@ -5,7 +5,7 @@ import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import type { Kept } from "../src/ads-campaign.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, TOKEN } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, split, TOKEN } from "./fake-graph.ts";
 
 // `arthur meta ads pause|resume|budget|add|end` on the fake host and its clock, against the fake Marketing API
 // (spec/roadmap.md, entry 128): every change of a started campaign only on the owner's recorded `outside` decision for
@@ -226,6 +226,20 @@ test("ads resume of an ad Meta disapproved is refused with Meta's reasons, befor
 	assert.deepEqual([posts(), uses], [[], []]);
 	// A disapproved ad may still be paused.
 	assert.equal((await run("ads", "pause", "spring", "a1")).code, 1);
+});
+
+test("an ad set's name echoing a token, control characters splitting it, shows [token] in the line of a budget refused for no end (AR0870)", async (t) => {
+	const { run, graph, read, record } = await load(t);
+	const sets = (await read(`${record().ids.campaign}/adsets`)).data as Record<string, unknown>[];
+	graph.scripted.set("campaign-adsets", { status: 200, body: { data: sets.map((set) => ({ ...set, end_time: "", name: set.name === "krakow" ? `${split(ADS_TOKEN)} ${split(TOKEN)}` : set.name })) } });
+	assert.equal(await refusal(run("ads", "budget", "spring", "warsaw", "300", "--decision", "SH-D1")), "ad set [token] [token] of campaign shop/spring has no end on Meta, so what it can spend is unknown; give it one, or end the campaign");
+});
+
+test("ads add names the status of an ad its record lacks with any token in it [token] (AR0870)", async (t) => {
+	const { run, graph, file } = await load(t);
+	graph.scripted.set("campaign-ads", { status: 200, body: { data: [{ name: "a3", status: split(ADS_TOKEN), adset_id: "1", creative: { id: "2" }, id: "3" }] } });
+	const added = run("ads", "add", "spring", "warsaw", "--name", "a3", "--text-file", file("new.txt", "New"), "--picture", file("new.jpg", JPEG), "--link", "https://acme.example/");
+	assert.equal(await refusal(added), "Meta holds an ad a3 of campaign shop/spring that its record lacks, [token] and not PAUSED; delete in Ads Manager and run this again, or give the new one another name");
 });
 
 test("ads end pauses the campaign for good on the owner's yes; no verb changes it again", async (t) => {

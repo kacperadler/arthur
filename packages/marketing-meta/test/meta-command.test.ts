@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { fakeHost } from "@arthur/core/testing";
+import { mask } from "../src/graph-api.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { USAGE } from "../src/meta-usage.ts";
 import { fakeGraph, graphError, PAGE, PAGE_TOKEN, TOKEN, usageHeader } from "./fake-graph.ts";
@@ -304,4 +305,29 @@ test("a Meta error echoing the Page's own access_token prints it [token] once a 
 		const line = `error 368 for the Instagram account of shop: ${filler}[token]: A title: A message`;
 		assert.equal(await refusal(run("shop", "status")), `instance (unnamed): ${line.slice(0, 300)}`);
 	}
+});
+
+// AR0870: a newline or a tab became a space in a failing line, and a zero-width space stayed, so the token showed almost whole.
+test("a token split by a newline, a tab or a zero-width space is masked in a failing line and before a post's first line is cut", async (t) => {
+	const graph = await fakeGraph(t);
+	const run = await load(t, graph.url);
+	for (const gap of ["\n", "\r\n", "\t", "\u200b"]) {
+		const echoed = `${TOKEN.slice(0, 20)}${gap}${TOKEN.slice(20)}`;
+		graph.scripted.set("scheduled_posts", graphError(400, 368, `${echoed} came back`, undefined, undefined, {}));
+		assert.equal(await refusal(run(undefined, "scheduled")), "instance (unnamed): error 368 for the scheduled posts of shop: [token] came back", JSON.stringify(gap));
+		graph.scripted.set("published_posts", { status: 200, body: { data: [{ ...POSTS[1], message: `${echoed} rest\nsecond line` }] } });
+		const { out } = await run(undefined, "posts", "--network", "facebook");
+		assert.ok(out.endsWith(" [token] rest"), out);
+	}
+	// A link is not cut at a line's end: the printed line's own mask sees past the zero-width space.
+	graph.scripted.set("published_posts", { status: 200, body: { data: [{ ...POSTS[0], permalink_url: `https://www.facebook.com/${TOKEN.slice(0, 20)}\u200b${TOKEN.slice(20)}` }] } });
+	assert.match((await run(undefined, "posts", "--network", "facebook")).out, / https:\/\/www\.facebook\.com\/\[token\]$/);
+});
+
+// A token is any printable ASCII, and the mask makes a regex of it.
+test("a token holding every character a regex reads is masked whole, as written", () => {
+	const token = Array.from({ length: 94 }, (_, at) => String.fromCharCode(33 + at)).join("");
+	assert.equal(mask([token], `said ${token} twice ${token}`), "said [token] twice [token]");
+	// One at a time, beside text a regex that read the character would take for the token.
+	for (const char of "\\^$.*+?()[]{}|/") assert.equal(mask([`a${char}b`], `ab axb a${char}b`), "ab axb [token]", char);
 });

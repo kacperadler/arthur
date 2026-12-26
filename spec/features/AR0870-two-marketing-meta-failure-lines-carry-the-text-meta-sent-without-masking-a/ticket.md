@@ -43,3 +43,4 @@ Out:
 
 - 2026-12-25: Source: F1 of AR0853; nothing starts until the owner approves it.
 - 2026-12-25: Ticket approved by the owner: AR0870, two more marketing-meta failure lines mask a token, budget $8.64; the owner: "AR-D934 yes" (AR-D934)
+- 2026-12-26: Line budget of `marketing-meta` raised from 3240 to 3248 lines (`test/structure.test.ts`): one shared `mask` that also catches a token split by control characters.

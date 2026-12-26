@@ -15,6 +15,8 @@ export const TOKEN = "EAAGm0PX4ZCpsZBtokenKeptInTheHeader0nly1234567890abcdefghi
 export const PAGE_TOKEN = "EAAGm0PX4ZCpsZBpageTokenOfThePageNodeNeverPrinted0987654321uvwxyz";
 // The system user's ads token (entry 125): the ads routes take it alone, so a Page-token call to them is caught.
 export const ADS_TOKEN = "EAAGm0PX4ZCpsZBadsSystemUserTokenNeverInAnyOutput1122334455aabbcc";
+// A token Meta echoes with control characters inside it, which dropping them would rebuild.
+export const split = (token: string): string => `${token.slice(0, 4)}\u0001${token.slice(4, 8)}\u009b${token.slice(8)}`;
 
 export type FakePage = { readonly id: string; readonly name: string; readonly instagram?: { readonly id: string; readonly username: string } };
 export type FakePost = { readonly id: string; readonly created_time: string; readonly message?: string; readonly permalink_url: string };

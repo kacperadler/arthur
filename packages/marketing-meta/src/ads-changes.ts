@@ -2,7 +2,7 @@ import type { Host } from "@arthur/core/plugin";
 import { type Kept, setState, spendCap } from "./ads-campaign.ts";
 import { adLine, CAMPAIGN_FIELDS, campaignLine, CREATIVE_FIELDS, digest, every, keptCampaign, SET_FIELDS, setLine, unfinished } from "./ads-commands.ts";
 import { feedback } from "./ads-watch.ts";
-import { adsView, call, field, type Instance, send, text } from "./graph-api.ts";
+import { adsView, call, field, type Instance, mask, send, text } from "./graph-api.ts";
 import { adsOf, amount, MINOR, readAccount } from "./meta-ads.ts";
 import type { AdsPiece, MetaPiece } from "./meta-page.ts";
 import { type Done, gate } from "./meta-writes.ts";
@@ -97,7 +97,7 @@ async function budget({ host, instance, project, name, which, kept, flags }: Cha
 		const daily = dailyOf(each);
 		const limit = each === set ? next : daily > 0 ? daily : Number(field(each, "lifetime_budget") ?? 0);
 		const more = leftOf(each, limit, spentBy(rows.filter((row) => field(row, "adset_id") === field(each, "id"))), now);
-		if (!Number.isFinite(more)) throw new Error(`ad set ${text(field(each, "name"))} of campaign ${which} has no end on Meta, so what it can spend is unknown; give it one, or end the campaign`);
+		if (!Number.isFinite(more)) throw new Error(`ad set ${mask(instance.hide, text(field(each, "name")))} of campaign ${which} has no end on Meta, so what it can spend is unknown; give it one, or end the campaign`);
 		left += more;
 	}
 	const daily = dailyOf(set) > 0;

@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Video } from "./draft-video.ts";
 import type { Draft } from "./drafts.ts";
-import { call, failed, field, type Instance, send, text } from "./graph-api.ts";
+import { call, failed, field, type Instance, mask, send, text } from "./graph-api.ts";
 import type { MetaPiece } from "./meta-page.ts";
 import { upload } from "./rupload.ts";
 
@@ -81,7 +81,7 @@ export async function processingNote(instance: Instance, id: string, name: strin
 export async function reelLink(instance: Instance, id: string, name: string): Promise<string | undefined> {
 	const link = await call(instance, id, { fields: "permalink_url" }, `the link of reel ${id} of ${name}`, "pages_read_engagement").then((video) => field(video, "permalink_url"), () => undefined);
 	if (typeof link !== "string") return undefined;
-	return text(link.startsWith("/") ? `https://www.facebook.com${link}` : link);
+	return mask(instance.hide, text(link.startsWith("/") ? `https://www.facebook.com${link}` : link));
 }
 
 // Before a reel is deleted: false when Meta holds it no more; a video that is not from the project's Page is refused.

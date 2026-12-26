@@ -5,7 +5,7 @@ import { judge, type Judged, measureOf } from "./ads-judge.ts";
 import { alsoCounted, namesElsewhere } from "./ads-names.ts";
 import { type AdSetState, over, proposals } from "./ads-proposals.ts";
 import { adName, calendarOf, readRun, resultsOf } from "./ads-stats.ts";
-import { adsView, field, text } from "./graph-api.ts";
+import { adsView, field, mask, text } from "./graph-api.ts";
 import { adsOf, amount, keptNames, MINOR } from "./meta-ads.ts";
 import type { Served } from "./meta-page.ts";
 
@@ -105,7 +105,7 @@ export async function adsReport(host: Host, { name: project, instance, piece }: 
 		}
 	}
 	if (lines.length === 0) return daily ? [] : [`project ${project} has no started campaign; arthur meta ads status lists the ones Arthur keeps`];
-	return [...lines, ...verdicts].map((line) => instance.hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), line));
+	return [...lines, ...verdicts].map((line) => mask(instance.hide, line));
 }
 
 // Without a verdict there is no count to show: the sign-ups are unavailable, or the goal's results unknown.

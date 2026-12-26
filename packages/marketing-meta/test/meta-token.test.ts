@@ -3,7 +3,7 @@ import { type TestContext, test } from "node:test";
 import { fakeHost, until } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { dailyCheck, problems, tokenHealth } from "../src/meta-token.ts";
-import { fakeGraph, graphError, PAGE, TOKEN } from "./fake-graph.ts";
+import { fakeGraph, graphError, PAGE, PAGE_TOKEN, split, TOKEN } from "./fake-graph.ts";
 
 // The Page token's health: debug_token read for arthur meta status, the doctor requirements and the daily check of
 // start(), which tells the owner when a token is invalid, lacks a permission, or ends within 14 days. docs/marketing-meta.md.
@@ -108,6 +108,18 @@ test("the doctor requirements check the token, its permissions, the Page and the
 	assert.deepEqual(await Promise.all(requirements.map((each) => each.check())), ["ok (expires never, all 8 permissions)", "ok (page Acme Shop, instagram @acmeshop)"]);
 	assert.deepEqual(requirements.map(({ costs }) => costs), ["arthur meta cannot read the Pages and Instagram accounts of this instance's projects", "arthur meta cannot read shop's posts"]);
 	assert.deepEqual([...new Set(requirements.map(({ fix }) => fix))], ["follow the setup steps of packages/marketing-meta/docs/marketing-meta.md, then run arthur doctor"]);
+});
+
+test("the Page's name, the Instagram username and a wrong linked account echoing a token show [token] in the doctor's lines (AR0870)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { fake } = await loaded(t, graph.url, marketingMeta.project({ page: PAGE.id, instagram: PAGE.instagram?.id ?? "" }));
+	const [[, page] = []] = fake.collect<readonly { check(): Promise<string> }[]>("doctor");
+	const answer = (instagram: string) => ({ status: 200, body: { name: split(PAGE_TOKEN), access_token: PAGE_TOKEN, instagram_business_account: { id: instagram }, id: PAGE.id } });
+	graph.scripted.set("page", answer(PAGE.instagram?.id ?? ""));
+	graph.scripted.set("instagram", { status: 200, body: { username: split(TOKEN), id: PAGE.instagram?.id } });
+	assert.equal(await page?.check(), "ok (page [token], instagram @[token])");
+	graph.scripted.set("page", answer(split(TOKEN)));
+	assert.equal(await page?.check(), `missing: instance (unnamed): Page ${PAGE.id} is linked to Instagram account [token], not ${PAGE.instagram?.id}, which shop's marketingMeta.project(...) names`);
 });
 
 test("a doctor check answers missing: for an invalid token, missing permissions, a dead call and a wrong Instagram link, never ok", async (t) => {

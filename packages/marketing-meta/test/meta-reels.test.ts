@@ -8,7 +8,7 @@ import type { Draft } from "../src/drafts.ts";
 import { slotSweeper } from "../src/instagram-slots.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { UPLOAD_TIMEOUT_SECONDS } from "../src/rupload.ts";
-import { fakeGraph, graphError, PAGE, type Scripted, TOKEN } from "./fake-graph.ts";
+import { fakeGraph, graphError, PAGE, type Scripted, split, TOKEN } from "./fake-graph.ts";
 
 // Video drafts and Facebook Reels (spec/roadmap.md, entry 133) on the fake host, against the fake Graph API and its
 // upload host: the video kept and checked, the reel uploaded and published or scheduled only on the owner's recorded
@@ -434,6 +434,11 @@ test("a video Meta marks in error without a message is failed; a status it canno
 	graph.scripted.set("video-permalink", { status: 200, body: { permalink_url: "https://www.facebook.com/watch/?v=9" } });
 	await run(...REEL, "--video", file(MP4));
 	assert.match((await run("publish", "2", "--decision", "SH-D3")).out, / https:\/\/www\.facebook\.com\/watch\/\?v=9$/);
+	// A link echoing a token, control characters splitting it, is kept and printed masked.
+	graph.scripted.set("video-permalink", { status: 200, body: { permalink_url: `/reel/${split(TOKEN)}/` } });
+	await run(...REEL, "--video", file(MP4));
+	assert.match((await run("publish", "3", "--decision", "SH-D4")).out, / https:\/\/www\.facebook\.com\/reel\/\[token\]\/$/);
+	assert.equal(state("3")?.link, "https://www.facebook.com/reel/[token]/");
 });
 
 test("a reel Meta is still processing is read again until complete", async (t) => {
@@ -486,7 +491,7 @@ test("an upload Meta refuses or redirects is failed with its line, the token mas
 	const { run, file } = await load(t, graph.url);
 	await run(...REEL, "--video", file(MP4));
 	const rows: [Scripted, RegExp][] = [
-		[{ status: 400, body: { debug_info: { retriable: false, type: "ProcessingFailedError", message: `Request processing failed for ${TOKEN}` } } }, /answered 400 for the upload of reel \d+ of shop\/1: Request processing failed for \[token\]; facebook recorded failed/],
+		[{ status: 400, body: { debug_info: { retriable: false, type: "ProcessingFailedError", message: `Request processing failed for ${split(TOKEN)}` } } }, /answered 400 for the upload of reel \d+ of shop\/1: Request processing failed for \[token\]; facebook recorded failed/],
 		[{ status: 401, body: { error: { message: "Invalid OAuth access token" } } }, /answered 401 for the upload of reel \d+ of shop\/1: Invalid OAuth access token;/],
 		["not-json", /answered 200 for the upload of reel \d+ of shop\/1; facebook recorded failed/],
 		[{ status: 200, body: { success: false } }, /answered 200 for the upload/],

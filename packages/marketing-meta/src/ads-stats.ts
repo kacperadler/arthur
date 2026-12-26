@@ -3,7 +3,7 @@ import { type Kept, readKept } from "./ads-campaign.ts";
 import { every, keptCampaign, unfinished } from "./ads-commands.ts";
 import { alsoCounted, namesElsewhere } from "./ads-names.ts";
 import { type Signups, signups } from "./ads-outcomes.ts";
-import { adsView, field, type Instance, text } from "./graph-api.ts";
+import { adsView, field, type Instance, mask, text } from "./graph-api.ts";
 import { adsOf, amount, keptNames, MINOR, readAccount } from "./meta-ads.ts";
 import type { AdsPiece, MetaPiece } from "./meta-page.ts";
 
@@ -22,7 +22,8 @@ export type Calendar = { readonly account: unknown; readonly currency: string; r
 
 export async function calendarOf(host: Host, instance: Instance, account: string, project: string): Promise<Calendar> {
 	const read = await readAccount(instance, account, project);
-	const [currency, zone] = [text(field(read, "currency")), text(field(read, "timezone_name"))];
+	// Node's own error for a zone that is none names it, so the zone is masked before it is used.
+	const [currency, zone] = [text(field(read, "currency")), mask(instance.hide, text(field(read, "timezone_name")))];
 	const format = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
 	return { account: read, currency, zone, today: format.format(host.clock.now()), day: (at) => format.format(at) };
 }

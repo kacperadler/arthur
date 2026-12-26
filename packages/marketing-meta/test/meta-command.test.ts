@@ -305,3 +305,17 @@ test("a Meta error echoing the Page's own access_token prints it [token] once a 
 		assert.equal(await refusal(run("shop", "status")), `instance (unnamed): ${line.slice(0, 300)}`);
 	}
 });
+
+// AR0870: a newline or a tab became a space in a failing line, and a zero-width space stayed, so the token showed almost whole.
+test("a token split by a newline, a tab or a zero-width space is masked in a failing line and before a post's first line is cut", async (t) => {
+	const graph = await fakeGraph(t);
+	const run = await load(t, graph.url);
+	for (const gap of ["\n", "\r\n", "\t", "\u200b"]) {
+		const echoed = `${TOKEN.slice(0, 20)}${gap}${TOKEN.slice(20)}`;
+		graph.scripted.set("scheduled_posts", graphError(400, 368, `${echoed} came back`, undefined, undefined, {}));
+		assert.equal(await refusal(run(undefined, "scheduled")), "instance (unnamed): error 368 for the scheduled posts of shop: [token] came back", JSON.stringify(gap));
+		graph.scripted.set("published_posts", { status: 200, body: { data: [{ ...POSTS[1], message: `${echoed} rest\nsecond line` }] } });
+		const { out } = await run(undefined, "posts", "--network", "facebook");
+		assert.ok(out.endsWith(" [token] rest"), out);
+	}
+});

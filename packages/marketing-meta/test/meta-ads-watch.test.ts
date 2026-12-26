@@ -5,7 +5,7 @@ import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import { spendWatch } from "../src/ads-watch.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, TOKEN } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, split, TOKEN } from "./fake-graph.ts";
 
 // The money watch on the fake host, against the fake Marketing API (spec/roadmap.md, entry 128): in `arthur run` each
 // started campaign's spend once an hour, one notice at 80% of the lower of capPerCampaign and Meta's spend_cap, one at
@@ -124,6 +124,17 @@ test("an ad Meta disapproved is told once with its feedback, under its record's 
 		["notice", { text: "marketing-meta: Meta disapproved ad a2 of campaign shop/spring: Personal attributes: Asserts an attribute [token]" }],
 		["notice", { text: "marketing-meta: Meta disapproved ad a1 of campaign shop/spring: Meta gave no reason" }],
 	]);
+});
+
+test("Meta's currency and an unrecorded ad's name echoing a token are told as [token] (AR0870)", async (t) => {
+	const { watch, told, graph } = await load(t);
+	graph.scripted.set("campaign-insights-spend", { status: 200, body: { data: [{ spend: "600", account_currency: split(ADS_TOKEN) }] } });
+	graph.scripted.set("campaign-ads-watch", { status: 200, body: { data: [{ name: split(TOKEN), effective_status: "DISAPPROVED", id: "999" }] } });
+	await watch();
+	const [notice, message, disapproved] = told();
+	assert.deepEqual(notice, ["notice", { text: "marketing-meta: campaign shop/spring has spent 600 [token], its cap of 600 [token] (capPerCampaign) or more; Arthur changes nothing on Meta by itself" }]);
+	assert.doesNotMatch(JSON.stringify(message), /EAAG/);
+	assert.deepEqual(disapproved, ["notice", { text: "marketing-meta: Meta disapproved ad [token] of campaign shop/spring: Meta gave no reason" }]);
 });
 
 test("what was told survives a restart; a broken watch.json tells it again rather than losing it", async (t) => {

@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import { marketingMeta } from "../src/marketing-meta.ts";
-import { ACCOUNT, ADS_TOKEN, type FakeInsight, fakeGraph, graphError, PAGE, PAGE_TOKEN, TOKEN } from "./fake-graph.ts";
+import { ACCOUNT, ADS_TOKEN, type FakeInsight, fakeGraph, graphError, PAGE, PAGE_TOKEN, split, TOKEN } from "./fake-graph.ts";
 
 // `arthur meta ads stats` on the fake host, against the fake Marketing API (spec/roadmap.md, entry 127): each ad's
 // numbers per day and since its campaign's start in the account's time zone, reach since the start asked for, never
@@ -193,6 +193,11 @@ test("days are the account's time zone's: today, the start and the range cross m
 	const early = await rows("Europe/Warsaw", "2026-12-01T12:00:00Z");
 	assert.equal(early[0], "campaign shop/spring: since 2026-12-01, through 2026-12-01 (Europe/Warsaw)");
 	assert.equal(early[3], `  2026-12-01: ${NO_VIEWS}`);
+});
+
+test("a time zone echoing a token, which Node refuses by name, is refused with [token] in it (AR0870)", async (t) => {
+	const { run } = await load(t, { graph: { account: { ...ACCOUNT, timezone_name: `Nowhere/${split(ADS_TOKEN)}` } } });
+	assert.match(await refusal(run("ads", "stats", "spring")), /Nowhere\/\[token\]$/);
 });
 
 test("the outcomes command runs in the checkout with PATH and HOME alone and --since --until; its counts go beside each ad by utm_content, others named", async (t) => {

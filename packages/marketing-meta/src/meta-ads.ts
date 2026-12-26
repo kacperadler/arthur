@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Requirement } from "@arthur/core/plugin";
-import { ADS_PERMISSIONS, ADS_RENEWAL, adsView, call, field, type Instance, text } from "./graph-api.ts";
+import { ADS_PERMISSIONS, ADS_RENEWAL, adsView, call, field, type Instance, mask, text } from "./graph-api.ts";
 import type { MetaPiece, Served } from "./meta-page.ts";
 import { expiry, tokenHealth } from "./meta-token.ts";
 
@@ -36,7 +36,7 @@ export function adsOf(instance: Instance, piece: MetaPiece, project: string) {
 export async function readAccount(instance: Instance, account: string, project: string): Promise<unknown> {
 	const answer = await call(adsView(instance), account, { fields: FIELDS }, `the ad account of ${project}`, "ads_read");
 	const currency = text(field(answer, "currency"));
-	if (MINOR[currency] === undefined) throw new Error(`instance ${instance.label}: ad account ${account} is in ${currency}, which is outside marketing-meta's currency table (${Object.keys(MINOR).join(", ")})`);
+	if (MINOR[currency] === undefined) throw new Error(`instance ${instance.label}: ad account ${account} is in ${mask(instance.hide, currency)}, which is outside marketing-meta's currency table (${Object.keys(MINOR).join(", ")})`);
 	return answer;
 }
 
@@ -64,7 +64,7 @@ async function funds(instance: Instance, account: string, project: string): Prom
 		return { phrase, unshown: phrase };
 	}
 	const shown = field(field(read, "funding_source_details"), "display_string");
-	const clean = typeof shown === "string" ? text(shown).trim() : "";
+	const clean = typeof shown === "string" ? mask(instance.hide, text(shown).trim()) : "";
 	if (clean !== "") return { phrase: `prepaid funds ${clean} (funding_source_details)` };
 	const phrase = "prepaid funds unknown: Meta's answer has no funding_source_details.display_string";
 	return { phrase, unshown: phrase };

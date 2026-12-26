@@ -2,7 +2,7 @@
 // or ads token as `Authorization: Bearer`, never as a query parameter, redirects never followed, so the token goes
 // only to the configured server; the one exception is `debug_token`, whose documented `input_token` parameter is the
 // inspected token itself (https://developers.facebook.com/docs/graph-api/reference/debug_token/). Meta's `paging.next`
-// URL, which may hold the token, is never printed or followed (a paged read asks by its `after` cursor); every failing line masks each token the client holds.
+// URL, which may hold the token, is never printed or followed (a paged read asks by its `after` cursor); `mask` writes each token the client holds `[token]`.
 
 export type Instance = {
 	readonly name: string | undefined;
@@ -68,9 +68,9 @@ async function request(instance: Instance, method: string, path: string, query: 
 	const url = new URL(`${base}/${path}`);
 	// `unanswered` marks a failure that leaves Meta's verdict unknown: the write may have gone through; `throttled` a
 	// throttle, which the Instagram slot timer tries again each minute (entry 124); `missing` an id Meta holds no object for;
-	// `denied` a permission the token lacks, whose next step a caller may replace (AR0841). Tokens are masked in the cleaned text, so none is rebuilt.
+	// `denied` a permission the token lacks, whose next step a caller may replace (AR0841). Tokens are masked before the cut.
 	const fail = (said: string, cause?: "unanswered" | "throttled" | "missing" | "denied") =>
-		new Error(`instance ${label}: ${hide.reduce((kept, secret) => (secret === "" ? kept : kept.replaceAll(secret, "[token]")), text(said.replace(/\s+/g, " "))).slice(0, 300)}`, cause === undefined ? undefined : { cause });
+		new Error(`instance ${label}: ${text(mask(hide, said).replace(/\s+/g, " ")).slice(0, 300)}`, cause === undefined ? undefined : { cause });
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 	let response: Response;
 	let body: string;
@@ -134,6 +134,13 @@ function wait(headers: Headers): string {
 
 export function field(item: unknown, key: string): unknown {
 	return typeof item === "object" && item !== null && key in item ? (item as Readonly<Record<string, unknown>>)[key] : undefined;
+}
+
+// `line` with every token of `hide` written `[token]`, also one that control or formatting characters split (a newline,
+// a zero-width space), so neither dropping them nor showing the line makes it whole again.
+export function mask(hide: readonly string[], line: string): string {
+	// In a `u` regex only syntax characters may be escaped. No token is empty: the load and `readPage` see to it.
+	return hide.reduce((kept, secret) => kept.replace(new RegExp([...secret].map((char) => char.replace(/[\\^$.*+?()[\]{}|/]/, "\\$&")).join("[\\p{Cc}\\p{Cf}]*"), "gu"), "[token]"), line);
 }
 
 // Meta's text as one line that may be printed: control characters, which could drive the terminal, dropped; `unknown`

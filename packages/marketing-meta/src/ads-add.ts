@@ -5,7 +5,7 @@ import { claim } from "./ads-names.ts";
 import { changeable, idOf } from "./ads-changes.ts";
 import { CREATIVE_FIELDS, every } from "./ads-commands.ts";
 import { bytesOf } from "./draft-command.ts";
-import { adsView, call, field, type Instance, text } from "./graph-api.ts";
+import { adsView, call, field, type Instance, mask, text } from "./graph-api.ts";
 import { adsOf } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
 import type { Done } from "./meta-writes.ts";
@@ -61,7 +61,7 @@ async function leftOver(view: Instance, kept: Kept, which: string, setId: string
 	if (found === undefined) return undefined;
 	const refuse = (what: string, why: string) => new Error(`Meta holds ${what} of campaign ${which} that its record lacks${why}; delete in Ads Manager and run this again, or give the new one another name`);
 	if (more.length > 0) throw refuse(`${more.length + 1} ads ${ad.name}`, "");
-	if (field(found, "status") !== "PAUSED") throw refuse(`an ad ${ad.name}`, `, ${text(field(found, "status"))} and not PAUSED`);
+	if (field(found, "status") !== "PAUSED") throw refuse(`an ad ${ad.name}`, `, ${mask(view.hide, text(field(found, "status")))} and not PAUSED`);
 	const creative = text(field(field(found, "creative"), "id"));
 	const read = await call(view, creative, { fields: CREATIVE_FIELDS }, `the creative of ${ad.name} in ${which}`, "ads_read");
 	const data = field(field(read, "object_story_spec"), "link_data");

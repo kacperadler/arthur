@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { badPicture, badText, type Draft } from "./drafts.ts";
-import { call, field, type Instance, send, text } from "./graph-api.ts";
+import { call, field, type Instance, mask, send, text } from "./graph-api.ts";
 import { type MetaPiece, publishingLimit, readPage } from "./meta-page.ts";
 
 // One Instagram photo post (spec/roadmap.md, entry 124). Meta fetches the picture from a URL and Arthur exposes nothing:
@@ -41,9 +41,9 @@ export async function instagramPost(instance: Instance, piece: MetaPiece, projec
 		throw new Error((error as Error).message, (error as Error).cause === "throttled" ? { cause: "throttled" } : undefined);
 	}
 	const published = await send(instance, "POST", `${ig}/media_publish`, { creation_id: container }, what, "instagram_content_publish");
-	const id = text(field(published, "id"));
+	const id = mask(instance.hide, text(field(published, "id")));
 	const link = await mediaNode(instance, id, project).then((node) => field(node, "permalink"), () => undefined);
-	return { id, ...(typeof link === "string" ? { link: text(link) } : {}) };
+	return { id, ...(typeof link === "string" ? { link: mask(instance.hide, text(link)) } : {}) };
 }
 
 // The container read until `FINISHED`; `ERROR` or `EXPIRED`, or `IN_PROGRESS` at every read, is a failure naming it
@@ -54,7 +54,7 @@ async function finished(instance: Instance, container: string, project: string, 
 		const read = await call(instance, container, { fields: "status_code,status" }, `the Instagram container ${container} of ${project}/${n}`, "instagram_content_publish");
 		const [code, status] = [text(field(read, "status_code")), field(read, "status")];
 		if (code === "FINISHED") return;
-		const why = `instance ${instance.label}: the Instagram container ${container} of ${project}/${n} is ${code}${status === undefined ? "" : ` (${text(status)})`}`;
+		const why = mask(instance.hide, `instance ${instance.label}: the Instagram container ${container} of ${project}/${n} is ${code}${status === undefined ? "" : ` (${text(status)})`}`);
 		if (code !== "IN_PROGRESS" || poll === POLLS) throw new Error(code === "IN_PROGRESS" ? `${why} after ${POLLS} reads, ${POLL_MS / 1000} s apart` : why);
 		await sleep(POLL_MS);
 	}

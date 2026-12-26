@@ -1,6 +1,6 @@
 import type { Host } from "@arthur/core/plugin";
 import { type Draft, hashOf, lockDraft, type Network, type NetworkState, pictureOf, readDraft, setState, writeDraft } from "./drafts.ts";
-import { field, type Instance, send, text } from "./graph-api.ts";
+import { field, type Instance, mask, send, text } from "./graph-api.ts";
 import { instagramPost, instagramRefusal } from "./instagram-post.ts";
 import { instantOf } from "./meta-at.ts";
 import { postOf, scheduledPostOf } from "./meta-post.ts";
@@ -102,7 +102,7 @@ async function facebook(write: Write, when?: { readonly at: number; readonly utc
 	let id: string;
 	try {
 		const answer = await send(instance, "POST", `${piece.page}/${picture === undefined ? "feed" : "photos"}`, form, `the ${picture === undefined ? "post" : "photo post"} of ${project}/${n}`, "pages_manage_posts");
-		id = text(field(answer, "post_id") ?? field(answer, "id"));
+		id = mask(instance.hide, text(field(answer, "post_id") ?? field(answer, "id")));
 	} catch (error) {
 		throw failure(write, "facebook", error);
 	}

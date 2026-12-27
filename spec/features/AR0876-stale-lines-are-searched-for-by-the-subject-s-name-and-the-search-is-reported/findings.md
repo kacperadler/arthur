@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `.agents/arthur/criteria/verify.md:8`
 - What: step 4 says `git grep -n '<its name>' -- '*.md' '*.ts' '*.mmd'`. With an option's name, `git grep -n '--budget' -- '*.md' '*.ts' '*.mmd'` exits 129 with "error: unknown option `budget'". A name with regex characters is read as a pattern: `git grep -c '[Arthur]' -- packages/orchestration/roles/coordinator.md` prints 79, with `-F` it prints 3. The text is the ticket's After, so this branch keeps it.
 - Suggestion: `git grep -nF -e '<its name>' -- '*.md' '*.ts' '*.mmd'` in step 4; the rest of the step stays.
-- Status: open
+- Status: fixed in ebefb5d6

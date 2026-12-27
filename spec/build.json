@@ -7120,5 +7120,12 @@
     "status": "planning",
     "path": "spec/features/AR0881-a-pre-approved-ticket-whose-review-fails-is-never-handed-back-to-its-worker/ticket.md",
     "updated": "2026-12-27T07:03:22.499Z"
+  },
+  {
+    "id": "AR0882",
+    "title": "A command an agent runs through omp's eval tool does not know its session, so it passes as the owner's terminal",
+    "status": "planning",
+    "path": "spec/features/AR0882-a-command-an-agent-runs-through-omp-s-eval-tool-does-not-know-its-session-so-it/ticket.md",
+    "updated": "2026-12-27T12:01:46.361Z"
   }
 ]

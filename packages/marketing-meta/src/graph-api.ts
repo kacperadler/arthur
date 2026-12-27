@@ -142,11 +142,11 @@ export function field(item: unknown, key: string): unknown {
 	return typeof item === "object" && item !== null && key in item ? (item as Readonly<Record<string, unknown>>)[key] : undefined;
 }
 
-// `line` with every token of `hide` written `[token]`, also one that control or formatting characters split (a newline,
-// a zero-width space), so neither dropping them nor showing the line makes it whole again.
+// `mask` writes each token `[token]`, also one split by anything but printable ASCII (controls, spaces, invisibles) or a `JSON.stringify` escape.
+const GAP = String.raw`(?:[^!-~]|\\(?:[bfnrt]|u[0-9a-f]{4}|(?=["\\])))*`;
 export function mask(hide: readonly string[], line: string): string {
 	// In a `u` regex only syntax characters may be escaped. No token is empty: the load and `readPage` see to it.
-	return hide.reduce((kept, secret) => kept.replace(new RegExp([...secret].map((char) => char.replace(/[\\^$.*+?()[\]{}|]/, "\\$&")).join("[\\p{Cc}\\p{Cf}]*"), "gu"), "[token]"), line);
+	return hide.reduce((kept, secret) => kept.replace(new RegExp([...secret].map((char) => char.replace(/[\\^$.*+?()[\]{}|]/, "\\$&")).join(GAP), "gu"), "[token]"), line);
 }
 
 // Meta's text as one line that may be printed: control characters, which could drive the terminal, dropped; `unknown`

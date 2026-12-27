@@ -7067,9 +7067,9 @@
   {
     "id": "AR0876",
     "title": "Stale lines are searched for by the subject's name, and the search is reported",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0876-stale-lines-are-searched-for-by-the-subject-s-name-and-the-search-is-reported/ticket.md",
-    "updated": "2026-12-26T23:32:00.483Z",
+    "updated": "2026-12-27T01:03:40.872Z",
     "after": [
       "AR0733"
     ]

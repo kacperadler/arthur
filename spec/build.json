@@ -7113,5 +7113,12 @@
     "after": [
       "AR0847"
     ]
+  },
+  {
+    "id": "AR0881",
+    "title": "A pre-approved ticket whose review fails is never handed back to its worker, since the budget cap refuses it without a word",
+    "status": "planning",
+    "path": "spec/features/AR0881-a-pre-approved-ticket-whose-review-fails-is-never-handed-back-to-its-worker/ticket.md",
+    "updated": "2026-12-27T07:03:22.499Z"
   }
 ]

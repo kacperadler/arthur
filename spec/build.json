@@ -5902,9 +5902,9 @@
   {
     "id": "AR0730",
     "title": "A survivor may stay only when it changes no behaviour",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0730-a-survivor-may-stay-only-when-it-changes-no-behaviour/ticket.md",
-    "updated": "2026-12-27T00:47:22.675Z"
+    "updated": "2026-12-27T01:04:52.622Z"
   },
   {
     "id": "AR0731",
@@ -7077,9 +7077,9 @@
   {
     "id": "AR0877",
     "title": "Line budgets are held in steps of 50, so two branches rarely conflict over them",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
-    "updated": "2026-12-27T00:46:22.366Z"
+    "updated": "2026-12-27T01:04:43.053Z"
   },
   {
     "id": "AR0878",

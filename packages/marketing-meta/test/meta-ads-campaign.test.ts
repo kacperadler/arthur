@@ -750,10 +750,12 @@ test("ads show prints a targeting without a token as JSON writes it (AR0879)", a
 test("ads show prints [token] for a token split by any invisible character or space (AR0879)", async (t) => {
 	const { show } = await holding(t);
 	// A grapheme joiner, a variation selector, the Hangul filler and a tag; the line and paragraph separators, a no-break,
-	// a hair and a plain space; the blank braille cell; a private-use and an unassigned code point; a combining accent.
-	for (const gap of ["\u034f", "\ufe0f", "\u3164", "\u{e0100}", "\u2028", "\u2029", "\u00a0", "\u200a", " ", "\u2800", "\ue000", "\u0378", "\u0301"]) {
+	// a hair and a plain space; the blank braille cell; a private-use and an unassigned code point; a combining accent; DEL.
+	for (const gap of ["\u034f", "\ufe0f", "\u3164", "\u{e0100}", "\u2028", "\u2029", "\u00a0", "\u200a", " ", "\u2800", "\ue000", "\u0378", "\u0301", "\u007f"]) {
 		const line = await show({ name: cut(ADS_TOKEN, gap), [cut(TOKEN, gap)]: cut(ADS_TOKEN, gap.repeat(3)) });
 		assert.equal(line, '  targeting: {"name":"[token]","[token]":"[token]"}', JSON.stringify(gap));
 		assert.equal(mask([ADS_TOKEN], `said ${cut(ADS_TOKEN, gap)}.`), "said [token].", JSON.stringify(gap));
 	}
+	// `!` and `~`, the first and last printable ASCII, may stand in a token, so what they split is not one and prints as written.
+	for (const gap of ["!", "~"]) assert.equal(await show({ name: cut(ADS_TOKEN, gap) }), `  targeting: {"name":"${cut(ADS_TOKEN, gap)}"}`, gap);
 });

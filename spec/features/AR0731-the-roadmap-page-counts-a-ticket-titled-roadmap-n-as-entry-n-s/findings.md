@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `site/scripts/roadmap.ts:85`
 - What: `joinBoard` lets a merged ticket win over every open one, so an entry split over tickets, such as `(roadmap N, core half)` and `(roadmap N, docker half)`, shows as built while the second half is still open, and the open half is not in "Other open tickets" either. On the same day's `spec/build.json` both halves of entry 71 (AR0644, AR0646) are merged, so the page is not wrong today.
 - Suggestion: count an entry as built only when none of the tickets naming it is open, or show both states; the title forms stay as they are.
-- Status: open
+- Status: deferred (client summary)

@@ -5895,9 +5895,9 @@
   {
     "id": "AR0729",
     "title": "Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0729-mutate-tries-the-newest-commit-s-lines-first-so-a-fix-round-s-new-conditions-run/ticket.md",
-    "updated": "2026-12-26T22:40:43.492Z"
+    "updated": "2026-12-27T00:46:23.899Z"
   },
   {
     "id": "AR0730",
@@ -6852,9 +6852,9 @@
   {
     "id": "AR0851",
     "title": "Role agents talk to each other: arthur agent tell reaches a project role agent, with a hop limit (roadmap 118)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0851-role-agents-talk-to-each-other-arthur-agent-tell-reaches-a-project-role-agent/ticket.md",
-    "updated": "2026-12-26T22:40:42.236Z",
+    "updated": "2026-12-27T00:46:20.880Z",
     "after": [
       "AR0850"
     ]
@@ -7077,9 +7077,9 @@
   {
     "id": "AR0877",
     "title": "Line budgets are held in steps of 50, so two branches rarely conflict over them",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
-    "updated": "2026-12-26T23:25:31.441Z"
+    "updated": "2026-12-27T00:46:22.366Z"
   },
   {
     "id": "AR0878",

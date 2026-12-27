@@ -5909,9 +5909,9 @@
   {
     "id": "AR0731",
     "title": "The roadmap page counts a ticket titled `(roadmap N)` as entry N's",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0731-the-roadmap-page-counts-a-ticket-titled-roadmap-n-as-entry-n-s/ticket.md",
-    "updated": "2026-12-26T22:30:54.787Z"
+    "updated": "2026-12-27T01:05:38.833Z"
   },
   {
     "id": "AR0732",

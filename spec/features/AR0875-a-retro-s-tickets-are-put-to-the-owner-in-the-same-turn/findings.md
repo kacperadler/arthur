@@ -11,4 +11,12 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/manage/roles/coordinator/retro-ended.md`, the `On NO PROPOSALS` line
 - What: the sentence that asks about an earlier retro's tickets still at `planning` with no question is in step 2, which runs for proposals. The `On NO PROPOSALS` line says to file, commit, create nothing and prune, so a retro with no proposals leaves such a ticket unasked until a later retro that has one. AR0875's Scope is step 2 and the reply lines.
 - Suggestion: add to the `On NO PROPOSALS` line that the earlier retros' unasked tickets are asked as step 2 says, before its commit, with `spec/decisions.jsonl` in that commit.
-- Status: open
+- Status: deferred (client summary)
+
+## F2. The night reply relies on a morning report that may be off
+
+- Kind: fix
+- Found by: 2026-12-27-review-95c1fdf2 (review), 2026-12-27
+- Where: `packages/manage/roles/coordinator/retro-ended.md:14`
+- What: `morningReport` is optional. Without it, the owner only gets a line saying questions wait, with no ids and no later message carrying them. `audit-ended.md` step 4 makes the same assumption. The worker's final message says this, but `findings.md` does not.
+- Status: deferred (client summary)

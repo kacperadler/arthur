@@ -7060,9 +7060,9 @@
   {
     "id": "AR0875",
     "title": "A retro's tickets are put to the owner in the same turn",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0875-a-retro-s-tickets-are-put-to-the-owner-in-the-same-turn/ticket.md",
-    "updated": "2026-12-26T23:55:56.032Z"
+    "updated": "2026-12-27T00:05:05.540Z"
   },
   {
     "id": "AR0876",

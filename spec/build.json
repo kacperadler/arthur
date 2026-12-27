@@ -5895,9 +5895,9 @@
   {
     "id": "AR0729",
     "title": "Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0729-mutate-tries-the-newest-commit-s-lines-first-so-a-fix-round-s-new-conditions-run/ticket.md",
-    "updated": "2026-12-27T00:46:23.899Z"
+    "updated": "2026-12-27T01:16:41.245Z"
   },
   {
     "id": "AR0730",

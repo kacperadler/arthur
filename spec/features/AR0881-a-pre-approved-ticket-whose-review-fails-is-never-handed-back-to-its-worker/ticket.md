@@ -26,6 +26,7 @@ Evidence, from AR0879 (pre-approved with $3 of the $3 cap):
 - `packages/delivery/src/hand-back.ts:71`: a refusal by any plugin but the core and delivery keeps the step for the next `job-ended` and tells nobody.
 - What happened: the review ended FAIL on 2026-12-27 at 03:01:44, with no other job in a run. The hand-back stood at step `continue` until the coordinator continued the worker by hand at 08:00. In between `.arthur/events.jsonl` holds no `room-refused` event and no message about the hand-back, so it was not refused for room (AR0746 is that case). The refusal itself is written nowhere; that it was `overBudget` is read from the code and these numbers.
 - AR0699, the one other pre-approved ticket with a FAIL review, was handed back by itself: the owner had approved it after the pre-approval, which lifts the cap.
+- At 08:22 the worker's run ended finished ($2.79 spent), a job end with no other job in a run and room for 5: the hand-back still stood at step `continue`, nothing was logged, and the coordinator started the next review by hand.
 
 ## Done means
 

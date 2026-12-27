@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost } from "@arthur/core/testing";
+import { fileURLToPath } from "node:url";
+import { type AgentStep, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import { agentCommand } from "../src/agent-command.ts";
 import extension from "../src/inbox-extension.ts";
 import { inbox, type Message, queue } from "../src/inbox.ts";
@@ -10,8 +13,9 @@ import type { Chat, Session } from "../src/sessions.ts";
 import { silentMode } from "../src/silent.ts";
 
 // AR0851 (roadmap 118): `arthur agent tell` between any two sessions and its hop limit, on a fake host, each session's inbox
-// extension in this process, so a tell goes out, is queued, handed over in a turn, and answered from that turn.
+// extension in this process or in a fake agent, so a tell goes out, is queued, handed over in a turn, and answered from that turn.
 
+const INBOX = fileURLToPath(new URL("../src/inbox-extension.ts", import.meta.url));
 const SECRET = "hunter2-hunter2";
 const chat = (place: string): Chat => ({ plugin: "telegram", place });
 // `<session as tell names it>`: its chat.
@@ -22,6 +26,8 @@ type Agent = { readonly handed: string[]; fire(event: string, data?: object, has
 
 const REPLY = { messages: [{ role: "assistant", content: [{ type: "text", text: "Done." }] }] };
 const PING_PONG = ["agent:shop", "agent:shop/marketing", "agent:shop", "agent:shop/marketing", "agent:shop"];
+// Who tells whom, from the owner's "Go." to shop on: hops 1 to 4.
+const LOOP = [["shop", "shop/marketing"], ["shop/marketing", "shop"], ["shop", "shop/marketing"], ["shop/marketing", "shop"]] as const;
 const queued = (to: string, from: string) => ({ code: 0, line: `arthur agent tell: queued for agent:${to}, marked [from agent:${from}]` });
 const refused = (why: string) => ({ code: 1, line: `arthur agent tell: refused: ${why}` });
 const pastLimit = (...chain: string[]) => refused(`hop 5 of a talk between agents with no message of the owner or of Arthur in it, past the limit of 4: ${chain.join(" -> ")}; ask the owner in your reply instead`);
@@ -39,14 +45,14 @@ function talk(t: TestContext) {
 	const [out, err] = [[] as string[], [] as string[]];
 	t.mock.method(console, "log", (line: string) => void out.push(line));
 	t.mock.method(console, "error", (line: string) => void err.push(line));
-	// The extension waits a second for its queue to settle; the test moves this clock past it instead.
+	// The extension waits a second for its queue to settle; with one in this process, the test moves this clock past it instead.
 	let now = Date.parse("2026-01-01T00:00:00Z");
-	t.mock.method(Date, "now", () => now);
 	t.after(() => delete process.env.ARTHUR_ORCHESTRATION_FOLDER);
 	const agents = new Map<Named, Agent>();
 	const agent = (name: Named): Agent => {
 		const up = agents.get(name);
 		if (up !== undefined) return up;
+		if (agents.size === 0) t.mock.method(Date, "now", () => now);
 		process.env.ARTHUR_ORCHESTRATION_FOLDER = folder(name);
 		const on = new Map<string, Handler>();
 		const handed: string[] = [];
@@ -85,7 +91,7 @@ function talk(t: TestContext) {
 	const fourHops = async () => {
 		say("shop", { channel: "telegram", text: "Go." });
 		turn("shop");
-		for (const [from, to] of [["shop", "shop/marketing"], ["shop/marketing", "shop"], ["shop", "shop/marketing"], ["shop/marketing", "shop"]] as const) {
+		for (const [from, to] of LOOP) {
 			assert.deepEqual(await tell(from, to, "Over to you."), queued(to, from));
 			end(from);
 			assert.match(turn(to), new RegExp(`^\\[from agent:${from}\\]\n> Over to you\\.`));
@@ -204,4 +210,40 @@ test("a tell queued for a role agent removed since reaches its lead with its cha
 	box.run.start();
 	box.run.stop();
 	assert.deepEqual(JSON.parse(readFileSync(join(box.folder("shop"), "inbox", "queued", "5-1000"), "utf8")), message);
+});
+
+test("two fake agents running the inbox extension tell each other: hops 1 to 4 pass and the fifth is refused", async (t) => {
+	const box = talk(t);
+	const gates = temporaryFolder();
+	// A fake omp on `name`'s folder, for `turns` turns, each held open until `end`.
+	const start = (name: "shop" | "shop/marketing", turns: number) => {
+		const gate = (turn: number) => join(gates, `${name.replace("/", "+")}-${turn}`);
+		const bin = fakeAgent({ steps: Array.from({ length: turns }, (_, turn): AgentStep[] => [{ prompt: true }, { waitFor: gate(turn) }, { message: "Done." }, { end: true }]).flat() });
+		const child = spawn(bin, ["-e", INBOX], { cwd: temporaryFolder(), env: { ...process.env, ARTHUR_ORCHESTRATION_FOLDER: box.folder(name) }, stdio: "ignore" });
+		const exited = once(child, "exit");
+		t.after(async () => {
+			child.kill("SIGKILL");
+			await exited;
+		});
+		// What the extension sent the agent, one line per turn.
+		const sent = () => (existsSync(join(dirname(bin), "messages.jsonl")) ? readFileSync(join(dirname(bin), "messages.jsonl"), "utf8").split("\n").slice(0, -1) : []);
+		let turn = 0;
+		return {
+			turn: async () => {
+				await until(`turn ${turn + 1} of ${name}`, () => sent().length > turn);
+				const sentContent: { readonly content: string } = JSON.parse(sent()[turn++] ?? "");
+				return sentContent.content;
+			},
+			end: () => writeFileSync(gate(turn - 1), ""),
+		};
+	};
+	const agents = { shop: start("shop", 3), "shop/marketing": start("shop/marketing", 2) };
+	box.say("shop", { channel: "telegram", text: "Go." });
+	assert.match(await agents.shop.turn(), /^\[via telegram\]\n> Go\./);
+	for (const [from, to] of LOOP) {
+		assert.deepEqual(await box.tell(from, to, "Over to you."), queued(to, from));
+		agents[from].end();
+		assert.match(await agents[to].turn(), new RegExp(`^\\[from agent:${from}\\]\n> Over to you\\.`));
+	}
+	assert.deepEqual(await box.tell("shop", "shop/marketing", "Once more."), pastLimit(...PING_PONG, "agent:shop/marketing"));
 });

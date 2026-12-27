@@ -10,6 +10,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0731 The roadmap page counts a ticket titled `(roadmap N)` as entry N's (f7cedff5)
 - AR0878 A gateway error of Meta counts as a refusal, so arthur meta ads create can still make a second campaign or ad set (61a9e171)
+- AR0879 arthur meta ads show can print an access token that Meta sent split by control or invisible characters (4173da65)
 
 #### Changed
 

@@ -98,6 +98,34 @@ test("a Roadmap ticket whose entry is not in the roadmap fails, naming the ticke
 		() => joinBoard(parseRoadmap(roadmap), [ticket("AR0099", "Roadmap 99: nowhere", "planned")]),
 		/AR0099 \(Roadmap 99: nowhere\) names entry 99/,
 	);
+	assert.throws(
+		() => joinBoard(parseRoadmap(roadmap), [ticket("AR0098", "Nowhere (roadmap 98, core half)", "merged")]),
+		/AR0098 \(Nowhere \(roadmap 98, core half\)\) names entry 98/,
+	);
+});
+
+test("a title names its entry at its start or its end; a range, or a mention in the middle, names none", () => {
+	const sections = parseRoadmap(["# Roadmap", "## Core", "### 1. A", "### 2. B", "### 3. C", "### 4. D", "### 5. E"].join("\n"));
+	const board = [
+		ticket("AR0001", "Roadmap 1: rules", "merged"),
+		ticket("AR0002", "Voice: transcription (roadmap 2)", "merged"),
+		ticket("AR0003", "Docker: the cleanup hook (roadmap 3, core half)", "planned"),
+		ticket("AR0004", "Plan: the next two (roadmap 4 to 5)", "planned"),
+		ticket("AR0005", "Handoff and fresh start (roadmap 4-5)", "planned"),
+		ticket("AR0006", "Roadmap 4-5: a handoff", "planned"),
+		ticket("AR0007", "The (roadmap 4) line is stale", "planned"),
+		ticket("AR0008", "What follows roadmap 4: a list", "planned"),
+	];
+	assert.deepEqual(
+		[...joinBoard(sections, board)].map(([entry, chosen]) => [entry, chosen.id]),
+		[
+			[1, "AR0001"],
+			[2, "AR0002"],
+			[3, "AR0003"],
+		],
+	);
+	const others = roadmapPage(sections, board).split("## Other open tickets")[1];
+	assert.deepEqual(others.match(/(?<=^\| \[)AR\d+/gm), ["AR0004", "AR0005", "AR0006", "AR0007", "AR0008"]);
 });
 
 const named = [
@@ -126,7 +154,7 @@ test("an entry's Tickets line ties it to tickets whatever their titles, and only
 		[[[1, ["AR0001", "AR0002"]]], [[9, []]]],
 	);
 	const board = [
-		ticket("AR0001", "Voice: transcription (roadmap 1)", "merged"),
+		ticket("AR0001", "Voice: transcription", "merged"),
 		ticket("AR0002", "Voice T2: a follow-up", "planned"),
 		ticket("AR0003", "Later work", "planned"),
 		ticket("AR0009", "Docs", "planned"),

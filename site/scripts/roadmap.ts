@@ -58,9 +58,10 @@ export function parseBoard(text: string): Ticket[] {
 }
 
 const open = (ticket: Ticket) => ticket.status !== "merged" && ticket.status !== "dropped";
-const entryOf = (ticket: Ticket) => /^Roadmap (\d+):/.exec(ticket.title)?.[1];
+// A ticket names its entry at its title's start (`Roadmap <N>:`) or end (`(roadmap <N>)`, `(roadmap <N>, core half)`); a range names none.
+const entryOf = (ticket: Ticket) => (/^Roadmap (\d+):/.exec(ticket.title) ?? /\(roadmap (\d+)(?:, [^)]*)?\)$/.exec(ticket.title))?.[1];
 
-/** The ticket that stands for each entry, by its title (`Roadmap <N>:`) or the entry's `- Tickets:`: a merged one, else the most recently updated open one. */
+/** The ticket that stands for each entry, by its title (`entryOf`) or the entry's `- Tickets:`: a merged one, else the most recently updated open one. */
 export function joinBoard(sections: readonly Section[], board: readonly Ticket[]): Map<number, Ticket> {
 	const entries = sections.flatMap((section) => section.entries);
 	const numbers = new Set(entries.map((entry) => entry.number));

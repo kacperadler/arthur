@@ -12,6 +12,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Changed
 
+- AR0730 A survivor may stay only when it changes no behaviour (b0dcd9cb)
 - AR0733 The full check's output is read whole, never filtered (e6475a94)
 - AR0874 A merge runs a failed `npm test` once more before it is undone (efe55c55)
 - AR0875 A retro's tickets are put to the owner in the same turn (dc2bf22c)

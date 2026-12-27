@@ -5902,9 +5902,9 @@
   {
     "id": "AR0730",
     "title": "A survivor may stay only when it changes no behaviour",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0730-a-survivor-may-stay-only-when-it-changes-no-behaviour/ticket.md",
-    "updated": "2026-12-27T01:04:52.622Z"
+    "updated": "2026-12-27T01:33:19.076Z"
   },
   {
     "id": "AR0731",

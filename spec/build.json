@@ -6764,9 +6764,9 @@
   {
     "id": "AR0842",
     "title": "A voice reply that quotes a Polish word is spoken whole in the Polish voice",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0842-a-voice-reply-that-quotes-a-polish-word-is-spoken-whole-in-the-polish-voice/ticket.md",
-    "updated": "2026-12-28T13:18:26.042Z",
+    "updated": "2026-12-28T13:54:58.762Z",
     "after": [
       "AR0851"
     ]

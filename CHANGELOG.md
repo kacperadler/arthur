@@ -13,6 +13,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Fixed
 
 - AR0814 A project agent ran as the coordinator from 17.12 21:37 to 18.12 11:46, after its session restarted with the coordinator conversation (053b4193)
+- AR0842 A voice reply that quotes a Polish word is spoken whole in the Polish voice (92259257)
 
 #### Changed
 

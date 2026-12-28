@@ -6852,9 +6852,9 @@
   {
     "id": "AR0851",
     "title": "Role agents talk to each other: arthur agent tell reaches a project role agent, with a hop limit (roadmap 118)",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0851-role-agents-talk-to-each-other-arthur-agent-tell-reaches-a-project-role-agent/ticket.md",
-    "updated": "2026-12-27T01:35:12.584Z",
+    "updated": "2026-12-28T09:14:29.481Z",
     "after": [
       "AR0850"
     ]

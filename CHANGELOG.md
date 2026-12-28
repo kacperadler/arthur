@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-28
 
+#### Added
+
+- AR0851 Role agents talk to each other: arthur agent tell reaches a project role agent, with a hop limit (roadmap 118) (7d7a0c90)
+
 #### Changed
 
 - AR0729 Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap (164a38b4)

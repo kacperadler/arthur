@@ -51,3 +51,4 @@ After:
 
 - 2026-12-25: Source: retro spec/retro/2026-12-25.md
 - 2026-12-26: Ticket approved by the owner: AR0873, a review tries the next 100 mutants, not the 100 the worker tried, budget $2.78, after AR0729; the owner: "AR-D939 yes" (AR-D939)
+- 2026-12-28: Merge AR0873 (a review tries the next 100 mutants, not the ones the worker tried) into main; the owner: "AR-D958 yes" (AR-D958)

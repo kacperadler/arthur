@@ -7124,8 +7124,8 @@
   {
     "id": "AR0882",
     "title": "A command an agent runs through omp's eval tool does not know its session, so it passes as the owner's terminal",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0882-a-command-an-agent-runs-through-omp-s-eval-tool-does-not-know-its-session-so-it/ticket.md",
-    "updated": "2026-12-28T16:14:55.536Z"
+    "updated": "2026-12-28T17:49:35.602Z"
   }
 ]

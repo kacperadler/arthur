@@ -49,3 +49,4 @@ Out:
 ## Decisions
 
 - 2026-12-28: Ticket approved by the owner: AR0882, a command run through the eval tool knows its session, budget $9.69; the owner: "AR-D955 yes" (AR-D955)
+- 2026-12-28: Line budget of packages/orchestration raised from 3850 to 3900 in test/structure.test.ts by the merge of main (84c28580): AR0881 and AR0882 each fit under 3850, together they hold 3860 lines.

@@ -25,7 +25,8 @@ async function voice(host: Pick<Host, "events" | "collectEach">, reply: Event): 
 		const message = event.name === "message-received" && seqs.includes(event.seq) ? received(event.data) : undefined;
 		if (message !== undefined && typeof message !== "string" && message.parts.some((part) => part.kind === "voice")) channels.set(message.channel, [...(channels.get(message.channel) ?? []), event.seq]);
 	}
-	const [asked] = channels.size === 0 ? [] : host.collectEach<Promise<string>>("speak.say", text);
+	// Arthur answers in English: left to guess, speak takes a reply that quotes a Polish word for a Polish one (AR0842).
+	const [asked] = channels.size === 0 ? [] : host.collectEach<Promise<string>>("speak.say", text, { language: "en" });
 	if (asked === undefined) return;
 	const spoken = "error" in asked ? asked.error : await Promise.resolve(asked.value).catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
 	for (const [channel, answered] of channels) {

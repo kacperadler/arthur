@@ -202,11 +202,12 @@ test("arthur doctor names piper, each voice and ffmpeg, none critical, each with
 	const { dir } = fakes(["piper"]);
 	const doctor = (options: Readonly<Record<string, unknown>>) => onPath(dir, async () => Promise.all(((await speak().doctor?.(options, core)) ?? []).map(async (need) => ({ line: `${need.name}: ${await need.check()}; critical ${need.critical}; ${need.costs}`, fix: need.fix }))));
 	const costs = "a reply to a voice note goes as text alone, and arthur say refuses";
+	const polish = "arthur say refuses a Polish text";
 	const voices = join(core.home, "speak", "voices");
 	const lines = await doctor({});
 	assert.deepEqual(
 		lines.map((need) => need.line),
-		[`piper: ok; critical false; ${costs}`, `voice pl: missing: no file ${join(voices, `${VOICES[0]}.onnx`)}; critical false; ${costs}`, `voice en: missing: no file ${join(voices, `${VOICES[1]}.onnx`)}; critical false; ${costs}`, `ffmpeg: missing: ffmpeg not found on PATH; critical false; ${costs}`],
+		[`piper: ok; critical false; ${costs}`, `voice pl: missing: no file ${join(voices, `${VOICES[0]}.onnx`)}; critical false; ${polish}`, `voice en: missing: no file ${join(voices, `${VOICES[1]}.onnx`)}; critical false; ${costs}`, `ffmpeg: missing: ffmpeg not found on PATH; critical false; ${costs}`],
 	);
 	const url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx";
 	const file = join(voices, "pl_PL-gosia-medium.onnx");
@@ -217,7 +218,7 @@ test("arthur doctor names piper, each voice and ffmpeg, none critical, each with
 	const own = join(folder, "own.onnx");
 	writeFileSync(own, "voice");
 	const [, mine] = await doctor({ voices: { pl: own } });
-	assert.deepEqual(mine, { line: `voice pl: missing: no file ${own}.json; critical false; ${costs}`, fix: `put the voice at ${own} and its config at ${own}.json (https://huggingface.co/rhasspy/piper-voices)` });
+	assert.deepEqual(mine, { line: `voice pl: missing: no file ${own}.json; critical false; ${polish}`, fix: `put the voice at ${own} and its config at ${own}.json (https://huggingface.co/rhasspy/piper-voices)` });
 	writeFileSync(`${own}.json`, "config");
 	assert.deepEqual((await doctor({ voices: { pl: own } })).map((need) => need.line.split(";")[0]), ["piper: ok", "voice pl: ok", "ffmpeg: missing: ffmpeg not found on PATH"], "only the languages voices names");
 	assert.equal((await doctor({ voices: { en: "my-voice" } }))[1]?.fix, `put the voice at ${join(voices, "my-voice.onnx")} and its config at ${join(voices, "my-voice.onnx")}.json (https://huggingface.co/rhasspy/piper-voices)`);

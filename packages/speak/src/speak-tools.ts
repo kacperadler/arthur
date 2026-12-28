@@ -142,7 +142,8 @@ export function requirements(options: SpeakOptions, folder: string): Requirement
 			const why = absent();
 			return why === undefined ? "ok" : `missing: ${why}`;
 		},
-		costs: COSTS,
+		// A reply's voice note is always English (AR0842), so without the Polish voice it still goes.
+		costs: name === "voice pl" ? "arthur say refuses a Polish text" : COSTS,
 		fix,
 		critical: false,
 	}));

@@ -174,7 +174,8 @@ test("no project with a chat: only the coordinator starts, as before, with no pr
 	await plugin.start?.();
 	await until("the coordinator's start", () => of(null).length === 1);
 	const [start] = tmux.starts();
-	assert.deepEqual(start?.args, ["--continue", "--auto-approve", "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT]);
+	// AR0814: the coordinator keeps its conversations in its own folder, so `--continue` never takes another session's.
+	assert.deepEqual(start?.args, ["--continue", "--auto-approve", "--session-dir", join(fake.host.folder, "sessions"), "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT]);
 	assert.deepEqual([start?.ARTHUR_ORCHESTRATION_SESSION, start?.ARTHUR_ORCHESTRATION_FOLDER, start?.ARTHUR_ORCHESTRATION_CONTEXT], [null, fake.host.folder, JSON.stringify([process.execPath, CLI, "coordinator", "context"])]);
 	// Two more looks at the coordinator's session: a second session's start would have come right after the first.
 	const looks = () => tmux.calls().filter((call) => call[0] === "display-message").length;
@@ -195,7 +196,7 @@ test("each project agent: its tmux session, roles.project's model, --session-dir
 	await until("three starts", () => box.tmux.starts().length === 3);
 	const [coordinator, shop, web] = [box.of(null)[0], box.of("shop")[0], box.of("web.shop")[0]] as [Start, Start, Start];
 	const own = ["-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT];
-	assert.deepEqual(coordinator.args, ["--continue", "--auto-approve", "--model", "anthropic/claude-opus-5-5", "--smol", "anthropic/claude-haiku-5-5", ...own, "-e", every, "-e", coordinators]);
+	assert.deepEqual(coordinator.args, ["--continue", "--auto-approve", "--model", "anthropic/claude-opus-5-5", "--smol", "anthropic/claude-haiku-5-5", "--session-dir", join(box.fake.host.folder, "sessions"), ...own, "-e", every, "-e", coordinators]);
 	const models = ["--model", "anthropic/claude-sonnet-5", "--thinking", "low", "--smol", "anthropic/claude-haiku-5-5"];
 	assert.deepEqual(shop.args, ["--continue", "--auto-approve", ...models, "--session-dir", join(box.folder("shop"), "sessions"), ...own, "-e", every, "--plugin-dir", join(box.folder("shop"), "mcp")]);
 	assert.deepEqual(

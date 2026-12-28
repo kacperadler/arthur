@@ -442,6 +442,24 @@ test("delete takes a kept video id of 1 digit and of 30, as long as Meta's start
 	}
 });
 
+test("delete takes a video id only as 1 to 30 digits, on Facebook, held by a reel: never a path, an empty word or a post draft's photo id", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, state, fake, edit } = await load(t, graph.url);
+	await run(...REEL, "--video", file(MP4));
+	await run("publish", "1", "--decision", "SH-D1");
+	const id = state("1")?.id ?? "";
+	await run("draft", "new", "--networks", "facebook", "--text-file", file("A post"));
+	edit("2", (kept) => ({ ...kept, states: { facebook: { state: "scheduled", id: "5550001", at: "2026-12-20T17:00Z" } } }));
+	const long = "9".repeat(31);
+	writeFileSync(join(fake.host.folder, "reels", "shop", long), "");
+	graph.seen.length = 0;
+	for (const word of ["", ".", "../shop", long, "5550001"]) assert.match(await refusal(run("delete", "facebook", word, "--decision", "SH-D2")), /is not a post id/, word);
+	assert.deepEqual(graph.seen, []);
+	// The same digits asked of Instagram are a media id there, read as one.
+	await run("delete", "instagram", id, "--decision", "SH-D3").catch(() => undefined);
+	assert.deepEqual(graph.seen.map((each) => each.query.fields), ["owner,permalink"]);
+});
+
 test("no answer to the finish call is unknown, never retried, its video deletable; a refused finish is failed", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, file, state } = await load(t, graph.url);

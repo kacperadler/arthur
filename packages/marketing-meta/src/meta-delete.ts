@@ -18,11 +18,11 @@ export async function deleteCommand(host: Host, instance: Instance, piece: MetaP
 	if (network === "instagram" && piece.instagram === undefined) throw new Error(`project ${project} names no instagram in its marketingMeta.project(...); its Facebook Page alone`);
 	if (network === "instagram" && !/^\d{1,30}$/.test(post)) throw new Error(`${post} is not an Instagram post id (1 to 30 digits); arthur meta posts --network instagram lists them`);
 	const draftOf = (n: string) => readDraft(host.folder, project, n);
-	// The id a draft's post on `network` has; a reel Meta failed or never answered for keeps its video's, a post's stays as it is.
+	// The id a draft's post on `network` has: a reel's in every state, since Meta gave it; a post's only once published or scheduled.
 	const held = (n: string) => {
 		const draft = draftOf(n);
 		const state = draft?.states[network];
-		return state?.state === "published" || state?.state === "scheduled" || (draft?.kind === "reel" && (state?.state === "failed" || state?.state === "unknown")) ? state.id : undefined;
+		return draft?.kind === "reel" || state?.state === "published" || state?.state === "scheduled" ? state?.id : undefined;
 	};
 	const reel = network === "facebook" && /^\d{1,30}$/.test(post) && (keptReel(host.folder, project, post) || numbers(host.folder, project).some((n) => draftOf(n)?.kind === "reel" && held(n) === post));
 	if (network === "facebook" && !reel && !/^\d{1,30}_\d{1,30}$/.test(post)) throw new Error(`${post} is not a post id (<page id>_<post id>); arthur meta posts lists them`);

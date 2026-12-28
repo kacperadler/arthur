@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/delivery/src/hand-back.ts` (`step`), `packages/resources/src/feature-guard.ts:16-20`
 - What: read from the code, not reproduced. A ticket at its `perFeature` or `caps` money or time cap refuses the hand-back's continue or review as `refused by resources: <id>: ...`. `step` keeps every refusal that is not `core`'s or delivery's own, so the hand-back is tried at each run's end and `room-back`, is refused each time (the ticket's spending does not go down), and no `coordinator-message` says so.
 - Suggestion: end such a hand-back and tell the worker's owner, as a spent pre-approved budget does; delivery must learn that the refusal is one no wait lifts without reading resources' wording.
-- Status: open
+- Status: deferred (client summary)

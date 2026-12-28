@@ -48,4 +48,4 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-28: Ticket approved by the owner: AR0882, a command run through the eval tool knows its session, budget $9.69; the owner: "AR-D955 yes" (AR-D955)

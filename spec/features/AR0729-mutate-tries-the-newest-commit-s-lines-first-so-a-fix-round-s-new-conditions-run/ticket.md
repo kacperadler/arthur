@@ -65,3 +65,4 @@ Out:
 
 - 2026-11-20: Source: retro spec/retro/2026-11-20.md
 - 2026-12-26: Ticket approved by the owner: AR0729, mutate tries the newest commit lines first, budget $4.53; the owner: "AR-D944 yes" (AR-D944)
+- 2026-12-28: Merge AR0729 (mutate tries the newest changes first) into main; the owner: "AR-D950 yes" (AR-D950)

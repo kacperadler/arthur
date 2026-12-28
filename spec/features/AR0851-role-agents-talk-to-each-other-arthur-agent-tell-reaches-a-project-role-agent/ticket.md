@@ -36,3 +36,4 @@ Out:
 ## Decisions
 - 2026-12-25: Ticket approved by the owner: AR0851, arthur agent tell reaches a role agent, hop limit 4 (roadmap 118), budget $16.60; the owner: "AR-D910 yes" (AR-D910)
 - 2026-12-27: Line budget of `orchestration` raised from 3756 to 3802 lines (`test/structure.test.ts`), 46 more, within the about +60 this ticket named when the owner approved it (AR-D910): a tell to a role agent, its hop limit and its notice.
+- 2026-12-28: Merge AR0851 (role agents tell each other, the fifth message in a row is refused) into main; the owner: "AR-D952 yes" (AR-D952)

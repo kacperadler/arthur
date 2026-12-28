@@ -7107,9 +7107,9 @@
   {
     "id": "AR0880",
     "title": "arthur meta cannot remove a Facebook Reel that Meta failed to process after it was sent",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0880-arthur-meta-cannot-remove-a-facebook-reel-that-meta-failed-to-process-after-it/ticket.md",
-    "updated": "2026-12-26T17:00:25.634Z",
+    "updated": "2026-12-28T09:02:23.125Z",
     "after": [
       "AR0847"
     ]
@@ -7117,15 +7117,15 @@
   {
     "id": "AR0881",
     "title": "A pre-approved ticket whose review fails is never handed back to its worker, since the budget cap refuses it without a word",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0881-a-pre-approved-ticket-whose-review-fails-is-never-handed-back-to-its-worker/ticket.md",
-    "updated": "2026-12-27T07:03:22.499Z"
+    "updated": "2026-12-28T09:02:23.707Z"
   },
   {
     "id": "AR0882",
     "title": "A command an agent runs through omp's eval tool does not know its session, so it passes as the owner's terminal",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0882-a-command-an-agent-runs-through-omp-s-eval-tool-does-not-know-its-session-so-it/ticket.md",
-    "updated": "2026-12-27T12:01:46.361Z"
+    "updated": "2026-12-28T09:02:42.814Z"
   }
 ]

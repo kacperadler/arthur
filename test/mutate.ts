@@ -113,7 +113,11 @@ const mutants = [...new Set(aged.flatMap(({ hunks }) => hunks.map((hunk) => hunk
 		),
 	),
 ));
-const run = mutants.slice(0, max);
+// The order is the same in every job, so a review's first --max would only repeat the worker's: it takes the next --max, or the
+// last --max where fewer are left. The worker's final message names the survivors of the first.
+const from = /-review-[0-9a-f]+$/.test(process.env.ARTHUR_JOB ?? "") ? Math.max(0, Math.min(max, mutants.length - max)) : 0;
+const run = mutants.slice(from, from + max);
+if (from > 0) console.log(`mutate: a review's run, mutants ${from + 1} to ${from + run.length} of ${mutants.length}`);
 // A run the deadline cut saves how far it got in the worktree's own Git folder, out of the tree, and the next run on the same
 // commit, base and --max goes on from there, its survivors named again, so the summary counts every call (AR0689).
 const head = git(root, "rev-parse", "HEAD").trim();

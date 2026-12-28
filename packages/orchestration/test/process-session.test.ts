@@ -34,7 +34,7 @@ const projects = { name: "projects", setup(host) {
 	host.commands.register({ name: "hire", doc, run: async ({ project }) => void (await host.jobs.spawn({ task: "Go.", project })) });
 } };
 const pager = { name: "pager", setup(host) { host.provide("channel.send", (message) => async () => message.place ?? "everywhere"); } };
-export default { plugins: [orchestration(), projects, pager] };
+export default { plugins: [orchestration({ coordinator: { tmux: { socket: import.meta.dirname + "/tmux" } } }), projects, pager] };
 `,
 	);
 	writeFileSync(join(folder, "doc.md"), "# arthur who\n");

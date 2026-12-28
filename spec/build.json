@@ -7043,9 +7043,9 @@
   {
     "id": "AR0873",
     "title": "A review's mutate run tries the mutants the worker's run did not",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0873-a-review-s-mutate-run-tries-the-mutants-the-worker-s-run-did-not/ticket.md",
-    "updated": "2026-12-28T13:18:44.695Z",
+    "updated": "2026-12-28T14:17:10.098Z",
     "after": [
       "AR0729"
     ]
@@ -7107,9 +7107,9 @@
   {
     "id": "AR0880",
     "title": "arthur meta cannot remove a Facebook Reel that Meta failed to process after it was sent",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0880-arthur-meta-cannot-remove-a-facebook-reel-that-meta-failed-to-process-after-it/ticket.md",
-    "updated": "2026-12-28T13:19:30.958Z",
+    "updated": "2026-12-28T14:17:56.283Z",
     "after": [
       "AR0847"
     ]
@@ -7117,9 +7117,9 @@
   {
     "id": "AR0881",
     "title": "A pre-approved ticket whose review fails is never handed back to its worker, since the budget cap refuses it without a word",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0881-a-pre-approved-ticket-whose-review-fails-is-never-handed-back-to-its-worker/ticket.md",
-    "updated": "2026-12-28T13:19:29.022Z"
+    "updated": "2026-12-28T14:17:05.985Z"
   },
   {
     "id": "AR0882",

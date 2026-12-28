@@ -158,6 +158,7 @@ Each decided in the ticket that made it.
 - AR0850 (roadmap 117; its Done means: a spawn from a role agent's session wakes that agent, tested with the fake host): `coordinator-message` takes an optional `job`, a job id, and orchestration queues it for the session that owns that job; delivery names it in each of its messages. The test kit's host stamps each event's `by` as the real host does, from what the plugin under test or the test provides as `actor`, else the terminal's user; before, it asked no `actor`. No host member changed.
 - AR0851 (roadmap 118; its Done means: `agent-told` in the activity plugin's logged events): `agent-told` takes `hop` and `chain`, its `to` may be a role agent, and each `arthur agent tell` also emits a `notice` to the chat of the session told. No host member changed.
 - AR0881 (its Scope: the pre-approved budget that holds for a ticket, given to delivery through the host): the provided name `ticket.preApproved`, by orchestration, which delivery's hand-back asks with `collect`. No host member changed.
+- AR0746 (its Done means 2: resources emits an event with its room message): the event `room-back`, `{ machine }`, on which delivery's hand-back tries its kept steps again. No host member changed.
 
 ### Project pieces
 
@@ -230,6 +231,7 @@ The events plugins share, which channels and the coordinator keep (`arthur send 
 | `coordinator-replied` | `text`, `answers` (the event numbers it answers), `channels`, `place?`, `instance?` | Orchestration, after a turn, its `text` the agent's reply and, under it, Arthur's own line of the jobs not ended, `Jobs now: ...` (AR0739; `arthur coordinator --help`, "The coordinator's inbox"), and after it `voice note not sent: <why>` when the reply's voice note could not go (AR0553); a claimed part's `reply`. A project agent's names its chat's channel alone, its place and its bot. |
 | `agent-told` | `to`, `from` (sessions: `coordinator`, `agent:<project>`, a role agent's `agent:<project>/<agent>`), `text`, `hop` (1 to 4), `chain` (the senders of the tells that led to it, `from` last) | Orchestration's `arthur agent tell`, from one session to another. |
 | `schedule-fired` | `id`, `slot` (ISO time), `late`, `does` (`action`, `job` or `run`) | Schedule, once an entry's slot is claimed, before it runs. |
+| `room-back` | `machine` | Resources, with its "has room again" `coordinator-message`, once for each: a machine that refused a spawn or continue for lack of room has it again. |
 | `notice` | `text`, `place?`, `channel?`, `instance?` | Any plugin; every channel sends it unless `coordinator.silent` holds it, at its place by the bot `instance` names when `channel` is none or its own, else at its main place. |
 
 ### Who acted

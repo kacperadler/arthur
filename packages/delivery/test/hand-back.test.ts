@@ -86,6 +86,51 @@ test("a continue or review refused at maxAgents waits for the next end of a run,
 	assert.equal(reviews(fake).length, 2);
 });
 
+test("a continue or review refused for room starts on room-back, with no run's end; a step a run's end ran is not run again by the room-back that follows it", async (t) => {
+	const { fake, worker, review, ended, step } = await load(t, { start: true });
+	const [full, asked] = [new Set<string>(), [] as string[]];
+	fake.beforeSpawn((spawn) => {
+		const which = `${spawn.kind} ${spawn.tickets[0]}`;
+		asked.push(which);
+		return full.has(which) ? "no room on local for another job: local: no room, not checked yet; the coordinator is told once local has room again: spawn again then" : undefined;
+	});
+	const times = (which: string) => asked.filter((each) => each === which).length;
+	const [mine, theirs] = [`worker ${TICKET}`, `worker ${OTHER}`];
+	const job = await worker();
+	full.add(mine);
+	await review("Missing test.\n\nFAIL", job.id);
+	await until("the continue refused", () => times(mine) === 2);
+	assert.equal(step(job.id), "continue");
+	full.clear();
+	full.add(`review ${TICKET}`);
+	fake.emit("room-back", { machine: "local" });
+	await until("the worker continued", () => step(job.id) === "continued");
+	await until("the continued run's end", () => fake.host.jobs.result(job.id).startsWith("Missing test."));
+	await ended(job.id);
+	await until("the review refused", () => times(`review ${TICKET}`) === 2);
+	assert.deepEqual([step(job.id), reviews(fake).length], ["review", 1]);
+	full.clear();
+	fake.emit("room-back", { machine: "local" });
+	await until("the next review", () => step(job.id) === "reviewing");
+	// `kept` stays refused, so each try of the kept steps asks for it once: the third one's ask says the first two are done.
+	const kept = await worker(`Ticket: ${OTHER}`);
+	full.add(theirs);
+	await review("Missing test.\n\nFAIL", kept.id);
+	await until("the other continue refused", () => times(theirs) === 2);
+	const next = await worker();
+	full.add(mine);
+	await review("Missing test.\n\nFAIL", next.id);
+	await until("the next continue refused", () => step(next.id) === "continue" && times(mine) === 5);
+	full.delete(mine);
+	const [before, tried] = [times(mine), times(theirs)];
+	fake.emit("job-ended", { id: "2026-01-01-worker-00000000", state: "ended" });
+	fake.emit("room-back", { machine: "local" });
+	await until("both tries", () => times(theirs) === tried + 2);
+	fake.emit("room-back", { machine: "local" });
+	await until("a third try", () => times(theirs) === tried + 3);
+	assert.deepEqual([step(next.id), times(mine) - before, told(fake)], ["continued", 1, []]);
+});
+
 test("a drop ends the hand-back of its ticket's worker, which goes with its branch, and tells its owner nothing; a refusal by delivery itself, which no freed slot lifts, ends the hand-back and tells the worker's owner once", async (t) => {
 	const { root, fake, git, worker, review, ended, field, step } = await load(t, { start: true });
 	let [full, asked] = [false, 0];

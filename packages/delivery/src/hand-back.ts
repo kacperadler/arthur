@@ -7,19 +7,21 @@ import { failsSincePass, LIMIT, type Review, type Verdict } from "./review-recor
 
 // The hand-back after a FAIL review (spec/roadmap.md, entry 55), in `arthur run` alone, so one process acts: the FAIL filed, its
 // worker continued with the findings and a new budget (`resume`), the next review spawned when the worker's run finished, each through
-// the host, so every `beforeSpawn` (`maxAgents`) holds. Another plugin's refusal keeps the step for the next `job-ended`,
-// when a slot may be free; the core's or delivery's own, which no freed slot lifts, and any other error drop the hand-back
-// and tell the worker's owner. `stop-all` drops every hand-back, and a job a step started meanwhile is stopped. The fourth FAIL
-// (LIMIT) since the last PASS starts none: the limit's procedure comes in the review's wake. docs/commands/review.md, "Hand-back".
+// the host, so every `beforeSpawn` (`maxAgents`) holds. Another plugin's refusal keeps the step for the next `job-ended`, when a
+// slot may be free, or `room-back` (resources), when a machine refused for lack of room has it again; the core's or delivery's
+// own, which neither lifts, and any other error drop the hand-back and tell the worker's owner. `stop-all` drops every
+// hand-back, and a job a step started meanwhile is stopped. The fourth FAIL (LIMIT) since the last PASS starts none: the
+// limit's procedure comes in the review's wake. docs/commands/review.md, "Hand-back".
 
 // `continue`: the worker is to be continued; `continued`: its run goes on; `review`: the next review is to start; `reviewing`: it runs; `missed`: it was continued once to run its checks.
 type Step = "continue" | "continued" | "review" | "reviewing";
 type Pending = { readonly worker: string; readonly review: string; readonly findings: string; readonly step: Step; readonly missed?: true };
 // `start`: `arthur run`'s, from which on it acts; `ended`: a run's `job-ended`, with delivery's record of a review and its
-// verdict; `cancel`: `stop-all`; `wake`: the worker's wake line while its hand-back goes on.
+// verdict; `retry`: `room-back`; `cancel`: `stop-all`; `wake`: the worker's wake line while its hand-back goes on.
 export type HandBack = {
 	start(): void;
 	ended(id: string, review: Review | undefined, verdict: Verdict | undefined): void;
+	retry(): void;
 	cancel(): void;
 	wake(id: unknown): string | undefined;
 };
@@ -95,6 +97,10 @@ export function handBack(host: Host, scale: BudgetScale): HandBack {
 	return {
 		start() {
 			open();
+			later(advance);
+		},
+		// A kept step may wait for room with no run left to end (AR0746); one already run is saved past it, so none runs twice.
+		retry() {
 			later(advance);
 		},
 		// A run ended: a review's verdict starts, goes on with or ends its worker's hand-back; a worker in one that finished

@@ -286,6 +286,9 @@ test("a round's check stands until twice its check.everySeconds, so a spawn betw
 	assert.equal(sshCalls(), 3, "a hand-broken cadence is no check");
 });
 
+// The data of each `room-back` the plugin emitted.
+const backs = (fake: { readonly emitted: readonly { readonly name: string; readonly data: unknown }[] }) => fake.emitted.filter((event) => event.name === "room-back").map((event) => event.data);
+
 const AGAIN = "has room again, after a spawn or continue was refused there for lack of it: start what waits for it.";
 
 test("a refusal for room is recorded once per machine until a machines round finds room there, which tells the coordinator once; a spawn's own check tells nothing", async (t) => {
@@ -300,17 +303,18 @@ test("a refusal for room is recorded once per machine until a machines round fin
 	};
 	const spawn = () => fake.host.jobs.spawn({ task: "Go.", machine: "gpu" });
 	assert.equal(await round(4, 8 * GB), 7);
-	assert.deepEqual(told(fake), [], "room, and no refusal before it: nothing to tell");
+	assert.deepEqual([told(fake), backs(fake)], [[], []], "room, and no refusal before it: nothing to tell");
 	assert.equal(await round(0.5, 3 * GB), 0);
 	await assert.rejects(spawn(), { message: /^refused by resources: no room on gpu for another job: .*; gpu: no room, short of 0\.5 cores .*; the coordinator is told once gpu has room again: spawn again then$/ });
 	await assert.rejects(spawn(), { message: /no room on gpu/ });
 	assert.deepEqual(refusals(), [{ machine: "gpu" }], "the second refusal records nothing new");
 	assert.equal(await round(0.9, 3 * GB), 0);
-	assert.deepEqual(told(fake), [], "a round that finds it still short tells nothing");
+	assert.deepEqual([told(fake), backs(fake)], [[], []], "a round that finds it still short tells nothing");
 	assert.equal(await round(1, 2 * GB), 1, "exactly one reservation left");
 	assert.deepEqual(told(fake), [`gpu ${AGAIN}\ngpu: room for 1 more job (2.0 GB, 1.0 cores free)`]);
+	assert.deepEqual(backs(fake), [{ machine: "gpu" }], "one room-back with the message");
 	assert.equal(await round(4, 8 * GB), 7);
-	assert.equal(told(fake).length, 1, "no second message without a new refusal");
+	assert.deepEqual([told(fake).length, backs(fake).length], [1, 1], "no second message without a new refusal");
 	// Short of memory this time: a refusal for any lack of room counts, and is a new record.
 	assert.equal(await round(4, 1.5 * GB), 0);
 	await assert.rejects(spawn(), { message: /; gpu: no room, short of 0\.5 GB memory / });
@@ -320,17 +324,17 @@ test("a refusal for room is recorded once per machine until a machines round fin
 	fake.setNow(new Date(NOW.getTime() + 120_000));
 	assert.equal(await fake.call<Promise<number>>("resources.free", "gpu"), 7);
 	assert.equal(sshCalls(), 1);
-	assert.equal(told(fake).length, 1);
+	assert.deepEqual([told(fake).length, backs(fake).length], [1, 1]);
 	assert.equal(await round(2, 8 * GB), 3);
 	assert.deepEqual(told(fake).slice(1), [`gpu ${AGAIN}\ngpu: room for 3 more jobs (8.0 GB, 2.0 cores free)`]);
 	// A refusal another process recorded, `arthur spawn`'s, is its file: the next round here tells of it, and removes it.
 	const record = join(fake.host.folder, "machines", "gpu.refused");
 	writeFileSync(record, "");
 	assert.equal(await round(2, 8 * GB), 3);
-	assert.deepEqual([told(fake).length, existsSync(record)], [3, false]);
+	assert.deepEqual([told(fake).length, backs(fake).length, existsSync(record)], [3, 3, false]);
 });
 
-test("arthur run's check of local tells the coordinator of the room there after a refusal", async (t) => {
+test("arthur run's check of local tells the coordinator of the room there after a refusal, and emits room-back", async (t) => {
 	local(t, 1, 2 * GB);
 	gpu(0, 0);
 	const { fake, plugin } = await load(t);
@@ -342,6 +346,7 @@ test("arthur run's check of local tells the coordinator of the room there after 
 	// The start's check counts the first job in its numbers, which the fake `os` leaves at one reservation free.
 	const said = await until("the coordinator told", () => (told(fake).length > 0 ? told(fake) : undefined));
 	assert.deepEqual(said, [`local ${AGAIN}\nlocal: room for 1 more job (2.0 GB, 1.0 cores free)`]);
+	assert.deepEqual(backs(fake), [{ machine: "local" }]);
 });
 
 // Each default `table` writes as a value, by its path, parsed as JSON when it parses; `words` are the paths of those written as

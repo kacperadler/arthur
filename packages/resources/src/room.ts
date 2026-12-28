@@ -81,7 +81,7 @@ export function roomGuard(host: Host, folder: string, perJob: Reserve, keepFree:
 	const lines = async () => (await Promise.all(host.jobs.machines().map(async (name) => room(name, await fresh(name)).line))).join("\n");
 	// A refusal for room on a machine is kept once, as `machines/<name>.refused` and the event `room-refused`, until `arthur run`'s
 	// check of `local`, or a machines round's of another machine, finds room there: the process that removes the file, one only,
-	// tells the coordinator (AR0735). A spawn's own check tells nothing: it takes the room it finds.
+	// tells the coordinator (AR0735) and emits `room-back`, for delivery's kept steps (AR0746). A spawn's own check tells nothing.
 	const refused = (name: string) => join(folder, "machines", `${name}.refused`);
 	const tell = (name: string, sample: Sample) => {
 		const { jobs, line } = room(name, sample);
@@ -92,6 +92,7 @@ export function roomGuard(host: Host, folder: string, perJob: Reserve, keepFree:
 			return;
 		}
 		host.events.emit("coordinator-message", { text: `${name} has room again, after a spawn or continue was refused there for lack of it: start what waits for it.\n${line}` });
+		host.events.emit("room-back", { machine: name });
 	};
 	return {
 		checkLocal: () => check("local").then((sample) => tell("local", sample)),

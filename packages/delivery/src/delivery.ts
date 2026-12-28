@@ -98,6 +98,7 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 				forward(branch.project, review.branch.slice("arthur/".length), `Review ${review.id} says PASS on ${review.ticket}, ${review.branch} at ${review.commit.slice(0, 7)}.`, review.id);
 			});
 			host.events.on("stop-all", () => back.cancel());
+			host.events.on("room-back", () => back.retry());
 			host.events.on("ticket-moved", ({ data }) => {
 				const { id, project, to } = (data ?? {}) as { readonly id?: unknown; readonly project?: unknown; readonly to?: unknown };
 				if (to === "dropped" && typeof id === "string" && typeof project === "string") return dropped(project, id);

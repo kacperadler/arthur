@@ -18,13 +18,15 @@ function reelError(error: unknown, cause: unknown): Error {
 	return new Error(`${(error as Error).message}${limit}`, { cause });
 }
 
-// The video on Meta, unpublished: its id. Nothing is public before the finish call, so no failure here leaves the post
-// `unknown`. An upload cut off is resumed once, from what Meta says it holds.
-export async function uploadReel(instance: Instance, piece: MetaPiece, name: string, video: Video): Promise<string> {
+// The video on Meta, unpublished: its id, told to `gave` as soon as Meta answers it, so an upload that then fails keeps
+// it too. Nothing is public before the finish call, so no failure here leaves the post `unknown`. An upload cut off is
+// resumed once, from what Meta says it holds.
+export async function uploadReel(instance: Instance, piece: MetaPiece, name: string, video: Video, gave: (id: string) => void): Promise<string> {
 	try {
 		const started = await send(instance, "POST", `${piece.page}/video_reels`, { upload_phase: "start" }, `the reel upload of ${name}`, "pages_manage_posts");
 		const id = text(field(started, "video_id"));
 		if (!/^\d{1,30}$/.test(id)) throw failed(instance, `Meta gave no video id for the reel of ${name}`);
+		gave(id);
 		const what = `the upload of reel ${id} of ${name}`;
 		try {
 			await upload(instance, "video-upload", id, video, 0, what);

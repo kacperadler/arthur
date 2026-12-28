@@ -362,6 +362,74 @@ test("delete takes a reel draft's video id, checks its Page and frees the draft;
 	assert.deepEqual(state("1"), { state: "draft" });
 });
 
+test("a reel Meta took and then could not process keeps its video id on the failed draft, and delete removes it on the owner's decision after the Page check (AR0880)", async (t) => {
+	const why = "The video you tried to upload has resolution that isn't supported on Facebook for this product.";
+	const graph = await fakeGraph(t, { processingError: why });
+	const { run, file, uses, state } = await load(t, graph.url);
+	await run(...REEL, "--video", file(MP4));
+	const failed = await refusal(run("schedule", "1", "--at", "2026-12-20T17:00Z", "--decision", "SH-D1"));
+	const id = state("1")?.id ?? "";
+	assert.match(id, /^\d+$/);
+	const line = `instance (unnamed): Meta could not process reel ${id} of shop/1: ${why}`;
+	assert.equal(failed, `${line}; facebook recorded failed on draft shop/1: it goes out again only on a new yes; arthur meta delete facebook ${id} removes what Meta holds of it`);
+	assert.deepEqual(state("1"), { state: "failed", id, line });
+	assert.match((await run("draft", "show", "1")).out, new RegExp(`^facebook: failed ${id} \\(`, "m"));
+	uses.length = 0;
+	graph.seen.length = 0;
+	assert.equal((await run("delete", "facebook", id)).out.split("\n")[1], `arthur decision ask --kind outside --what 'meta delete shop/facebook/${id}' --question '<what he decides>' --option '<the approval>' --project shop`);
+	assert.deepEqual(graph.seen, []);
+	graph.scripted.set("video-from", { status: 200, body: { from: { name: "Other", id: "999" }, id } });
+	assert.match(await refusal(run("delete", "facebook", id, "--decision", "SH-D2")), /is not a video of project shop's Page/);
+	assert.equal(state("1")?.state, "failed");
+	graph.scripted.delete("video-from");
+	graph.seen.length = 0;
+	assert.equal((await run("delete", "facebook", id, "--decision", "SH-D3")).out, `facebook ${id} deleted`);
+	assert.equal(uses.at(-1)?.what, `meta delete shop/facebook/${id}`);
+	assert.deepEqual(asked(graph.seen), [`GET ${id} from`, `DELETE ${id}`]);
+	assert.deepEqual(state("1"), { state: "draft" });
+});
+
+test("a failed reel's video stays deletable once a later publish, an edit or a drop took its id off the draft, and only for its own project", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, state, fake } = await load(t, graph.url);
+	const gone = async (id: string) => assert.equal((await run("delete", "facebook", id, "--decision", "SH-D9")).out, `facebook ${id} deleted`);
+	const fail = async () => {
+		graph.scripted.set("video-status", { status: 200, body: { status: { video_status: "error" } } });
+		await refusal(run("publish", "1", "--decision", "SH-D1"));
+		graph.scripted.delete("video-status");
+		return state("1")?.id ?? "";
+	};
+	await run(...REEL, "--video", file(MP4));
+	const first = await fail();
+	await run("publish", "1", "--decision", "SH-D2");
+	const sent = state("1");
+	assert.notEqual(sent?.id, first);
+	await gone(first);
+	assert.deepEqual(state("1"), sent, "the reel that went since keeps its state");
+	await run("delete", "facebook", sent?.id ?? "", "--decision", "SH-D3");
+	const edited = await fail();
+	await run("draft", "edit", "1", "--text-file", file("Again"));
+	await gone(edited);
+	const dropped = await fail();
+	await run("draft", "drop", "1");
+	await gone(dropped);
+	// A video id kept for another project is not this one's.
+	mkdirSync(join(fake.host.folder, "reels", "site"), { recursive: true });
+	writeFileSync(join(fake.host.folder, "reels", "site", "777"), "");
+	assert.match(await refusal(run("delete", "facebook", "777", "--decision", "SH-D4")), /^777 is not a post id/);
+});
+
+test("a reel recorded before video ids were kept beside the drafts is deleted by the id its draft holds", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file, state, fake } = await load(t, graph.url);
+	await run(...REEL, "--video", file(MP4));
+	await run("publish", "1", "--decision", "SH-D1");
+	const id = state("1")?.id ?? "";
+	rmSync(join(fake.host.folder, "reels"), { recursive: true });
+	assert.equal((await run("delete", "facebook", id, "--decision", "SH-D2")).out, `facebook ${id} deleted`);
+	assert.deepEqual(state("1"), { state: "draft" });
+});
+
 test("no answer to the finish call is unknown, never retried, its video deletable; a refused finish is failed", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, file, state } = await load(t, graph.url);
@@ -407,13 +475,15 @@ test("Meta's processing error, or the refusal of its code, is recorded failed wi
 		await first.run(...REEL, "--video", first.file(MP4));
 		const failed = await refusal(first.run("publish", "1", "--decision", "SH-D1"));
 		const id = /reel (\d+)/.exec(failed)?.[1];
-		assert.equal(failed, `instance (unnamed): Meta could not process reel ${id} of shop/1: ${message}; facebook recorded failed on draft shop/1: it goes out again only on a new yes`);
-		assert.deepEqual(first.state("1")?.state, "failed");
+		assert.equal(failed, `instance (unnamed): Meta could not process reel ${id} of shop/1: ${message}; facebook recorded failed on draft shop/1: it goes out again only on a new yes; arthur meta delete facebook ${id} removes what Meta holds of it`);
+		assert.deepEqual([first.state("1")?.state, first.state("1")?.id], ["failed", id]);
 		const refused = await fakeGraph(t);
 		const second = await load(t, refused.url);
 		await second.run(...REEL, "--video", second.file(MP4));
 		refused.scripted.set("reels-finish", graphError(400, code, message, undefined, undefined, {}));
-		assert.match(await refusal(second.run("publish", "1", "--decision", "SH-D1")), new RegExp(`error ${code} for the finish of reel \\d+ of shop/1: .*; facebook recorded failed`));
+		const unfinished = await refusal(second.run("publish", "1", "--decision", "SH-D1"));
+		assert.match(unfinished, new RegExp(`error ${code} for the finish of reel \\d+ of shop/1: .*; facebook recorded failed`));
+		assert.equal(second.state("1")?.id, /finish of reel (\d+)/.exec(unfinished)?.[1], "a refused finish keeps the id too");
 	}
 });
 
@@ -462,13 +532,14 @@ test("an upload cut off is resumed once from what Meta holds, all of it held nee
 		await run(...REEL, "--video", file(MP4));
 		graph.seen.length = 0;
 		const sent = run("publish", "1", "--decision", "SH-D1");
-		if (cuts.length === 2) assert.match(await refusal(sent), /the upload of reel \d+ of shop\/1 was cut off \(ECONNRESET\); facebook recorded failed on draft shop\/1: it goes out again only on a new yes$/);
+		if (cuts.length === 2) assert.match(await refusal(sent), /the upload of reel (\d+) of shop\/1 was cut off \(ECONNRESET\); facebook recorded failed on draft shop\/1: it goes out again only on a new yes; arthur meta delete facebook \1 removes what Meta holds of it$/);
 		else assert.equal((await sent).code, 0);
 		const uploads = graph.seen.filter((each) => each.path.startsWith("/video-upload/"));
 		assert.deepEqual(uploads.map((each) => each.headers?.offset), offsets);
 		if (uploads.length === 2) assert.deepEqual([uploads[1]?.bytes, uploads[1]?.headers?.["content-length"]], [MP4.subarray(5), String(MP4.length - 5)]);
 		assert.equal(graph.seen.filter((each) => each.fields?.upload_phase === "finish").length, cuts.length === 2 ? 0 : 1);
 		assert.equal(state("1")?.state, cuts.length === 2 ? "failed" : "published");
+		assert.match(state("1")?.id ?? "", /^\d+$/);
 	}
 });
 
@@ -535,9 +606,10 @@ test("a start answering no video id uploads nothing", async (t) => {
 	for (const id of ["../../me", undefined]) {
 		graph.scripted.set("reels-start", { status: 200, body: { video_id: id } });
 		graph.seen.length = 0;
-		assert.match(await refusal(run("publish", "1", "--decision", "SH-D1")), /Meta gave no video id for the reel of shop\/1; facebook recorded failed/);
+		assert.match(await refusal(run("publish", "1", "--decision", "SH-D1")), /Meta gave no video id for the reel of shop\/1; facebook recorded failed on draft shop\/1: it goes out again only on a new yes$/);
 		assert.deepEqual(asked(graph.seen), [`POST ${PAGE.id}/video_reels start`]);
-		assert.equal(state("1")?.state, "failed");
+		// No video id, nothing to delete: recorded as a refusal with its line alone.
+		assert.deepEqual(state("1"), { state: "failed", line: "instance (unnamed): Meta gave no video id for the reel of shop/1" });
 	}
 });
 

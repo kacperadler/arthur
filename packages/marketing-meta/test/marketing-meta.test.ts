@@ -66,6 +66,13 @@ test("uploadUrl takes https anywhere and http on loopback alone; off loopback it
 	]);
 });
 
+// AR0880: the upload URLs are built as `<host>/<route>/<version>/<id>`, so the path is the version and nothing else.
+test("an uploadUrl whose path is not the API version alone is refused at load, naming the option", () => {
+	for (const good of ["https://rupload.facebook.com/v27.0/", "http://localhost:8080/v3.10"]) assert.deepEqual(checkOptions({ instances: INSTANCES, uploadUrl: good }), [], good);
+	for (const bad of ["https://rupload.facebook.com", "https://rupload.facebook.com/", "https://rupload.facebook.com/video-upload", "https://rupload.facebook.com/v27", "https://rupload.facebook.com/v27.0x", "https://rupload.facebook.com/xv27.0", "https://rupload.facebook.com/proxy/v27.0", "https://rupload.facebook.com/v27.0/video-upload"])
+		assert.deepEqual(checkOptions({ instances: INSTANCES, uploadUrl: bad }), [{ path: "uploadUrl", problem: `expected a URL whose path is the API version alone, such as https://rupload.facebook.com/v27.0, got ${JSON.stringify(bad)}` }], bad);
+});
+
 test("the piece checks its shape, the ids and the instance, and a load with a bad piece is refused naming the project", async () => {
 	const plugin = marketingMeta({ instances: [...INSTANCES, { name: "client", tokenEnv: "ARTHUR_MARKETING_META_CLIENT_TOKEN" }] });
 	const piece = (value: unknown) => plugin.piece?.(value, { instances: [...INSTANCES, { name: "client", tokenEnv: "X" }] });

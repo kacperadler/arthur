@@ -1,5 +1,5 @@
 import type { Video } from "./draft-video.ts";
-import { type Network, setState } from "./drafts.ts";
+import { keepReel, type Network, setState } from "./drafts.ts";
 import { field, mask, send, text } from "./graph-api.ts";
 import { scheduledPostOf } from "./meta-post.ts";
 import { finishReel, processingNote, reelLink, uploadReel } from "./meta-reel.ts";
@@ -10,13 +10,14 @@ import type { Write } from "./meta-writes.ts";
 
 type When = { readonly at: number; readonly utc: string };
 
-// A write Meta refused, recorded `failed` with Meta's line, or `unknown` when Meta never answered, a reel's video `id`
-// kept then so `delete` can remove it; the error to print.
+// A write Meta refused, recorded `failed` with Meta's line, or `unknown` when Meta never answered, the video `id` of a
+// reel Meta gave one kept on either so `delete` can remove it; the error to print.
 export function failure({ host, project, n }: Write, network: Network, error: unknown, id?: string): Error {
 	const { message, cause } = error as Error;
 	const state = cause === "unanswered" ? ("unknown" as const) : ("failed" as const);
-	setState(host.folder, project, n, network, { state, ...(state === "unknown" && id !== undefined ? { id } : {}), line: message });
-	const next = state === "unknown" ? "nothing retries on its own; check arthur meta posts before asking again" : "it goes out again only on a new yes";
+	setState(host.folder, project, n, network, { state, ...(id === undefined ? {} : { id }), line: message });
+	const remove = id === undefined ? "" : `; arthur meta delete facebook ${id} removes what Meta holds of it`;
+	const next = state === "unknown" ? "nothing retries on its own; check arthur meta posts before asking again" : `it goes out again only on a new yes${remove}`;
 	return new Error(`${message}; ${network} recorded ${state} on draft ${project}/${n}: ${next}`, { cause });
 }
 
@@ -48,8 +49,8 @@ export async function facebookReel(write: Write, when?: When): Promise<string> {
 	const name = `${project}/${n}`;
 	let id: string | undefined;
 	try {
-		// The caller refused a reel without its video before the decision.
-		id = await uploadReel(instance, piece, name, video as Video);
+		// The caller refused a reel without its video. The id is kept outside the draft too: an edit, a drop or a later publish loses it.
+		id = await uploadReel(instance, piece, name, video as Video, (given) => keepReel(host.folder, project, (id = given)));
 		await finishReel(instance, piece, name, draft, id, when?.at);
 	} catch (error) {
 		throw failure(write, "facebook", error, id);
@@ -60,7 +61,7 @@ export async function facebookReel(write: Write, when?: When): Promise<string> {
 	try {
 		note = await processingNote(instance, id, name);
 	} catch (error) {
-		throw failure(write, "facebook", error);
+		throw failure(write, "facebook", error, id);
 	}
 	const link = when === undefined ? await reelLink(instance, id, name) : undefined;
 	setState(host.folder, project, n, "facebook", { ...went, ...(link === undefined ? {} : { link }), ...(note === "" ? {} : { line: note }) });

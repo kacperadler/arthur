@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-28
+
+#### Changed
+
+- AR0877 Line budgets are held in steps of 50, so two branches rarely conflict over them (bc38b1b3)
+
 ### 2026-12-27
 
 #### Fixed

@@ -7077,9 +7077,9 @@
   {
     "id": "AR0877",
     "title": "Line budgets are held in steps of 50, so two branches rarely conflict over them",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
-    "updated": "2026-12-27T01:04:43.053Z"
+    "updated": "2026-12-28T09:06:28.061Z"
   },
   {
     "id": "AR0878",

@@ -7,6 +7,7 @@ import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import { type Context, contextMessage } from "../src/context-message.ts";
+import { startTime } from "../src/coordinator.ts";
 import { orchestration } from "../src/orchestration.ts";
 
 const ROLE_FILE = fileURLToPath(new URL("../roles/coordinator.md", import.meta.url));
@@ -218,9 +219,13 @@ test("the coordinator's context: each project agent up since its start, or down 
 	writeFileSync(join(folder, "down"), "");
 	utimesSync(join(folder, "down"), new Date("2026-10-18T09:00:00Z"), new Date("2026-10-18T09:00:00Z"));
 	assert.equal(await line(), "- shop: down since 11:00 on sun 2026-10-18");
-	const since = spawnSync("ps", ["-o", "lstart=", "-p", String(process.pid)], { encoding: "utf8" }).stdout.trim();
+	// The supervisor's own `startTime`, in UTC, read back in another zone.
+	const zone = process.env.TZ;
+	t.after(() => (zone === undefined ? delete process.env.TZ : (process.env.TZ = zone)));
+	process.env.TZ = "Asia/Tokyo";
+	const since = startTime(String(process.pid));
 	writeFileSync(join(folder, "coordinator.pid"), `${process.pid} ${since}\n`);
-	const { time, day, date } = fake.host.clock.local(new Date(Date.parse(since)));
+	const { time, day, date } = fake.host.clock.local(new Date(Date.parse(`${since} UTC`)));
 	assert.equal(await line(), `- shop: up since ${time} on ${day} ${date}`, "a live agent is up, its old end mark aside");
 	writeFileSync(join(folder, "coordinator.pid"), `${process.pid} Thu Jan  1 00:00:00 2026\n`);
 	assert.equal(await line(), "- shop: down since 11:00 on sun 2026-10-18", "its pid now another process's");

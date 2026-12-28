@@ -49,7 +49,7 @@ export function jobsNow(host: Host, project: string | undefined): string {
 function agentSince(folder: string): { readonly up: boolean; readonly since: number } {
 	const [pid = "", ...words] = existsSync(join(folder, PID_FILE)) ? readFileSync(join(folder, PID_FILE), "utf8").trim().split(" ") : [];
 	const since = words.join(" ");
-	if (since !== "" && startTime(pid) === since) return { up: true, since: Date.parse(since) };
+	if (since !== "" && startTime(pid) === since) return { up: true, since: Date.parse(`${since} UTC`) };
 	return { up: false, since: existsSync(join(folder, DOWN)) ? statSync(join(folder, DOWN)).mtimeMs : Number.NaN };
 }
 

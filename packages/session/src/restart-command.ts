@@ -53,9 +53,10 @@ export function registerRestart(host: Host, sessions: readonly Session[]): void 
 		name: "restart",
 		doc: new URL("../docs/commands/restart.md", import.meta.url),
 		run({ args, project }) {
-			// In an agent's own shell the session's name is set, so a role agent restarts itself, never its lead; a `--project`
-			// naming another project still wins, and names that project's lead.
-			const own = sessions.find((each) => each.name === process.env.ARTHUR_ORCHESTRATION_SESSION && each.project === project);
+			// The agent that asks restarts itself, a role agent never its lead; a `--project` naming another project still wins,
+			// and names that project's lead. Orchestration's `actor` names the asking session, with no variable too (AR0882).
+			const asking = host.collect<{ readonly actor: string } | undefined>("actor")[0]?.actor;
+			const own = sessions.find((each) => each.name === asking && each.project === project);
 			const session = own ?? sessions.find((each) => each.project === project) ?? (sessions[0] as Session);
 			const { code, line } = args.length > 1 || (args.length === 1 && args[0] !== "fresh") ? { code: 2, line: "usage: arthur restart [fresh]" } : answer(args[0] ?? "", session);
 			(code === 0 ? console.log : console.error)(line);

@@ -5,6 +5,7 @@ import { delimiter, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type FakeHost, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { startTime } from "../src/coordinator.ts";
 import { type OrchestrationOptions, orchestration } from "../src/orchestration.ts";
 import { oneAtATime } from "../src/sessions.ts";
 import { fakeTmux, type Start } from "./fake-tmux.ts";
@@ -258,8 +259,8 @@ test("coordinator.restart without a project agent knows only the coordinator's s
 
 test("the starts of every session go one at a time: an agent's waits for the coordinator's wait for its previous omp; an agent's refused or failed start is its own line", async (t) => {
 	const box = await load(t, { shop: chat("telegram", "4"), blog: chat("telegram", "5"), docs: chat("telegram", "6") });
-	// The previous omp of the coordinator and of blog still alive: this process, as `ps` gives its start time.
-	const since = spawnSync("ps", ["-o", "lstart=", "-p", String(process.pid)], { encoding: "utf8" }).stdout.trim();
+	// The previous omp of the coordinator and of blog still alive: this process, as the supervisor's `startTime` gives its start.
+	const since = startTime(String(process.pid));
 	mkdirSync(box.folder("blog"), { recursive: true });
 	for (const folder of [box.fake.host.folder, box.folder("blog")]) writeFileSync(join(folder, "coordinator.pid"), `${process.pid} ${since}\n`);
 	box.tmux.refuse("coord-docs");

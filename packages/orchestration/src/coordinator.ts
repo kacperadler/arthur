@@ -47,8 +47,11 @@ export function pane(coordinator: Coordinator): "none" | "alive" | "dead" {
 	return dead === "1" ? "dead" : "alive";
 }
 
-// The start time `ps` gives a live process, empty for a gone one: with the pid it names one process, whatever reuses the pid.
-export const startTime = (pid: string): string => (/^\d+$/.test(pid) ? String(spawnSync("ps", ["-o", "lstart=", "-p", pid], { encoding: "utf8" }).stdout ?? "").trim() : "");
+// `ps` in one locale and time zone: a start time reads the same to `arthur run` and to omp's eval kernel, whose variables differ (AR0882).
+export const ps = (args: readonly string[]): string => String(spawnSync("ps", args, { encoding: "utf8", env: { ...process.env, LC_ALL: "C", TZ: "UTC0" } }).stdout ?? "");
+
+// The start time `ps` gives a live process, in UTC, empty for a gone one: with the pid it names one process, whatever reuses the pid.
+export const startTime = (pid: string): string => (/^\d+$/.test(pid) ? ps(["-o", "lstart=", "-p", pid]).trim() : "");
 
 // What another plugin adds to a session's agent through `collect("coordinator.extension", { session })`: an OMP extension it
 // loads with `-e` after orchestration's own, and the variables it reads. No answer adds nothing; one of another shape is left out, named.

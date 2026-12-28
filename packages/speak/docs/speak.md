@@ -12,7 +12,7 @@ Each is checked at load; a wrong one refuses the start, `speak.<key>: expected <
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `voices` | `{ pl: "pl_PL-gosia-medium", en: "en_US-lessac-medium" }` | The Piper voice of each language, `pl`, `en` or both: a name such as `pl_PL-darkman-medium`, the file `.arthur/speak/voices/<name>.onnx` with its config `<name>.onnx.json` beside it; or the absolute path of a `.onnx` file, its config at `<path>.json`. Given, it replaces the default whole: a language it leaves out has no voice, and a reply in it goes as text alone. |
+| `voices` | `{ pl: "pl_PL-gosia-medium", en: "en_US-lessac-medium" }` | The Piper voice of each language, `pl`, `en` or both: a name such as `pl_PL-darkman-medium`, the file `.arthur/speak/voices/<name>.onnx` with its config `<name>.onnx.json` beside it; or the absolute path of a `.onnx` file, its config at `<path>.json`. Given, it replaces the default whole: a language it leaves out has no voice, and a text in it is refused, so without `en` every reply to a voice note goes as text alone. |
 | `maxChars` | `1500` | The longest text spoken, in characters, by either engine; a positive whole number. |
 | `timeoutSeconds` | `120` | Seconds piper, then ffmpeg, may each run on one text; past it the process is killed. A positive whole number. |
 | `chatterbox` | off | Chatterbox, `{ python, reference, cpu?, memory?, timeoutSeconds? }`, the keys below; left out, the engine is off. |
@@ -77,9 +77,11 @@ It fails, once it ran, with `chatterbox: <the last line it printed on stderr>` (
 
 The orchestration plugin asks `speak.say` for the text of each reply it sends that answers a message holding a `voice` part, and sends the voice note through the `channel.send` of the channel that voice note came from, where the reply's text goes: to a project agent's chat, by its bot and to its place, and for the coordinator's reply with neither (`arthur coordinator --help`, "The coordinator's inbox"). Telegram sends an `.ogg` file as a voice note (`sendVoice`); Discord, whose `channel.send` has no voice message yet, sends it as the file it is. A reply that answers only text messages goes as text alone. When the voice note cannot go (a refusal above, the channel refusing or failing the send), the text has gone already, and one more line goes to that channel: `voice note not sent: <why>`. Without the speak plugin enabled, the text goes alone and nothing is said.
 
+A reply's voice note is always spoken in English (AR0842): orchestration asks with `{ language: "en" }`, so a Polish word the reply quotes never turns it to the Polish voice.
+
 ## `arthur doctor`
 
-A requirement for piper, one for each voice `voices` names and one for ffmpeg, none critical, each costing `a reply to a voice note goes as text alone, and arthur say refuses`:
+A requirement for piper, one for each voice `voices` names and one for ffmpeg, none critical, each costing `a reply to a voice note goes as text alone, and arthur say refuses`, but `voice pl`, costing `arthur say and a reel voiced by Piper refuse a Polish text`, since a reply's voice note is always English. For the same reason a `voices` without `en` still gets `voice en`, `missing: no voice for en in voices`:
 
 - `piper`: on `PATH`; fix: `pipx install piper-tts (https://github.com/OHF-Voice/piper1-gpl), which puts piper on PATH`.
 - `voice pl`, `voice en`: the voice's model and its config (`no file <path>` names the first missing); fix, for a voice named as [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) names them (`<language>_<REGION>-<speaker>-<quality>`): `curl -fL --create-dirs -o <home>/speak/voices/<name>.onnx <url> && curl -fL -o <home>/speak/voices/<name>.onnx.json <url>.json`, `<url>` its file on Hugging Face; for a path or any other name, put the voice and its config there.

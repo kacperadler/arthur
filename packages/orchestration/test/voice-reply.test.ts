@@ -25,8 +25,8 @@ async function setup(speak: Speak, send: Send = () => async () => "sent 1 file i
 	const root = temporaryFolder();
 	execFileSync("git", ["init", "--quiet", root]);
 	const fake = fakeHost({ name: "orchestration", root });
-	const [spoken, sent]: [string[], unknown[]] = [[], []];
-	if (speak !== null) fake.provide("speak.say", (text: string) => (spoken.push(text), speak(text)));
+	const [spoken, sent, asks]: [string[], unknown[], unknown[][]] = [[], [], []];
+	if (speak !== null) fake.provide("speak.say", (text: string, ...ask: unknown[]) => (spoken.push(text), asks.push(ask), speak(text)));
 	fake.provide("channel.send", (message: { files: string[]; place?: string }) => {
 		const go = send(message);
 		// A channel whose check answers something other than a send, as a broken one would.
@@ -43,6 +43,7 @@ async function setup(speak: Speak, send: Send = () => async () => "sent 1 file i
 	return {
 		fake,
 		spoken,
+		asks,
 		sent,
 		say: (channel: string, parts: readonly unknown[], place?: string) => fake.emit("message-received", { channel, parts, ...(place === undefined ? {} : { place }) }),
 		// A reply as the inbox extension writes it, answering `events`, swept at once.
@@ -78,6 +79,14 @@ test("a reply to a voice note goes after its text as a voice note, through the c
 		{ text: `Media only.${NONE}`, answers: [media.seq], channels: ["test"] },
 		{ text: `Merged AR0081.${NONE}`, answers: [typed.seq, spoken.seq], channels: ["test"] },
 	], `nothing for the voice note ${unanswered.seq} the replies do not answer, on telegram, which has no channel.send`);
+});
+
+test("a reply's voice note is asked in English, also when the reply quotes a Polish word, which speak would guess to be Polish", async () => {
+	const box = await setup(async () => "/home/speak/a.ogg");
+	const text = "You said \"Raz, dwa, trzy. Próba mikrofonu.\", and I heard it.";
+	await box.reply(text, [box.say("test", [VOICE])], ["test"]);
+	await until("the voice note", () => box.sent.length === 1);
+	assert.deepEqual([box.spoken, box.asks], [[text], [[{ language: "en" }]]]);
 });
 
 test("voice notes from two places and two channels that one reply answers: spoken once, sent once by each channel, in the order of the replies; a broken message it answers is skipped", async (t) => {

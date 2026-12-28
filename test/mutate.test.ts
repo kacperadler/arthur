@@ -422,6 +422,42 @@ test("a capped run takes a new file's mutants in an order their text fixes, its 
 	assert.equal(git(root, "status", "--porcelain", "--untracked-files=no"), "");
 });
 
+// AR0873: a review's job repeats none of the worker's mutants where it can.
+test("a review's run takes the next --max mutants, or the last --max where fewer are left, and says which, also as it goes on after a cut; a worker's and one outside a job take the first", (t) => {
+	const root = repo({ ...TESTS, "packages/c/package.json": "{}\n", "packages/c/src/keep.ts": "export const keep = 1;\n" });
+	// limit.ts back as main holds it: the only mutants are ten.ts's, and package c has no tests, so each is named, in the run's order.
+	writeFileSync(join(root, "packages/a/src/limit.ts"), "export const unit = 1;\n");
+	writeFileSync(join(root, "packages/c/src/ten.ts"), "export const a = 1;\nexport const b = 3;\nexport const c = 5;\n");
+	git(root, "add", "--all");
+	git(root, "commit", "--quiet", "--amend", "--no-edit");
+	const all = mutate(root).stdout.split("\n").filter((line) => line.startsWith("survived: "));
+	assert.equal(all.length, 10);
+	// A run of `cap` starts after the first `from` and, when that is not the first, says so.
+	const starts = (cap: number, from: number) => {
+		const run = mutate(root, "--max", String(cap));
+		const taken = all.slice(from, from + cap);
+		const which = from > 0 ? `mutate: a review's run, mutants ${from + 1} to ${from + cap} of 10\n` : "";
+		const summary = `mutate: ${taken.length} mutants, 0 caught, ${taken.length} survived${10 > cap ? `; ${10 - cap} not run (--max ${cap})` : ""}\n`;
+		assert.deepEqual([run.stdout, run.stderr, run.status], [`${which}${taken.join("\n")}\n${summary}`, "", 1], `${process.env.ARTHUR_JOB} --max ${cap}`);
+	};
+	t.after(() => delete process.env.ARTHUR_JOB);
+	process.env.ARTHUR_JOB = "/home/acme/.arthur/jobs/2026-01-01-review-0a1b2c3d";
+	// After the first --max, with more than or just --max left; then the last --max; then all of them, as there are at most --max.
+	for (const [cap, from] of [[3, 3], [5, 5], [6, 4], [9, 1], [10, 0], [11, 0]] as const) starts(cap, from);
+
+	// A cut run of a review goes on in its own range, after the mutant it tried.
+	const cut = late(root, [0, 1_499_999, 1_500_000], "--max", "3");
+	assert.deepEqual([cut.stdout, cut.stderr], [`mutate: a review's run, mutants 4 to 6 of 10\n${all[3]}\nmutate: 1 mutants, 0 caught, 1 survived; 2 not run (time); 7 not run (--max 3)\n`, ""]);
+	starts(3, 3);
+
+	for (const id of ["worker-0a1b2c3d", "review-0a1b2c3d-worker-4e5f6a7b"]) {
+		process.env.ARTHUR_JOB = `/home/acme/.arthur/jobs/2026-01-01-${id}`;
+		starts(3, 0);
+	}
+	delete process.env.ARTHUR_JOB;
+	starts(3, 0);
+});
+
 test("a signal mid-run writes the file's bytes back, stops the running tests and the processes they left, and removes their TMPDIR", async (t) => {
 	const root = repo({ ...TESTS, "packages/a/test/limit.test.ts": BLOCKS });
 	const outside = outsider(t);

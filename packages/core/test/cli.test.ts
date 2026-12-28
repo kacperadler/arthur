@@ -62,6 +62,26 @@ test("ARTHUR_PROJECT is the default of --project: a command gets it, --project w
 	assert.deepEqual([unknown.status, unknown.stdout, unknown.stderr], [1, "", "arthur echo: unknown project blog; projects: acme, shop\n"]);
 });
 
+// AR0882: a command that names no project takes the one of the agent it runs for, which a plugin knows with no variable.
+test("without --project or ARTHUR_PROJECT the project is what a plugin answers actor.project, checked like a named one; either of them wins over it", () => {
+	const folder = project(CONFIG.replace('rmSync(doc("gone"));', 'host.provide("actor.project", () => readFileSync(new URL("./own", import.meta.url), "utf8") || undefined);').replace("import { rmSync }", "import { readFileSync }"));
+	writeFileSync(join(folder, "gone.md"), "# arthur gone\n");
+	const run = (own: string, value: string | undefined, ...args: string[]) => {
+		writeFileSync(join(folder, "own"), own);
+		const done = spawnSync(process.execPath, [CLI, "echo", ...args], { cwd: folder, encoding: "utf8", env: { PATH: process.env.PATH ?? "", XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ...(value === undefined ? {} : { ARTHUR_PROJECT: value }) } });
+		return [done.status, done.stdout, done.stderr];
+	};
+	const ran = (name?: string) => [3, `${JSON.stringify({ args: [], project: name })}\n`, ""];
+	assert.deepEqual(run("shop", undefined), ran("shop"));
+	assert.deepEqual(run("shop", ""), ran("shop"));
+	assert.deepEqual(run("shop", "acme"), ran("acme"));
+	assert.deepEqual(run("shop", undefined, "--project", "acme"), ran("acme"));
+	assert.deepEqual(run("", undefined), ran(), "no agent's command");
+	assert.deepEqual(run("blog", undefined), [1, "", "arthur echo: unknown project blog; projects: acme, shop\n"]);
+	const logged = readFileSync(join(folder, ".arthur", "events.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line).data.project);
+	assert.deepEqual(logged.slice(0, 2), ["shop", "shop"], "command-ran names it, as the one a variable names");
+});
+
 // AR0528: who ran what, after it returned; the config's plugin answers `actor` as the coordinator once `coordinator.md` exists.
 // AR0764: `boom` keeps its first word in the log, `quiet` none, `echo`, without loggedWords, every one.
 test("each command run logs command-ran with its arguments up to its loggedWords, --project and exit code, stamped with who ran it; an unknown command, --help and a config that does not load log none", () => {

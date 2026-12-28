@@ -111,6 +111,8 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			host.provide("actor", actor(sessions));
 			// For the core's `arthur send`: the chat of the project agent whose session this process runs in; none in any other.
 			host.provide("actor.chat", () => sessionOf(sessions)?.chat);
+			// For the core's CLI: that agent's project, the default of a command that names none, ARTHUR_PROJECT unset too (AR0882).
+			host.provide("actor.project", () => sessionOf(sessions)?.project);
 			// For the core's phone commands: the project whose agent gets the messages of the place `/name text` came from, as the inbox routes them.
 			host.provide("chat.project", ({ channel, instance, place }: PhoneFrom) => sessionFor(sessions, { channel, instance, place }, mainBots(host)).project);
 			const at = (host.options as OrchestrationOptions).morningReport?.at;

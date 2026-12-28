@@ -6020,9 +6020,9 @@
   {
     "id": "AR0746",
     "title": "A FAIL review's hand-back refused for room retries only when a job ends, which may never happen",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0746-a-fail-review-s-hand-back-refused-for-room-retries-only-when-a-job-ends-which/ticket.md",
-    "updated": "2026-12-28T18:38:13.771Z"
+    "updated": "2026-12-28T20:16:27.878Z"
   },
   {
     "id": "AR0747",

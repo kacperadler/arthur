@@ -52,4 +52,4 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-28: Ticket approved by the owner: AR0814, after a restart each session goes on with its own conversation, budget $9.69; the owner: "AR-D956 yes" (AR-D956)

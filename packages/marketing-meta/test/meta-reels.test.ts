@@ -454,7 +454,7 @@ test("delete takes a video id only as 1 to 30 digits, on Facebook, held by a ree
 	writeFileSync(join(fake.host.folder, "reels", "shop", long), "");
 	graph.seen.length = 0;
 	for (const word of ["", ".", "../shop", long, "5550001"]) assert.match(await refusal(run("delete", "facebook", word, "--decision", "SH-D2")), /is not a post id/, word);
-	assert.deepEqual(graph.seen, []);
+	assert.equal(graph.seen.length, 0);
 	// The same digits asked of Instagram are a media id there, read as one.
 	await run("delete", "instagram", id, "--decision", "SH-D3").catch(() => undefined);
 	assert.deepEqual(graph.seen.map((each) => each.query.fields), ["owner,permalink"]);

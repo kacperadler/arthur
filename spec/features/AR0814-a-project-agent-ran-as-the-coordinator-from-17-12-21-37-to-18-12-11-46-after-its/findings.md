@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/orchestration/src/coordinator.ts:139`
 - What: every session still writes its terminal's file in `~/.omp/agent/terminal-sessions/`, naming the folder `arthur run` runs in and its own conversation. An `omp --continue` without `--session-dir`, run in that folder on a terminal of the same number, goes on with that conversation while its session writes to it too. Seen with omp 18.18.7 in a temporary `PI_CODING_AGENT_DIR`: a terminal file naming a conversation in another folder, with the same cwd, won over the cwd's own conversation. Arthur's own starts are not affected: each passes `--session-dir` (the wrapper for jobs, the supervisor for every session).
 - Suggestion: say in `docs/setup.md` to run `omp --continue` in Arthur's folder only with a `--session-dir` of one's own, or plain `omp`. Stays out: writing or removing omp's terminal files.
-- Status: open
+- Status: deferred (client summary)

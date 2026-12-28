@@ -108,12 +108,13 @@ test("a FAIL moves the ticket back to in-progress and pushes nothing; a fifth re
 	const first = await review("Missing test.\n\nFAIL", job.id);
 	assert.equal(status("AC0001"), "in-progress");
 	assert.deepEqual(pushes, [], "a FAIL pushes nothing");
+	const HANDED = "continues with the findings and a new budget (on a ticket pre-approved by policy, the pre-approved budget in all; once that is spent the hand-back ends and you are told)";
 	assert.deepEqual(readdirSync(join(root, FOLDER)), ["ticket.md"], "outside arthur run no hand-back: nothing filed");
 	const wake = (id: string) => String(fake.collect("coordinator.wake", { id, kind: "review" })[0]);
 	const filed = (id: string) => `Delivery files it as the next review-N.md in AC0001's folder; commit that (arthur commit-board 'AC0001: review FAIL'), then arthur prune ${id}.`;
 	assert.equal(
 		wake(first.id),
-		`Review verdict: FAIL on ${job.branch} at ${job.commit.slice(0, 7)}, 1 since its last PASS; AC0001 moves back to in-progress. ${filed(first.id)} It hands the branch back: ${job.id} continues with the findings and a new budget, and the next review starts when it ends; arthur stopall cancels it.`,
+		`Review verdict: FAIL on ${job.branch} at ${job.commit.slice(0, 7)}, 1 since its last PASS; AC0001 moves back to in-progress. ${filed(first.id)} It hands the branch back: ${job.id} ${HANDED}, and the next review starts when it ends; arthur stopall cancels it.`,
 	);
 	assert.equal((await review("x\nFAIL", job.id, "--round", "3")).err, `arthur review: refused by delivery: round 3 is not the next one of ${job.branch}: it has 1 FAIL since its last PASS, so the next round is 2`);
 	const fails = [first.id];
@@ -122,7 +123,7 @@ test("a FAIL moves the ticket back to in-progress and pushes nothing; a fifth re
 		assert.equal(failed.code, undefined, `round ${round} starts without --round: ${failed.err}`);
 		fails.push(failed.id);
 		const line = `${round} since its last PASS; AC0001 moves back to in-progress. ${filed(failed.id)}`;
-		if (round < 4) assert.ok(wake(failed.id).endsWith(`${line} It hands the branch back: ${job.id} continues with the findings and a new budget, and the next review starts when it ends; arthur stopall cancels it.`), `FAIL ${round} hands back`);
+		if (round < 4) assert.ok(wake(failed.id).endsWith(`${line} It hands the branch back: ${job.id} ${HANDED}, and the next review starts when it ends; arthur stopall cancels it.`), `FAIL ${round} hands back`);
 		else assert.ok(wake(failed.id).endsWith(`${line} The hand-back stops at the limit.\n\n${PROCEDURE}`), "the fourth FAIL's wake carries the procedure");
 	}
 	const refused = await review("PASS", job.id);

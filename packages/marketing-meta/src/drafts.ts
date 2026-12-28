@@ -58,6 +58,11 @@ export function setState(folder: string, project: string, n: string, network: Ne
 	});
 }
 
+// Every video id Meta gave a reel of the project, an empty file `reels/<project>/<id>` each, so `delete` takes it after
+// the draft lost it. The caller checked that `id` is digits alone.
+export const keepReel = (folder: string, project: string, id: string): void => keep(join(folder, "reels", project), id, "");
+export const keptReel = (folder: string, project: string, id: string): boolean => existsSync(join(folder, "reels", project, id));
+
 export function writePicture(folder: string, project: string, n: string, bytes: Buffer): void {
 	keep(where(folder, project, n), "picture.jpg", bytes);
 }

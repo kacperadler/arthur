@@ -1,5 +1,5 @@
 import type { Host } from "@arthur/core/plugin";
-import { numbers, readDraft, setState } from "./drafts.ts";
+import { keptReel, numbers, readDraft, setState } from "./drafts.ts";
 import { field, type Instance, send } from "./graph-api.ts";
 import { mediaNode } from "./instagram-post.ts";
 import type { MetaPiece } from "./meta-page.ts";
@@ -8,23 +8,23 @@ import { ownReel } from "./meta-reel.ts";
 import { type Done, gate } from "./meta-writes.ts";
 
 // `arthur meta delete facebook|instagram <post id>` (spec/roadmap.md, entries 123, 124 and 133), keyed `meta delete <project>/<network>/<post id>`, only a post
-// of the project's own Page or account (AR0785): a Facebook id is `<page id>_<post id>`, checked before the decision and any request, or the video id a reel
-// draft holds, whose video's Page is read first; an Instagram post's owner is read first. A draft that published or scheduled that post starts over (AR0794),
-// one that kept the bare photo id of a scheduled photo too (AR0802): the post's photos are read before it goes, only when a draft holds such an id.
-// docs/commands/meta.md.
+// of the project's own Page or account (AR0785): a Facebook id is `<page id>_<post id>`, checked before the decision and any request, or the video id Meta gave a
+// reel of the project, whose video's Page is read first; an Instagram post's owner is read first. A draft that published or scheduled that post starts over (AR0794),
+// a reel draft left `failed` or `unknown` with it too, and one that kept the bare photo id of a scheduled photo (AR0802): the post's photos are read before it goes,
+// only when a draft holds such an id. docs/commands/meta.md.
 export async function deleteCommand(host: Host, instance: Instance, piece: MetaPiece, project: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const [network = "", post = ""] = words;
 	if (network !== "facebook" && network !== "instagram") throw new Error(`${network} is not a network arthur meta deletes from: facebook or instagram`);
 	if (network === "instagram" && piece.instagram === undefined) throw new Error(`project ${project} names no instagram in its marketingMeta.project(...); its Facebook Page alone`);
 	if (network === "instagram" && !/^\d{1,30}$/.test(post)) throw new Error(`${post} is not an Instagram post id (1 to 30 digits); arthur meta posts --network instagram lists them`);
 	const draftOf = (n: string) => readDraft(host.folder, project, n);
-	// The id a draft's post on `network` has; a reel Meta never answered for keeps its video's, a post's unknown stays as it is.
+	// The id a draft's post on `network` has: a reel's in every state, since Meta gave it; a post's only once published or scheduled.
 	const held = (n: string) => {
 		const draft = draftOf(n);
 		const state = draft?.states[network];
-		return state?.state === "published" || state?.state === "scheduled" || (draft?.kind === "reel" && state?.state === "unknown") ? state.id : undefined;
+		return draft?.kind === "reel" || state?.state === "published" || state?.state === "scheduled" ? state?.id : undefined;
 	};
-	const reel = network === "facebook" && /^\d{1,30}$/.test(post) && numbers(host.folder, project).some((n) => draftOf(n)?.kind === "reel" && held(n) === post);
+	const reel = network === "facebook" && /^\d{1,30}$/.test(post) && (keptReel(host.folder, project, post) || numbers(host.folder, project).some((n) => draftOf(n)?.kind === "reel" && held(n) === post));
 	if (network === "facebook" && !reel && !/^\d{1,30}_\d{1,30}$/.test(post)) throw new Error(`${post} is not a post id (<page id>_<post id>); arthur meta posts lists them`);
 	if (network === "facebook" && !reel && !post.startsWith(`${piece.page}_`)) throw new Error(`${post} is not on project ${project}'s Page (${piece.page}_...); arthur meta posts lists them`);
 	const key = `meta delete ${project}/${network}/${post}`;

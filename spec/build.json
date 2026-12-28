@@ -7117,9 +7117,9 @@
   {
     "id": "AR0881",
     "title": "A pre-approved ticket whose review fails is never handed back to its worker, since the budget cap refuses it without a word",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0881-a-pre-approved-ticket-whose-review-fails-is-never-handed-back-to-its-worker/ticket.md",
-    "updated": "2026-12-28T14:17:05.985Z"
+    "updated": "2026-12-28T16:05:30.414Z"
   },
   {
     "id": "AR0882",

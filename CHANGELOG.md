@@ -16,6 +16,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0842 A voice reply that quotes a Polish word is spoken whole in the Polish voice (92259257)
 - AR0880 arthur meta cannot remove a Facebook Reel that Meta failed to process after it was sent (2654e59d)
 - AR0881 A pre-approved ticket whose review fails is never handed back to its worker, since the budget cap refuses it without a word (dd7b155d)
+- AR0882 A command an agent runs through omp's eval tool does not know its session, so it passes as the owner's terminal (887d9702)
 
 #### Changed
 

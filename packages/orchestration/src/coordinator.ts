@@ -71,9 +71,9 @@ export function extensions(answers: readonly Answer<unknown>[]): Extension[] {
 
 // Keeps the coordinator running until `stop`, which ends its session; a stop mark left by `arthur coordinator stop` is lifted
 // first, since a new `arthur run` starts it again. Its MCP servers, `<folder>/mcp/` for `--plugin-dir`, are written once here
-// (removed when it has none). Its lines go to `arthur run`'s output. With `project`, it is that project's agent, and with
-// `agent` too its role agent `<project>/<agent>` (roadmap 116): its context command names the target, its conversations are
-// in `<folder>/sessions`, and it holds ARTHUR_ORCHESTRATION_SESSION and ARTHUR_PROJECT.
+// (removed when it has none). Its conversations are in `<folder>/sessions`. Its lines go to `arthur run`'s output. With
+// `project`, it is that project's agent, and with `agent` too its role agent `<project>/<agent>` (roadmap 116): its context
+// command names the target, and it holds ARTHUR_ORCHESTRATION_SESSION and ARTHUR_PROJECT.
 export function supervise(coordinator: Coordinator, folder: string, agent: string, added: readonly Extension[] = [], servers?: Servers, more: { readonly project?: string; readonly agent?: string; readonly turns?: Turns } = {}): { stop(): Promise<void> } {
 	const { project, turns = (start) => start() } = more;
 	const target = project === undefined ? undefined : more.agent === undefined ? project : `${project}/${more.agent}`;
@@ -138,8 +138,8 @@ export function supervise(coordinator: Coordinator, folder: string, agent: strin
 		const { model, thinking, quick, session } = coordinator;
 		const fresh = existsSync(join(folder, FRESH));
 		const command = [agent, ...(fresh ? [] : ["--continue"]), "--auto-approve", ...(model ? ["--model", model] : []), ...(thinking ? ["--thinking", thinking] : []), ...(quick ? ["--smol", quick] : [])];
-		if (project !== undefined) command.push("--session-dir", join(folder, "sessions"));
-		command.push("-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT, ...added.flatMap((extension) => ["-e", extension.file]));
+		// Every session runs in one folder, where `--continue` alone takes the terminal's last conversation, another session's (AR0814).
+		command.push("--session-dir", join(folder, "sessions"), "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT, ...added.flatMap((extension) => ["-e", extension.file]));
 		if (servers !== undefined) command.push("--plugin-dir", join(folder, "mcp"));
 		const { restore, refused } = own(coordinator);
 		const context = JSON.stringify([...CONTEXT_COMMAND, ...(target === undefined ? [] : [target])]);

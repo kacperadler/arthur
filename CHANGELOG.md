@@ -10,9 +10,14 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0851 Role agents talk to each other: arthur agent tell reaches a project role agent, with a hop limit (roadmap 118) (7d7a0c90)
 
+#### Fixed
+
+- AR0814 A project agent ran as the coordinator from 17.12 21:37 to 18.12 11:46, after its session restarted with the coordinator conversation (053b4193)
+
 #### Changed
 
 - AR0729 Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap (164a38b4)
+- AR0876 Stale lines are searched for by the subject's name, and the search is reported (ef6b1c21)
 - AR0877 Line budgets are held in steps of 50, so two branches rarely conflict over them (bc38b1b3)
 
 ### 2026-12-27

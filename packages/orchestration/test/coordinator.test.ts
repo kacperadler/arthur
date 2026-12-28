@@ -74,7 +74,7 @@ test("the coordinator is one interactive omp in its tmux session, with --continu
 	await until("the coordinator's start", () => starts().length === 1);
 	const [start] = starts();
 	const models = ["--model", "anthropic/claude-opus-5-5", "--thinking", "high", "--smol", "anthropic/claude-haiku-5-5"];
-	assert.deepEqual(start?.args, ["--continue", "--auto-approve", ...models, "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT]);
+	assert.deepEqual(start?.args, ["--continue", "--auto-approve", ...models, "--session-dir", join(fake.host.folder, "sessions"), "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT]);
 	assert.equal(start?.cwd, process.cwd());
 	assert.equal(existsSync(join(fake.host.folder, "mcp")), false, "no mcp option: no MCP folder");
 	// The context extension runs `arthur coordinator context` with this node, in the agent's folder, before each turn.
@@ -240,7 +240,7 @@ test("coordinator.restart ends the session; the next start is a fresh conversati
 	await until("the first start", () => starts().length === 1);
 	fake.call("coordinator.restart", { fresh: true });
 	await until("the fresh start", () => starts().length === 2);
-	assert.equal(starts()[1]?.args[0], "--auto-approve", "no --continue");
+	assert.deepEqual(starts()[1]?.args.slice(0, 3), ["--auto-approve", "--session-dir", join(fake.host.folder, "sessions")], "no --continue, in its own folder");
 	await until("its line", () => out.some((line) => line.text === `orchestration: coordinator started: omp (pid ${starts()[1]?.pid}) in tmux session coord, a fresh conversation`));
 	assert.equal(existsSync(join(fake.host.folder, "fresh")), false, "the mark is gone once the fresh start is made");
 	fake.call("coordinator.restart", { fresh: false });
@@ -418,7 +418,7 @@ test("a config or environment value ending in ; reaches tmux as one argument of 
 		const own = [["set-environment", "-g", "-u", "ARTHUR_TEST_STRAY;"], ["set-option", "-g", "update-environment[0]", "ARTHUR_TEST_GIVEN;"]];
 		assert.deepEqual(asked.find((call) => call[0]?.[0] === "set-environment"), own, "the server's names, each one argument");
 		const env = ["-e", `ARTHUR_ORCHESTRATION_FOLDER=${folder}`, "-e", context, "-e", "ARTHUR_TEST_VALUE=v;"];
-		const agent = ["omp", "--continue", "--auto-approve", "--model", model, "--thinking", "high", "--smol", quick, "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT, "-e", extension.file];
+		const agent = ["omp", "--continue", "--auto-approve", "--model", model, "--thinking", "high", "--smol", quick, "--session-dir", join(folder, "sessions"), "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT, "-e", extension.file];
 		assert.deepEqual(asked.find((call) => call[0]?.[0] === "new-session"), [["new-session", "-d", "-P", "-F", "#{pane_pid}", "-s", "coord", "-c", process.cwd(), ...env, ...agent]]);
 	}
 });
@@ -432,7 +432,7 @@ test("a model ending in ; starts the coordinator on a real tmux with that model 
 	fake.provide("coordinator.extension", () => ({ file: extension, env: { ARTHUR_TEST_VALUE: "v;" } }));
 	await plugin.start?.();
 	await until("the coordinator's start", () => starts().length === 1);
-	assert.deepEqual(starts()[0]?.args, ["--continue", "--auto-approve", "--model", "x;", "--smol", "y\\;", "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT, "-e", extension]);
+	assert.deepEqual(starts()[0]?.args, ["--continue", "--auto-approve", "--model", "x;", "--smol", "y\\;", "--session-dir", join(fake.host.folder, "sessions"), "-e", ENV_GUARD, "-e", INBOX, "-e", CONTEXT, "-e", extension]);
 	assert.equal(tmux(socket, "show-environment", "-t", "=coord", "ARTHUR_TEST_VALUE").stdout.trim(), "ARTHUR_TEST_VALUE=v;");
 });
 

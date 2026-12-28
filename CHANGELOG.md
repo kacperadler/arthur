@@ -13,6 +13,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Changed
 
 - AR0729 Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap (164a38b4)
+- AR0876 Stale lines are searched for by the subject's name, and the search is reported (ef6b1c21)
 - AR0877 Line budgets are held in steps of 50, so two branches rarely conflict over them (bc38b1b3)
 
 ### 2026-12-27

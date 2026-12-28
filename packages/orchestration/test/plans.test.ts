@@ -301,6 +301,34 @@ test("a worker or a continue on a pre-approved ticket needs a budget above 0 and
 	assert.equal((await jobs.spawn({ task, budgetUsd: 10 })).budgetUsd, 10);
 });
 
+test("the pre-approved budget delivery's hand-back asks for is the one the spawn check holds: the last line's, the lowest of the tickets, none after the owner's approval", async (t) => {
+	const { fake, root, commit } = await load(t);
+	const [big, small] = [TICKET, "spec/features/AC0002-small/ticket.md"];
+	const held = (tickets: readonly string[], project = "acme") => fake.collect("ticket.preApproved", { project, tickets })[0];
+	const line = (budget: string) => `- 2026-01-02: Pre-approved by policy: bug from F1 of AC0001, 1 Scope file, budget $${budget} of the $3 cap`;
+	const write = (path: string, ...lines: string[]) => writeFileSync(join(root, path), `# A ticket\n\n## Decisions\n\n${lines.join("\n")}\n`);
+	assert.equal(held([small]), undefined, "not pre-approved");
+	write(small, line("1.5"));
+	assert.equal(held([small]), undefined, "not committed yet, as the spawn check reads HEAD");
+	commit("pre-approved");
+	assert.equal(held([small]), 1.5);
+	assert.equal(held([big, small]), 1.5, "a ticket with none holds no budget");
+	assert.equal(held([big]), undefined);
+	assert.equal(held([]), undefined);
+	assert.equal(held([small], "other"), undefined, "a project not on the list is not read from the folder arthur runs in");
+	write(big, line("2"), line("2.5"));
+	commit("two lines");
+	assert.equal(held([big]), 2.5);
+	assert.equal(held([big, small]), 1.5);
+	assert.equal(held([small, big]), 1.5);
+	write(small, "- 2026-01-01: The owner approved this.", line("1.5"));
+	commit("approved before");
+	assert.equal(held([small]), 1.5);
+	write(small, line("1.5"), "- 2026-01-03: The owner approved this at $10.");
+	commit("approved after");
+	assert.equal(held([small]), undefined);
+});
+
 test("a worker or a continue on a pre-approved ticket on a free model starts with its budget of 0; a paid one with 0 stays refused", async (t) => {
 	const { jobs, fake, root, commit, ended } = await load(t);
 	const small = "spec/features/AC0002-small/ticket.md";

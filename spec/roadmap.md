@@ -716,7 +716,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 ### 55. Hand-back after a FAIL review
 
 - Package: delivery.
-- Delivers: after a FAIL: file it, continue the worker with the findings and a new budget, spawn the next review when the worker ends; cancelled by `stop-all`; spawns go through `beforeSpawn`, so `maxAgents` holds.
+- Delivers: after a FAIL: file it, continue the worker with the findings and a new budget (a ticket pre-approved by policy, its pre-approved budget in all, AR0881), spawn the next review when the worker ends; cancelled by `stop-all`; spawns go through `beforeSpawn`, so `maxAgents` holds.
 - Done means: edge cases: `/stopall` between the worker's end and the next review cancels it; a refused spawn (at `maxAgents`) is retried when a slot frees, not dropped; the FAIL at the review limit (the fourth since AR0576) stops the loop.
 - Depends on: 54.
 - Size: half a day to a day.

@@ -21,6 +21,8 @@ const variable: Check = (value) => (typeof value === "string" && value !== "" ? 
 // The Graph API's address and the upload host: https anywhere, http on loopback only, the same check as telegram's apiUrl, so the token
 // never crosses the network in plain text.
 const address: Check = (value) => { const url = typeof value === "string" ? URL.parse(value) : null; return url?.protocol === "https:" || (url?.protocol === "http:" && /^(localhost|127(\.\d+){3}|\[::1\])$/.test(url.hostname)) ? undefined : "an https URL, or an http one on loopback (localhost, 127.0.0.0/8, ::1)"; };
+// The upload host's path is the API version alone: rupload.ts builds `<route>/<version>/<id>` from it.
+const uploadAddress: Check = (value) => address(value) ?? (/^\/+v\d+\.\d+\/*$/.test(new URL(value as string).pathname) ? undefined : "a URL whose path is the API version alone, such as https://rupload.facebook.com/v27.0");
 
 const INSTANCE: Readonly<Record<string, ValueOption>> = {
 	name: { about: "The instance's name, which a project's marketingMeta.project({ instance }) gives", default: "none: the unnamed instance", check: (value) => (typeof value === "string" && /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(value) ? undefined : "lowercase letters, digits and single dashes, from a letter") },
@@ -34,7 +36,7 @@ const time: Check = (value) => (typeof value === "string" && /^([01]\d|2[0-3]):[
 export const table: OptionTable = {
 	instances: { about: "The Meta apps, each { name?, tokenEnv, adsTokenEnv? }; at most one without a name", check: instanceList, each: INSTANCE },
 	apiUrl: { about: "The Graph API's address; a test points it at its fake", default: API_URL, check: address },
-	uploadUrl: { about: "Where a video's bytes are uploaded, its path the API version; a test points it at its fake", default: UPLOAD_URL, check: address },
+	uploadUrl: { about: "Where a video's bytes are uploaded, its path the API version; a test points it at its fake", default: UPLOAD_URL, check: uploadAddress },
 	ads: {
 		about: "The daily ads report, a schedule entry; arthur meta ads report and /ads give it on demand all the same",
 		default: "none: no daily report",
@@ -47,8 +49,8 @@ export function checkOptions(options: Options): OptionProblem[] {
 		.filter((key) => !Object.hasOwn(table, key))
 		.map((key) => ({ path: key, problem: `unknown option; options: ${Object.keys(table).join(", ")}` }));
 	const { instances, apiUrl, uploadUrl } = options;
-	for (const [path, value] of Object.entries({ apiUrl, uploadUrl }))
-		if (value !== undefined && address(value) !== undefined) problems.push({ path, problem: `expected ${address(value)}, got ${describe(value)}` });
+	for (const [path, value, check] of [["apiUrl", apiUrl, address], ["uploadUrl", uploadUrl, uploadAddress]] as const)
+		if (value !== undefined && check(value) !== undefined) problems.push({ path, problem: `expected ${check(value)}, got ${describe(value)}` });
 	const ads = options.ads as Readonly<Record<string, unknown>> | null | undefined;
 	if (ads !== undefined) {
 		if (typeof ads !== "object" || ads === null || Array.isArray(ads)) problems.push({ path: "ads", problem: `expected { reportAt }, got ${describe(ads)}` });

@@ -39,6 +39,12 @@ export function plans(host: Host): void {
 	});
 	const procedure = new URL("../roles/coordinator/plan-ended.md", import.meta.url);
 	host.provide("coordinator.wake", (job: { readonly kind?: unknown }) => (job.kind === PLAN || job.kind === PLAN_REVIEW ? readFileSync(procedure, "utf8").trim() : undefined));
+	// Asked by delivery's hand-back with its worker's project and tickets (AR0881): what `overBudget` lets the worker have in all, undefined when the policy holds none.
+	host.provide("ticket.preApproved", ({ project, tickets }: { readonly project?: string; readonly tickets: readonly string[] }) => {
+		const where = host.board.projects().find((each) => each.name === project);
+		const held = where === undefined ? [] : committed(where.path, tickets).flatMap(({ text }) => heldBudget(section(text, "Decisions")) ?? []);
+		return held.length > 0 ? Math.min(...held) : undefined;
+	});
 }
 
 // A plan or a plan review names its one ticket as `Ticket: spec/features/<id>-<slug>/ticket.md`, so placement reads the ticket's
@@ -57,16 +63,21 @@ function planTicket(host: Host, kind: string, at: () => string, tickets: readonl
 // A worker, or a continue, on a ticket with a Plan line under its Goal needs the plan the owner approved: committed at HEAD as at the
 // commit a Decisions line names, and on the task's `Plan:` line; one pre-approved by policy, its budget (overBudget) until the owner's ok.
 function unapproved(where: Project | undefined, task: string, tickets: readonly string[], budgetUsd: number, free: boolean): string | undefined {
-	const at = where?.path ?? "";
-	const folders = new Map(tickets.map((path) => FEATURE.exec(path)?.slice(1, 3) ?? []).flatMap(([folder, id]) => (folder === undefined || id === undefined ? [] : [[folder, id] as const])));
 	const planned = new Set(Array.from(task.matchAll(/\bPlan:\s*`?([^\s`]+)/g), (match) => (match[1] ?? "").replace(/[.,;:!?)]+$/, "")));
-	const refused = [...folders].flatMap(([folder, id]) => {
-		const shown = spawnSync("git", ["--no-replace-objects", "-C", at, "cat-file", "blob", `HEAD:${folder}/ticket.md`], { encoding: "utf8" });
-		if (shown.status !== 0) return [];
-		const decisions = section(shown.stdout, "Decisions"), marks = section(shown.stdout, "Goal").filter((line) => MARK.test(line));
+	const refused = committed(where?.path ?? "", tickets).flatMap(({ folder, id, text }) => {
+		const decisions = section(text, "Decisions"), marks = section(text, "Goal").filter((line) => MARK.test(line));
 		return [marks.length > 0 && where !== undefined ? unplanned(where, folder, id, decisions, planned, marks) : undefined, overBudget(id, decisions, budgetUsd, free)].flatMap((reason) => reason ?? []);
 	});
 	return refused.length > 0 ? refused.join("; ") : undefined;
+}
+
+// Each ticket `tickets` names, once, with the ticket.md HEAD of the checkout `at` holds; none without one there.
+function committed(at: string, tickets: readonly string[]): { readonly folder: string; readonly id: string; readonly text: string }[] {
+	const folders = new Map(tickets.map((path) => FEATURE.exec(path)?.slice(1, 3) ?? []).flatMap(([folder, id]) => (folder === undefined || id === undefined ? [] : [[folder, id] as const])));
+	return [...folders].flatMap(([folder, id]) => {
+		const shown = spawnSync("git", ["--no-replace-objects", "-C", at, "cat-file", "blob", `HEAD:${folder}/ticket.md`], { encoding: "utf8" });
+		return shown.status === 0 ? [{ folder, id, text: shown.stdout }] : [];
+	});
 }
 
 // Why a worker may not start yet on a ticket with Plan lines (`marks`) under its Goal, if it may not; any but `- Plan: yes` first (AR0608).
@@ -91,12 +102,17 @@ function unplanned(where: Project, folder: string, id: string, lines: readonly s
 	return planned.has(plan) ? undefined : `${id}: the task needs the line Plan: ${plan}, so the worker follows the approved plan`;
 }
 
-// The last `Pre-approved by policy` line's budget, above 0 (0 on a free model, which spends nothing), unless the owner approved after it.
-function overBudget(id: string, decisions: readonly string[], budgetUsd: number, free: boolean): string | undefined {
+// The last `Pre-approved by policy` line's budget, unless the owner approved after it.
+function heldBudget(decisions: readonly string[]): number | undefined {
 	const at = decisions.findLastIndex((line) => PRE_APPROVED.test(line));
 	if (at < 0 || decisions.slice(at + 1).some((line) => OWNER.test(line))) return undefined;
-	const held = Number(PRE_APPROVED.exec(decisions[at] ?? "")?.[1]);
-	if ((budgetUsd > 0 || free) && budgetUsd <= held) return undefined;
+	return Number(PRE_APPROVED.exec(decisions[at] ?? "")?.[1]);
+}
+
+// A worker gets at most the held budget, above 0 (0 on a free model, which spends nothing).
+function overBudget(id: string, decisions: readonly string[], budgetUsd: number, free: boolean): string | undefined {
+	const held = heldBudget(decisions);
+	if (held === undefined || ((budgetUsd > 0 || free) && budgetUsd <= held)) return undefined;
 	return `${id} is pre-approved by policy with a budget of $${held}; its worker gets at most that, above 0, not $${budgetUsd}${budgetUsd === 0 ? " (no limit)" : ""}: --budget ${held}, or the owner's approval under its Decisions ("- YYYY-MM-DD: The owner approved ...")`;
 }
 

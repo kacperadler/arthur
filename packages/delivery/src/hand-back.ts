@@ -6,7 +6,7 @@ import { branchOf, reviewTask, untested, worker } from "./review-command.ts";
 import { failsSincePass, LIMIT, type Review, type Verdict } from "./review-records.ts";
 
 // The hand-back after a FAIL review (spec/roadmap.md, entry 55), in `arthur run` alone, so one process acts: the FAIL filed, its
-// worker continued with the findings and a new budget, the next review spawned when the worker's run finished, each through
+// worker continued with the findings and a new budget (`resume`), the next review spawned when the worker's run finished, each through
 // the host, so every `beforeSpawn` (`maxAgents`) holds. Another plugin's refusal keeps the step for the next `job-ended`,
 // when a slot may be free; the core's or delivery's own, which no freed slot lifts, and any other error drop the hand-back
 // and tell the worker's owner. `stop-all` drops every hand-back, and a job a step started meanwhile is stopped. The fourth FAIL
@@ -142,11 +142,15 @@ export function handBack(host: Host, scale: BudgetScale): HandBack {
 	}
 }
 
-// The worker continued with the review's findings, or `instruction`, and a new budget, its budget again on top of what it spent; no limit stays none.
+// The worker continued with the review's findings, or `instruction`, and a new budget: its budget again on top of what it spent, no
+// limit staying none. A ticket pre-approved by policy gets the pre-approved budget in all, never more (AR0881); the core refuses a spent one.
 async function resume(host: Host, record: Pending, instruction = `Review ${record.review} of your branch arthur/${record.worker} says FAIL. Fix every finding below, run the project's checks, commit, and end: Arthur reviews the branch again when you end.\n\n## The review's final message\n\n${record.findings}`): Promise<string> {
 	const job = host.jobs.list().find((each) => each.id === record.worker);
 	const [cost, budget] = [Number(job?.cost) || 0, Number(job?.budget) || 0];
-	const failed = await host.jobs.continue(record.worker, instruction, budget > 0 ? Math.round((cost + budget) * 100) / 100 : undefined);
+	const [held] = host.collect<number | undefined>("ticket.preApproved", { project: job?.project, tickets: job?.tickets });
+	// Only a line by hand holds $0, and a budget of 0 is no limit, which orchestration refuses at every try.
+	if (held === 0 && budget > 0) throw new Error("its pre-approved budget is $0");
+	const failed = await host.jobs.continue(record.worker, instruction, held ?? (budget > 0 ? Math.round((cost + budget) * 100) / 100 : undefined));
 	if (failed !== undefined) throw new Error(`its continue did not start: ${failed}`);
 	return record.worker;
 }

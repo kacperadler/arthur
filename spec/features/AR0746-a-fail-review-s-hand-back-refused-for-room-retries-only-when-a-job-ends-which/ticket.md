@@ -37,7 +37,10 @@ Evidence (audit 2026-11-27, F3 of AR0735):
 In:
 - `packages/resources/src/room.ts`: emit an event when it tells the coordinator a machine has room again.
 - `packages/delivery/src/hand-back.ts`: run the kept steps on that event, as on `job-ended`.
+- `packages/delivery/src/delivery.ts`: subscribe the hand-back to that event, beside `job-ended`.
 - `packages/delivery/test/hand-back.test.ts`: the tests of Done means 1 and 3.
+- `packages/resources/test/room.test.ts`: the test of Done means 2.
+- `docs/plugin-api.md` (the event's row and change entry), `packages/resources/docs/resources.md`, `packages/delivery/docs/commands/review.md` ("Hand-back") and the comment at the top of `hand-back.ts`: when a kept step is tried again.
 
 Out:
 - Telling a project agent that room is back: F1 of AR0735.

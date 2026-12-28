@@ -160,6 +160,7 @@ test("speak.say's { language } picks the voice in place of the text's; anything 
 	assert.equal(calls().length, before, "nothing ran for a refused second argument");
 	const english = await load({ voices: { en: VOICES[1] } });
 	await assert.rejects(english.say("Hello.", { language: "pl" }), { message: "no voice for pl in voices" }, "a language given without a voice");
+	assert.ok((await english.say("Próba mikrofonu.", { language: "en" })).endsWith(".ogg"), "a reply that quotes Polish needs no Polish voice");
 });
 
 test("piper or ffmpeg failing, or a run past timeoutSeconds, rejects naming the tool and why, leaves no file, and the queue goes on", async () => {
@@ -202,11 +203,12 @@ test("arthur doctor names piper, each voice and ffmpeg, none critical, each with
 	const { dir } = fakes(["piper"]);
 	const doctor = (options: Readonly<Record<string, unknown>>) => onPath(dir, async () => Promise.all(((await speak().doctor?.(options, core)) ?? []).map(async (need) => ({ line: `${need.name}: ${await need.check()}; critical ${need.critical}; ${need.costs}`, fix: need.fix }))));
 	const costs = "a reply to a voice note goes as text alone, and arthur say refuses";
+	const polish = "arthur say and a reel voiced by Piper refuse a Polish text";
 	const voices = join(core.home, "speak", "voices");
 	const lines = await doctor({});
 	assert.deepEqual(
 		lines.map((need) => need.line),
-		[`piper: ok; critical false; ${costs}`, `voice pl: missing: no file ${join(voices, `${VOICES[0]}.onnx`)}; critical false; ${costs}`, `voice en: missing: no file ${join(voices, `${VOICES[1]}.onnx`)}; critical false; ${costs}`, `ffmpeg: missing: ffmpeg not found on PATH; critical false; ${costs}`],
+		[`piper: ok; critical false; ${costs}`, `voice pl: missing: no file ${join(voices, `${VOICES[0]}.onnx`)}; critical false; ${polish}`, `voice en: missing: no file ${join(voices, `${VOICES[1]}.onnx`)}; critical false; ${costs}`, `ffmpeg: missing: ffmpeg not found on PATH; critical false; ${costs}`],
 	);
 	const url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx";
 	const file = join(voices, "pl_PL-gosia-medium.onnx");
@@ -217,9 +219,12 @@ test("arthur doctor names piper, each voice and ffmpeg, none critical, each with
 	const own = join(folder, "own.onnx");
 	writeFileSync(own, "voice");
 	const [, mine] = await doctor({ voices: { pl: own } });
-	assert.deepEqual(mine, { line: `voice pl: missing: no file ${own}.json; critical false; ${costs}`, fix: `put the voice at ${own} and its config at ${own}.json (https://huggingface.co/rhasspy/piper-voices)` });
+	assert.deepEqual(mine, { line: `voice pl: missing: no file ${own}.json; critical false; ${polish}`, fix: `put the voice at ${own} and its config at ${own}.json (https://huggingface.co/rhasspy/piper-voices)` });
 	writeFileSync(`${own}.json`, "config");
-	assert.deepEqual((await doctor({ voices: { pl: own } })).map((need) => need.line.split(";")[0]), ["piper: ok", "voice pl: ok", "ffmpeg: missing: ffmpeg not found on PATH"], "only the languages voices names");
+	const noEnglish = await doctor({ voices: { pl: own } });
+	assert.deepEqual(noEnglish.map((need) => need.line.split(";")[0]), ["piper: ok", "voice pl: ok", "voice en: missing: no voice for en in voices", "ffmpeg: missing: ffmpeg not found on PATH"], "en, which every reply's voice note needs, even unnamed");
+	assert.deepEqual(noEnglish[2], { line: `voice en: missing: no voice for en in voices; critical false; ${costs}`, fix: `give speak's voices an en, such as en: "${VOICES[1]}"` });
+	assert.deepEqual((await doctor({ voices: { en: own } })).map((need) => need.line.split(";")[0]), ["piper: ok", "voice en: ok", "ffmpeg: missing: ffmpeg not found on PATH"], "no pl line when voices names no pl");
 	assert.equal((await doctor({ voices: { en: "my-voice" } }))[1]?.fix, `put the voice at ${join(voices, "my-voice.onnx")} and its config at ${join(voices, "my-voice.onnx")}.json (https://huggingface.co/rhasspy/piper-voices)`);
 	const fix = async (name: string) => (await doctor({ voices: { en: name } }))[1]?.fix ?? "";
 	assert.ok((await fix("fil_PH-x-medium")).startsWith("curl -fL --create-dirs -o "), "a language code of three letters is published too");

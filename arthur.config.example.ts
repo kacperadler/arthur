@@ -343,7 +343,7 @@ export default defineConfig({
 		// ARTHUR_MARKETING_META_<INSTANCE>_TOKEN; adsTokenEnv, optional, names the system user's ads token the same way
 		// (ARTHUR_MARKETING_META_ADS_TOKEN, or ARTHUR_MARKETING_META_<INSTANCE>_ADS_TOKEN), without it arthur meta ads is
 		// refused. `apiUrl` defaults to https://graph.facebook.com/v27.0, and `uploadUrl`, where a reel's video goes, to
-		// https://rupload.facebook.com/v27.0 (each https, or http on loopback only); a project's Page is its
+		// https://rupload.facebook.com/v27.0 (each https, or http on loopback only; uploadUrl's path the API version alone); a project's Page is its
 		// `marketingMeta.project({ instance?, page, instagram?, ads? })`. `arthur meta draft new --kind reel` keeps a short vertical
 		// video that goes on the Page as a Facebook Reel, on the same recorded decision as a post (roadmap 133).
 		// packages/marketing-meta/docs/marketing-meta.md.
@@ -408,10 +408,12 @@ export default defineConfig({
 		}),
 
 		// The coordinator's reply to a voice note also goes back as a voice note, through the channel the note came from, where
-		// the text goes, after it: spoken on this server's CPU by Piper with the voice of the reply's language (Polish when it
-		// holds a Polish letter or word, else English), made OGG/Opus by ffmpeg in .arthur/speak/; nothing leaves the server. A reply
-		// to text gets text only. When the voice cannot go, one line says why. `arthur say <text> [--out <file>]` and `speak.say` do
-		// the same for any text. `arthur doctor` checks `piper`, each voice and `ffmpeg`; while one is missing the text goes alone.
+		// the text goes, after it: spoken on this server's CPU by Piper, always with the `en` voice (Arthur answers in English),
+		// made OGG/Opus by ffmpeg in .arthur/speak/; nothing leaves the server. A reply to text gets text only. When the voice cannot
+		// go, one line says why. `arthur say <text> [--out <file>]` and `speak.say` speak any text: `speak.say` in the voice of the
+		// language it is given, else, as `arthur say` always does, in the Polish one when the text holds a Polish letter or word and
+		// the English one otherwise. `arthur doctor` checks `piper`, each voice and `ffmpeg`; while piper, ffmpeg or the `en` voice
+		// is missing a reply goes as text alone, and it needs no `pl` voice.
 		speak({
 			voices: { pl: "pl_PL-gosia-medium", en: "en_US-lessac-medium" }, // a Piper voice name (the file .arthur/speak/voices/<name>.onnx and its .onnx.json) or the absolute path of a .onnx file
 			maxChars: 1500, // a longer reply goes as text alone, with one line saying why

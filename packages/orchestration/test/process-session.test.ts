@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { userInfo } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { startTime } from "../src/coordinator.ts";
+import { orchestration } from "../src/orchestration.ts";
 
 // AR0882: omp's eval kernel holds no ARTHUR_ variable, so a command it starts is known by its parents: the session whose
-// agent, the pid and start time its coordinator.pid names, is the nearest of them. Each test starts real processes.
+// agent, the pid and start time its coordinator.pid names, is the nearest of them. The processes in these tests are real.
 
 const CLI = fileURLToPath(import.meta.resolve("@arthur/core/cli"));
 const TERMINAL = `user:terminal:${userInfo().username}`;
@@ -156,4 +158,25 @@ test("a ps that lists pid 0 as its own parent, as some systems do, ends the walk
 	command.stdout.setEncoding("utf8").on("data", (text: string) => void (stdout += text));
 	await once(command, "close");
 	assert.equal(stdout, `${JSON.stringify(["agent:shop", "shop"])}\n`);
+});
+
+// The home whose job a scope names is the folder that holds the plugin's. `/proc/self/cgroup` is faked, so no scope is needed.
+test("in the scope of a job this home holds, a command is no agent's, its variable and ARTHUR_JOB unset", async (t) => {
+	const fake = fakeHost({ name: "orchestration" });
+	await fake.setup(orchestration());
+	for (const name of ["ARTHUR_JOB", "ARTHUR_ORCHESTRATION_FOLDER"]) {
+		const saved = process.env[name];
+		delete process.env[name];
+		t.after(() => void (saved !== undefined && (process.env[name] = saved)));
+	}
+	const id = "2026-03-04-worker-0000abcd";
+	const [exists, read] = [fs.existsSync, fs.readFileSync];
+	t.mock.method(fs, "existsSync", (path: string) => path === "/proc/self/cgroup" || exists(path));
+	t.mock.method(fs, "readFileSync", (...args: Parameters<typeof read>) => (args[0] === "/proc/self/cgroup" ? `0::/user.slice/arthur-job-${id}.scope\n` : read(...args)));
+	syncBuiltinESMExports();
+	t.after(() => (t.mock.restoreAll(), syncBuiltinESMExports()));
+	writeFileSync(join(fake.host.folder, "coordinator.pid"), `${process.ppid} ${startTime(String(process.ppid))}\n`);
+	assert.deepEqual(fake.collect("actor"), [{ actor: "coordinator", on: [] }], "a home without that job's record: another Arthur's job");
+	mkdirSync(join(dirname(fake.host.folder), "jobs", id), { recursive: true });
+	assert.deepEqual(fake.collect("actor"), [undefined]);
 });

@@ -92,7 +92,7 @@ flowchart TD
 
 ## Try it
 
-Development needs Node 24: `npm ci`, then `npm run check` and `npm test`. On a branch with its work committed, `npm run mutate` names each mutant of the branch's change that no test catches (at most 100, the review gate's minimum; `npm run mutate -- --max <n>` sets the cap). It exits 2 with the failing files named, and no count, when the tests that would catch a mutant fail without it.
+Development needs Node 24: `npm ci`, then `npm run check` and `npm test`. On a branch with its work committed, `npm run mutate` names each mutant of the branch's change that no test catches (at most 100, the review gate's minimum; `npm run mutate -- --max <n>` sets the cap; in a review job it takes the next that many after the first, or the last where fewer are left, so the worker's survivors are read from its final message). It exits 2 with the failing files named, and no count, when the tests that would catch a mutant fail without it.
 
 To run Arthur in a clone after `npm ci`, with `node_modules/.bin` on your `PATH`, write an `arthur.config.ts` with the two plugins that need nothing else, and the project's file (Git ignores both):
 

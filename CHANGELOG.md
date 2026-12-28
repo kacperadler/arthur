@@ -13,10 +13,14 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Fixed
 
 - AR0814 A project agent ran as the coordinator from 17.12 21:37 to 18.12 11:46, after its session restarted with the coordinator conversation (053b4193)
+- AR0842 A voice reply that quotes a Polish word is spoken whole in the Polish voice (92259257)
+- AR0880 arthur meta cannot remove a Facebook Reel that Meta failed to process after it was sent (2654e59d)
+- AR0881 A pre-approved ticket whose review fails is never handed back to its worker, since the budget cap refuses it without a word (dd7b155d)
 
 #### Changed
 
 - AR0729 Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap (164a38b4)
+- AR0873 A review's mutate run tries the mutants the worker's run did not (fcaddb22)
 - AR0876 Stale lines are searched for by the subject's name, and the search is reported (ef6b1c21)
 - AR0877 Line budgets are held in steps of 50, so two branches rarely conflict over them (bc38b1b3)
 

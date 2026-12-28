@@ -375,18 +375,18 @@ test("arthur agent tell: from one session to another, marked [from]; refused out
 		const dir = join(folder, "inbox", "queued");
 		return existsSync(dir) ? readdirSync(dir).map((name) => JSON.parse(readFileSync(join(dir, name), "utf8"))) : [];
 	};
-	const usage = { code: 2, out: [], err: ["usage: arthur agent tell <project|coordinator> '<text>'"] };
+	const usage = { code: 2, out: [], err: ["usage: arthur agent tell <coordinator|project|project/agent> '<text>'"] };
 	for (const args of [[], ["tell"], ["tell", "shop"], ["tell", "shop", " "], ["ask", "shop", "Hi."]]) assert.deepEqual(await box.command("agent", args), usage, args.join(" "));
 	const refused = (why: string) => ({ code: 1, out: [], err: [`arthur agent tell: refused: ${why}`] });
 	assert.deepEqual(await box.command("agent", ["tell", "shop", "Ship it."]), refused("only a session of Arthur's tells another: the coordinator or a project agent, in its own omp"));
 	process.env.ARTHUR_ORCHESTRATION_FOLDER = box.fake.host.folder;
 	assert.deepEqual(await box.command("agent", ["tell", "docs", "Hi."]), refused("no agent docs; agents: coordinator, shop, blog"));
-	assert.deepEqual(await box.command("agent", ["tell", "coordinator", "Hi."]), refused("coordinator is this session; tell another: coordinator, shop, blog"));
+	assert.deepEqual(await box.command("agent", ["tell", "coordinator", "Hi."]), refused("coordinator is this session; tell another: shop, blog"));
 	assert.deepEqual(await box.command("agent", ["tell", "shop", "Ship", "the cart."]), { code: 0, out: ["arthur agent tell: queued for agent:shop, marked [from coordinator]"], err: [] });
 	process.env.ARTHUR_ORCHESTRATION_FOLDER = box.folder("shop");
-	assert.deepEqual(await box.command("agent", ["tell", "shop", "Hi."]), refused("shop is this session; tell another: coordinator, shop, blog"));
+	assert.deepEqual(await box.command("agent", ["tell", "shop", "Hi."]), refused("shop is this session; tell another: coordinator, blog"));
 	assert.deepEqual(await box.command("agent", ["tell", "coordinator", "Blog needs a fix."]), { code: 0, out: ["arthur agent tell: queued for coordinator, marked [from agent:shop]"], err: [] });
-	assert.deepEqual([queued(box.folder("shop")), queued(box.fake.host.folder), queued(box.folder("blog"))], [[{ from: "coordinator", text: "Ship the cart." }], [{ from: "agent:shop", text: "Blog needs a fix." }], []]);
+	assert.deepEqual([queued(box.folder("shop")), queued(box.fake.host.folder), queued(box.folder("blog"))], [[{ from: "coordinator", chain: ["coordinator"], text: "Ship the cart." }], [{ from: "agent:shop", chain: ["agent:shop"], text: "Blog needs a fix." }], []]);
 	// A plugin's message about a project, as delivery's, github's or uptime's, wakes that project's agent.
 	box.fake.emit("coordinator-message", { text: "CI failed on blog.", project: "blog" });
 	assert.deepEqual(queued(box.folder("blog")), [{ plugin: "test", text: "CI failed on blog." }]);

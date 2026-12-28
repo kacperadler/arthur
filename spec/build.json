@@ -7067,9 +7067,9 @@
   {
     "id": "AR0876",
     "title": "Stale lines are searched for by the subject's name, and the search is reported",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0876-stale-lines-are-searched-for-by-the-subject-s-name-and-the-search-is-reported/ticket.md",
-    "updated": "2026-12-27T01:21:06.194Z",
+    "updated": "2026-12-28T09:16:05.871Z",
     "after": [
       "AR0733"
     ]
@@ -7117,15 +7117,15 @@
   {
     "id": "AR0881",
     "title": "A pre-approved ticket whose review fails is never handed back to its worker, since the budget cap refuses it without a word",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0881-a-pre-approved-ticket-whose-review-fails-is-never-handed-back-to-its-worker/ticket.md",
-    "updated": "2026-12-28T09:02:23.707Z"
+    "updated": "2026-12-28T09:16:17.259Z"
   },
   {
     "id": "AR0882",
     "title": "A command an agent runs through omp's eval tool does not know its session, so it passes as the owner's terminal",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0882-a-command-an-agent-runs-through-omp-s-eval-tool-does-not-know-its-session-so-it/ticket.md",
-    "updated": "2026-12-28T09:02:42.814Z"
+    "updated": "2026-12-28T09:16:18.494Z"
   }
 ]

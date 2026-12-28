@@ -289,6 +289,7 @@ test("a worker or a continue on a pre-approved ticket needs a budget above 0 and
 	await assert.rejects(jobs.spawn({ task }), over("2"), "the jobs' default budget");
 	await assert.rejects(jobs.spawn({ task, budgetUsd: 1.51 }), over("1.51"));
 	await assert.rejects(jobs.spawn({ task, budgetUsd: 0 }), over("0 (no limit)"));
+	assert.equal((await jobs.spawn({ task, budgetUsd: 1 })).budgetUsd, 1, "$1 is below the recorded budget");
 	const worker = await jobs.spawn({ task, budgetUsd: 1.5 });
 	await ended(worker.id);
 	await assert.rejects(fake.host.jobs.continue(worker.id, "Go on.", 10), over("10"));
@@ -327,6 +328,13 @@ test("the pre-approved budget delivery's hand-back asks for is the one the spawn
 	write(small, line("1.5"), "- 2026-01-03: The owner approved this at $10.");
 	commit("approved after");
 	assert.equal(held([small]), undefined);
+	// The record right under the heading is read, and its own words are no approval after it.
+	writeFileSync(join(root, small), `# A ticket\n\n## Decisions\n${line("1.5")}\n`);
+	commit("first line");
+	assert.equal(held([small]), 1.5);
+	write(small, "- 2026-01-02: Pre-approved by policy: a chore approved by the owner before, budget $1.5 of the $3 cap");
+	commit("own words");
+	assert.equal(held([small]), 1.5);
 });
 
 test("a worker or a continue on a pre-approved ticket on a free model starts with its budget of 0; a paid one with 0 stays refused", async (t) => {

@@ -452,15 +452,18 @@ test("a pre-approved ticket's worker is continued with the pre-approved budget i
 	await ended(job.id);
 	await until("the next review", () => step(job.id) === "reviewing");
 	const [next = ""] = reviews(fake).filter((id) => id !== first.id);
+	// A budget below $1 is a budget still: cost plus budget, not the record left as it is.
+	writeFileSync(join(home, "jobs", job.id, "budget"), "0.5");
+	spent("4");
 	await ended(next);
 	await until("the worker continued after the second FAIL", () => step(job.id) === "continued");
-	assert.equal(field(job.id, "budget"), "5.5");
+	assert.equal(field(job.id, "budget"), "4.5");
 	assert.deepEqual(told(fake), []);
 });
 
 test("a pre-approved budget already spent ends the hand-back at once and tells the worker's owner the refusal, at both continues", async (t) => {
 	const { root, fake, git, worker, review, ended, field, step, home, agent } = await load(t, { start: true });
-	let held = 3;
+	let held: number | undefined = 3;
 	preApproved(fake, () => held);
 	const stopped = (job: { readonly id: string; readonly branch: string }, failed: string, why: string) =>
 		`Delivery's hand-back of ${job.branch} after FAIL ${failed} stopped: ${why}. Hand it back yourself: arthur continue ${job.id} '<the findings of ${failed}>', then arthur review ${job.id} once it ends.`;
@@ -483,17 +486,19 @@ test("a pre-approved budget already spent ends the hand-back at once and tells t
 	await ended(two.id);
 	await until("the second hand-back ended", () => told(fake).length === 2);
 	assert.deepEqual([told(fake)[1], step(two.id)], [stopped(two, second.id, reached(two.id, "3.1000")), undefined]);
-	// A line written by hand with $0 leaves nothing: a budget of 0 would be no limit.
+	// A line written by hand with $0 leaves nothing, whatever the record's budget: a budget of 0 would be no limit.
 	const three = await worker(`Ticket: ${OTHER}`);
+	writeFileSync(join(home, "jobs", three.id, "budget"), "1");
 	held = 0;
 	const third = await review("Missing test.\n\nFAIL", three.id);
 	await until("the third hand-back ended", () => told(fake).length === 3);
 	assert.deepEqual([told(fake)[2], step(three.id), field(three.id, "continue")], [stopped(three, third.id, "its pre-approved budget is $0"), undefined, undefined]);
-	// A record of 0 (no limit): held $0 is a free model's to go on with, and a held budget caps it.
-	for (const [amount, budget] of [[0, "0"], [3, "3"]] as const) {
+	// A record of 0 (no limit): held $0 is a free model's to go on with, a held budget caps it, and with none held it stays 0.
+	for (const [amount, budget] of [[0, "0"], [3, "3"], [undefined, "0"]] as const) {
 		held = 3;
 		const free = await worker();
 		writeFileSync(join(home, "jobs", free.id, "budget"), "0");
+		writeFileSync(join(home, "jobs", free.id, "cost"), "1");
 		held = amount;
 		agent({ steps: [{ message: "Done." }] });
 		await review("Missing test.\n\nFAIL", free.id);

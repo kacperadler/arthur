@@ -6020,9 +6020,9 @@
   {
     "id": "AR0746",
     "title": "A FAIL review's hand-back refused for room retries only when a job ends, which may never happen",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0746-a-fail-review-s-hand-back-refused-for-room-retries-only-when-a-job-ends-which/ticket.md",
-    "updated": "2026-12-28T18:38:09.255Z"
+    "updated": "2026-12-28T18:38:13.771Z"
   },
   {
     "id": "AR0747",
@@ -7124,8 +7124,8 @@
   {
     "id": "AR0882",
     "title": "A command an agent runs through omp's eval tool does not know its session, so it passes as the owner's terminal",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0882-a-command-an-agent-runs-through-omp-s-eval-tool-does-not-know-its-session-so-it/ticket.md",
-    "updated": "2026-12-28T17:49:35.602Z"
+    "updated": "2026-12-28T19:25:48.136Z"
   }
 ]

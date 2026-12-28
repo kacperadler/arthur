@@ -37,9 +37,10 @@ import type { Channels, Chat } from "./send-command.ts";
 // `doctor` checks the core's requirements, each project piece no loaded plugin reads, each plugin's range of this core read at load
 // (plugin-range.ts), and each plugin's (`arthur doctor`); `emit` logs and delivers an event of the core's;
 // `append` only logs one, for `arthur run` to deliver, the next one if it ends (`command-ran`); `channels` asks every channel's
-// `channel.send` and the chat of this process's session, orchestration's answer to `actor.chat` (`arthur send`); `hide` names
+// `channel.send` and the chat of this process's session, orchestration's answer to `actor.chat` (`arthur send`), and
+// `ownProject` that session's project, its answer to `actor.project` (the CLI's default of `--project`); `hide` names
 // the env file's values, outside a job, the plugins' and the Claude token (secret-names.ts); `stuck` every plugin's `messages.stuck` lines (`/jobs`).
-export type LoadedPlugins = { readonly plugins: readonly Plugin[]; readonly warnings: readonly string[]; readonly jobs: JobRunner; readonly board: Board; readonly follow: Bus["follow"]; readonly project: (name: string) => unknown; readonly autopilot: (request: AutopilotRequest) => unknown; readonly owner: (asked: OwnerRequest) => unknown; readonly doctor: () => Promise<DoctorLine[]>; readonly emit: (name: string, data: unknown) => void; readonly append: (name: string, data: unknown) => void; readonly channels: Channels; readonly hide: Hide; readonly stuck: () => string[] };
+export type LoadedPlugins = { readonly plugins: readonly Plugin[]; readonly warnings: readonly string[]; readonly jobs: JobRunner; readonly board: Board; readonly follow: Bus["follow"]; readonly project: (name: string) => unknown; readonly ownProject: () => string | undefined; readonly autopilot: (request: AutopilotRequest) => unknown; readonly owner: (asked: OwnerRequest) => unknown; readonly doctor: () => Promise<DoctorLine[]>; readonly emit: (name: string, data: unknown) => void; readonly append: (name: string, data: unknown) => void; readonly channels: Channels; readonly hide: Hide; readonly stuck: () => string[] };
 export type AutopilotRequest = { readonly id: string; readonly budgetUsd?: number };
 // As `decision.owner` takes it: the decision's id, what it lets through, its kind, ticket and use; it answers "" or the refusal.
 export type OwnerRequest = { readonly id: string; readonly what: string; readonly kind: string; readonly ticket: string; readonly use: string };
@@ -95,6 +96,7 @@ export async function loadPlugins(config: LoadedConfig, shell: Shell = process.e
 	const autopilot = (request: AutopilotRequest) => names.call("core", "ticket.autopilot", [request]);
 	const owner = (asked: OwnerRequest) => names.call("core", "decision.owner", [asked]);
 	const project = (name: string) => knownProject(dirname(config.path), names.collect("projects", []), name);
+	const ownProject = () => names.collect("actor.project", [])[0] as string | undefined;
 	const checks = () => {
 		const provided = names.collectEach("doctor", []);
 		const answers = sorted.flatMap((plugin) => [...ownAnswers([plugin], config.core), ...provided.filter((answer) => answer.plugin === plugin.name)]);
@@ -106,7 +108,7 @@ export async function loadPlugins(config: LoadedConfig, shell: Shell = process.e
 	const channels = { send, chat: () => names.collect("actor.chat", [])[0] as Chat | undefined };
 	// What of the owner's messages and Arthur's replies each plugin says is stuck; one whose answer throws is one line naming it.
 	const stuck = () => names.collectEach("messages.stuck", [{}]).flatMap((answer) => ("error" in answer ? [`${answer.plugin}: messages.stuck failed: ${answer.error.message}`] : Array.isArray(answer.value) ? answer.value.filter((line) => typeof line === "string") : []));
-	return { plugins: sorted, warnings, jobs, board: core, follow: bus.follow, project, autopilot, owner, doctor: checks, emit: (name, data) => void bus.emit("core", name, data), append, channels, hide, stuck };
+	return { plugins: sorted, warnings, jobs, board: core, follow: bus.follow, project, ownProject, autopilot, owner, doctor: checks, emit: (name, data) => void bus.emit("core", name, data), append, channels, hide, stuck };
 }
 
 // The host's refusals before any `setup`, which `arthur config check` runs too: the plugin list, `orchestration`, `requires`,

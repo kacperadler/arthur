@@ -1,5 +1,8 @@
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { insideJob } from "@arthur/core/inside-job";
 import type { Host } from "@arthur/core/plugin";
+import { PID_FILE, ps } from "./coordinator.ts";
 import { type Coordinator, roleOptions } from "./orchestration-options.ts";
 
 // The sessions `arthur run` keeps running (spec/roadmap.md, entries 23, 85 and 116): the coordinator's, then per project whose
@@ -69,8 +72,41 @@ export function sessionList(host: Host, coordinator: Coordinator): Session[] {
 	return list;
 }
 
-// The session this process runs in, by the folder its supervisor set; undefined outside every session (a terminal, a job).
-export const sessionOf = (list: readonly Session[], env: NodeJS.ProcessEnv = process.env): Session | undefined => list.find((each) => each.folder === env.ARTHUR_ORCHESTRATION_FOLDER);
+// The session this process runs in: by the folder its supervisor set, else, for a process without that variable (omp's eval
+// kernel gets a short list of its own, AR0882), by the nearest of its parents that is a session's live agent. Undefined
+// outside every session: a terminal, and a job, whatever runs above it.
+export function sessionOf(list: readonly Session[], env: NodeJS.ProcessEnv = process.env): Session | undefined {
+	if (env.ARTHUR_ORCHESTRATION_FOLDER) return list.find((each) => each.folder === env.ARTHUR_ORCHESTRATION_FOLDER);
+	// The coordinator's folder, first in the list, is `<home>/orchestration`.
+	if (insideJob(dirname((list[0] as Session).folder), undefined, env) !== undefined) return undefined;
+	const agents = new Map(list.map((each) => [agentOf(each.folder), each]));
+	return ancestors().map((each) => agents.get(each)).find((each) => each !== undefined);
+}
+
+// The agent a session's pid file names, `<pid> <start time>` (coordinator.ts); "" without a file that reads.
+function agentOf(folder: string): string {
+	try {
+		return readFileSync(join(folder, PID_FILE), "utf8").trim();
+	} catch {
+		return "";
+	}
+}
+
+// This process's parents, the nearest first, each as a pid file names its agent; `ps` reads them once per command.
+let above: readonly string[] | undefined;
+function ancestors(): readonly string[] {
+	if (above !== undefined) return above;
+	const rows = ps(["-A", "-o", "pid=,ppid=,lstart="]).split("\n");
+	const table = new Map(rows.map((row) => /^ *(\d+) +(\d+) +(.*\S)/.exec(row)).flatMap((row) => (row === null ? [] : [[row[1], { parent: row[2] as string, since: row[3] }] as const])));
+	const found: string[] = [];
+	// A process seen is dropped: some systems list pid 0 as its own parent.
+	for (let pid = String(process.ppid), each = table.get(pid); each !== undefined; pid = each.parent, each = table.get(pid)) {
+		found.push(`${pid} ${each.since}`);
+		table.delete(pid);
+	}
+	above = found;
+	return found;
+}
 
 // The session a message goes to: the agent whose chat is the channel, bot and place it came from, or, for no channel, the lead of
 // the project it names (where a job with no owner is heard, owners.ts); else the coordinator, first in the list (entry 86). A chat

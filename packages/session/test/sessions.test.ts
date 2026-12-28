@@ -160,18 +160,19 @@ test("a role agent's session: its folder is agents/<project>+<agent>; /restart i
 	box.fake.provide("channel.main", () => "first");
 	assert.equal(await box.route("/restart", { channel: "test", place: "shop/marketing", instance: "first" }), none("role agent shop/marketing"));
 	assert.equal(box.restarted.at(-1), "agent:shop/marketing", "the main bot's name stands in for the chat's missing instance");
-	// `arthur restart` in an agent's own shell restarts that session, a role agent's its own, never its lead's; `--project`
-	// naming another project wins (acme has no agent, so the coordinator's).
-	t.after(() => delete process.env.ARTHUR_ORCHESTRATION_SESSION);
+	// `arthur restart` run by an agent restarts that agent's session, a role agent's its own, never its lead's; `--project`
+	// naming another project wins (acme has no agent, so the coordinator's). Orchestration's `actor` names the session, which it
+	// knows with no variable of the shell's (AR0882); in a terminal it answers nothing.
+	let asking: { actor: string } | undefined = { actor: "agent:shop/marketing" };
+	box.fake.provide("actor", () => asking);
 	const run = box.fake.commands.find((command) => command.name === "restart")?.run;
-	process.env.ARTHUR_ORCHESTRATION_SESSION = "agent:shop/marketing";
 	assert.equal(await run?.({ args: [], project: "shop" }), 0);
 	assert.equal(box.restarted.at(-1), "agent:shop/marketing");
 	assert.equal(await run?.({ args: [], project: "acme" }), 0);
 	assert.equal(box.restarted.at(-1), "coordinator");
-	delete process.env.ARTHUR_ORCHESTRATION_SESSION;
+	asking = undefined;
 	assert.equal(await run?.({ args: [], project: "shop" }), 0);
-	assert.equal(box.restarted.at(-1), "agent:shop", "without the shell's session the project's lead restarts");
+	assert.equal(box.restarted.at(-1), "agent:shop", "in no session the project's lead restarts");
 	box.job("2026-10-18-worker-0000000d", "worker", "shop");
 	assert.equal(await box.route("/restart", { channel: "test", place: "shop/marketing" }), "error: 1 job running: 0000000d; run /stopall first");
 });

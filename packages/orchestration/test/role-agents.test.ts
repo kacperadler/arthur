@@ -224,12 +224,12 @@ test("doctor: each agent's chat is its own line, a role agent's named <project>/
 	]);
 });
 
-test("arthur agent tell: a role agent's session tells the coordinator and the leads, each listed once; a role agent is no target until roadmap 118", async (t) => {
-	const box = await load(t, { shop: { chat: chat("4"), agents: { marketing: { chat: chat("5") } } } });
+test("arthur agent tell: a role agent's session tells the coordinator, the leads and the other role agents, each listed once", async (t) => {
+	const box = await load(t, { shop: { chat: chat("4"), agents: { marketing: { chat: chat("5") }, app: { chat: chat("6") } } } });
 	t.after(() => delete process.env.ARTHUR_ORCHESTRATION_FOLDER);
 	process.env.ARTHUR_ORCHESTRATION_FOLDER = box.folder("shop+marketing");
-	assert.deepEqual(await box.command("agent", ["tell", "shop/marketing", "Hi."]), { code: 1, out: [], err: ["arthur agent tell: refused: no agent shop/marketing; agents: coordinator, shop"] });
-	assert.deepEqual(await box.command("agent", ["tell", "shop", "Drafts ready."]), { code: 0, out: ["arthur agent tell: queued for agent:shop, marked [from agent:shop/marketing]"], err: [] });
+	assert.deepEqual(await box.command("agent", ["tell", "shop/seo", "Hi."]), { code: 1, out: [], err: ["arthur agent tell: refused: no agent shop/seo; agents: coordinator, shop, shop/marketing, shop/app"] });
+	assert.deepEqual(await box.command("agent", ["tell", "shop/app", "Drafts ready."]), { code: 0, out: ["arthur agent tell: queued for agent:shop/app, marked [from agent:shop/marketing]"], err: [] });
 });
 
 // Roadmap 116's Done means: on a real tmux server, on a socket in the test's folder, a session whose name holds `+` starts

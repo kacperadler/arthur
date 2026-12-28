@@ -98,11 +98,11 @@ async function request(instance: Instance, method: string, path: string, query: 
 		throw fail(`the answer for ${what} is not JSON`, "unanswered");
 	}
 	if (response.ok) return answer;
-	// Meta's error body: { error: { message, type, code, error_subcode, error_user_title, error_user_msg, fbtrace_id } }
-	// (https://developers.facebook.com/docs/graph-api/guides/error-handling/).
+	// { error: { message, code, fbtrace_id, ... } } (https://developers.facebook.com/docs/graph-api/guides/error-handling/): a 5xx without is a gateway's.
 	const error = field(answer, "error");
 	const [message, code, subcode] = [field(error, "message"), field(error, "code"), field(error, "error_subcode")];
 	const said = typeof message === "string" && message.trim() !== "" ? message : response.statusText || "no reason given";
+	if (response.status >= 500 && !field(error, "fbtrace_id")) throw fail(`error ${Number(code) || response.status} for ${what}: ${said}`, "unanswered");
 	// The reason a human can act on (AR0813): `error_user_msg`, after `error_user_title` when Meta sends one too.
 	const [title, detail] = ["error_user_title", "error_user_msg"].map((key) => field(error, key)).map((value) => (typeof value === "string" ? value.trim() : ""));
 	const reason = [said, ...(detail === "" ? [] : [title, detail])].filter((part) => part !== "").join(": ");
@@ -142,11 +142,11 @@ export function field(item: unknown, key: string): unknown {
 	return typeof item === "object" && item !== null && key in item ? (item as Readonly<Record<string, unknown>>)[key] : undefined;
 }
 
-// `line` with every token of `hide` written `[token]`, also one that control or formatting characters split (a newline,
-// a zero-width space), so neither dropping them nor showing the line makes it whole again.
+// `mask` writes each token `[token]`, also one split by anything but printable ASCII (controls, spaces, invisibles) or a `JSON.stringify` escape.
+const GAP = String.raw`(?:[^!-~]|\\(?:[bfnrt]|u[0-9a-f]{4}|(?=["\\])))*`;
 export function mask(hide: readonly string[], line: string): string {
 	// In a `u` regex only syntax characters may be escaped. No token is empty: the load and `readPage` see to it.
-	return hide.reduce((kept, secret) => kept.replace(new RegExp([...secret].map((char) => char.replace(/[\\^$.*+?()[\]{}|]/, "\\$&")).join("[\\p{Cc}\\p{Cf}]*"), "gu"), "[token]"), line);
+	return hide.reduce((kept, secret) => kept.replace(new RegExp([...secret].map((char) => char.replace(/[\\^$.*+?()[\]{}|]/, "\\$&")).join(GAP), "gu"), "[token]"), line);
 }
 
 // Meta's text as one line that may be printed: control characters, which could drive the terminal, dropped; `unknown`

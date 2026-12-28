@@ -46,6 +46,7 @@ const TEXTS: Readonly<Record<string, (data: Data) => string>> = {
 	"job-state": (data) => `${data.from} -> ${data.to}: ${data.reason}`,
 	"job-ended": (data) => `${data.state}: ${data.reason}`,
 	"stop-all": (data) => list(data.ids),
+	"agent-told": (data) => `to ${data.to}, hop ${data.hop}: ${text(data)}`,
 	"ticket-created": (data) => `${data.status}: ${data.title}`,
 	"ticket-moved": (data) => `${data.from} -> ${data.to}`,
 	"ticket-after": (data) => `after ${list(data.after) || "nothing"}`,

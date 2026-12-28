@@ -128,7 +128,7 @@ Otherwise it spawns the retro and prints `manage: retro: started job <id>`. A sp
 
 `/retro` on a channel sends the newest page as a file, and `arthur retro` prints its path (`arthur retro --help`); with no page yet both say so.
 
-When a retro ends, its wake carries the procedure `packages/manage/roles/coordinator/retro-ended.md`: file it, a `planning` ticket per proposal with `Source: retro spec/retro/<file>.md` under its Decisions and no autopilot, a `Kind: class` proposal recorded with `arthur decision class propose` and asked of the owner instead of a ticket, one commit of the report, its page, the tickets and the board, then `arthur prune <job>`, and a reply that ends with `/retro` for the owner to tap.
+When a retro ends, its wake carries the procedure `packages/manage/roles/coordinator/retro-ended.md`: file it, a `planning` ticket per proposal with `Source: retro spec/retro/<file>.md` under its Decisions and no autopilot, a plan question to the owner in the same turn for each, and for each ticket of an earlier retro still at `planning` that no question names yet, a `Kind: class` proposal recorded with `arthur decision class propose` and asked of the owner instead of a ticket, one commit of the report, its page, the tickets, the board and `spec/decisions.jsonl`, then `arthur prune <job>`, and a reply that ends with `/retro` for the owner to tap: by day it puts the questions to him, at night it is one line and the morning report carries them.
 
 ## The pyramid audit
 

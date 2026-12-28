@@ -43,3 +43,4 @@ Out:
 - A draft edited or dropped while it is being published (F1 of AR0847).
 
 ## Decisions
+- 2026-12-28: Ticket approved by the owner: AR0880, a reel Meta failed to process can be deleted, budget $9.87; the owner: "AR-D953 yes" (AR-D953)

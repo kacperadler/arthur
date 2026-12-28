@@ -12,5 +12,12 @@
     "status": "merged",
     "path": "spec/features/SH0002-add-a-product-to-the-cart/ticket.md",
     "updated": "2026-10-21T16:00:00.000Z"
+  },
+  {
+    "id": "SH0009",
+    "title": "Ask the reviewer to try an empty cart",
+    "status": "planning",
+    "path": "spec/features/SH0009-ask-the-reviewer-to-try-an-empty-cart/ticket.md",
+    "updated": "2026-10-08T16:00:00.000Z"
   }
 ]

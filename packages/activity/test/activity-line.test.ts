@@ -42,6 +42,7 @@ test("each event of the list becomes one line with its actor, on and text; a job
 		[event("schedule-fired", { id: "docs", slot: TIME, late: false, does: "action" }), { what: "schedule-fired", text: "docs: action" }],
 		[event("run-started", { pid: 42, plugins: ["orchestration", "activity"] }), { what: "run-started", text: "pid 42: orchestration, activity" }],
 		[event("job-steered", { id: JOB, kind: "worker", text: "x", via: "steer" }), undefined],
+		[event("agent-told", { to: "agent:acme/marketing", from: "agent:acme", text: "Draft the post.\nToday.", hop: 2, chain: ["coordinator", "agent:acme"] }, { actor: "agent:acme" }, "orchestration"), { actor: "agent:acme", plugin: "orchestration", what: "agent-told", text: "to agent:acme/marketing, hop 2: Draft the post. Today." }],
 		[event("doctor", { lines: ["x"] }), undefined],
 		[event("toString", {}), undefined],
 		// A line logged before entry 99 has no stamp: the plugin that emitted it acts.
@@ -49,7 +50,7 @@ test("each event of the list becomes one line with its actor, on and text; a job
 		[event("notice", null), { what: "notice", text: "" }],
 	];
 	for (const [given, expected] of rows) assert.deepEqual(line(given, 300, none), expected && { seq: 7, time: TIME, actor: "arthur", plugin: "core", ...expected }, given.name);
-	assert.equal(LOGGED.length, 23, "the list of the plan's events and the four of entry 99");
+	assert.equal(LOGGED.length, 24, "the list of the plan's events, the four of entry 99 and entry 118's agent-told");
 });
 
 test("an owner's message: its text parts, each media part by kind and seconds without its path, a forward's words left out", () => {

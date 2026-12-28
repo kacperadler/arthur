@@ -35,7 +35,7 @@ import { stuckLines, watchdog } from "./watchdog.ts";
 // report (entry 65): with `morningReport.at`, an action schedule sends the coordinator with roles/coordinator/morning-report.md;
 // and the decision log (entry 96, decision-log.ts), `arthur decision` and `arthur decisions`, with what only the owner's decision lets through (decision-use.ts); the merge's check of a worker's branch (paper-check.ts); `actor`, who acts in a session (entry 99, actor.ts);
 // and a project agent per project whose file holds `orchestration.project({ chat })`, its `arthur doctor` line that its chat's plugin sends and no other agent has its chat (entry 85, sessions.ts);
-// its chat's messages, the plugin messages for it and `arthur agent tell`'s in its inbox (entry 86, inbox.ts, agent-command.ts);
+// its chat's and plugin messages and `arthur agent tell`'s, at most 4 in a row, in its inbox (entries 86 and 118, inbox.ts, agent-command.ts, hops.ts);
 // role agents beside the lead, `orchestration.project({ chat, agents })`, each one more supervised omp in its own chat with the role `agent-<name>` (entry 116, sessions.ts);
 // each job owned by the session that started it, which gets its end, its blocked notice and the messages naming it (entry 117, owners.ts);
 // and for the session plugin, the list of sessions and the restart of each by its name (entries 88 and 116); and the watchdog of

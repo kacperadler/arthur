@@ -59,3 +59,4 @@ After:
 
 - 2026-12-25: Source: retro spec/retro/2026-12-25.md
 - 2026-12-26: Ticket approved by the owner: AR0877, line budgets are held in steps of 50, budget $2.78; the owner: "AR-D943 yes" (AR-D943)
+- 2026-12-28: Merge AR0877 (line limits hold in steps of 50) into main; the owner: "AR-D949 yes" (AR-D949)

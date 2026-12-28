@@ -20,8 +20,8 @@ import { turn, wake } from "./wake.ts";
 // none overtakes one before it and a restart resolves what it cut. The replies the extension writes to `<folder>/outbox/` are
 // emitted here: docs/commands/coordinator.md, "The coordinator's inbox".
 
-// A queued message: a human's from a channel, another session's (`from`), or Arthur's own: a job's end, or a plugin's, which names it.
-export type Message = { readonly channel?: string; readonly plugin?: string; readonly from?: string; readonly text: string };
+// A queued message: a human's from a channel, another session's (`from`, its `chain` as hops.ts), or Arthur's own: a job's end, or a plugin's, which names it.
+export type Message = { readonly channel?: string; readonly plugin?: string; readonly from?: string; readonly chain?: readonly string[]; readonly text: string };
 
 const SWEEP_MS = 500;
 
@@ -90,9 +90,9 @@ export function inbox(host: Host, sessions: readonly Box[]): { start(): void; st
 	});
 	// `arthur agent tell`'s message, to the session it names; a role agent removed since gets it through its lead, any other the coordinator.
 	host.events.on("agent-told", (event) => {
-		const { to: name, from, text: said } = (event.data ?? {}) as Readonly<Record<string, unknown>>;
+		const { to: name, from, text: said, chain } = (event.data ?? {}) as Readonly<Record<string, unknown>>;
 		const target = sessions.find((each) => each.name === name) ?? sessions.find((each) => String(name).startsWith(`${each.name}/`)) ?? sessions[0];
-		if (target !== undefined && text(from) && text(said)) queue(folder, target.folder, event, { from, text: said });
+		if (target !== undefined && text(from) && text(said)) queue(folder, target.folder, event, { from, text: said, chain: chain as Message["chain"] });
 		else console.error(`orchestration: agent-told (event ${event.seq}) ignored: expected { to, from, text }, non-empty text`);
 	});
 	host.provide("coordinator.turn", (name: unknown, data: unknown, more: unknown) => turn(host, name, data, more));

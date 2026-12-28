@@ -90,20 +90,29 @@ const base = git(root, "merge-base", "main", "HEAD").trim();
 // the example config, which package tests check and its root tier never runs (AR0553 review-1).
 const files = git(root, "diff", "--name-only", "--diff-filter=d", base, "HEAD", "--", "*.ts").split("\n").filter((file) => file !== "" && !/\.(test|d)\.ts$/.test(file) && !/^packages\/[^/]+\/test\//.test(file) && file !== "arthur.config.example.ts");
 const changes = files.map((file) => ({ file, lines: readFileSync(join(root, file), "utf8").split("\n"), hunks: hunks(git(root, "diff", "--unified=0", "--no-color", base, "HEAD", "--", file)) }));
-// Round-robin, so a capped run reaches every changed file and as many of its hunks as it can: each file's first mutant, then
-// each one's second; a file's own taken the same way from its hunks, each hunk's revert to the base first, then its lines' in
-// an order their text fixes, not top to bottom, so a capped run's share of a new file (one hunk) spreads over all its lines.
+// The newest work first: hunks grouped by the newest commit among their lines (a hunk that only deletes counts as oldest),
+// newest group first, so a fix round's new conditions run before the cap (AR0729). Within a group, round-robin, so a capped
+// run reaches each of its files and as many of their hunks as it can: each file's first mutant, then each one's second; a
+// file's own taken the same way from its hunks, each hunk's revert to the base first, then its lines' in an order their text
+// fixes, not top to bottom, so a capped run's share of a new file (one hunk) spreads over all its lines.
 const spread = (mutant: Mutant) => createHash("sha1").update(`${mutant.line}\0${mutant.what}`).digest("hex");
-const mutants = interleave(
-	changes.map(({ file, lines, hunks }) =>
+// Oldest first, a parent before its child: by the history, not the clock, which can give two commits one second.
+const commits = git(root, "rev-list", "--reverse", "--topo-order", `${base}..HEAD`).split("\n");
+// Each hunk with its newest line's place in `commits`: -1 for the base's, -Infinity for a hunk that only deletes.
+const aged = changes.map(({ file, lines, hunks }) => {
+	const ages = Array.from(git(root, "blame", "--porcelain", `${base}..HEAD`, "--", file).matchAll(/^([\da-f]+) \d+ \d+/gm), ([, commit = ""]) => commits.indexOf(commit));
+	return { file, lines, hunks: hunks.map((hunk) => ({ ...hunk, age: Math.max(...ages.slice(hunk.at, hunk.at + hunk.size)) })) };
+});
+const mutants = [...new Set(aged.flatMap(({ hunks }) => hunks.map((hunk) => hunk.age)))].toSorted((a, b) => b - a).flatMap((newest) => interleave(
+	aged.map(({ file, lines, hunks }) =>
 		interleave(
-			hunks.map(({ at, size, old }) => [
+			hunks.filter((hunk) => hunk.age === newest).map(({ at, size, old }) => [
 				...([...lines.slice(at, at + size), ...old].some((line) => !INERT.test(line.trim())) ? [{ file, line: at + 1, what: "hunk reverted to the base", text: [...lines.slice(0, at), ...old, ...lines.slice(at + size)].join("\n") }] : []),
 				...lines.slice(at, at + size).flatMap((line, index) => lineMutants(line).map((mutated): Mutant => ({ file, line: at + index + 1, what: `${line.trim()} => ${mutated.trim() || "(deleted)"}`, text: [...lines.slice(0, at + index), mutated, ...lines.slice(at + index + 1)].join("\n") }))).toSorted((a, b) => spread(a).localeCompare(spread(b))),
 			]),
 		),
 	),
-);
+));
 const run = mutants.slice(0, max);
 // A run the deadline cut saves how far it got in the worktree's own Git folder, out of the tree, and the next run on the same
 // commit, base and --max goes on from there, its survivors named again, so the summary counts every call (AR0689).

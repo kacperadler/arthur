@@ -5895,23 +5895,23 @@
   {
     "id": "AR0729",
     "title": "Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0729-mutate-tries-the-newest-commit-s-lines-first-so-a-fix-round-s-new-conditions-run/ticket.md",
-    "updated": "2026-12-26T22:40:43.492Z"
+    "updated": "2026-12-28T09:10:26.037Z"
   },
   {
     "id": "AR0730",
     "title": "A survivor may stay only when it changes no behaviour",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0730-a-survivor-may-stay-only-when-it-changes-no-behaviour/ticket.md",
-    "updated": "2026-12-26T22:30:53.169Z"
+    "updated": "2026-12-27T01:33:19.076Z"
   },
   {
     "id": "AR0731",
     "title": "The roadmap page counts a ticket titled `(roadmap N)` as entry N's",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0731-the-roadmap-page-counts-a-ticket-titled-roadmap-n-as-entry-n-s/ticket.md",
-    "updated": "2026-12-26T22:30:54.787Z"
+    "updated": "2026-12-27T01:48:55.658Z"
   },
   {
     "id": "AR0732",
@@ -6852,9 +6852,9 @@
   {
     "id": "AR0851",
     "title": "Role agents talk to each other: arthur agent tell reaches a project role agent, with a hop limit (roadmap 118)",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0851-role-agents-talk-to-each-other-arthur-agent-tell-reaches-a-project-role-agent/ticket.md",
-    "updated": "2026-12-26T22:40:42.236Z",
+    "updated": "2026-12-28T09:14:29.481Z",
     "after": [
       "AR0850"
     ]
@@ -7053,23 +7053,23 @@
   {
     "id": "AR0874",
     "title": "A merge runs a failed `npm test` once more before it is undone",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0874-a-merge-runs-a-failed-npm-test-once-more-before-it-is-undone/ticket.md",
-    "updated": "2026-12-26T23:14:17.106Z"
+    "updated": "2026-12-26T23:56:52.108Z"
   },
   {
     "id": "AR0875",
     "title": "A retro's tickets are put to the owner in the same turn",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0875-a-retro-s-tickets-are-put-to-the-owner-in-the-same-turn/ticket.md",
-    "updated": "2026-12-26T23:13:45.202Z"
+    "updated": "2026-12-27T00:05:05.540Z"
   },
   {
     "id": "AR0876",
     "title": "Stale lines are searched for by the subject's name, and the search is reported",
-    "status": "planned",
+    "status": "done",
     "path": "spec/features/AR0876-stale-lines-are-searched-for-by-the-subject-s-name-and-the-search-is-reported/ticket.md",
-    "updated": "2026-12-26T22:30:48.199Z",
+    "updated": "2026-12-27T01:21:06.194Z",
     "after": [
       "AR0733"
     ]
@@ -7077,16 +7077,16 @@
   {
     "id": "AR0877",
     "title": "Line budgets are held in steps of 50, so two branches rarely conflict over them",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0877-line-budgets-are-held-in-steps-of-50-so-two-branches-rarely-conflict-over-them/ticket.md",
-    "updated": "2026-12-26T23:25:31.441Z"
+    "updated": "2026-12-28T09:06:28.061Z"
   },
   {
     "id": "AR0878",
     "title": "A gateway error of Meta counts as a refusal, so arthur meta ads create can still make a second campaign or ad set",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0878-a-gateway-error-of-meta-counts-as-a-refusal-so-arthur-meta-ads-create-can-still/ticket.md",
-    "updated": "2026-12-26T23:08:10.493Z",
+    "updated": "2026-12-26T23:44:56.568Z",
     "after": [
       "AR0847",
       "AR0870"
@@ -7095,9 +7095,9 @@
   {
     "id": "AR0879",
     "title": "arthur meta ads show can print an access token that Meta sent split by control or invisible characters",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0879-arthur-meta-ads-show-can-print-an-access-token-that-meta-sent-split-by-control/ticket.md",
-    "updated": "2026-12-26T07:41:09.400Z",
+    "updated": "2026-12-27T07:57:21.123Z",
     "after": [
       "AR0847",
       "AR0872",
@@ -7107,11 +7107,25 @@
   {
     "id": "AR0880",
     "title": "arthur meta cannot remove a Facebook Reel that Meta failed to process after it was sent",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0880-arthur-meta-cannot-remove-a-facebook-reel-that-meta-failed-to-process-after-it/ticket.md",
-    "updated": "2026-12-26T17:00:25.634Z",
+    "updated": "2026-12-28T09:02:23.125Z",
     "after": [
       "AR0847"
     ]
+  },
+  {
+    "id": "AR0881",
+    "title": "A pre-approved ticket whose review fails is never handed back to its worker, since the budget cap refuses it without a word",
+    "status": "planned",
+    "path": "spec/features/AR0881-a-pre-approved-ticket-whose-review-fails-is-never-handed-back-to-its-worker/ticket.md",
+    "updated": "2026-12-28T09:02:23.707Z"
+  },
+  {
+    "id": "AR0882",
+    "title": "A command an agent runs through omp's eval tool does not know its session, so it passes as the owner's terminal",
+    "status": "planned",
+    "path": "spec/features/AR0882-a-command-an-agent-runs-through-omp-s-eval-tool-does-not-know-its-session-so-it/ticket.md",
+    "updated": "2026-12-28T09:02:42.814Z"
   }
 ]

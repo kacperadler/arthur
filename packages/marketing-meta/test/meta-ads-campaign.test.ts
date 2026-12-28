@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import type { Kept } from "../src/ads-campaign.ts";
-import { ADS_RENEWAL } from "../src/graph-api.ts";
+import { ADS_RENEWAL, mask } from "../src/graph-api.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, SHARING_REFUSED, STORED_BALANCE, TOKEN } from "./fake-graph.ts";
 
@@ -379,6 +379,44 @@ for (const { route, asked, campaign, body } of [
 	});
 }
 
+// A server between Arthur and Meta answering its own 5xx in JSON (AR0878): the line as before, the creation lost. The
+// last two rows hold parts of an `error` object, one a throttle's code, but no `fbtrace_id` of Meta's.
+for (const { status, body, line } of [
+	{ status: 500, body: { message: "Internal server error" }, line: "error 500 for the campaign shop/spring: Internal Server Error" },
+	{ status: 502, body: { error: "Bad Gateway" }, line: "error 502 for the campaign shop/spring: Bad Gateway" },
+	{ status: 503, body: { error: { code: 17, message: "upstream busy" } }, line: "error 17 for the campaign shop/spring: upstream busy" },
+	{ status: 504, body: { error: { type: "about:blank", message: "upstream timed out" } }, line: "error 504 for the campaign shop/spring: upstream timed out" },
+]) {
+	test(`a ${status} answering ${JSON.stringify(body)} is no answer of Meta: the next ads create sends nothing`, async (t) => {
+		const graph = await fakeGraph(t);
+		const { run, record } = await load(t, graph.url);
+		graph.scripted.set("campaign-create", { status, body });
+		assert.equal(await refusal(run("ads", "create", PATH)), `instance (unnamed): ${line}`);
+		graph.scripted.delete("campaign-create");
+		graph.seen.length = 0;
+		assert.equal(await refusal(run("ads", "create", PATH)), mayExist("the campaign", true));
+		assert.deepEqual([record().asked, graph.seen], ["the campaign", []]);
+	});
+}
+
+// Meta's own error, a 5xx one too, and any answer below 500 are refusals: the next create posts again.
+for (const { answer, line } of [
+	{ answer: graphError(500, 1, "An unknown error occurred", undefined, undefined, {}), line: "error 1 for the campaign shop/spring: An unknown error occurred" },
+	{ answer: graphError(503, 2, "Service temporarily unavailable", undefined, undefined, {}), line: "error 2 for the campaign shop/spring: Service temporarily unavailable" },
+	{ answer: { status: 400, body: { message: "no" } }, line: "error 400 for the campaign shop/spring: Bad Request" },
+	{ answer: { status: 499, body: {} }, line: "error 499 for the campaign shop/spring: unknown" },
+]) {
+	test(`a ${answer.status} answering ${JSON.stringify(answer.body)} is a refusal: the next ads create posts again`, async (t) => {
+		const graph = await fakeGraph(t);
+		const { run, record } = await load(t, graph.url);
+		graph.scripted.set("campaign-create", answer);
+		assert.equal(await refusal(run("ads", "create", PATH)), `instance (unnamed): ${line}`);
+		assert.equal(record().asked, undefined);
+		graph.scripted.delete("campaign-create");
+		assert.equal((await run("ads", "create", PATH)).code, 0);
+	});
+}
+
 test("a campaign, ad set or ad Meta refused with an error is picked up by the next create", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, record } = await load(t, graph.url);
@@ -672,4 +710,52 @@ test("wrong words on the campaign verbs exit 2 with the usage, before Meta is as
 	for (const args of [["ads", "create"], ["ads", "show"], ["ads", "discard"], ["ads", "start"], ["ads", "start", "spring", "extra"], ["ads", "create", PATH, "--decision", "SH-D1"]])
 		assert.equal((await run(...args)).code, 2, args.join(" "));
 	assert.deepEqual(graph.seen, [], "wrong usage asks Meta nothing");
+});
+
+// What `ads show` prints for the first ad set when Meta holds `targeting` in it.
+async function holding(t: TestContext) {
+	const graph = await fakeGraph(t);
+	const { run } = await load(t, graph.url);
+	await run("ads", "create", PATH);
+	const id = /\((\d+)\)/.exec((await run("ads", "show", "spring")).out)?.[1] ?? "";
+	const read = async (path: string) => (await (await fetch(`${graph.url}/${path}`, { headers: { Authorization: `Bearer ${ADS_TOKEN}` } })).json()) as { data: Record<string, unknown>[] };
+	const sets = (await read(`${id}/adsets`)).data;
+	return {
+		sent: sets[0]?.targeting,
+		async show(targeting: unknown) {
+			graph.scripted.set("campaign-adsets", { status: 200, body: { data: sets.map((set, index) => (index === 0 ? { ...set, targeting } : set)) } });
+			return (await run("ads", "show", "spring")).out.split("\n")[2];
+		},
+	};
+}
+
+const cut = (token: string, gap: string) => `${token.slice(0, 4)}${gap}${token.slice(4)}`;
+
+test("ads show masks a token split in the targeting's strings and keys, though JSON escapes what splits it (AR0879)", async (t) => {
+	const { show } = await holding(t);
+	const held = await show({ age_min: 25, interests: [{ id: "1", name: `see ${cut(ADS_TOKEN, "\u0001")}` }], [cut(TOKEN, "\u0001")]: { [cut(ADS_TOKEN, "\u0001")]: [cut(TOKEN, "\u0001")] } });
+	assert.equal(held, '  targeting: {"age_min":25,"interests":[{"id":"1","name":"see [token]"}],"[token]":{"[token]":["[token]"]}}');
+	// Each escape JSON writes: `\b \f \n \r \t`, `\u001f`, a lone surrogate's `\ud800`, and two in a row.
+	for (const gap of ["\b", "\f", "\n", "\r", "\t", "\u001f", "\ud800", "\u0001\n"]) assert.equal(await show({ name: cut(ADS_TOKEN, gap) }), '  targeting: {"name":"[token]"}', JSON.stringify(gap));
+	// A token may hold a quote or a backslash, before each of which JSON writes a backslash.
+	const odd = 'ab"c\\d\\"e';
+	assert.equal(mask([odd], JSON.stringify({ name: `see ${odd}` })), '{"name":"see [token]"}');
+});
+
+test("ads show prints a targeting without a token as JSON writes it (AR0879)", async (t) => {
+	const { sent, show } = await holding(t);
+	for (const targeting of [sent, { "d\u0001": 'say "x" \\ \u0001\u00a0\u2028', c: [null, true, 1.5] }]) assert.equal(await show(targeting), `  targeting: ${JSON.stringify(targeting)}`);
+});
+
+test("ads show prints [token] for a token split by any invisible character or space (AR0879)", async (t) => {
+	const { show } = await holding(t);
+	// A grapheme joiner, a variation selector, the Hangul filler and a tag; the line and paragraph separators, a no-break,
+	// a hair and a plain space; the blank braille cell; a private-use and an unassigned code point; a combining accent; DEL.
+	for (const gap of ["\u034f", "\ufe0f", "\u3164", "\u{e0100}", "\u2028", "\u2029", "\u00a0", "\u200a", " ", "\u2800", "\ue000", "\u0378", "\u0301", "\u007f"]) {
+		const line = await show({ name: cut(ADS_TOKEN, gap), [cut(TOKEN, gap)]: cut(ADS_TOKEN, gap.repeat(3)) });
+		assert.equal(line, '  targeting: {"name":"[token]","[token]":"[token]"}', JSON.stringify(gap));
+		assert.equal(mask([ADS_TOKEN], `said ${cut(ADS_TOKEN, gap)}.`), "said [token].", JSON.stringify(gap));
+	}
+	// `!` and `~`, the first and last printable ASCII, may stand in a token, so what they split is not one and prints as written.
+	for (const gap of ["!", "~"]) assert.equal(await show({ name: cut(ADS_TOKEN, gap) }), `  targeting: {"name":"${cut(ADS_TOKEN, gap)}"}`, gap);
 });

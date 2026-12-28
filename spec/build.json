@@ -7043,9 +7043,9 @@
   {
     "id": "AR0873",
     "title": "A review's mutate run tries the mutants the worker's run did not",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0873-a-review-s-mutate-run-tries-the-mutants-the-worker-s-run-did-not/ticket.md",
-    "updated": "2026-12-28T14:17:10.098Z",
+    "updated": "2026-12-28T16:09:50.074Z",
     "after": [
       "AR0729"
     ]

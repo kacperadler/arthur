@@ -71,6 +71,10 @@ test("an uploadUrl whose path is not the API version alone is refused at load, n
 	for (const good of ["https://rupload.facebook.com/v27.0/", "http://localhost:8080/v3.10"]) assert.deepEqual(checkOptions({ instances: INSTANCES, uploadUrl: good }), [], good);
 	for (const bad of ["https://rupload.facebook.com", "https://rupload.facebook.com/", "https://rupload.facebook.com/video-upload", "https://rupload.facebook.com/v27", "https://rupload.facebook.com/v27.0x", "https://rupload.facebook.com/xv27.0", "https://rupload.facebook.com/proxy/v27.0", "https://rupload.facebook.com/v27.0/video-upload"])
 		assert.deepEqual(checkOptions({ instances: INSTANCES, uploadUrl: bad }), [{ path: "uploadUrl", problem: `expected a URL whose path is the API version alone, such as https://rupload.facebook.com/v27.0, got ${JSON.stringify(bad)}` }], bad);
+	// The table's own check, which arthur setup walks.
+	const entry = table.uploadUrl as { check(value: unknown): string | undefined };
+	assert.equal(entry.check("https://rupload.facebook.com"), "a URL whose path is the API version alone, such as https://rupload.facebook.com/v27.0");
+	assert.equal(entry.check("https://rupload.facebook.com/v27.0"), undefined);
 });
 
 test("the piece checks its shape, the ids and the instance, and a load with a bad piece is refused naming the project", async () => {

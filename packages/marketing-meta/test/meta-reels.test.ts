@@ -430,6 +430,18 @@ test("a reel recorded before video ids were kept beside the drafts is deleted by
 	assert.deepEqual(state("1"), { state: "draft" });
 });
 
+test("delete takes a kept video id of 1 digit and of 30, as long as Meta's start may answer", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file } = await load(t, graph.url);
+	await run(...REEL, "--video", file(MP4));
+	graph.scripted.set("rupload", { status: 400, body: {} });
+	for (const id of ["7", "9".repeat(30)]) {
+		graph.scripted.set("reels-start", { status: 200, body: { video_id: id } });
+		await refusal(run("publish", "1", "--decision", "SH-D1"));
+		assert.match((await run("delete", "facebook", id)).out, new RegExp(`--what 'meta delete shop/facebook/${id}'`), id);
+	}
+});
+
 test("no answer to the finish call is unknown, never retried, its video deletable; a refused finish is failed", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, file, state } = await load(t, graph.url);

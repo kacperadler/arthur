@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Changed
 
+- AR0729 Mutate tries the newest commit's lines first, so a fix round's new conditions run before the 100-mutant cap (164a38b4)
 - AR0877 Line budgets are held in steps of 50, so two branches rarely conflict over them (bc38b1b3)
 
 ### 2026-12-27

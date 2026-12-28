@@ -12,4 +12,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: mutate ranks a hunk by its newest line, as this ticket asks. `git diff base HEAD` shows a file the branch added as one hunk, so after a fix commit changes one line of it, all the file's mutants rank as newest and are taken in the hash order of `spread`: the fix's own lines have no precedence within the file, and with more than 100 mutants in the newest group they can be left unrun. The same holds for any hunk that joins the fix's lines to older ones. `test/mutate.test.ts`, "a run takes the newest commit's hunks first", shows the older line of `one.ts` taken in the newest group.
 - Suggestion: rank each line mutant by its own line's commit (`ages[at + index]`), and each hunk revert by the hunk's newest line; round-robin within a rank as now. It changes what AR0729's Done means says ("the newest commit among each hunk's lines"), so it is the owner's call.
 - Budget: 2
-- Status: open
+- Status: deferred (client summary)

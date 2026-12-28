@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import type { Requirement } from "@arthur/core/plugin";
-import type { Chatterbox, Language, SpeakOptions } from "./speak-options.ts";
+import { type Chatterbox, DEFAULTS, type Language, type SpeakOptions } from "./speak-options.ts";
 
 // What speaking needs on this server (AR0553): `piper` and `ffmpeg` on PATH and each voice's model with its config beside it.
 // Chatterbox (AR0838), when its option is given: the venv's python with its packages and the cached model, the reference clip
@@ -34,7 +34,8 @@ const ffmpeg = { name: "ffmpeg", absent: () => (onPath("ffmpeg") ? undefined : "
 function needs(options: SpeakOptions, folder: string, languages: readonly Language[]) {
 	const voices = languages.flatMap((language) => {
 		const voice = options.voices[language];
-		if (voice === undefined) return [];
+		// Every reply's voice note is English (AR0842), so `voices` without `en` is missing too, not only unlisted.
+		if (voice === undefined) return language === "en" ? [{ name: "voice en", absent: () => "no voice for en in voices", fix: `give speak's voices an en, such as en: "${DEFAULTS.voices.en}"` }] : [];
 		const file = voiceFile(voice, folder);
 		const [, region = "", code = "", speaker = "", quality = ""] = PUBLISHED.exec(voice) ?? [];
 		const url = `https://huggingface.co/rhasspy/piper-voices/resolve/main/${code}/${region}/${speaker}/${quality}/${voice}.onnx`;
@@ -143,7 +144,7 @@ export function requirements(options: SpeakOptions, folder: string): Requirement
 			return why === undefined ? "ok" : `missing: ${why}`;
 		},
 		// A reply's voice note is always English (AR0842), so without the Polish voice it still goes.
-		costs: name === "voice pl" ? "arthur say refuses a Polish text" : COSTS,
+		costs: name === "voice pl" ? "arthur say and a reel voiced by Piper refuse a Polish text" : COSTS,
 		fix,
 		critical: false,
 	}));

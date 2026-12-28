@@ -81,7 +81,7 @@ A reply's voice note is always spoken in English (AR0842): orchestration asks wi
 
 ## `arthur doctor`
 
-A requirement for piper, one for each voice `voices` names and one for ffmpeg, none critical, each costing `a reply to a voice note goes as text alone, and arthur say refuses`, but `voice pl`, costing `arthur say refuses a Polish text`, since a reply's voice note is always English:
+A requirement for piper, one for each voice `voices` names and one for ffmpeg, none critical, each costing `a reply to a voice note goes as text alone, and arthur say refuses`, but `voice pl`, costing `arthur say and a reel voiced by Piper refuse a Polish text`, since a reply's voice note is always English. For the same reason a `voices` without `en` still gets `voice en`, `missing: no voice for en in voices`:
 
 - `piper`: on `PATH`; fix: `pipx install piper-tts (https://github.com/OHF-Voice/piper1-gpl), which puts piper on PATH`.
 - `voice pl`, `voice en`: the voice's model and its config (`no file <path>` names the first missing); fix, for a voice named as [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) names them (`<language>_<REGION>-<speaker>-<quality>`): `curl -fL --create-dirs -o <home>/speak/voices/<name>.onnx <url> && curl -fL -o <home>/speak/voices/<name>.onnx.json <url>.json`, `<url>` its file on Hugging Face; for a path or any other name, put the voice and its config there.

@@ -50,3 +50,4 @@ Out:
 
 - 2026-11-27: Source: audit spec/quality/2026-11-27.md
 - 2026-11-27: Source: F3 of AR0735
+- 2026-12-28: Ticket approved by the owner: AR0746, work sent back after a failed review and refused for lack of room is tried again as soon as there is room, budget $9.69; the owner: "AR-D959 yes" (AR-D959)

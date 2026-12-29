@@ -3,9 +3,10 @@ import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { takeLock } from "@arthur/core/lock";
+import type { Host } from "@arthur/core/plugin";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { voicePart } from "../src/reel-voice.ts";
-import { reelsEditor } from "../src/reels-editor.ts";
+import { DEFAULTS, reelsEditor } from "../src/reels-editor.ts";
 
 // `arthur reel render` against the fake host, with a fake `nice`, `ffprobe` and `ffmpeg` alone on PATH. A media file is JSON that
 // tells the fake ffprobe its streams; any other file it reads as the rendered reel, answering what `probe` in its folder holds,
@@ -14,12 +15,13 @@ import { reelsEditor } from "../src/reels-editor.ts";
 // encode the loudness `lufs` holds, else -23.4 LUFS. `mode` names the step that fails (`measure`, `encode`, `cover`, `watch`,
 // `loudness`), `unmeasured` or `quiet` (no loudness printed by the measure or the last read) or `hang`. docs/commands/reel.md, "The render".
 
-const NICE = `#!${process.execPath}
-const fs = require("node:fs"), path = require("node:path"), { spawnSync } = require("node:child_process");
+// `nice` becomes the tool, as the real one does, so the kill at timeoutSeconds reaches a tool that hangs; execve warns that it is experimental.
+const NICE = `#!${process.execPath} --no-warnings
+const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2);
 fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "nice", args }) + "\\n");
 if (args[0] !== "-n" || args[1] !== "10") { process.stderr.write("fake nice: expected -n 10\\n"); process.exit(125); }
-process.exit(spawnSync(args[2], args.slice(3), { stdio: "inherit" }).status ?? 1);
+process.execve(path.join(__dirname, args[2]), args.slice(2));
 `;
 const FFPROBE = `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
@@ -45,7 +47,7 @@ const SUMMARY = [
 const FFMPEG = `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2), output = args.at(-1), at = (name) => path.join(__dirname, name);
-fs.appendFileSync(at("calls.jsonl"), JSON.stringify({ tool: "ffmpeg", args, pid: process.pid }) + "\\n");
+fs.appendFileSync(at("calls.jsonl"), JSON.stringify({ tool: "ffmpeg", args }) + "\\n");
 // An output that is not an absolute path (a mutant's argv) is refused, never written into the folder the test runs in.
 if (output !== "-" && !path.isAbsolute(output)) { process.stderr.write("fake ffmpeg: no output path\\n"); process.exit(1); }
 const mode = fs.existsSync(at("mode")) ? fs.readFileSync(at("mode"), "utf8") : "";
@@ -66,7 +68,15 @@ type Out = { readonly code: number; readonly out: string; readonly err: string }
 
 async function load(t: TestContext, options: Readonly<Record<string, unknown>> = {}) {
 	const fake = fakeHost({ name: "reels-editor", options });
-	await fake.setup(reelsEditor(options as never));
+	const plugin = reelsEditor(options as never);
+	// Every run must ask for timeoutSeconds; only the one that hangs on purpose gets it, as a busy machine takes over 1 s to start a
+	// fake that ends by itself: that one gets the default (AR0889).
+	const limited = (run: Host["jobs"]["run"]): Host["jobs"]["run"] => (machine, argv, asked, input) => {
+		assert.equal(asked, options.timeoutSeconds ?? DEFAULTS.timeoutSeconds, `${argv[3]} is run with timeoutSeconds`);
+		const hangs = argv.includes("[sound]") && existsSync(join(bin, "mode")) && readFileSync(join(bin, "mode"), "utf8") === "hang";
+		return run(machine, argv, hangs ? asked : DEFAULTS.timeoutSeconds, input);
+	};
+	await fake.setup({ setup: (host) => plugin.setup({ ...host, jobs: { ...host.jobs, run: limited(host.jobs.run) } }) });
 	const command = fake.commands.find((each) => each.name === "reel");
 	const [bin, media] = [temporaryFolder(), temporaryFolder()];
 	for (const [name, text] of [["nice", NICE], ["ffprobe", FFPROBE], ["ffmpeg", FFMPEG]] as const) {
@@ -102,7 +112,7 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 		assert.equal(sheet.code, 0, sheet.err);
 		return /^key: ([0-9a-f]{12})$/m.exec(sheet.out)?.[1] ?? "";
 	};
-	const calls = (tool: string): { args: string[]; pid?: number }[] =>
+	const calls = (tool: string): { args: string[] }[] =>
 		existsSync(join(bin, "calls.jsonl")) ? readFileSync(join(bin, "calls.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((call) => call.tool === tool) : [];
 	const set = (file: "mode" | "size" | "probe" | "lufs", what: string | undefined) => (what === undefined ? rmSync(join(bin, file), { force: true }) : writeFileSync(join(bin, file), what));
 	const left = () => readdirSync(folder).filter((name) => !/^[0-9a-f]{12}\./.test(name)).sort();
@@ -267,9 +277,7 @@ test("refused before any ffmpeg call: no key, or a key the inputs no longer matc
 });
 
 test("a failed render leaves the reel.mp4 and cover.jpg before whole and no temporary file: each step's failure, a timeout, a wrong film", async (t) => {
-	const { reel, make, calls, set, left, folder } = await load(t, { timeoutSeconds: 1 });
-	// The hang leaves its fake ffmpeg running past the timeout that killed nice; it is killed at the end.
-	t.after(() => calls("ffmpeg").forEach(({ pid }) => pid !== undefined && existsSync(`/proc/${pid}`) && process.kill(pid)));
+	const { reel, make, set, left, folder } = await load(t, { timeoutSeconds: 1 });
 	const key = await make();
 	assert.equal((await reel("render", "launch", "--sheet", key)).code, 0);
 	const [video, cover, watch] = [join(folder, "reel.mp4"), join(folder, "cover.jpg"), join(folder, "watch.mp4")];

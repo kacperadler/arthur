@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, wr
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadConfig } from "@arthur/core";
-import type { Command } from "@arthur/core/plugin";
+import type { Command, Host } from "@arthur/core/plugin";
 import { type FakeHost, fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { speak } from "../src/speak.ts";
 import { checkOptions, DEFAULTS, table } from "../src/speak-options.ts";
@@ -48,13 +48,22 @@ function fakes(tools: readonly string[] = ["piper", "ffmpeg"]) {
 	return { dir, calls };
 }
 
+// The host's `run`, where only a run that hangs on purpose gets `seconds`, the plugin's timeoutSeconds, which every run must ask for: a
+// busy machine takes over 1 s to start a fake that ends by itself, so that one gets the default (AR0889).
+const limited = (run: Host["jobs"]["run"], seconds: unknown): Host["jobs"]["run"] => (machine, argv, asked, input) => {
+	assert.equal(asked, seconds, `${argv[0]} is run with timeoutSeconds`);
+	const hangs = (input ?? readFileSync(argv[argv.indexOf("-i") + 1] ?? "", "utf8")).includes(`${argv[0]}-hangs`);
+	return run(machine, argv, hangs ? asked : DEFAULTS.timeoutSeconds, input);
+};
+
 // The plugin set up with `options`, the default voices and their configs in its folder and only `tools` on PATH.
 async function load(options: Readonly<Record<string, unknown>> = {}, tools?: readonly string[]) {
 	const fake = fakeHost({ name: "speak", options });
 	mkdirSync(join(fake.host.folder, "voices"));
 	for (const voice of VOICES) for (const file of [`${voice}.onnx`, `${voice}.onnx.json`]) writeFileSync(join(fake.host.folder, "voices", file), "voice");
 	const bin = fakes(tools);
-	await fake.setup(speak(options as never));
+	const plugin = speak(options as never);
+	await fake.setup({ setup: (host) => plugin.setup({ ...host, jobs: { ...host.jobs, run: limited(host.jobs.run, options.timeoutSeconds ?? DEFAULTS.timeoutSeconds) } }) });
 	const asked = (text: unknown, ...ask: unknown[]) => fake.call<Promise<string>>("speak.say", text, ...ask);
 	// One text, or with `all` several at once, asked with the fakes on PATH; `ask` the second argument, when given.
 	const say = (text: unknown, ...ask: unknown[]) => onPath(bin.dir, () => asked(text, ...ask));

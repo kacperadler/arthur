@@ -3,21 +3,23 @@ import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { takeLock } from "@arthur/core/lock";
+import type { Host } from "@arthur/core/plugin";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { type Cut, cuts, film, keyFrames, quote } from "../src/reel-ffmpeg.ts";
 import { voicePart } from "../src/reel-voice.ts";
-import { reelsEditor } from "../src/reels-editor.ts";
+import { DEFAULTS, reelsEditor } from "../src/reels-editor.ts";
 
 // `arthur reel sheet` against the fake host, with a fake `nice`, `ffprobe` and `ffmpeg` alone on PATH. A media file is JSON that
 // tells the fake ffprobe its streams; the fake ffmpeg writes its filter graph as the sheet, or what `mode` in its folder says:
 // `fail`, half a sheet and an error; `silent`, half a sheet and exit 187; `hang`, half a sheet and no end. docs/commands/reel.md.
 
-const NICE = `#!${process.execPath}
-const fs = require("node:fs"), path = require("node:path"), { spawnSync } = require("node:child_process");
+// `nice` becomes the tool, as the real one does, so the kill at timeoutSeconds reaches a tool that hangs; execve warns that it is experimental.
+const NICE = `#!${process.execPath} --no-warnings
+const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2);
 fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "nice", args }) + "\\n");
 if (args[0] !== "-n" || args[1] !== "10") { process.stderr.write("fake nice: expected -n 10\\n"); process.exit(125); }
-process.exit(spawnSync(args[2], args.slice(3), { stdio: "inherit" }).status ?? 1);
+process.execve(path.join(__dirname, args[2]), args.slice(2));
 `;
 const FFPROBE = `#!${process.execPath}
 const fs = require("node:fs");
@@ -27,12 +29,12 @@ process.stdout.write(JSON.stringify({ programs: [], streams: JSON.parse(fs.readF
 const FFMPEG = `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2), output = args.at(-1), at = path.join(__dirname, "mode");
-fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "ffmpeg", args, pid: process.pid }) + "\\n");
+fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "ffmpeg", args }) + "\\n");
 // An output that is not an absolute path (a mutant's argv) is refused, never written into the folder the test runs in.
 if (!path.isAbsolute(output)) { process.stderr.write("fake ffmpeg: no output path\\n"); process.exit(1); }
 const mode = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";
 fs.writeFileSync(output, mode === "" ? "a sheet of " + args[args.indexOf("-filter_complex") + 1] : "half a sheet");
-// A hang is real: timeoutSeconds kills it through the host's own runner, which a fake clock does not drive; the test kills its orphan.
+// A hang is real: timeoutSeconds kills it through the host's own runner, which a fake clock does not drive.
 if (mode === "hang") setTimeout(() => {}, 30000);
 if (mode === "fail") { process.stderr.write("[Parsed_ass_4 @ 0x55d0] fontselect: failed\\n" + output + ": No space left on device\\n"); process.exit(1); }
 if (mode === "silent") process.exit(187);
@@ -43,7 +45,15 @@ type Spoken = { readonly seconds: number; readonly words?: readonly { readonly w
 
 async function load(t: TestContext, options: Readonly<Record<string, unknown>> = {}) {
 	const fake = fakeHost({ name: "reels-editor", options });
-	await fake.setup(reelsEditor(options as never));
+	const plugin = reelsEditor(options as never);
+	// Every run must ask for timeoutSeconds; only the one that hangs on purpose gets it, as a busy machine takes over 1 s to start a
+	// fake that ends by itself: that one gets the default (AR0889).
+	const limited = (run: Host["jobs"]["run"]): Host["jobs"]["run"] => (machine, argv, asked, input) => {
+		assert.equal(asked, options.timeoutSeconds ?? DEFAULTS.timeoutSeconds, `${argv[3]} is run with timeoutSeconds`);
+		const hangs = argv[3] === "ffmpeg" && existsSync(join(bin, "mode")) && readFileSync(join(bin, "mode"), "utf8") === "hang";
+		return run(machine, argv, hangs ? asked : DEFAULTS.timeoutSeconds, input);
+	};
+	await fake.setup({ setup: (host) => plugin.setup({ ...host, jobs: { ...host.jobs, run: limited(host.jobs.run) } }) });
 	const command = fake.commands.find((each) => each.name === "reel");
 	const [bin, media] = [temporaryFolder(), temporaryFolder()];
 	for (const [name, text] of [["nice", NICE], ["ffprobe", FFPROBE], ["ffmpeg", FFMPEG]] as const) {
@@ -77,7 +87,7 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 		const part = voicePart(JSON.parse(readFileSync(join(folder, "spec.json"), "utf8")), "piper");
 		writeFileSync(join(folder, "words.json"), JSON.stringify({ voice: part, seconds: spoken.seconds, words: spoken.words ?? words }));
 	};
-	const calls = (tool: string): { args: string[]; pid?: number }[] =>
+	const calls = (tool: string): { args: string[] }[] =>
 		existsSync(join(bin, "calls.jsonl")) ? readFileSync(join(bin, "calls.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((call) => call.tool === tool) : [];
 	const mode = (what: string) => writeFileSync(join(bin, "mode"), what);
 	const left = () => readdirSync(folder).filter((name) => !/^[0-9a-f]{12}\./.test(name)).sort();
@@ -255,9 +265,7 @@ test("sheet: a voice past scenes that all give their seconds is named: by how mu
 });
 
 test("an ffmpeg failure or timeout leaves no sheet, half-written or the one before; captions.ass stays whole", async (t) => {
-	const { reel, make, calls, mode, left, folder } = await load(t, { timeoutSeconds: 1 });
-	// The hang runs last; its orphan is killed.
-	t.after(() => calls("ffmpeg").slice(-1).forEach(({ pid }) => pid !== undefined && process.kill(pid)));
+	const { reel, make, mode, left, folder } = await load(t, { timeoutSeconds: 1 });
 	await make();
 	assert.equal((await reel("sheet", "launch")).code, 0);
 	const sheet = join(folder, "sheet.jpg");

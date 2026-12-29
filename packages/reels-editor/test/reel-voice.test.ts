@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import type { Host } from "@arthur/core/plugin";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { reelSheet } from "../src/reel-ffmpeg.ts";
 import { align, distance, reelVoice } from "../src/reel-voice.ts";
@@ -12,15 +13,15 @@ import { DEFAULTS, reelsEditor } from "../src/reels-editor.ts";
 // streams, its seconds and its words as `[start, end, text]`, which the fake ffmpeg's `atempo` scales and listen hears.
 // docs/commands/reel.md, "The voice".
 
-// `nice -n 10 <argv>` runs argv. ffprobe answers `stream=codec_type` and `format=duration` as ffmpeg 6.1 prints them; a file
-// it cannot read gets `<file>: <why>` on stderr and code 1. Each logs its call to calls.jsonl.
-const NICE = `#!${process.execPath}
-const fs = require("node:fs"), path = require("node:path"), { spawnSync } = require("node:child_process");
+// `nice -n 10 <argv>` becomes argv, as the real one does, so the kill at timeoutSeconds reaches a tool that hangs; execve warns that it is
+// experimental. ffprobe answers `stream=codec_type` and `format=duration` as ffmpeg 6.1 prints them; a file it cannot read gets
+// `<file>: <why>` on stderr and code 1. Each logs its call to calls.jsonl.
+const NICE = `#!${process.execPath} --no-warnings
+const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2);
 fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "nice", args }) + "\\n");
 if (args[0] !== "-n" || args[1] !== "10") { process.stderr.write("fake nice: expected -n 10\\n"); process.exit(125); }
-const ran = spawnSync(args[2], args.slice(3), { stdio: "inherit" });
-process.exit(ran.status ?? 1);
+process.execve(path.join(__dirname, args[2]), args.slice(2));
 `;
 const FFPROBE = `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
@@ -37,10 +38,10 @@ else { process.stderr.write("Unrecognized option\\n"); process.exit(8); }
 const FFMPEG = `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
 const args = process.argv.slice(2), input = args[args.indexOf("-i") + 1];
-fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "ffmpeg", args, pid: process.pid }) + "\\n");
+fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "ffmpeg", args }) + "\\n");
 let media;
 try { media = JSON.parse(fs.readFileSync(input, "utf8")); } catch { process.stderr.write(input + ": Invalid data found when processing input\\n"); process.exit(1); }
-// A hang is real: timeoutSeconds kills it through the host's own runner; the test kills its orphan.
+// A hang is real: timeoutSeconds kills it through the host's own runner, which a fake clock does not drive.
 if (media.hang) setTimeout(() => {}, 30000);
 else if (media.exit) process.exit(media.exit);
 else {
@@ -55,7 +56,15 @@ type Sound = { readonly seconds?: number; readonly words: readonly (readonly [nu
 // The plugin set up with `options`; the test as speak and listen unless `off` names them; `spoken` is what speak says next.
 async function load(t: TestContext, options: Readonly<Record<string, unknown>> = {}, off: readonly ("speak" | "listen")[] = []) {
 	const fake = fakeHost({ name: "reels-editor", options });
-	await fake.setup(reelsEditor(options as never));
+	const plugin = reelsEditor(options as never);
+	// Every run must ask for timeoutSeconds; only the one that hangs on purpose gets it, as a busy machine takes over 1 s to start a
+	// fake that ends by itself: that one gets the default (AR0889).
+	const limited = (run: Host["jobs"]["run"]): Host["jobs"]["run"] => (machine, argv, asked, input) => {
+		assert.equal(asked, options.timeoutSeconds ?? DEFAULTS.timeoutSeconds, `${argv[3]} is run with timeoutSeconds`);
+		const hangs = argv[3] === "ffmpeg" && readFileSync(argv[argv.indexOf("-i") + 1] ?? "", "utf8").includes('"hang":true');
+		return run(machine, argv, hangs ? asked : DEFAULTS.timeoutSeconds, input);
+	};
+	await fake.setup({ setup: (host) => plugin.setup({ ...host, jobs: { ...host.jobs, run: limited(host.jobs.run) } }) });
 	const command = fake.commands.find((each) => each.name === "reel");
 	const [bin, media, speakFolder] = [temporaryFolder(), temporaryFolder(), temporaryFolder()];
 	for (const [name, text] of [["nice", NICE], ["ffprobe", FFPROBE], ["ffmpeg", FFMPEG]] as const) {
@@ -105,7 +114,7 @@ async function load(t: TestContext, options: Readonly<Record<string, unknown>> =
 	const reel = (...args: string[]) => ran(async () => command?.run({ args, project: undefined }));
 	// The reel `launch` from `given` over the base spec.
 	const make = async (given: Readonly<Record<string, unknown>> = {}) => assert.equal((await reel("spec", "launch", file(".json", { ...spec, ...given }))).code, 0);
-	const calls = (tool: string): { args: string[]; pid?: number }[] =>
+	const calls = (tool: string): { args: string[] }[] =>
 		existsSync(join(bin, "calls.jsonl")) ? readFileSync(join(bin, "calls.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((call) => call.tool === tool) : [];
 	const folder = join(fake.host.folder, "launch");
 	const left = () => readdirSync(folder).filter((name) => !/^[0-9a-f]{12}\./.test(name)).sort();
@@ -276,9 +285,8 @@ test("speak's and listen's refusals and their plugins not enabled are passed thr
 });
 
 test("ffmpeg is killed after timeoutSeconds: refused naming the source, nothing left", async (t) => {
-	const { reel, make, file, calls, left, folder } = await load(t, { timeoutSeconds: 1 });
+	const { reel, make, file, left, folder } = await load(t, { timeoutSeconds: 1 });
 	const stuck = file(".wav", { streams: ["audio"], seconds: 1, words: [], hang: true });
-	t.after(() => calls("ffmpeg").forEach(({ pid }) => pid !== undefined && process.kill(pid)));
 	await make({ voice: { file: stuck } });
 	const copy = join(folder, JSON.parse(readFileSync(join(folder, "spec.json"), "utf8")).voice.file);
 	assert.deepEqual(await reel("voice", "launch"), refused(`${copy}: ffmpeg: timed out after 1 s`));

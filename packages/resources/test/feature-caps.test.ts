@@ -109,6 +109,18 @@ test("time is the sum of the jobs' runs, one in a run counted up to now: one sec
 	await assert.rejects(fake.host.jobs.spawn({ task: TASK }), { message: /^refused by resources: AC0001: feature cap hours reached: 1\.00 h of 1 h; / });
 });
 
+test("a refusal at the money or time cap is one no wait lifts, as refusal.lasting answers delivery's hand-back; a reason the plugin did not give is none", async () => {
+	for (const [caps, text] of [[{ budgetUsd: 1 }, "feature cap budgetUsd reached: $1.5000 of $1"], [{ hours: 1 }, "feature cap hours reached: 2.00 h of 1 h"]] as const) {
+		const { fake, home } = await load({ perFeature: caps });
+		record(home, "00000001", { cost: "1.5000", ran: "7200" });
+		const reason = refused(text).message.slice("refused by resources: ".length);
+		assert.deepEqual(fake.collect("refusal.lasting", reason), [false], "not refused yet");
+		await assert.rejects(fake.host.jobs.spawn({ task: TASK, kind: "worker" }), refused(text));
+		assert.deepEqual(fake.collect("refusal.lasting", reason), [true]);
+		assert.deepEqual(fake.collect("refusal.lasting", `${reason}.`), [false]);
+	}
+});
+
 test("jobs.limits puts a job in its ticket's slice with the ticket's CPU and memory caps; none for a ticket without them or a job without a ticket", async () => {
 	const { fake, root } = await load({ perJob: { cpu: 1 }, perFeature: { cpu: 2, memory: "2G", budgetUsd: 5 } }, '{ "caps": { "cpu": 0 } }');
 	assert.deepEqual(fake.call("jobs.limits", { tickets: [TICKET] }), { cpu: 1, feature: { name: "AC0001", memory: "2G" } });

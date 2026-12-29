@@ -42,6 +42,7 @@ export function resources(options: ResourcesOptions): Plugin {
 			host.provide("machines.round", (checks: ReadonlyMap<string, Promise<Said>>, everySeconds?: number) => Promise.try(() => room.round(checks, everySeconds)).then(({ samples, paths }) => (void samples.catch(failed), paths)).catch((error: Error) => (failed(error), new Map())));
 			host.provide("coordinator.context", room.context);
 			host.jobs.beforeSpawn(guard.check);
+			host.provide("refusal.lasting", guard.lasting);
 			host.jobs.beforeSpawn(room.check);
 			sweep = () => guard.sweep().catch((error: Error) => console.error(`resources: the sweep of the feature caps failed: ${error.message}`));
 			check = () => room.checkLocal().then(() => {}, failed);

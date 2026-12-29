@@ -551,3 +551,113 @@ test("a pre-approved budget already spent ends the hand-back at once and tells t
 		assert.deepEqual([field(free.id, "budget"), told(fake).length], [budget, 3]);
 	}
 });
+
+// Another plugin's refusal of each spawn of `kind`, `reason`, and what it answers for one of its own: whether no wait lifts it (AR0883).
+const refusing = (fake: FakeHost, reason: string, answer: boolean) => {
+	const now = { kind: "", asked: 0 };
+	fake.beforeSpawn((spawn) => (spawn.kind === now.kind ? (now.asked++, reason) : undefined));
+	fake.provide("refusal.lasting", (asked: unknown) => asked === reason && answer);
+	return now;
+};
+
+// Resources' and orchestration's refusals as they word them, then one reworded: what the plugin answers counts, not its words.
+for (const [what, reason, kinds] of [
+	["at its ticket's money cap", 'AC0001: feature cap budgetUsd reached: $6.0000 of $5; raise "caps" in its ticket\'s JSON block, or perFeature.budgetUsd', ["worker", "review"]],
+	["at its ticket's time cap", 'AC0001: feature cap hours reached: 8.00 h of 8 h; raise "caps" in its ticket\'s JSON block, or perFeature.hours', ["worker", "review"]],
+	["for a changed plan", 'AC0001: its plan.md at HEAD is not one the owner approved: no "- YYYY-MM-DD: Plan approved by the owner: plan.md at <commit>" under its Decisions names a commit with this plan.md', ["worker"]],
+	["in other words, no slot or room it speaks of", "maxAgents: no room; restart due: later", ["worker", "review"]],
+] as const)
+	test(`a hand-back refused ${what}, as the refusing plugin answers no wait lifts it, ends at each step that starts a job and tells the worker's owner once`, async (t) => {
+		const { root, fake, git, worker, review, ended, field, step } = await load(t, { start: true });
+		const refuse = refusing(fake, reason, true);
+		// The worker's hand-back ended with one message, none more at a later run's end; no job started.
+		const stopped = async (job: { readonly id: string; readonly branch: string }, failed: string) => {
+			const [count, before] = [reviews(fake).length, told(fake).length];
+			await until("the owner told", () => told(fake).length > before || step(job.id) === undefined);
+			const { asked } = refuse;
+			fake.emit("job-ended", { id: "2026-01-01-worker-00000000", state: "ended" });
+			fake.emit("room-back", { machine: "local" });
+			// The queue is one: once a later hand-back went on, both were acted on.
+			refuse.kind = "";
+			const next = await worker();
+			await review("Missing test.\n\nFAIL", next.id);
+			await until("a later hand-back went on", () => step(next.id) === "continued");
+			assert.deepEqual(told(fake).at(-1), `Delivery's hand-back of ${job.branch} after FAIL ${failed} stopped: refused by test: ${reason}. Hand it back yourself: arthur continue ${job.id} '<the findings of ${failed}>', then arthur review ${job.id} once it ends.`);
+			assert.deepEqual([step(job.id), refuse.asked, reviews(fake).length], [undefined, asked, count + 1], "never tried again; the one review is the later hand-back's");
+		};
+		const handedOver = async () => {
+			const job = await worker();
+			const failed = await review("Missing test.\n\nFAIL", job.id);
+			await until("the worker continued", () => step(job.id) === "continued");
+			await until("the continued run's end", () => fake.host.jobs.result(job.id).startsWith("Missing test."));
+			return { job, failed: failed.id };
+		};
+		// The continue with the findings.
+		const one = await worker();
+		refuse.kind = "worker";
+		const first = await review("Missing test.\n\nFAIL", one.id);
+		await stopped(one, first.id);
+		assert.equal(field(one.id, "continue"), undefined);
+		// The continue to run the checks, here of a tip that conflicts with main.
+		const two = await handedOver();
+		writeFileSync(join(root, `${two.job.id}.ts`), "export const store = 1;\n");
+		git(root, "add", `${two.job.id}.ts`);
+		git(root, "commit", "--quiet", "-m", "main adds the same file");
+		refuse.kind = "worker";
+		await ended(two.job.id);
+		await stopped(two.job, two.failed);
+		// The next review, which a plan refuses none of.
+		if (kinds.length > 1) {
+			const three = await handedOver();
+			refuse.kind = "review";
+			await ended(three.job.id);
+			await stopped(three.job, three.failed);
+		}
+		assert.equal(told(fake).length, kinds.length + 1);
+	});
+
+for (const [what, reason] of [
+	["at maxAgents", "maxAgents is 1 and 1 job is in a run: other; spawn again once one ends"],
+	["for lack of room", "no room on local for another job: local: no room, not checked yet; the coordinator is told once local has room again: spawn again then"],
+	["for a due restart", "restart due: 1a2b3c4 changed Arthur's code since arthur run started 2026-01-01 08:00 at 5d6e7f8; restart arthur run once no job and no merge runs, or pass --ignore-restart"],
+] as const)
+	test(`a hand-back refused ${what}, which a wait lifts, keeps its continue and its review, retries each, and sends no message`, async (t) => {
+		const { fake, worker, review, ended, step } = await load(t, { start: true });
+		const refuse = refusing(fake, reason, false);
+		const other = () => fake.emit("job-ended", { id: "2026-01-01-worker-00000000", state: "ended" });
+		const job = await worker();
+		const kept = async (kind: string, at: string) => {
+			await until(`the ${kind} refused`, () => refuse.asked === 1);
+			other();
+			await until(`the ${kind} refused again`, () => refuse.asked === 2);
+			assert.deepEqual([step(job.id), told(fake)], [at, []]);
+			Object.assign(refuse, { kind: "", asked: 0 });
+		};
+		refuse.kind = "worker";
+		await review("Missing test.\n\nFAIL", job.id);
+		await kept("worker", "continue");
+		other();
+		await until("the worker continued", () => step(job.id) === "continued");
+		await until("the continued run's end", () => fake.host.jobs.result(job.id).startsWith("Missing test."));
+		refuse.kind = "review";
+		await ended(job.id);
+		await kept("review", "review");
+		other();
+		await until("the next review", () => step(job.id) === "reviewing");
+		assert.deepEqual(told(fake), []);
+	});
+
+test("a hand-back the core refuses, its worker's ticket back to planning, ends and tells the worker's owner once, whatever a plugin answers", async (t) => {
+	const { fake, worker, review, ended, step } = await load(t, { start: true });
+	const refuse = refusing(fake, "maxAgents is 1 and 1 job is in a run: other; spawn again once one ends", false);
+	const job = await worker();
+	refuse.kind = "worker";
+	const failed = await review("Missing test.\n\nFAIL", job.id);
+	await until("the continue refused", () => refuse.asked === 1);
+	fake.host.board.move("AC0001", "planning");
+	refuse.kind = "";
+	await ended(job.id);
+	await until("the hand-back ended", () => step(job.id) === undefined);
+	assert.equal(told(fake).length, 1);
+	assert.ok(told(fake)[0]?.startsWith(`Delivery's hand-back of ${job.branch} after FAIL ${failed.id} stopped: refused by core: AC0001`), told(fake)[0]);
+});

@@ -717,7 +717,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 
 - Package: delivery.
 - Delivers: after a FAIL: file it, continue the worker with the findings and a new budget (a ticket pre-approved by policy, its pre-approved budget in all, AR0881), spawn the next review when the worker ends; cancelled by `stop-all`; spawns go through `beforeSpawn`, so `maxAgents` holds.
-- Done means: edge cases: `/stopall` between the worker's end and the next review cancels it; a refused spawn (at `maxAgents`) is retried when a slot frees, not dropped; the FAIL at the review limit (the fourth since AR0576) stops the loop.
+- Done means: edge cases: `/stopall` between the worker's end and the next review cancels it; a refused spawn (at `maxAgents`) is retried when a slot frees, not dropped; one no wait lifts (the ticket at its money or time cap, its plan no longer the approved one) ends it and the worker's owner is told once (AR0883); the FAIL at the review limit (the fourth since AR0576) stops the loop.
 - Depends on: 54.
 - Size: half a day to a day.
 - Covers: D4, T14 (the cancel).

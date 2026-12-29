@@ -30,12 +30,17 @@ export function plans(host: Host): void {
 	host.jobs.registerRole({ name: "plan-reviewer", file: new URL("../roles/plan-reviewer.md", import.meta.url), criteria: ["styleguide"] });
 	host.jobs.registerKind({ name: PLAN, readOnly: true, role: "planner", budgetUsd, resumeOnBudget: true, file: filePlan });
 	host.jobs.registerKind({ name: PLAN_REVIEW, readOnly: true, role: "plan-reviewer", verdicts: ["PASS", "FAIL"], file: filePlanReview });
+	// These checks' refusals, which no wait lifts, unlike `maxAgents`': delivery's hand-back asks, in the process that refused, whether one it got is among them (AR0883).
+	const lasting = new Set<string>();
+	host.provide("refusal.lasting", (reason: string) => lasting.has(reason));
 	host.jobs.beforeSpawn(({ kind, project, task, tickets, budgetUsd, free }) => {
 		const plan = kind === PLAN || kind === PLAN_REVIEW;
 		if (!plan && (kind !== "worker" || tickets.length === 0)) return undefined;
 		// Only once a task names a ticket: the board needs the project list.
 		const where = host.board.projects().find((each) => each.name === project);
-		return plan ? planTicket(host, kind, () => where?.path ?? "", tickets) : unapproved(where, task, tickets, budgetUsd, free);
+		const reason = plan ? planTicket(host, kind, () => where?.path ?? "", tickets) : unapproved(where, task, tickets, budgetUsd, free);
+		if (reason !== undefined) lasting.add(reason);
+		return reason;
 	});
 	const procedure = new URL("../roles/coordinator/plan-ended.md", import.meta.url);
 	host.provide("coordinator.wake", (job: { readonly kind?: unknown }) => (job.kind === PLAN || job.kind === PLAN_REVIEW ? readFileSync(procedure, "utf8").trim() : undefined));

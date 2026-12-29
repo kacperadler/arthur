@@ -11,13 +11,19 @@ export type FeatureSlice = { readonly feature?: { readonly name: string; readonl
 
 export function featureGuard(host: Host, perFeature: FeatureCaps) {
 	const jobsOf = (id: string, jobs = host.jobs.list()) => jobs.filter((job) => ticketOf(job.tickets) === id);
+	const refused = new Set<string>();
 	return {
 		// `beforeSpawn`, also of `arthur continue`: refuses a spawn whose ticket is at its money or time cap.
 		check({ tickets }: { readonly tickets: readonly string[] }): string | undefined {
 			const id = ticketOf(tickets);
 			const reached = id === undefined ? undefined : reachedCap(capsOf(host, perFeature, id).caps, spentOn(jobsOf(id)));
-			return reached && `${id}: ${reached.text}; raise "caps" in its ticket's JSON block, or perFeature.${reached.cap}`;
+			if (reached === undefined) return undefined;
+			const reason = `${id}: ${reached.text}; raise "caps" in its ticket's JSON block, or perFeature.${reached.cap}`;
+			refused.add(reason);
+			return reason;
 		},
+		// `refusal.lasting`: whether `reason` is a refusal of `check` in this process, which no wait lifts, unlike one for room (AR0883).
+		lasting: (reason: string): boolean => refused.has(reason),
 		// The part of `jobs.limits` that puts a job in its ticket's slice, when the ticket has a CPU or memory cap.
 		slice({ tickets }: { readonly tickets: readonly string[] }): FeatureSlice {
 			const id = ticketOf(tickets);

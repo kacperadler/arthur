@@ -501,6 +501,10 @@ test("doctor: one line per bot a project's chat names, ok when getMe says has_to
 	const fixes = fake.collect<Line[]>("doctor").flat().map((line) => line.fix);
 	assert.equal(fixes[0], "turn on topics for the bot's private chats in @BotFather, then run arthur doctor");
 	assert.equal(fixes[2], "name one of the bots in the chat of docs's orchestration.project(...), or leave its instance out for the main bot, (unnamed)");
+	// Every bot named: a chat that names none is the first one's, and none of its lines is critical.
+	const named = await load(t, { apiUrl: api.url, bots: bots.slice(0, 1) }, { env });
+	named.fake.provide("orchestration.chats", () => [{ project: "blog", plugin: "telegram", place: "4" }]);
+	assert.deepEqual(named.fake.collect<Line[]>("doctor").flat().map((line) => [line.name, line.critical]), [["bot shop topics", undefined]]);
 	api.fail("getMe", 502, "Bad Gateway");
 	assert.equal(await fake.collect<Line[]>("doctor").flat()[0]?.check(), "missing: telegram bot (unnamed): getMe: 502: Bad Gateway");
 	// The field is Optional in the documentation: a bot whose getMe leaves it out has no topics either.

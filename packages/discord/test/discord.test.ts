@@ -586,6 +586,10 @@ test("doctor: a critical line per project's chat whose bot is not in bots, namin
 		true,
 	];
 	assert.deepEqual(await lines(), [line("docs", "docs"), line("docs/seo", "(unnamed)")]);
+	// Every bot named: a chat that names none is the first one's.
+	const named = await load(t, { apiUrl: api.url, bots: bots.slice(0, 1) }, { env: { ...ENV, ARTHUR_DISCORD_SECOND_BOT_TOKEN: SECOND } });
+	named.fake.provide("orchestration.chats", () => [{ project: "blog", plugin: "discord", place: "4" }]);
+	assert.deepEqual(named.fake.collect<readonly Requirement[]>("doctor").flat().filter((each) => !each.name.startsWith("bot ")), []);
 });
 
 // Each default `table` writes as a value, by its path, parsed as JSON when it parses; `words` are the paths of those written as

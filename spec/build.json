@@ -7186,5 +7186,29 @@
     "status": "merged",
     "path": "spec/features/AR0889-tests-of-speak-listen-video-and-reels-editor-give-runs-that-end-by-themselves/ticket.md",
     "updated": "2026-12-29T18:53:15.503Z"
+  },
+  {
+    "id": "AR0890",
+    "title": "Tests copy a ready Git repository instead of running git init and commit each time",
+    "status": "planning",
+    "path": "spec/features/AR0890-tests-copy-a-ready-git-repository-instead-of-running-git-init-and-commit-each/ticket.md",
+    "updated": "2026-12-29T18:55:58.538Z"
+  },
+  {
+    "id": "AR0891",
+    "title": "A review tries fewer mutants than the worker did",
+    "status": "planning",
+    "path": "spec/features/AR0891-a-review-tries-fewer-mutants-than-the-worker-did/ticket.md",
+    "updated": "2026-12-29T18:55:59.470Z",
+    "after": [
+      "AR0890"
+    ]
+  },
+  {
+    "id": "AR0892",
+    "title": "A project may cap its own jobs below maxAgents",
+    "status": "planning",
+    "path": "spec/features/AR0892-a-project-may-cap-its-own-jobs-below-maxagents/ticket.md",
+    "updated": "2026-12-29T18:56:00.408Z"
   }
 ]

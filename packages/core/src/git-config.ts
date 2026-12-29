@@ -5,14 +5,14 @@ import { resolve } from "node:path";
 // every worktree, so a program a job runs can write it, and Git runs the programs it names (a filter, a merge driver, a
 // credential helper, `core.sshCommand`, `gpg.program`) in Arthur's own git calls, outside the job (AR0380). Before such a call
 // in a checkout (a worktree's checkout, a merge, a reset, a push), that config may set only these keys, which name no program:
-// what `git init`, `git clone`, Git LFS, a branch's upstream and Arthur itself write. `core.hooksPath` and `core.fsmonitor`
-// pass, as each of those calls sets both itself with `-c`. A program the owner wants goes into his own `~/.gitconfig`.
+// what `git init`, `git clone`, Git LFS, a branch's upstream, Arthur itself, and T3 Code and the GitHub CLI (a branch's base) write.
+// `core.hooksPath` and `core.fsmonitor` pass, as each of those calls sets both with `-c`. A program the owner wants goes into his own `~/.gitconfig`.
 const ALLOWED = new RegExp(
 	`^(${[
 		"core\\.(repositoryformatversion|filemode|bare|worktree|logallrefupdates|ignorecase|precomposeunicode|symlinks|autocrlf|eol|safecrlf|hookspath|fsmonitor|sparsecheckout|sparsecheckoutcone|untrackedcache|usereplacerefs)",
 		"extensions\\.(objectformat|refstorage|worktreeconfig)",
 		"remote\\..+\\.(url|pushurl|fetch|tagopt|prune|mirror)",
-		"branch\\..+\\.(remote|pushremote|merge|rebase|description)",
+		"branch\\..+\\.(remote|pushremote|merge|rebase|description|t3-merge-base|t3-merge-base-ref|gh-merge-base)",
 		"submodule\\..+\\.(url|active)",
 		"lfs\\.repositoryformatversion",
 		"lfs\\..+\\.(access|locksverify)",

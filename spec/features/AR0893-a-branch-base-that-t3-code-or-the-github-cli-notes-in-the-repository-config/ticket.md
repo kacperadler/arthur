@@ -43,3 +43,4 @@ Out:
 - 2026-12-29: Source: seen by the coordinator on the refused merge of AR0888
 - 2026-12-29: The branch notes of T3 Code move from the Git settings of the Arthur repository to the owner own ~/.gitconfig; the owner: "AR-D978 1, AR-D979 yes" (AR-D978)
 - 2026-12-29: Ticket approved by the owner: AR0893, Arthur accepts the three branch notes of T3 Code and the GitHub CLI, budget $9.69; the owner: "AR-D978 1, AR-D979 yes" (AR-D979)
+- 2026-12-29: The branch notes of T3 Code and the GitHub CLI move to the owner own ~/.gitconfig, now and each time until AR0893 is live; the owner: "AR-D980 1" (AR-D980)

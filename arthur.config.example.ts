@@ -240,9 +240,10 @@ export default defineConfig({
 		stats(),
 
 		// Actions and jobs at set times (packages/schedule/docs/commands/schedule.md). An entry is a daily "HH:MM" (optionally on
-		// some `days`) or a one-off "YYYY-MM-DDTHH:MM", in core.timeZone, and does one of: an action (a message for the coordinator,
-		// `[scheduled <id>] ...`, with the text of a `procedure` file under it) or a job (spawn one of a given kind). `arthur run`
-		// sweeps every 10 s and runs each due slot once; a slot missed while it was down runs once, saying it is late.
+		// some `days`) or a one-off "YYYY-MM-DDTHH:MM", in core.timeZone, and does one of: an action (a message, `[scheduled <id>]
+		// ...`, with the text of a `procedure` file under it, for the coordinator, or with `project` for that project's agent, and
+		// with `agent` too for that role agent of it) or a job (spawn one of a given kind). `arthur run` sweeps every 10 s and runs
+		// each due slot once; a slot missed while it was down runs once, saying it is late.
 		// Plugins register their own entries from their options (orchestration: the morning report; manage: the audit and the
 		// retro), named `<plugin>.<id>`; `file` holds the ones added by hand or with `arthur schedule add`, and `arthur schedule`
 		// lists every entry with where it comes from and its next run.
@@ -252,6 +253,7 @@ export default defineConfig({
 				{ id: "weekly-summary", at: "09:00", days: ["mon"], action: { message: "Summarise last week's merges for the human." } },
 				{ id: "doc-check", at: "03:00", days: ["wed"], job: { kind: "worker", project: "arthur", task: "Check that every command has its doc page." } },
 				{ id: "release-day", at: "2026-11-02T08:30", action: { message: "Release day.", procedure: "docs/release.md" } }, // procedure: a .md path from here
+				{ id: "drafts", at: "09:10", action: { message: "Write today's drafts.", project: "shop", agent: "marketing" } }, // wakes the role agent shop/marketing
 			],
 		}),
 

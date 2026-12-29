@@ -15,8 +15,10 @@ const DAYS: readonly unknown[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun
 const words: Check = (value) => (typeof value === "string" && value.trim() !== "" ? undefined : "non-empty text");
 
 const ACTION: Readonly<Record<string, ValueOption>> = {
-	message: { about: "The message to the coordinator, sent as [scheduled <id>] <message>", check: words },
+	message: { about: "The message, sent as [scheduled <id>] <message>", check: words },
 	procedure: { about: "A .md file inside the folder arthur runs in, whose text goes under the message", check: words },
+	project: { about: "The project whose agent gets the message; left out, the coordinator does", check: words },
+	agent: { about: "The role agent of that project which gets the message in place of its lead", check: words },
 };
 const JOB: Readonly<Record<string, ValueOption>> = {
 	task: { about: "The job's task", check: words },
@@ -40,7 +42,7 @@ const VALUES: Readonly<Record<"id" | "at" | "days", ValueOption>> = {
 };
 const ENTRY: OptionTable = {
 	...VALUES,
-	action: { about: "A message to the coordinator; an entry has either action or job", fields: ACTION },
+	action: { about: "A message to the coordinator or a project's agent; an entry has either action or job", fields: ACTION },
 	job: { about: "A job to spawn; an entry has either action or job", fields: JOB },
 };
 
@@ -91,6 +93,8 @@ export function entryProblems(entry: unknown, path: string): OptionProblem[] {
 	const procedure = isObject(action) ? action.procedure : undefined;
 	if (typeof procedure === "string" && procedure.trim() !== "" && !markdownInside(procedure))
 		problems.push({ path: under("action.procedure"), problem: `expected the relative path of a .md file inside the folder arthur runs in, got ${describe(procedure)}` });
+	if (isObject(action) && action.agent !== undefined && action.project === undefined)
+		problems.push({ path: under("action.agent"), problem: "needs project beside it, the project whose role agent it is" });
 	return problems;
 }
 

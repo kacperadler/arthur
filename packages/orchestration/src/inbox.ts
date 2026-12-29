@@ -14,11 +14,11 @@ import { turn, wake } from "./wake.ts";
 
 // Each session's inbox, the plugin's side (spec/roadmap.md, entries 24, 49, 86 and 117): every message for a session becomes one
 // file `<its folder>/inbox/queued/<event's number>-<its time in ms>`, which the inbox extension (inbox-extension.ts) hands to its
-// agent: a job's end and a plugin's message naming a job go to the job's owner (owners.ts), one naming only a project to its lead, a
-// chat's message to its agent, an `agent-told` to the session it names, the rest to the coordinator. An owner's message waits in the
-// coordinator's `inbox/received/` until its parts are resolved (`turnText`), one message at a time in the order of their numbers, so
-// none overtakes one before it and a restart resolves what it cut. The replies the extension writes to `<folder>/outbox/` are
-// emitted here: docs/commands/coordinator.md, "The coordinator's inbox".
+// agent: a job's end and a plugin's message naming a job go to the job's owner (owners.ts), one naming only a project to its lead or
+// the role agent it names, a chat's message to its agent, an `agent-told` to the session it names, the rest to the coordinator. An
+// owner's message waits in the coordinator's `inbox/received/` until its parts are resolved (`turnText`), one message at a time in the
+// order of their numbers, so none overtakes one before it and a restart resolves what it cut. The replies the extension writes to
+// `<folder>/outbox/` are emitted here: docs/commands/coordinator.md, "The coordinator's inbox".
 
 // A queued message: a human's from a channel, another session's (`from`, its `chain` as hops.ts), or Arthur's own: a job's end, or a plugin's, which names it.
 export type Message = { readonly channel?: string; readonly plugin?: string; readonly from?: string; readonly chain?: readonly string[]; readonly text: string };
@@ -81,7 +81,7 @@ export function inbox(host: Host, sessions: readonly Box[]): { start(): void; st
 	host.events.on("message-received", take);
 	host.events.on("coordinator-message", (event) => {
 		const data = (event.data ?? {}) as Readonly<Record<string, unknown>>;
-		if (text(data.text)) queue(folder, ownerOf(host, sessions, data.job, data.project).folder, event, { plugin: event.plugin, text: data.text });
+		if (text(data.text)) queue(folder, ownerOf(host, sessions, data.job, data.project, data.agent).folder, event, { plugin: event.plugin, text: data.text });
 		else console.error(`orchestration: coordinator-message (event ${event.seq}) ignored: expected { text }, non-empty text`);
 	});
 	host.events.on("job-ended", (event) => {

@@ -439,6 +439,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 - Package: schedule.
 - Delivers: entries from the config and from the `file` option: a daily `HH:MM` (optionally on some days) or a one-off date and time, in `timeZone`; an action (a message to the coordinator `[scheduled <id>] …`, emitted as `coordinator-message` `{ text }` (24), optionally naming a procedure) or a job (spawn of a kind); each due slot claimed once, run state in `.arthur/schedule/`.
 - Done means: edge cases: a daily entry missed for three days fires once and says it is late; a one-off in the past fires once at start; a hand-broken entry is skipped and named, the others still run; two sweeps at once claim a slot once; a day list that excludes today.
+- Extended (AR0888): an action may name a `project`, and beside it a role `agent` of it: its message then goes to that project's agent, or to that role agent (116), not to the coordinator, as `coordinator-message` `{ text, project, agent }`; `arthur schedule add` takes `--project` and `--agent` for it. The message that a job did not start names the entry's project, so its lead hears it (117).
 - Depends on: 24, 7.
 - Size: a day.
 - Covers: C1, C3.

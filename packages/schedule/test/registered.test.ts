@@ -262,6 +262,57 @@ test("arthur schedule add puts an entry in the file; one with a time that is not
 	assert.throws(() => none.run("add", "x", "10:00", "--message", "x"), { message: 'cannot add x: schedule has no file option; set it in arthur.config.ts, such as file: "spec/schedule.json"' });
 });
 
+// Orchestration's answer to `orchestration.sessions`: shop's lead with two role agents, blog's lead alone.
+const SESSIONS = [
+	{ name: "coordinator", project: undefined, agent: undefined, chat: undefined, folder: "/home/arthur/.arthur/orchestration" },
+	...([["shop"], ["shop", "marketing"], ["shop", "seo"], ["blog"]] as const).map(([project, agent], index) => ({
+		name: `agent:${project}${agent === undefined ? "" : `/${agent}`}`,
+		project,
+		agent,
+		chat: { plugin: "telegram", place: String(index) },
+		folder: `/home/arthur/.arthur/orchestration/agents/${project}${agent === undefined ? "" : `+${agent}`}`,
+	})),
+];
+
+test("arthur schedule add --project [--agent] writes whose session the message wakes, and list names it; one no session has is refused, naming those there are, and changes nothing", async (t) => {
+	const box = await load(t, [], "2026-10-19T10:00:00+02:00");
+	box.fake.provide("orchestration.sessions", () => SESSIONS);
+	assert.equal(box.runFor("shop", "add", "plan", "09:00", "--message", "Plan the shop."), 0);
+	assert.equal(box.runFor("shop", "add", "drafts", "09:10", "--message", "Write the drafts.", "--procedure", "docs/drafts.md", "--agent", "marketing"), 0);
+	const written = [
+		{ id: "plan", at: "09:00", action: { message: "Plan the shop.", project: "shop" } },
+		{ id: "drafts", at: "09:10", action: { message: "Write the drafts.", procedure: "docs/drafts.md", project: "shop", agent: "marketing" } },
+	];
+	assert.deepEqual(box.read(), written);
+	const shown = [
+		`plan (${box.file}): every day at 09:00, next 2026-10-20 09:00\n  message to shop: Plan the shop.`,
+		`drafts (${box.file}): every day at 09:10, next 2026-10-20 09:10\n  message to shop/marketing: Write the drafts. (procedure docs/drafts.md)`,
+	];
+	assert.equal(box.run("list"), 0);
+	assert.deepEqual(box.logs, [...shown.map((entry) => `added ${entry}`), shown.join("\n")]);
+	const refused = (project: string | undefined, args: readonly string[], message: string, at = box) =>
+		assert.throws(() => (project === undefined ? at.run("add", "x", "10:00", ...args) : at.runFor(project, "add", "x", "10:00", ...args)), { message: `cannot add x: ${message}` });
+	const say = ["--message", "Hi."];
+	refused(undefined, [...say, "--agent", "marketing"], "--agent marketing needs --project, the project whose role agent it is; role agents: shop/marketing, shop/seo");
+	refused("docs", say, "project docs has no agent; projects with one: shop, blog");
+	refused("docs", [...say, "--agent", "seo"], "project docs has no agent; projects with one: shop, blog");
+	refused("shop", [...say, "--agent", "writer"], "project shop has no role agent writer; its role agents: marketing, seo");
+	refused("blog", [...say, "--agent", "seo"], "project blog has no role agent seo; its role agents: none");
+	// A job takes no agent, and a project alone is a job's, without its task.
+	refused("shop", ["--task", "Look.", "--agent", "seo"], "action: expected either action or job; action.message: expected non-empty text, got nothing");
+	refused("shop", ["--procedure", "docs/drafts.md"], "action.message: expected non-empty text, got nothing");
+	refused("docs", [], "job.task: expected non-empty text, got nothing");
+	// A kind is a job's: beside a message it is refused, never dropped; alone it lacks the task; with nothing at all neither is there.
+	refused(undefined, [...say, "--kind", "worker"], "action: expected either action or job; job.task: expected non-empty text, got nothing");
+	refused(undefined, ["--kind", "worker"], "job.task: expected non-empty text, got nothing");
+	refused(undefined, [], "action: expected either action or job");
+	assert.deepEqual(box.read(), written);
+	const alone = await load(t, [], "2026-10-19T10:00:00+02:00");
+	refused("shop", say, "project shop has no agent; projects with one: none", alone);
+	refused(undefined, [...say, "--agent", "seo"], "--agent seo needs --project, the project whose role agent it is; role agents: none", alone);
+	assert.equal(existsSync(alone.file), false);
+});
+
 test("arthur schedule remove takes an entry and its run state out of the file; a registered or a config entry is refused, saying where it comes from", async (t) => {
 	const box = await load(t, [STANDUP], "2026-10-19T10:00:00+02:00");
 	box.register("manage", [{ id: "audit", at: "02:00", option: "audit.at", job: { task: "Audit.", kind: "audit" } }]);

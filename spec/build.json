@@ -6686,9 +6686,9 @@
   {
     "id": "AR0832",
     "title": "The project role still says the marketing agent works with drafts and tickets until a marketing plugin lands",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0832-the-project-role-still-says-the-marketing-agent-works-with-drafts-and-tickets/ticket.md",
-    "updated": "2026-12-29T18:59:08.452Z",
+    "updated": "2026-12-29T20:10:28.530Z",
     "after": [
       "AR0727"
     ]
@@ -7176,9 +7176,9 @@
   {
     "id": "AR0888",
     "title": "A schedule entry wakes only the coordinator, so a project agent gets its scheduled work through a hand-passed message",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0888-a-schedule-entry-wakes-only-the-coordinator-so-a-project-agent-gets-its/ticket.md",
-    "updated": "2026-12-29T19:40:17.011Z"
+    "updated": "2026-12-29T20:07:27.551Z"
   },
   {
     "id": "AR0889",
@@ -7221,8 +7221,18 @@
   {
     "id": "AR0893",
     "title": "A branch base that T3 Code or the GitHub CLI notes in the repository config stops every merge, commit and new job",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0893-a-branch-base-that-t3-code-or-the-github-cli-notes-in-the-repository-config/ticket.md",
-    "updated": "2026-12-29T19:43:11.412Z"
+    "updated": "2026-12-29T20:11:23.906Z"
+  },
+  {
+    "id": "AR0894",
+    "title": "Plan: a t3code plugin, so a T3 Code thread sees the state, hands over work and gives a branch to Arthur",
+    "status": "planning",
+    "path": "spec/features/AR0894-plan-a-t3code-plugin-so-a-t3-code-thread-sees-the-state-hands-over-work-and/ticket.md",
+    "updated": "2026-12-29T20:08:20.568Z",
+    "after": [
+      "AR0893"
+    ]
   }
 ]

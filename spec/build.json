@@ -7152,9 +7152,9 @@
   {
     "id": "AR0886",
     "title": "A Chatterbox test gives fakes that fail by themselves only 1 s, so it fails on a busy machine",
-    "status": "planned",
+    "status": "merged",
     "path": "spec/features/AR0886-a-chatterbox-test-gives-fakes-that-fail-by-themselves-only-1-s-so-it-fails-on-a/ticket.md",
-    "updated": "2026-12-29T01:17:20.368Z"
+    "updated": "2026-12-29T02:10:07.240Z"
   },
   {
     "id": "AR0887",

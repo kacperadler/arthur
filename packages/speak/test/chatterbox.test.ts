@@ -16,6 +16,8 @@ import { PROBE } from "../src/speak-tools.ts";
 // PROGRAM and PROBE also run in a real python3 over stub modules; the model never runs. docs/speak.md.
 
 const VERSIONS = "chatterbox-tts 0.1.7, torch 2.6.0+cpu, setuptools 80.10.2";
+// The seconds a run that ends by itself may take: a busy machine takes over 1 s to start a fake, not this long (AR0886).
+const LIMIT = 60;
 
 // `--scope` execs what follows `--` in its own process, so a kill reaches the python: the shell's exec does the same.
 const SYSTEMD_RUN = `#!/bin/sh
@@ -56,7 +58,7 @@ if (tool === "python" && args[2].includes("snapshot_download")) {
 	else if (text.includes("chatterbox-raises")) fail("Traceback (most recent call last):\\nValueError: Unsupported language_id\\n", 1);
 	else if (text.includes("chatterbox-silent")) process.exit(3);
 	// A killed run whose own lines hold the time limit's words, not last: still killed.
-	else if (text.includes("chatterbox-killed")) { process.stderr.write("timed out after 1 s\\nSampling:   5%\\n"); process.kill(process.pid, "SIGKILL"); }
+	else if (text.includes("chatterbox-killed")) { process.stderr.write("timed out after ${LIMIT} s\\nSampling:   5%\\n"); process.kill(process.pid, "SIGKILL"); }
 	else setTimeout(() => { fs.writeFileSync(wav, said); log("end"); }, text.includes("slow") ? 300 : 0);
 }
 `;
@@ -212,11 +214,18 @@ test("refused before anything runs, each naming why: another engine, another key
 });
 
 test("chatterbox failing, hanging past its timeoutSeconds or killed rejects with its line, leaves no file, and the queue goes on", async () => {
-	const { dir, asked, left } = await load({ timeoutSeconds: 1, memory: "6G" }, { timeoutSeconds: 60 });
-	const texts = ["chatterbox-fails now", "chatterbox-raises now", "chatterbox-silent now", "chatterbox-hangs now", "chatterbox-killed now", "ffmpeg-fails now", "Fine."];
-	const results = await onPath(dir, () => Promise.all(texts.map((text) => asked(text).then((path) => path.endsWith(".ogg"), (error: Error) => error.message))));
-	assert.deepEqual(results, ["chatterbox: RuntimeError: out of tea", "chatterbox: ValueError: Unsupported language_id", "chatterbox: exited with code 3", "chatterbox: timed out after 1 s", "chatterbox: killed (over memory 6G, or a signal)", "ffmpeg: Unknown encoder 'libopus'", true]);
+	const outcome = (asked: Promise<string>) => asked.then((path) => path.endsWith(".ogg"), (error: Error) => error.message);
+	const { dir, asked, left } = await load({ timeoutSeconds: LIMIT, memory: "6G" }, { timeoutSeconds: LIMIT });
+	const texts = ["chatterbox-fails now", "chatterbox-raises now", "chatterbox-silent now", "chatterbox-killed now", "ffmpeg-fails now", "Fine."];
+	const results = await onPath(dir, () => Promise.all(texts.map((text) => outcome(asked(text)))));
+	assert.deepEqual(results, ["chatterbox: RuntimeError: out of tea", "chatterbox: ValueError: Unsupported language_id", "chatterbox: exited with code 3", "chatterbox: killed (over memory 6G, or a signal)", "ffmpeg: Unknown encoder 'libopus'", true]);
 	assert.equal(left().length, 1, "only the last voice note stays: no WAV, no half OGG");
+
+	// Only the run that hangs gets 1 s, so the text after it is Piper's, which that limit is not for.
+	const hung = await load({ timeoutSeconds: 1 }, { timeoutSeconds: LIMIT });
+	const after = await onPath(hung.dir, () => Promise.all([outcome(hung.asked("chatterbox-hangs now")), outcome(hung.asked("Fine.", {}))]));
+	assert.deepEqual(after, ["chatterbox: timed out after 1 s", true]);
+	assert.equal(hung.left().length, 1, "only Piper's voice note stays: no WAV of the hung run");
 });
 
 test("no engine named, or piper, is Piper; texts on the two engines are spoken in the order they were asked", async () => {

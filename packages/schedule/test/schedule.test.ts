@@ -227,6 +227,29 @@ test("an action's procedure goes under its message as the file reads when due; o
 	assert.deepEqual(box.fired().map((data) => (data as { readonly slot: string }).slot), ["2026-10-19T07:00:00.000Z", "2026-10-20T07:00:00.000Z"], "an entry held back fires nothing");
 });
 
+test("an action names its project and role agent in its message, from the config and the file, known or not; one that names neither only its text; a job that did not start names its project", async (t) => {
+	const entries: Entry[] = [
+		STANDUP,
+		{ id: "lead", at: "09:00", action: { message: "Plan the shop.", project: "shop" } },
+		{ id: "audit", at: "09:00", job: { task: "Audit the shop.", kind: "audit", project: "shop" } },
+		{ id: "look", at: "09:00", job: { task: "Look around.", kind: "audit" } },
+	];
+	const box = load(t, entries, "2026-10-19T09:00:00+02:00");
+	box.write(FILE, JSON.stringify([{ id: "drafts", at: "09:00", action: { message: "Write the drafts.", project: "shop", agent: "marketing" } }]));
+	await box.sweep();
+	const told = box.fake.emitted.filter((event) => event.name === "coordinator-message").map((event) => event.data as { readonly text: string });
+	assert.deepEqual(told.slice(0, 3), [
+		{ text: "[scheduled standup] Plan the day." },
+		{ text: "[scheduled lead] Plan the shop.", project: "shop" },
+		{ text: "[scheduled drafts] Write the drafts.", project: "shop", agent: "marketing" },
+	]);
+	assert.deepEqual(told.slice(3).map(({ text, ...rest }) => [text.split(" did not start: ")[0], rest]), [
+		["[scheduled audit] Its job (kind audit, project shop)", { project: "shop" }],
+		["[scheduled look] Its job (kind audit)", {}],
+	]);
+	assert.deepEqual(box.notices(), [], "no entry is skipped for a session that is not there");
+});
+
 test("a job entry spawns a job of its kind, the kind the option table names when it names none, late saying so; a spawn the core refuses goes to the coordinator with the reason", async (t) => {
 	const root = temporaryFolder();
 	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
@@ -267,6 +290,7 @@ test("the options: entries and file as the example config has them; every wrong 
 	];
 	assert.deepEqual(check({ file: FILE, entries: example }), []);
 	assert.deepEqual(check({ entries: [{ ...STANDUP, days: ["fri", "sun"] }, { id: "once.1", at: "2026-02-28T23:59", job }, { id: "p_2", at: "00:00", action: { message: "x", procedure: "a/b.md" } }] }), []);
+	assert.deepEqual(check({ entries: [{ ...STANDUP, action: { message: "x", project: "shop" } }, { id: "drafts", at: "09:10", action: { message: "x", project: "shop", agent: "marketing" } }] }), []);
 	assert.deepEqual(check({}), []);
 	const entries = [
 		{ id: "a", at: "24:00", action: { message: "x" } },
@@ -286,6 +310,8 @@ test("the options: entries and file as the example config has them; every wrong 
 		{ id: "a", at: "09:00", job: "go" },
 		{ id: "o/p", at: "09:00", action: { message: "x" } },
 		"daily",
+		{ id: "q", at: "09:00", action: { message: "x", agent: "marketing" } },
+		{ id: "r", at: "09:00", action: { message: "x", project: " ", agent: "" } },
 	];
 	assert.deepEqual(check({ file: "", entries, every: 1 }), [
 		{ path: "every", problem: "unknown option; options: file, entries" },
@@ -299,7 +325,7 @@ test("the options: entries and file as the example config has them; every wrong 
 		{ path: "entries[6].days", problem: "expected a non-empty list of mon, tue, wed, thu, fri, sat, sun, got a list" },
 		{ path: "entries[7].action", problem: "expected either action or job" },
 		{ path: "entries[8].action", problem: "expected either action or job" },
-		{ path: "entries[9].action.when", problem: "unknown key; keys: message, procedure" },
+		{ path: "entries[9].action.when", problem: "unknown key; keys: message, procedure, project, agent" },
 		{ path: "entries[9].action.message", problem: 'expected non-empty text, got " "' },
 		{ path: "entries[10].action.procedure", problem: 'expected the relative path of a .md file inside the folder arthur runs in, got "/etc/passwd.md"' },
 		{ path: "entries[11].action.procedure", problem: 'expected the relative path of a .md file inside the folder arthur runs in, got "../out.md"' },
@@ -309,6 +335,9 @@ test("the options: entries and file as the example config has them; every wrong 
 		{ path: "entries[14].id", problem: "a is the id of entries[0] too" },
 		{ path: "entries[15].id", problem: 'expected letters and digits, joined by single dots, dashes or underscores, got "o/p"' },
 		{ path: "entries[16]", problem: 'expected an entry { id, at, action or job }, got "daily"' },
+		{ path: "entries[17].action.agent", problem: "needs project beside it, the project whose role agent it is" },
+		{ path: "entries[18].action.project", problem: 'expected non-empty text, got " "' },
+		{ path: "entries[18].action.agent", problem: 'expected non-empty text, got ""' },
 	]);
 	assert.deepEqual(check({ entries: { standup: STANDUP } }), [{ path: "entries", problem: "expected a list of entries, got an object" }]);
 });

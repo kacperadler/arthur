@@ -20,11 +20,14 @@ function recorded(host: Host, id: unknown): string | undefined {
 	return existsSync(file) ? readFileSync(file, "utf8") : undefined;
 }
 
-// The session that hears about job `id`: its owner; with none recorded, or one removed since, the lead of `project` (read from
-// the job's record when not given), else the coordinator, first in the list.
-export function ownerOf(host: Host, sessions: readonly Box[], id: unknown, project: unknown): Box {
+// The session that hears about job `id`: its owner; with none recorded, or one removed since, the role agent `agent` of `project`
+// (read from the job's record when not given), else that project's lead, else the coordinator, first in the list.
+export function ownerOf(host: Host, sessions: readonly Box[], id: unknown, project: unknown, agent?: unknown): Box {
 	const name = recorded(host, id);
-	return sessions.find((each) => each.name === name) ?? sessionFor(sessions, { project: project ?? host.jobs.list().find((each) => each.id === id)?.project });
+	const owner = sessions.find((each) => each.name === name);
+	if (owner !== undefined) return owner;
+	const where = project ?? host.jobs.list().find((each) => each.id === id)?.project;
+	return sessions.find((each) => each.project === where && each.agent === agent) ?? sessionFor(sessions, { project: where });
 }
 
 // The ticket folders a job's `Ticket:` paths lie in, so a job on a ticket's plan.md and one on its ticket.md share the ticket.

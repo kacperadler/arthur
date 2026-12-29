@@ -74,7 +74,7 @@ export function marketingMeta(options: MarketingMetaOptions): Plugin {
 			}
 			host.provide("doctor", () => requirements(servers, served));
 			look = () => void dailyCheck(servers, () => host.clock.now(), (text) => void host.events.emit("notice", { text }));
-			// Sweeps that overlap take each slot once: under the draft's lock it is `publishing` before the first request.
+			// Sweeps that overlap take each slot once: the draft is held until its slot has ended (draft-sending.ts).
 			const sweep = slotSweeper(host, served);
 			slots = () => void sweep().catch((error: Error) => console.error(`marketing-meta: the Instagram slot sweep failed: ${error.message}`));
 			const watch = spendWatch(host, served);

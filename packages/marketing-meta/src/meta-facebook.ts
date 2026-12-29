@@ -46,16 +46,19 @@ export async function facebookPost(write: Write, when?: When): Promise<string> {
 // killed while it reads the processing never loses that it went. Meta's processing error turns it `failed`.
 export async function facebookReel(write: Write, when?: When): Promise<string> {
 	const { host, instance, piece, project, n, draft, video } = write;
-	const name = `${project}/${n}`;
+	const [name, at] = [`${project}/${n}`, when === undefined ? {} : { at: when.utc }];
 	let id: string | undefined;
 	try {
 		// The caller refused a reel without its video. The id is kept outside the draft too: an edit, a drop or a later publish loses it.
-		id = await uploadReel(instance, piece, name, video as Video, (given) => keepReel(host.folder, project, (id = given)));
+		id = await uploadReel(instance, piece, name, video as Video, (given) => {
+			keepReel(host.folder, project, (id = given));
+			setState(host.folder, project, n, "facebook", { state: "publishing", id, ...at });
+		});
 		await finishReel(instance, piece, name, draft, id, when?.at);
 	} catch (error) {
 		throw failure(write, "facebook", error, id);
 	}
-	const went = when === undefined ? { state: "published" as const, id } : { state: "scheduled" as const, id, at: when.utc };
+	const went = { state: when === undefined ? ("published" as const) : ("scheduled" as const), id, ...at };
 	setState(host.folder, project, n, "facebook", went);
 	let note: string;
 	try {

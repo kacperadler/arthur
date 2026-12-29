@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
-import type { Draft, NetworkState } from "../src/drafts.ts";
+import type { Draft } from "../src/drafts.ts";
 import { slotSweeper } from "../src/instagram-slots.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { CONTAINER, fakeGraph, graphError, IMAGES, MEDIA, PAGE, PAGE_TOKEN, PHOTO, split, TOKEN } from "./fake-graph.ts";
@@ -376,23 +376,36 @@ test("schedule keeps Instagram's slot in the draft with its key, sends nothing f
 	assert.equal(await refusal(run("unschedule", "2", "--decision", "SH-D7")), "draft shop/2 is draft on instagram, not scheduled: nothing to unschedule");
 });
 
-test("an unschedule racing the timer: a slot publishing now is refused before the decision, and one the timer takes while the yes is checked is left to it", async (t) => {
+test("an unschedule racing the timer: a slot publishing now is refused before the decision, and a sweep while the yes is checked leaves the slot to the unschedule", async (t) => {
 	const graph = await fakeGraph(t);
-	const { run, gate, uses, file, folder, edit, instagram } = await load(t, graph.url);
-	await run("draft", "new", "--networks", "instagram", "--text-file", file("Sale"), "--picture", file(JPEG));
+	const { run, gate, uses, file, sweep, setNow, told, instagram } = await load(t, graph.url);
+	for (const text of ["One", "Two"]) await run("draft", "new", "--networks", "instagram", "--text-file", file(text), "--picture", file(JPEG));
 	await run("schedule", "1", "--at", "2026-12-20T17:00", "--decision", "SH-D1");
-	const slot = instagram("1") as NetworkState;
-	edit("1", (kept) => ({ ...kept, states: { instagram: { ...slot, state: "publishing" } } }));
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	const [asked, answer] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+	graph.scripted.set("page", { after: () => (asked.resolve(), answer.promise) });
+	const swept = sweep();
+	await asked.promise;
 	uses.length = 0;
 	const busy = `draft shop/1 is publishing on instagram now, its slot ${SLOT}: arthur meta drafts shows how it ended`;
 	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D2")), busy);
 	assert.equal(await refusal(run("publish", "1", "--decision", "SH-D2")), busy);
 	assert.deepEqual(uses, [], "refused before the decision");
-	// The timer takes the slot in the moment between the check and the write: the unschedule leaves it.
-	edit("1", (kept) => ({ ...kept, states: { instagram: slot } }));
-	gate.then = () => writeFileSync(join(folder, "drafts", "shop", "1", "draft.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(folder, "drafts", "shop", "1", "draft.json"), "utf8")), states: { instagram: { ...slot, state: "publishing" } } }));
-	assert.deepEqual(await run("unschedule", "1", "--decision", "SH-D3"), { code: 1, out: `instagram: arthur run took the slot ${SLOT} first, and it is publishing now: arthur meta drafts shows how it ended`, err: "" });
-	assert.equal(instagram("1")?.state, "publishing", "the timer's slot stays its own");
+	answer.resolve();
+	await swept;
+	assert.equal(instagram("1")?.state, "published");
+	graph.scripted.delete("page");
+	// The timer comes by in the moment between the check and the write: it leaves the draft to the unschedule, and logs nothing.
+	setNow(new Date("2026-12-14T12:00:00Z"));
+	await run("schedule", "2", "--at", "2026-12-20T17:00", "--decision", "SH-D3");
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	graph.seen.length = 0;
+	const before = told().length;
+	let late: Promise<void> | undefined;
+	gate.then = () => void (late = sweep());
+	assert.deepEqual(await run("unschedule", "2", "--decision", "SH-D4"), { code: 0, out: `instagram: unscheduled the slot ${SLOT}; draft shop/2 is a draft again`, err: "" });
+	await late;
+	assert.deepEqual([instagram("2"), graph.seen, told().length], [{ state: "draft" }, [], before], "nothing sent, nothing told");
 });
 
 test("the timer publishes a due slot and tells the project's agent its link; before its time nothing happens, and 30 minutes late is still on time", async (t) => {
@@ -534,13 +547,13 @@ test("a slot left publishing by an Arthur that stopped mid-send becomes unknown;
 	// Two sweeps at once, as when one outlasts its minute: draft 2 is sent once.
 	await Promise.all([sweep(), sweep()]);
 	assert.deepEqual(instagram("1"), { state: "unknown", at: SLOT, line: "Arthur stopped while it was publishing it" });
-	const said = `marketing-meta: draft shop/1's Instagram slot ${SLOT} is unknown: Arthur stopped while it was publishing it; nothing retries on its own; check arthur meta posts --network instagram before asking again`;
+	const said = `marketing-meta: draft shop/1 is unknown on instagram, its slot ${SLOT}: Arthur stopped while it was publishing it; check arthur meta posts and arthur meta scheduled before publishing again`;
 	assert.deepEqual(told().filter(([name]) => name === "notice"), [["notice", { text: said }]]);
 	assert.equal(instagram("2")?.state, "published");
 	assert.equal(paths(graph.seen).filter((each) => each === `POST ${IG}/media_publish`).length, 1, "draft 2 sent once");
 });
 
-// Another process (an `arthur meta unschedule` in a shell) holding the draft's lock: it takes the lock, says so, and while
+// Another process (an `arthur meta delete` in a shell) writing under the draft's lock: it takes the lock, says so, and while
 // the sweep waits for that lock, makes the slot a draft again; the sweep then finds no slot to send.
 const UNSCHEDULER = `
 import { readFileSync, writeFileSync } from "node:fs";
@@ -552,7 +565,7 @@ withLock(lock, () => {
 	writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), states: { instagram: { state: "draft" } } }));
 });`;
 
-test("a slot another process unschedules while the sweep waits for the draft's lock is left as that process wrote it", async (t) => {
+test("a slot another process frees while the sweep waits for the draft's lock is left as that process wrote it", async (t) => {
 	const graph = await fakeGraph(t);
 	const { run, file, folder, sweep, setNow, told, instagram } = await load(t, graph.url);
 	await run("draft", "new", "--networks", "instagram", "--text-file", file("Sale"), "--picture", file(JPEG));

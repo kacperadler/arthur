@@ -1,7 +1,8 @@
 import { closeSync } from "node:fs";
 import type { Host } from "@arthur/core/plugin";
+import { holding } from "./draft-sending.ts";
 import { digestOf, snapshotVideo, type Video } from "./draft-video.ts";
-import { badAi, coverOf, type Draft, hashOf, lockDraft, type Network, type NetworkState, pictureOf, readDraft, type ReelMedia, setState, writeDraft } from "./drafts.ts";
+import { badAi, coverOf, type Draft, hashOf, type Network, type NetworkState, pictureOf, type ReelMedia, setState } from "./drafts.ts";
 import { type Instance, send } from "./graph-api.ts";
 import { instagramPost, instagramRefusal } from "./instagram-post.ts";
 import { instantOf } from "./meta-at.ts";
@@ -15,7 +16,8 @@ import { ownReel } from "./meta-reel.ts";
 // post or kept photo id too (`decision.owner`, used once; AR0785, AR0802); without `--decision` nothing is sent and the command prints the exact line to
 // ask him. One yes sends each network of the draft not yet published. A post Meta refuses is recorded `failed` with Meta's line; one Meta never answered
 // `unknown`, and nothing retries on its own. A reel goes to Facebook alone. Instagram has no scheduling: its slot is kept in the draft and
-// `arthur run` publishes it (instagram-slots.ts). Facebook's own side is meta-facebook.ts's. docs/commands/meta.md.
+// `arthur run` publishes it (instagram-slots.ts). Each verb holds the draft from its read to its end, so nothing changes it meanwhile
+// (draft-sending.ts). Facebook's own side is meta-facebook.ts's. docs/commands/meta.md.
 
 // Everything one write needs; `n` the draft's number, `reel` and `video` a reel's media as its key hashes it and as it goes up.
 export type Write = { readonly host: Host; readonly instance: Instance; readonly piece: MetaPiece; readonly project: string; readonly n: string; readonly draft: Draft; readonly picture: Buffer | undefined; readonly reel: ReelMedia | undefined; readonly video: Video | undefined; readonly flags: ReadonlyMap<string, string> };
@@ -25,24 +27,21 @@ export type Done = { readonly code: number; readonly lines: readonly string[] };
 // (https://developers.facebook.com/documentation/video-api/guides/reels-publishing); an Instagram slot keeps the post's window.
 const [SOONEST, DAY, POST_DAYS, REEL_DAYS] = [10 * 60 * 1000, 24 * 60 * 60 * 1000, 30, 29];
 
-// The slot `arthur run` is sending: no command changes it meanwhile, so an unschedule at that moment is refused, not raced.
-const sending = (project: string, n: string, state: NetworkState) => `draft ${project}/${n} is publishing on instagram now, its slot ${state.at}: arthur meta drafts shows how it ended`;
-
 // The lines to print and the exit code; a refusal throws one line. The caller checked the verb, words and flags.
 export async function writeCommand(host: Host, instance: Instance, piece: MetaPiece, project: string, verb: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const n = words[0] ?? "";
 	if (!/^\d{1,6}$/.test(n)) throw new Error(`${n} is not a draft number; arthur meta drafts lists them`);
-	const draft = readDraft(host.folder, project, n);
-	if (draft === undefined) throw new Error(`draft ${project}/${n} does not exist; arthur meta drafts lists them`);
-	// A reel's video is copied aside and opened here, so the bytes the key hashes are the bytes sent.
-	const video = draft.kind === "reel" ? snapshotVideo(host.folder, project, n) : undefined;
-	try {
-		const reel = draft.kind === "reel" ? { video: video === undefined ? "-" : digestOf(video.fd), cover: coverOf(host.folder, project, n) } : undefined;
-		const write: Write = { host, instance, piece, project, n, draft, picture: pictureOf(host.folder, project, n), reel, video, flags };
-		return await (verb === "unschedule" ? unschedule(write) : sendOut(write, verb));
-	} finally {
-		if (video !== undefined) closeSync(video.fd);
-	}
+	return holding(host.folder, project, n, async (draft) => {
+		// A reel's video is copied aside and opened here, so the bytes the key hashes are the bytes sent.
+		const video = draft.kind === "reel" ? snapshotVideo(host.folder, project, n) : undefined;
+		try {
+			const reel = draft.kind === "reel" ? { video: video === undefined ? "-" : digestOf(video.fd), cover: coverOf(host.folder, project, n) } : undefined;
+			const write: Write = { host, instance, piece, project, n, draft, picture: pictureOf(host.folder, project, n), reel, video, flags };
+			return await (verb === "unschedule" ? unschedule(write) : sendOut(write, verb));
+		} finally {
+			if (video !== undefined) closeSync(video.fd);
+		}
+	});
 }
 
 // Publish or schedule: what the draft may not do is refused before anything is asked.
@@ -50,7 +49,6 @@ async function sendOut(write: Write, verb: string): Promise<Done> {
 	const { host, piece, project, n, draft, picture } = write;
 	for (const network of draft.networks) {
 		const state = draft.states[network];
-		if (state?.state === "publishing") throw new Error(sending(project, n, state));
 		const named = network === "facebook" ? state?.id : state?.at;
 		if (state?.state === "scheduled") throw new Error((network === "facebook" && state.id !== undefined ? live(host, project, n, draft, state) : undefined) ?? `draft ${project}/${n} is scheduled on ${network} (${named}): unschedule it first`);
 	}
@@ -76,6 +74,7 @@ export function gate(host: Host, flags: ReadonlyMap<string, string>, project: st
 
 // Publish, and schedule once `when` holds the slot, of each network in `networks`, on one key and one yes: Facebook
 // first, then Instagram, whose slot a schedule only saves, with the key hash the timer checks before it publishes.
+// Each network sent to is `publishing` before the first request, so a command killed meanwhile never leaves a plain draft.
 // An Instagram failure after Facebook went is a line beside Facebook's, exit 1; alone it is a refusal.
 async function post(write: Write, networks: readonly Network[], when?: { readonly at: number; readonly utc: string }): Promise<Done> {
 	const { host, instance, piece, project, n, draft, picture } = write;
@@ -83,7 +82,16 @@ async function post(write: Write, networks: readonly Network[], when?: { readonl
 	const hash = hashOf(draft, picture, when?.utc, write.reel);
 	const refused = gate(host, write.flags, project, `meta ${verb} ${project}/${n}${when === undefined ? "" : ` ${when.utc}`} ${hash}`, `meta ${verb} ${project}/${n}`);
 	if (refused !== undefined) return refused;
-	const lines = networks.includes("facebook") ? [await (draft.kind === "reel" ? facebookReel(write, when) : facebookPost(write, when))] : [];
+	const sent = networks.filter((network) => network === "facebook" || when === undefined);
+	for (const network of sent) setState(host.folder, project, n, network, { state: "publishing", ...(when === undefined ? {} : { at: when.utc }) });
+	const lines: string[] = [];
+	try {
+		if (networks.includes("facebook")) lines.push(await (draft.kind === "reel" ? facebookReel(write, when) : facebookPost(write, when)));
+	} catch (error) {
+		// Nothing went to Instagram: its state is again what it was.
+		if (sent.includes("instagram")) setState(host.folder, project, n, "instagram", draft.states.instagram as NetworkState);
+		throw error;
+	}
 	if (!networks.includes("instagram")) return { code: 0, lines };
 	if (when !== undefined) {
 		setState(host.folder, project, n, "instagram", { state: "scheduled", at: when.utc, key: hash });
@@ -124,12 +132,11 @@ function live(host: Host, project: string, n: string, draft: Draft, state: Netwo
 	return `draft ${project}/${n}'s scheduled facebook post went live at ${state.at}: arthur meta delete facebook ${post} removes it from the Page`;
 }
 
-// Facebook's scheduled post deleted, Instagram's slot dropped from the draft under its lock, on one yes; a slot `arthur run`
-// took meanwhile is left to it.
+// Facebook's scheduled post deleted, Instagram's slot dropped from the draft, on one yes; `arthur run` leaves the slot alone
+// meanwhile, since this command holds the draft.
 async function unschedule(write: Write): Promise<Done> {
 	const { host, flags, instance, piece, project, n, draft, picture } = write;
 	const [facebook, instagram] = [draft.states.facebook, draft.states.instagram];
-	if (instagram?.state === "publishing") throw new Error(sending(project, n, instagram));
 	const fb = facebook?.state === "scheduled" && facebook.id !== undefined ? facebook : undefined;
 	const slot = instagram?.state === "scheduled" ? instagram.at : undefined;
 	if (fb === undefined && slot === undefined) throw new Error(`draft ${project}/${n} is ${draft.networks.map((network) => `${draft.states[network]?.state} on ${network}`).join(" and ")}, not scheduled: nothing to unschedule`);
@@ -154,13 +161,7 @@ async function unschedule(write: Write): Promise<Done> {
 		done.push(post === undefined ? `facebook: ${fb.id} is no longer scheduled on Meta, nothing deleted` : `facebook: unscheduled ${post}`);
 	}
 	if (slot !== undefined) {
-		const taken = lockDraft(host.folder, project, n, () => {
-			const kept = readDraft(host.folder, project, n);
-			if (kept?.states.instagram?.state !== "scheduled") return kept?.states.instagram?.state ?? "gone";
-			writeDraft(host.folder, project, n, { ...kept, states: { ...kept.states, instagram: { state: "draft" } } });
-			return undefined;
-		});
-		if (taken !== undefined) return { code: 1, lines: [...done, `instagram: arthur run took the slot ${slot} first, and it is ${taken} now: arthur meta drafts shows how it ended`] };
+		setState(host.folder, project, n, "instagram", { state: "draft" });
 		done.push(`instagram: unscheduled the slot ${slot}`);
 	}
 	return { code: 0, lines: [`${done.join("; ")}; draft ${project}/${n} is a draft again`] };

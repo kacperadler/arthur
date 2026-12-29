@@ -56,7 +56,7 @@ Everything about T3 Code lives in the plugin and exists only while it is on:
 - The text of the MCP server's `instructions` with the short rules for agents in T3 threads, and the evidence, tried and not only read, that Claude and OMP threads in T3 Code really get it; for a thread kind that does not, another way is proposed that keeps T3 text out of the core, the other plugins and their roles.
 - Each thing the plugin needs new from the core or another plugin, as a general interface that does not name T3 Code, with its line cost.
 - The test that proves nothing of the plugin is there while it is off or not in the config, and what `arthur mcp` prints then, with its exit code: the core's own answer to an unknown command, if that is one clear line, or what makes it one without naming `t3code` in the core.
-- The T3 side: the exact `mcpServers` entry for `~/.t3/userdata/settings.json`, for him to add himself, and how he sees that it works.
+- The T3 side: the plugin adds its own `mcpServers` entry to `~/.t3/userdata/settings.json`; the owner adds nothing by hand. The plan gives the exact entry and says when the plugin writes it; that every other key and entry of the file stays as it was; what happens when T3 Code is running and holds or rewrites the file, when the file is missing, not JSON or edited by hand, when an entry of that name is there already and is not the plugin's, and when T3 Code is not installed; whether the plugin takes its entry out when it is turned off, and what does it then, since a plugin that is off does not run; and how he sees that it works.
 - What of roadmap entries 75, 76, 77 and 95 and of AR0086 this makes needless, what it does not replace, and a proposal; he decides.
 - The questions that are his to answer, each with options and a recommendation.
 
@@ -66,9 +66,10 @@ In:
 - The plan. It reads `spec/vision.md`, `spec/roadmap.md` (75 to 77, 95), AR0086, `docs/plugin-api.md`, the core's command registry, board and spawn, and the MCP, MCP Apps and T3 Code documentation.
 
 Out:
-- Any code, and any change to T3 Code's own settings or files.
+- Any code: the plan itself changes nothing in T3 Code.
+- In the tickets the plan proposes: any change to T3 Code's settings or files but the plugin's own `mcpServers` entry.
 - `spec/vision.md` and `spec/roadmap.md`: the plan proposes their lines.
 
 ## Decisions
 
-- 2026-12-29: Source: asked by the owner on Discord; the plan starts once AR0893 is live. His second message replaced the AGENTS.md rules with the MCP server's `instructions`, and keeps everything about T3 Code in the plugin.
+- 2026-12-29: Source: asked by the owner on Discord; the plan starts once AR0893 is live. His second message replaced the AGENTS.md rules with the MCP server's `instructions`, and keeps everything about T3 Code in the plugin. His third: the plugin adds its own `mcpServers` entry to T3 Code's settings, he does not add it by hand, and changing that one entry is in scope.

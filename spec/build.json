@@ -6672,9 +6672,9 @@
   {
     "id": "AR0830",
     "title": "A job of a Bun or npm project downloads every package again, since its install cache starts empty",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0830-a-job-of-a-bun-or-npm-project-downloads-every-package-again-since-its-install/ticket.md",
-    "updated": "2026-12-29T19:15:51.985Z"
+    "updated": "2026-12-29T20:52:01.279Z"
   },
   {
     "id": "AR0831",
@@ -6686,9 +6686,9 @@
   {
     "id": "AR0832",
     "title": "The project role still says the marketing agent works with drafts and tickets until a marketing plugin lands",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0832-the-project-role-still-says-the-marketing-agent-works-with-drafts-and-tickets/ticket.md",
-    "updated": "2026-12-29T20:10:28.530Z",
+    "updated": "2026-12-29T20:21:23.182Z",
     "after": [
       "AR0727"
     ]
@@ -7138,9 +7138,9 @@
   {
     "id": "AR0883",
     "title": "A failed review hand-back refused at a cost or time cap, or for a changed plan, waits forever and tells nobody",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0883-a-failed-review-hand-back-refused-at-a-cost-or-time-cap-or-for-a-changed-plan/ticket.md",
-    "updated": "2026-12-29T19:04:19.750Z"
+    "updated": "2026-12-29T20:47:07.984Z"
   },
   {
     "id": "AR0884",
@@ -7223,7 +7223,7 @@
     "title": "A branch base that T3 Code or the GitHub CLI notes in the repository config stops every merge, commit and new job",
     "status": "in-progress",
     "path": "spec/features/AR0893-a-branch-base-that-t3-code-or-the-github-cli-notes-in-the-repository-config/ticket.md",
-    "updated": "2026-12-29T20:11:23.906Z"
+    "updated": "2026-12-29T20:52:48.650Z"
   },
   {
     "id": "AR0894",

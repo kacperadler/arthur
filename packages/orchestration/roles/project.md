@@ -69,7 +69,7 @@ A project's file may name role agents beside its lead, `orchestration.project({ 
 - Only on the owner's recorded word, in the channel of the agent that asks: approving a ticket, a merge (the agent that owns the ticket merges it), `--budget 0`, `arthur take-main`, and every action that leaves the company.
 - Each agent answers only in its own channel; the coordinator keeps the main channel, `maxAgents`, the morning report and the work across projects.
 - Never: another project's work, `arthur stopall`, the morning report.
-- The marketing agent works with drafts and tickets until a marketing plugin lands.
+- A role agent may use the marketing plugin your project's file names, `arthur meta` (`arthur meta --help` explains each verb), for its own project alone, every write to Facebook, Instagram or ads only on the owner's recorded word, as that help says (without it a campaign or an ad is only created paused, and a campaign never started discarded). Where your project's file names no Meta accounts, it works with drafts and tickets.
 
 ## Final message
 

@@ -1,0 +1,65 @@
+# AR0894 - Plan: a t3code plugin, so a T3 Code thread sees the state, hands over work and gives a branch to Arthur
+
+```json
+{
+  "id": "AR0894",
+  "title": "Plan: a t3code plugin, so a T3 Code thread sees the state, hands over work and gives a branch to Arthur",
+  "date": "2026-12-29"
+}
+```
+
+## Description
+
+The owner works in T3 Code, which runs on the same server as Arthur. A new plugin, `t3code`, lets an agent in a T3 thread read Arthur's state, hand Arthur a ticket, and give it a branch made in that thread. This ticket is the plan only, no code.
+
+## Goal
+
+The owner sees the board, the jobs and the decisions that wait for him without leaving his T3 thread, and work begun there goes on through Arthur's checks, review and merge instead of beside them.
+
+- Kind: feat
+- Plan: yes
+
+What he asked for (2026-12-29):
+
+Part 1, read:
+- `arthur mcp`: an MCP server over stdio, started by T3 Code on demand. Nothing listens and nothing polls.
+- Tools: the board, one ticket, the jobs, a job's last lines, the decisions that wait for him. Short answers, filtered by project.
+- The board also as an MCP App view: Claude and Codex threads show it, an OMP thread gets the text.
+
+Part 2, hand over:
+- `ticket_new`: a ticket with its full text, always in `planning`.
+- `ticket_from_branch`: a ticket whose worker starts from a branch made in T3 Code (`t3/...`), then the usual checks, review and merge.
+
+Limits:
+- No tool approves, answers a decision, spawns, stops or merges. He approves on Discord only.
+- The plugin provides `actor`, so the log says `t3code`, never `user:terminal`.
+- No secret, env value or chat text in any answer.
+- No runtime dependency, a line budget of its own, tested with the fake host.
+
+## Done means
+
+`plan.md` in this folder, which the owner approves, holds:
+
+- Part 1 and part 2 split into tickets of at most a day each, part 1 first and useful alone, each with its Done means, its tests and a worker budget (`arthur stats budget`), and the plugin's line budget; a raise of another package's budget is named (the core's 7800 lines are full once AR0830 merges).
+- Each tool: its name, its arguments, an example answer and its size limit, what it leaves out and how a secret, an env value or chat text is kept out, what it does without a project, with an unknown one and with a broken board file.
+- How each limit above is held by code, not by a prompt: what stops an agent in a T3 thread from running `arthur decision answer`, `arthur spawn` or `arthur merge` in its own shell, and what stays open there, said plainly.
+- How `actor` is provided beside the plugins that provide it today, and what the log shows for each tool.
+- How a worker starts from a `t3/...` branch: what the core and delivery need for it, what happens to the T3 worktree that has it checked out, uncommitted changes, a branch behind main, commits that break the project's commit rule, the branch moving on after the hand-over, and which checks and review its earlier commits get.
+- The MCP App view: what the MCP Apps documentation and T3 Code's own documentation or code say today about which threads show it, each claim with its source and version; what a thread that cannot show it gets.
+- Short rules for agents in T3 threads, ready to paste into the AGENTS.md of each repository he opens in T3 Code: work on a branch, never merge to main, hand over through these tools.
+- The T3 side: the exact `mcpServers` entry for `~/.t3/userdata/settings.json`, for him to add himself, and how he sees that it works.
+- What of roadmap entries 75, 76, 77 and 95 and of AR0086 this makes needless, what it does not replace, and a proposal; he decides.
+- The questions that are his to answer, each with options and a recommendation.
+
+## Scope
+
+In:
+- The plan. It reads `spec/vision.md`, `spec/roadmap.md` (75 to 77, 95), AR0086, `docs/plugin-api.md`, the core's command registry, board and spawn, and the MCP, MCP Apps and T3 Code documentation.
+
+Out:
+- Any code, and any change to T3 Code's own settings or files.
+- `spec/vision.md` and `spec/roadmap.md`: the plan proposes their lines.
+
+## Decisions
+
+- 2026-12-29: Source: asked by the owner on Discord; the plan starts once AR0893 is live.

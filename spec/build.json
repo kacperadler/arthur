@@ -7224,5 +7224,15 @@
     "status": "review",
     "path": "spec/features/AR0893-a-branch-base-that-t3-code-or-the-github-cli-notes-in-the-repository-config/ticket.md",
     "updated": "2026-12-29T20:07:04.847Z"
+  },
+  {
+    "id": "AR0894",
+    "title": "Plan: a t3code plugin, so a T3 Code thread sees the state, hands over work and gives a branch to Arthur",
+    "status": "planning",
+    "path": "spec/features/AR0894-plan-a-t3code-plugin-so-a-t3-code-thread-sees-the-state-hands-over-work-and/ticket.md",
+    "updated": "2026-12-29T20:08:20.568Z",
+    "after": [
+      "AR0893"
+    ]
   }
 ]

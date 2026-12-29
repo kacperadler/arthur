@@ -36,6 +36,13 @@ Limits:
 - No secret, env value or chat text in any answer.
 - No runtime dependency, a line budget of its own, tested with the fake host.
 
+Everything about T3 Code lives in the plugin and exists only while it is on:
+- Off, or not in the config: no `arthur mcp` command, no tools, no `t3code` actor, no T3 text in any role or prompt. A test proves it.
+- The core and the other plugins do not name `t3code`. What the plugin needs new from the core is general, and the plan says so.
+- The rules for agents in T3 threads (work on a branch, never merge to main, hand over through these tools) come from the MCP server's own `instructions`, not from an AGENTS.md.
+- When the plugin is off and T3 Code still starts `arthur mcp`, it ends at once with one clear line.
+- The one exception is AR0893, which stays in the core: T3 Code and the GitHub CLI write those Git config keys whether the plugin is on or not.
+
 ## Done means
 
 `plan.md` in this folder, which the owner approves, holds:
@@ -46,7 +53,9 @@ Limits:
 - How `actor` is provided beside the plugins that provide it today, and what the log shows for each tool.
 - How a worker starts from a `t3/...` branch: what the core and delivery need for it, what happens to the T3 worktree that has it checked out, uncommitted changes, a branch behind main, commits that break the project's commit rule, the branch moving on after the hand-over, and which checks and review its earlier commits get.
 - The MCP App view: what the MCP Apps documentation and T3 Code's own documentation or code say today about which threads show it, each claim with its source and version; what a thread that cannot show it gets.
-- Short rules for agents in T3 threads, ready to paste into the AGENTS.md of each repository he opens in T3 Code: work on a branch, never merge to main, hand over through these tools.
+- The text of the MCP server's `instructions` with the short rules for agents in T3 threads, and the evidence, tried and not only read, that Claude and OMP threads in T3 Code really get it; for a thread kind that does not, another way is proposed that keeps T3 text out of the core, the other plugins and their roles.
+- Each thing the plugin needs new from the core or another plugin, as a general interface that does not name T3 Code, with its line cost.
+- The test that proves nothing of the plugin is there while it is off or not in the config, and what `arthur mcp` prints then, with its exit code: the core's own answer to an unknown command, if that is one clear line, or what makes it one without naming `t3code` in the core.
 - The T3 side: the exact `mcpServers` entry for `~/.t3/userdata/settings.json`, for him to add himself, and how he sees that it works.
 - What of roadmap entries 75, 76, 77 and 95 and of AR0086 this makes needless, what it does not replace, and a proposal; he decides.
 - The questions that are his to answer, each with options and a recommendation.
@@ -62,4 +71,4 @@ Out:
 
 ## Decisions
 
-- 2026-12-29: Source: asked by the owner on Discord; the plan starts once AR0893 is live.
+- 2026-12-29: Source: asked by the owner on Discord; the plan starts once AR0893 is live. His second message replaced the AGENTS.md rules with the MCP server's `instructions`, and keeps everything about T3 Code in the plugin.

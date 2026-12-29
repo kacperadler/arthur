@@ -39,4 +39,4 @@ Out:
 
 ## Decisions
 - 2026-12-29: Plan approved by the owner: plan.md at a86131af; the owner: "AR-D972 yes" (AR-D972)
-
+- 2026-12-29: The core's line budget goes from 7750 to 7800, as the approved plan names it (AR-D972); the branch holds exactly 7800.

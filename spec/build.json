@@ -5734,9 +5734,9 @@
   {
     "id": "AR0709",
     "title": "A merge's checks on main cannot create a new folder at the checkout's top, so a test runner's output folder (Playwright's test-results) fails npm test",
-    "status": "in-progress",
+    "status": "dropped",
     "path": "spec/features/AR0709-a-merge-s-checks-on-main-cannot-create-a-new-folder-at-the-checkout-s-top-so-a/ticket.md",
-    "updated": "2026-12-29T17:23:27.850Z"
+    "updated": "2026-12-29T18:33:19.101Z"
   },
   {
     "id": "AR0710",

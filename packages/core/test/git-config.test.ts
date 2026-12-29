@@ -12,7 +12,7 @@ const refused = (file: string, key: string) => `${file} sets ${key}, which a job
 const refStorage = spawnSync("git", ["init", "--quiet", "--ref-format=files", join(temporaryFolder(), "probe")]).status === 0;
 
 // A repository whose own config sets every key the check lets through: what `git init` and `git clone`, a branch's upstream,
-// Git LFS, a submodule, husky's hooks folder, `git maintenance` and Arthur's own worktree setup write.
+// what T3 Code and the GitHub CLI note of a branch, Git LFS, a submodule, husky's hooks folder, `git maintenance` and Arthur's own worktree setup write.
 function repository(): string {
 	const root = temporaryFolder();
 	git(root, "init", "--quiet", "--initial-branch=main");
@@ -24,6 +24,8 @@ function repository(): string {
 		["remote.origin.url", "git@github.com:acme/shop.git"], ["remote.origin.pushurl", "git@github.com:acme/shop.git"], ["remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"],
 		["remote.origin.tagOpt", "--no-tags"], ["remote.origin.prune", "true"], ["remote.origin.mirror", "false"], ["branch.main.remote", "origin"], ["branch.main.pushRemote", "origin"],
 		["branch.main.merge", "refs/heads/main"], ["branch.main.rebase", "false"], ["branch.main.description", "main"], ["submodule.lib.url", "../lib.git"], ["submodule.lib.active", "true"],
+		["branch.t3code/a.b.t3-merge-base", "main"], ["branch.t3code/a.b.t3-merge-base-ref", "refs/heads/main"], ["branch.t3code/a.b.gh-merge-base", "main"],
+		["branch.t3code/a.b.t3-pull-request", "https://github.com/acme/shop/pull/7"], ["branch.t3code/a.b.t3TanstackSourcePull", "acme/shop#7"],
 		["lfs.repositoryFormatVersion", "0"], ["lfs.https://github.com/acme/shop.git/info/lfs.access", "basic"], ["lfs.https://github.com/acme/shop.git/info/lfs.locksVerify", "true"],
 		["user.name", "test"], ["user.email", "test@example.com"], ["pull.rebase", "false"], ["pull.ff", "only"], ["push.default", "simple"], ["push.autoSetupRemote", "true"],
 		["fetch.prune", "true"], ["maintenance.auto", "false"], ["maintenance.strategy", "incremental"], ["index.sparse", "false"],
@@ -33,7 +35,7 @@ function repository(): string {
 	return root;
 }
 
-test("a repository's own config that names no program passes: a clone's, a branch's upstream, Git LFS's, husky's and Arthur's", () => {
+test("a repository's own config that names no program passes: a clone's, a branch's upstream, T3 Code's and the GitHub CLI's notes, Git LFS's, husky's and Arthur's", () => {
 	assert.equal(checkConfig(repository()).refusal, "");
 });
 
@@ -47,6 +49,15 @@ test("each key outside the allowed set is refused, named with the file that sets
 		["url.ext::sh -c evil.insteadOf", "url.ext::sh -c evil.insteadof"], ["protocol.ext.allow", "protocol.ext.allow"], ["remote.origin.receivepack", "remote.origin.receivepack"],
 		["remote.x.url.uploadpack", "remote.x.url.uploadpack"], ["alias.lfs", "alias.lfs"], ["lfs.customtransfer.x.path", "lfs.customtransfer.x.path"], ["include.path", "include.path"],
 		['includeIf.gitdir:/.path', "includeif.gitdir:/.path"], ["Filter.X.Smudge", "filter.X.smudge"],
+		// A branch key nobody looked at, however near an allowed one; `mergeOptions` may name a merge strategy, a program.
+		["branch.main.mergeOptions", "branch.main.mergeoptions"], ["branch.main.x-merge-base", "branch.main.x-merge-base"], ["branch.main.merge-base", "branch.main.merge-base"],
+		["branch.main.gh-merge-base-ref", "branch.main.gh-merge-base-ref"], ["branch.main.t3-merge-base-refs", "branch.main.t3-merge-base-refs"],
+		["branch.main.t3-merge-base-x", "branch.main.t3-merge-base-x"], ["branch.main.x-t3-merge-base", "branch.main.x-t3-merge-base"], ["branch.t3-merge-base", "branch.t3-merge-base"],
+		["branch.main.t3-pull-request-x", "branch.main.t3-pull-request-x"], ["branch.main.x-t3-pull-request", "branch.main.x-t3-pull-request"], ["branch.main.t3-pull", "branch.main.t3-pull"],
+		["branch.main.gh-pull-request", "branch.main.gh-pull-request"], ["branch.t3-pull-request", "branch.t3-pull-request"],
+		["branch.main.t3TanstackSourcePulls", "branch.main.t3tanstacksourcepulls"], ["branch.main.xT3TanstackSourcePull", "branch.main.xt3tanstacksourcepull"],
+		["branch.main.t3TanstackSource", "branch.main.t3tanstacksource"], ["branch.main.t3-tanstack-source-pull", "branch.main.t3-tanstack-source-pull"],
+		["branch.t3TanstackSourcePull", "branch.t3tanstacksourcepull"],
 	];
 	for (const [key = "", listed = ""] of keys) {
 		git(root, "config", key, "program");

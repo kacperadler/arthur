@@ -1,8 +1,8 @@
 # arthur schedule
 
-Usage: `arthur schedule [list]`; `arthur schedule add <id> <at> [--days <day,...>] (--message <text> [--procedure <path>] | --task <text> [--kind <kind>] [--project <name>])`; `arthur schedule remove <id>`. Comes with the `schedule` plugin.
+Usage: `arthur schedule [list]`; `arthur schedule add <id> <at> [--days <day,...>] (--message <text> [--procedure <path>] [--project <name> [--agent <name>]] | --task <text> [--kind <kind>] [--project <name>])`; `arthur schedule remove <id>`. Comes with the `schedule` plugin.
 
-The `schedule` plugin: actions and jobs at set times (roadmap entries 39 and 40), so Arthur works while the owner is away. An entry is a daily time or a one-off date and time, and does an action (a message to the coordinator) or a job (a spawn); an entry a plugin registers may instead run that plugin's own code. Entries come from the config, from other plugins, which register theirs from their own options or always (manage's release notice, which only turning manage off removes), and from the `file` option, which `arthur schedule add` and `remove` change.
+The `schedule` plugin: actions and jobs at set times (roadmap entries 39 and 40), so Arthur works while the owner is away. An entry is a daily time or a one-off date and time, and does an action (a message to the coordinator, or to a project's agent or one role agent of it, which it then wakes directly) or a job (a spawn); an entry a plugin registers may instead run that plugin's own code. Entries come from the config, from other plugins, which register theirs from their own options or always (manage's release notice, which only turning manage off removes), and from the `file` option, which `arthur schedule add` and `remove` change.
 
 Inside a job (`arthur help --help`) only the list runs: `add` and `remove`, once their usage is right, print `arthur schedule <add|remove>: refused inside a job <id>: a job runs only the commands its role needs; put what the coordinator should do in your final message` and exit 1, the file unchanged.
 
@@ -22,13 +22,15 @@ An entry:
 | `id` | Its name, unique among all entries: letters and digits, joined by single dots, dashes or underscores (`weekly-summary`). Its run state is kept under it. |
 | `at` | `"HH:MM"` (00:00 to 23:59): every day at that time; or `"YYYY-MM-DDTHH:MM"`: once. Both in `core.timeZone`. |
 | `days` | Only for a daily entry: the days it runs, a non-empty list of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`. Default every day. |
-| `action.message` | An action: the message the coordinator gets, `[scheduled <id>] <message>`. |
+| `action.message` | An action: the message the session it goes to gets, `[scheduled <id>] <message>`. |
 | `action.procedure` | Optional: the relative path, from the folder `arthur run` runs in, of a `.md` file whose text goes under the message, as the file reads when the entry runs. |
+| `action.project` | Optional: the project whose agent, its lead, gets the message (`arthur coordinator --help`, "Project agents"). Default none: the coordinator gets it. |
+| `action.agent` | Optional, only beside `action.project`: the role agent of that project that gets the message in place of the lead (`arthur coordinator --help`, "Role agents"). |
 | `job.task` | A job: the task of the job spawned, as `arthur spawn <task>` takes it. |
 | `job.kind` | Optional: its kind; default `worker`. |
 | `job.project` | Optional: its project; default the main one. |
 
-An entry has either `action` or `job`. Refused at load (and by `arthur config check`), naming the option's path: an option or key it does not take; `at` that is neither form, or a date that does not exist (`entries[0].at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "24:00"`); `days` on a one-off, empty, or with another word; both `action` and `job`, or neither; a message, task, kind or project that is not non-empty text; a procedure that is absolute, climbs out with `..`, or does not end in `.md`; an id of another form or one two entries share (`entries[3].id: standup is the id of entries[0] too`); a `file` that is not a non-empty path.
+An entry has either `action` or `job`. Refused at load (and by `arthur config check`), naming the option's path: an option or key it does not take; `at` that is neither form, or a date that does not exist (`entries[0].at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "24:00"`); `days` on a one-off, empty, or with another word; both `action` and `job`, or neither; a message, task, kind, project or agent that is not non-empty text; an `action.agent` without `action.project` (`entries[0].action.agent: needs project beside it, the project whose role agent it is`); a procedure that is absolute, climbs out with `..`, or does not end in `.md`; an id of another form or one two entries share (`entries[3].id: standup is the id of entries[0] too`); a `file` that is not a non-empty path. A project or an agent that no session has is not refused here, only by `arthur schedule add`: "The sweep" says where its message goes.
 
 ## Entries other plugins register
 
@@ -50,7 +52,7 @@ host.call("schedule.register", host.name, [
 
 ## arthur schedule list
 
-`arthur schedule` alone is `list`: every entry, the config's first, then the plugins', then the file's, each on two lines: its id, where it comes from (`config`, `plugin <name>, option <path>`, or the file), when it runs and its next run; then what it does. A file entry that is skipped (below) is named after them.
+`arthur schedule` alone is `list`: every entry, the config's first, then the plugins', then the file's, each on two lines: its id, where it comes from (`config`, `plugin <name>, option <path>`, or the file), when it runs and its next run; then what it does, a message for a project's agent as `message to <project>` or `message to <project>/<agent>`. A file entry that is skipped (below) is named after them.
 
 ```
 standup (config): every day at 09:00, next 2026-10-21 09:00
@@ -61,6 +63,8 @@ release (spec/schedule.json): once at 2026-11-02 08:30, next 2026-11-02 08:30
   message: Release day. (procedure docs/release.md)
 missed (spec/schedule.json): once at 2026-10-19 22:00, due: runs at the next sweep of arthur run
   message: Missed.
+drafts (spec/schedule.json): every day at 09:10, next 2026-10-21 09:10
+  message to shop/marketing: Write today's drafts.
 spec/schedule.json[4] "broken": skipped, at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "24:00"
 ```
 
@@ -68,9 +72,11 @@ A daily entry's next run is its next slot after now; a one-off's is its time, `d
 
 ## arthur schedule add
 
-`arthur schedule add <id> <at> ...` appends one entry to the file: `<id>` and `<at>` as `id` and `at`, `--days mon,fri` as `days`, `--message` and `--procedure` as an action, `--task`, `--kind` and `--project` as a job. Quote a text of several words: `arthur schedule add weekly 09:00 --days mon --message "Summarise the week."`. It prints the entry as `list` does, after `added `.
+`arthur schedule add <id> <at> ...` appends one entry to the file: `<id>` and `<at>` as `id` and `at`, `--days mon,fri` as `days`, `--message`, `--procedure`, `--project` and `--agent` as an action, `--task`, `--kind` and `--project` as a job. Quote a text of several words: `arthur schedule add weekly 09:00 --days mon --message "Summarise the week."`. A message for a project's agent names the project, one for a role agent of it the agent too: `arthur schedule add drafts 09:10 --message "Write today's drafts." --project shop --agent marketing`. It prints the entry as `list` does, after `added `.
 
-Refused, the file unchanged (`arthur schedule: cannot add <id>: <why>`, exit code 1): an entry the checks above refuse, `at` included (`cannot add late: at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "24:00"`); an id that is taken, by the config, a plugin or the file (`cannot add manage.audit: its id is taken by plugin manage's option audit.at`); no `file` option; a file that is not a JSON list (`<file>: <why>; fix it by hand first, nothing was changed`), so a human's text is never written over. Two `add` or `remove` at once take turns under a lock in `<home>/schedule/`, so neither loses the other's change; the file is written to a temporary name and renamed, so a sweep reads the old list or the new one. It is written back as JSON indented by two spaces.
+Run in a project agent's or a role agent's session without `--project`, `add` takes that agent's project, as every command does, so its message goes to that project's lead, or to the role agent `--agent` names, never to the coordinator.
+
+Refused, the file unchanged (`arthur schedule: cannot add <id>: <why>`, exit code 1): an entry the checks above refuse, `at` included (`cannot add late: at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "24:00"`); a message no session would get, naming those there are: `--agent` without a project (`cannot add drafts: --agent marketing needs --project, the project whose role agent it is; role agents: shop/marketing, shop/seo`), a project without an agent of its own (`cannot add drafts: project docs has no agent; projects with one: shop, blog`; leave `--project` out for the coordinator), a role agent the project does not have (`cannot add drafts: project shop has no role agent writer; its role agents: marketing, seo`); an id that is taken, by the config, a plugin or the file (`cannot add manage.audit: its id is taken by plugin manage's option audit.at`); no `file` option; a file that is not a JSON list (`<file>: <why>; fix it by hand first, nothing was changed`), so a human's text is never written over. A project Arthur does not know is refused before that, as for every command: `arthur schedule: unknown project <name>; projects: <those there are>`. Two `add` or `remove` at once take turns under a lock in `<home>/schedule/`, so neither loses the other's change; the file is written to a temporary name and renamed, so a sweep reads the old list or the new one. It is written back as JSON indented by two spaces.
 
 ## arthur schedule remove
 
@@ -83,9 +89,9 @@ Wrong usage of `list`, `add` or `remove`: an unknown verb, an argument too many 
 `arthur run` sweeps at its start and every 10 seconds. For each entry it takes the slot that has come: a daily entry's latest time at or before now (on its `days`), a one-off's own time once it has passed. A slot runs when it is later than the entry's last claimed slot, and is claimed once: of any number of sweeps at once, in one process or several, exactly one runs it.
 
 - Each slot claimed emits `schedule-fired` `{ id, slot, late, does }` first: the slot's time (ISO), whether it runs late (below), and what the entry does, `action`, `job` or `run`.
-- An action emits `coordinator-message` `{ text }`, which the coordinator gets marked `[Arthur: schedule]`, each line quoted (`arthur coordinator --help`): `[scheduled <id>] <message>`, and with a procedure, a blank line and the procedure file's text.
+- An action emits `coordinator-message` `{ text, project?, agent? }`, the project and the agent as the entry names them, which the session it goes to gets marked `[Arthur: schedule]`, each line quoted (`arthur coordinator --help`): `[scheduled <id>] <message>`, and with a procedure, a blank line and the procedure file's text. An entry that names no project goes to the coordinator, one that names a project to its lead, one that names an agent too to that role agent. One whose session was removed since still runs, its message going where `arthur agent tell` sends one: a role agent's to its project's lead, a project's to the coordinator.
 - `call("schedule.message", <id>, <message>, <procedure text>)` answers that text for an action due on time, without the late mark: the procedure's text trimmed under a blank line, none without it. `arthur eval` asks it for a scenario's scheduled turn, so a change of this wording reaches every scenario. Refused, throwing: an id that is not an entry's (`schedule.message: expected an entry's id, got "bad/id"`), a message that is not non-empty text, a procedure that is not text.
-- A job is spawned like `arthur spawn` (`maxAgents`, the plugins' checks and placement included), and `arthur run` prints `schedule: <id>: started job <job id>`. A spawn that is refused goes to the coordinator instead: `[scheduled <id>] Its job (kind <kind>, project <project>) did not start: <reason>` (the project only when the entry names one), and `Its task: <task>` on the next line, so it can start the job itself later; the slot stays claimed.
+- A job is spawned like `arthur spawn` (`maxAgents`, the plugins' checks and placement included), and `arthur run` prints `schedule: <id>: started job <job id>`. A spawn that is refused goes as a message to the lead of the project the entry names, or to the coordinator when it names none or the project has no agent: `[scheduled <id>] Its job (kind <kind>, project <project>) did not start: <reason>` (the project only when the entry names one), and `Its task: <task>` on the next line, so it can start the job itself later; the slot stays claimed.
 - A registered entry's `run` is called once its slot is claimed, after the jobs, each run awaited in turn. One that throws or rejects is printed and sent to every channel as one `notice`, `schedule: <id>: its run failed: <message>` (with `(late: due ...)` after the id when late); the slot stays claimed, so the next try is the next slot.
 - Late: a slot run more than 5 minutes after its time says so, `[scheduled <id>] (late: due <YYYY-MM-DD HH:MM>) <message>`, and so does the printed line of a job. A daily entry whose slots passed while `arthur run` was down (three days, say) runs once, for its latest slot, late; the slots before it are not run. Its next slot runs on time.
 - A one-off whose time passed while `arthur run` was down runs once at the next start, late, and never again: its claim stays. The entry stays in the config or the file until it is removed, by hand or with `arthur schedule remove`.

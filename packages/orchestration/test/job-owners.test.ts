@@ -161,6 +161,9 @@ test("a coordinator-message naming a job reaches the job's owner, one naming onl
 	assert.deepEqual(say({ job }, "Named by its job alone."), ["shop+landing"]);
 	assert.deepEqual(say({ project: "shop" }, "A site is down."), ["shop"]);
 	assert.deepEqual(say({ project: "shop", job: "2026-01-01-worker-0000000f" }, "Of a job with no owner."), ["shop"]);
+	// The job's owner comes before the role agent a message names, which comes before the lead.
+	assert.deepEqual(say({ project: "shop", agent: "app", job }, "Of a job landing owns."), ["shop+landing"]);
+	assert.deepEqual(say({ project: "shop", agent: "app", job: "2026-01-01-worker-0000000f" }, "Of a job with no owner, for app."), ["shop+app"]);
 	// A job that is no id never names a file outside the owners' folder.
 	writeFileSync(join(box.fake.host.folder, "secret"), "agent:shop/app");
 	assert.deepEqual(say({ project: "shop", job: "../secret" }, "A path for a job."), ["shop"]);

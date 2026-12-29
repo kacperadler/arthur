@@ -22,7 +22,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: from the code, not reproduced: nothing locks a campaign's record, so two runs that both read it before either wrote `asked` both post, and the one that finishes last overwrites the other's ids and `asked`.
 - Suggestion: hold `@arthur/core/lock` on the campaign's folder for the whole of `create`, as `drafts.ts` locks a draft.
 - Budget: 1.5
-- Status: deferred (client summary)
+- Status: ticket AR0885
 
 ## F3. ads-campaign.ts holds the campaign record and the creation
 

@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/delivery/src/hand-back.ts:71`
 - What: read in the code, not run. Any refusal by a plugin but the core and delivery keeps the step and tells nobody. Orchestration refuses a worker's continue on a `- Plan: yes` ticket whose `plan.md` at HEAD is no longer the approved one (`unplanned`, `packages/orchestration/src/plans.ts`), which no freed slot lifts: a plan replaced or a `## Decisions` approval removed while the review ran would leave the hand-back at `continue` for ever.
 - Suggestion: end the hand-back and tell the worker's owner on a refusal no freed slot lifts, for example by keeping the step only for the refusals of `maxAgents`, room and a due restart, told apart by something other than their words. Out: the budget rule of this ticket, and AR0746's retry for room.
-- Status: deferred (client summary)
+- Status: ticket AR0883

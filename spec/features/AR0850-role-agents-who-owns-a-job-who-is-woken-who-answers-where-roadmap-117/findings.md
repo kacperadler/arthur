@@ -11,7 +11,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `spec/vision.md:66`
 - What: the orchestration row of the plugins table says "Planned: role agents beside a project's agent, each in its own chat, each waking on the jobs it started, talking to each other directly with a hop limit, ...". Role agents with their own chats (roadmap 116) and waking on the jobs they started (117) are built; talking to each other (118) and what follows are not. The vision is the owner's, so the worker did not change it.
 - Suggestion: move "role agents beside a project's agent, each in its own chat, each waking on the jobs it started (roadmap 116, 117)" from "Planned" to "built"; 118 to 121 stay planned.
-- Status: deferred (client summary)
+- Status: ticket AR0887
 
 ## F2. The vision's blocked-job paragraph speaks of the coordinator's wake alone
 
@@ -20,7 +20,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `spec/vision.md:135`
 - What: "The coordinator's context lists the jobs that have not ended by state, its wake says the state a run ended in". Since roadmap 117 the wake goes to the session that owns the job, which may be a project's agent or a role agent. The vision is the owner's, so the worker did not change it.
 - Suggestion: "the wake of the job's owner says the state a run ended in".
-- Status: deferred (client summary)
+- Status: ticket AR0887
 
 ## F3. A schedule job that did not start is told to the coordinator, not the project's lead
 

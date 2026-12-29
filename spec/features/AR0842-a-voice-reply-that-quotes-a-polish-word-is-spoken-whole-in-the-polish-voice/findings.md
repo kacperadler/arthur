@@ -11,7 +11,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `spec/vision.md:83`
 - What: the row says the coordinator's reply to a voice note goes back as a voice note, "a voice per language (Polish, English)". Since AR0842 that voice note is always spoken in English; the voice per language serves `arthur say`, `arthur reel voice` and other callers of `speak.say`.
 - Suggestion: the owner's edit, for example "a voice per language (Polish, English), a reply's voice note always in English". No code.
-- Status: deferred (client summary)
+- Status: ticket AR0887
 
 ## F2. A Chatterbox failure test times out on a loaded machine
 
@@ -20,4 +20,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/speak/test/chatterbox.test.ts:215`
 - What: the test gives Chatterbox `timeoutSeconds: 1` for every case. In one run of the speak and root test files together, its first fake, which should fail with `chatterbox: RuntimeError: out of tea`, answered `chatterbox: timed out after 1 s`. The file run alone passed 13 of 13.
 - Suggestion: a longer limit for the cases that fail by themselves, the 1 s limit only for the case that hangs; no change in `packages/speak/src/`.
-- Status: deferred (client summary)
+- Status: ticket AR0886

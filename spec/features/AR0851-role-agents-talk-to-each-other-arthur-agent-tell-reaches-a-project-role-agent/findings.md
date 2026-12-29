@@ -11,7 +11,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `spec/vision.md:66`
 - What: the orchestration row of the plugins table says "Planned: role agents beside a project's agent, each in its own chat, each waking on the jobs it started, talking to each other directly with a hop limit, and later questions with answers, group places and a daily cap". Roadmap 116 (AR0792), 117 (AR0850) and 118 (AR0851) are built; 119 to 121 are not. The vision is the owner's.
 - Suggestion: move the role agents, job ownership and the talk with a hop limit to "Later, built" in that row; questions with answers, group places and the daily cap stay planned.
-- Status: deferred (client summary)
+- Status: ticket AR0887
 
 ## F2. words the owner types in an attached session do not restart the hop count
 

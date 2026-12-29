@@ -7127,5 +7127,40 @@
     "status": "merged",
     "path": "spec/features/AR0882-a-command-an-agent-runs-through-omp-s-eval-tool-does-not-know-its-session-so-it/ticket.md",
     "updated": "2026-12-28T19:25:48.136Z"
+  },
+  {
+    "id": "AR0883",
+    "title": "A failed review hand-back refused at a cost or time cap, or for a changed plan, waits forever and tells nobody",
+    "status": "planning",
+    "path": "spec/features/AR0883-a-failed-review-hand-back-refused-at-a-cost-or-time-cap-or-for-a-changed-plan/ticket.md",
+    "updated": "2026-12-29T01:16:16.954Z"
+  },
+  {
+    "id": "AR0884",
+    "title": "A draft being published on Facebook or Instagram still counts as a plain draft, so an edit, a drop or a killed command leaves a false record",
+    "status": "planning",
+    "path": "spec/features/AR0884-a-draft-being-published-on-facebook-or-instagram-still-counts-as-a-plain-draft/ticket.md",
+    "updated": "2026-12-29T01:16:17.443Z"
+  },
+  {
+    "id": "AR0885",
+    "title": "Two arthur meta ads create of one brief at once make two campaigns on Meta, and the record keeps one",
+    "status": "planning",
+    "path": "spec/features/AR0885-two-arthur-meta-ads-create-of-one-brief-at-once-make-two-campaigns-on-meta-and/ticket.md",
+    "updated": "2026-12-29T01:16:17.943Z"
+  },
+  {
+    "id": "AR0886",
+    "title": "A Chatterbox test gives fakes that fail by themselves only 1 s, so it fails on a busy machine",
+    "status": "planned",
+    "path": "spec/features/AR0886-a-chatterbox-test-gives-fakes-that-fail-by-themselves-only-1-s-so-it-fails-on-a/ticket.md",
+    "updated": "2026-12-29T01:17:20.368Z"
+  },
+  {
+    "id": "AR0887",
+    "title": "The vision still calls role agents planned, and says a voice reply follows its language",
+    "status": "planning",
+    "path": "spec/features/AR0887-the-vision-still-calls-role-agents-planned-and-says-a-voice-reply-follows-its/ticket.md",
+    "updated": "2026-12-29T01:16:18.938Z"
   }
 ]

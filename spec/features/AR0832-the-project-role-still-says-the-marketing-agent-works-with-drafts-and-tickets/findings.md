@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/marketing-meta/src/ads-send.ts:60`, `packages/marketing-meta/src/ads-watch.ts:74`, `packages/marketing-meta/src/instagram-slots.ts:43` and `:70`
 - What: read in the code, not run: the daily ads report, the money watch's proposal and the end of an Instagram slot are each a `coordinator-message` with `project` and no `job`, and orchestration's `inbox.ts` gives such a message to the project's lead (`ownerOf`). A role agent that scheduled the post or started the campaign is not told how it ended, and the lead is asked to propose the changes. The roadmap's entry 116 said the plugin "reaches it through 117's routing by `job`"; this branch removed that sentence, since no message of the plugin names a job.
 - Suggestion: let a message of the plugin reach the agent that made the draft or the campaign, or one role agent the project's file names. Which of the two is the owner's choice. What stays out: who may run `arthur meta`, and the owner's notices.
-- Status: open
+- Status: deferred (client summary)

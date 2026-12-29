@@ -16,6 +16,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Changed
 
+- AR0832 The project role still says the marketing agent works with drafts and tickets until a marketing plugin lands (e3fa7dc1)
 - AR0886 A Chatterbox test gives fakes that fail by themselves only 1 s, so it fails on a busy machine (21a08cfa)
 - AR0889 Tests of speak, listen, video and reels-editor give runs that end by themselves only 1 s, so they fail on a busy machine (aa803b55)
 

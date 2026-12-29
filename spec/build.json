@@ -6686,9 +6686,9 @@
   {
     "id": "AR0832",
     "title": "The project role still says the marketing agent works with drafts and tickets until a marketing plugin lands",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0832-the-project-role-still-says-the-marketing-agent-works-with-drafts-and-tickets/ticket.md",
-    "updated": "2026-12-29T20:10:28.530Z",
+    "updated": "2026-12-29T20:21:23.182Z",
     "after": [
       "AR0727"
     ]

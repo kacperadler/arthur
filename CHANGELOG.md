@@ -13,6 +13,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Changed
 
 - AR0886 A Chatterbox test gives fakes that fail by themselves only 1 s, so it fails on a busy machine (21a08cfa)
+- AR0889 Tests of speak, listen, video and reels-editor give runs that end by themselves only 1 s, so they fail on a busy machine (aa803b55)
 
 ### 2026-12-28
 

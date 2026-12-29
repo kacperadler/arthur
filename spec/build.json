@@ -7183,8 +7183,8 @@
   {
     "id": "AR0889",
     "title": "Tests of speak, listen, video and reels-editor give runs that end by themselves only 1 s, so they fail on a busy machine",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0889-tests-of-speak-listen-video-and-reels-editor-give-runs-that-end-by-themselves/ticket.md",
-    "updated": "2026-12-29T18:39:43.648Z"
+    "updated": "2026-12-29T18:53:15.503Z"
   }
 ]

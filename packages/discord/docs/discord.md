@@ -100,6 +100,8 @@ A command picked there comes over the same gateway connection (an `INTERACTION_C
 
 `arthur doctor` shows five lines per bot, each `discord bot <name>: <requirement>`, none critical, so a token Discord reset never keeps the coordinator from starting: `token` and `Message Content Intent` (`GET /applications/@me`: its `flags` hold GATEWAY_MESSAGE_CONTENT or GATEWAY_MESSAGE_CONTENT_LIMITED), `server 2FA` (`mfa_level` 1) and `server members` (exactly 2, you and the bot, from `GET /guilds/{id}?with_counts=true`), and `commands` (`GET /applications/{id}/guilds/{id}/commands` lists each phone command with the description the plugin sets, and no other), each with its fix. A 401, 403 or 404 is `missing: ...`; a Discord that does not answer within 5 s, or answers anything else, is `ok (Discord not reached: ...)`. `commands` is `missing` when the record says the menu is set but Discord lost it (the bot was removed and invited again): its fix is to invite the bot again with `applications.commands`, remove `.arthur/discord/commands.json` and restart Arthur.
 
+A project's chat (`orchestration.project({ chat: { plugin: "discord", instance?, place } })`) whose `instance` names a bot that is not in `bots` (a typo) gets one more line, critical, which refuses the start of `arthur run`, since its agent would never hear the owner: `discord chat of <project>[/<agent>]: missing: no bot named "<instance>" in bots; the bots: <names, (unnamed) for the unnamed one>`. Its fix is to name one of those bots, or to leave `instance` out for the main bot. The chats are read from orchestration's `orchestration.chats`; a chat that names a bot of `bots`, or none, has no such line.
+
 ## Setting it up
 
 About 15 minutes, once:

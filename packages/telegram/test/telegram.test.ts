@@ -470,7 +470,7 @@ test("each default the option table writes as a value is the one the code applie
 });
 
 // AR0705 (roadmap 85): a project's chat is a topic of a bot's private chat, which needs the bot's topics on.
-test("doctor: one line per bot a project's chat names, ok when getMe says has_topics_enabled, missing when off, failed or no such bot; none without a chat", async (t) => {
+test("doctor: one line per bot a project's chat names, ok when getMe says has_topics_enabled, missing when off or failed; a critical one per chat whose bot is not in bots (AR0747); none without a chat", async (t) => {
 	const api = await botApi(t);
 	const bots = [
 		{ name: "shop", botTokenEnv: "ARTHUR_TELEGRAM_SECOND_BOT_TOKEN", chatIdEnv: "ARTHUR_TELEGRAM_SECOND_CHAT_ID" },
@@ -489,14 +489,18 @@ test("doctor: one line per bot a project's chat names, ok when getMe says has_to
 		{ project: "web", plugin: "discord", place: "7" },
 		{ project: "news", plugin: "telegram", place: "8" },
 		{ project: "docs", plugin: "telegram", instance: "docs", place: "6" },
+		{ project: "docs/seo", plugin: "telegram", instance: "(unnamed)", place: "9" },
 	];
 	const off = "missing: getMe.has_topics_enabled is not true: topics are off in the bot's private chat";
 	assert.deepEqual(await lines(), [
 		["bot (unnamed) topics", off, "the agents of blog, news have no topic to talk in", undefined],
 		["bot shop topics", "ok", "the agents of shop have no topic to talk in", undefined],
-		["bot docs topics", "missing: no bot named docs in bots", "the agents of docs have no topic to talk in", undefined],
+		["chat of docs", 'missing: no bot named "docs" in bots; the bots: shop, (unnamed)', "no agent of project docs, nor arthur run", true],
+		["chat of docs/seo", 'missing: no bot named "(unnamed)" in bots; the bots: shop, (unnamed)', "no agent of project docs/seo, nor arthur run", true],
 	]);
-	assert.equal(fake.collect<Line[]>("doctor").flat()[0]?.fix, "turn on topics for the bot's private chats in @BotFather, then run arthur doctor");
+	const fixes = fake.collect<Line[]>("doctor").flat().map((line) => line.fix);
+	assert.equal(fixes[0], "turn on topics for the bot's private chats in @BotFather, then run arthur doctor");
+	assert.equal(fixes[2], "name one of the bots in the chat of docs's orchestration.project(...), or leave its instance out for the main bot, (unnamed)");
 	api.fail("getMe", 502, "Bad Gateway");
 	assert.equal(await fake.collect<Line[]>("doctor").flat()[0]?.check(), "missing: telegram bot (unnamed): getMe: 502: Bad Gateway");
 	// The field is Optional in the documentation: a bot whose getMe leaves it out has no topics either.

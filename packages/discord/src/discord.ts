@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { Plugin } from "@arthur/core/plugin";
 import { checkOptions } from "./discord-options.ts";
-import { requirements } from "./discord-doctor.ts";
+import { type Chat, requirements, unknownBots } from "./discord-doctor.ts";
 import { gateway } from "./gateway.ts";
 import { outgoing } from "./media-out.ts";
 import { menuCommands } from "./menu.ts";
@@ -17,9 +17,10 @@ import type { Bot } from "./rest.ts";
 // only when their `channel` is none or discord; through the outbox (outbox.ts), straight over REST when it cannot be written,
 // without a notification in quiet hours, and a notice only when `call("coordinator.silent", notice)` does not hold it; files by
 // `channel.send` (media-out.ts), which `arthur send` asks, by the bot its `instance` names, else the main one; an alert by
-// `channel.alert` at once over REST to the main channel; each bot's requirements for `arthur doctor` (discord-doctor.ts):
-// packages/discord/docs/discord.md. Only `arthur run` starts the plugin, so only it connects and sends replies and notices;
-// what comes before the start, as the replay of the event log, is queued at the start.
+// `channel.alert` at once over REST to the main channel; for `arthur doctor` each bot's requirements and a critical line per
+// project's chat that names a bot not in `bots` (discord-doctor.ts): packages/discord/docs/discord.md. Only `arthur run` starts
+// the plugin, so only it connects and sends replies and notices; what comes before the start, as the replay of the event log,
+// is queued at the start.
 
 export type BotOptions = { readonly name?: string; readonly tokenEnv: string; readonly guildIdEnv: string; readonly userIdEnv: string; readonly channelIdEnv: string };
 
@@ -100,7 +101,10 @@ export function discord(options: DiscordOptions, closeMs?: number): Plugin {
 				await Promise.all([...ears.values()].map((each) => each.idle()));
 				await Promise.all([box.idle(), fallback]);
 			};
-			host.provide("doctor", () => bots.flatMap((each) => requirements(each, () => menuCommands(host), join(host.folder, "commands.json"))));
+			host.provide("doctor", () => [
+				...bots.flatMap((each) => requirements(each, () => menuCommands(host), join(host.folder, "commands.json"))),
+				...unknownBots(host.collect<readonly Chat[]>("orchestration.chats").flat(), bots, main),
+			]);
 			// For orchestration's watchdog, `/jobs` and `/restart`: each bot's messages the event log did not take, and the slices waiting
 			// over 5 minutes; both tried again when the watchdog asks to `retry`, the slices only by a started plugin.
 			host.provide("messages.stuck", ({ retry }: { readonly retry?: unknown } = {}) => {

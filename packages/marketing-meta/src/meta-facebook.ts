@@ -58,7 +58,7 @@ export async function facebookReel(write: Write, when?: When): Promise<string> {
 	} catch (error) {
 		throw failure(write, "facebook", error, id);
 	}
-	const went = { state: when === undefined ? ("published" as const) : ("scheduled" as const), id, ...at };
+	const went = when === undefined ? { state: "published" as const, id } : { state: "scheduled" as const, id, at: when.utc };
 	setState(host.folder, project, n, "facebook", went);
 	let note: string;
 	try {

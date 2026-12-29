@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -198,6 +198,45 @@ test("the slot timer leaves an Instagram publish alone that a live command in an
 	assert.deepEqual(await exited, [0, null]);
 	assert.equal(states().instagram?.id, MEDIA);
 	assert.equal(graph.seen.filter((each) => each.path.endsWith("/media_publish")).length, 1);
+});
+
+test("a slot that comes due while an unschedule waits for Meta is left to it, without a word; one that cannot be sent is logged, and the sweep goes on", async (t) => {
+	const { graph, run, file, folder, draft, states, hold, sweep, told, setNow } = await load(t);
+	await draft("facebook,instagram", "--picture", file(JPEG));
+	await run(...SCHEDULE, "--decision", "SH-D1");
+	const kept = states();
+	setNow(new Date("2026-12-20T16:59:59Z"));
+	const { asked, answer } = hold("post");
+	const back = run("unschedule", "1", "--decision", "SH-D2");
+	await asked();
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	const logged = t.mock.method(console, "error", () => {});
+	await sweep();
+	assert.deepEqual([states(), told(), logged.mock.callCount()], [kept, [], 0]);
+	answer();
+	assert.equal((await back).code, 0);
+	assert.deepEqual(states(), { facebook: { state: "draft" }, instagram: { state: "draft" } });
+	// A picture that cannot be read: a folder has its name.
+	setNow(new Date("2026-12-14T12:00:00Z"));
+	for (const _ of [2, 3]) await draft("instagram", "--picture", file(JPEG));
+	for (const n of ["2", "3"]) await run("schedule", n, "--at", "2026-12-20T17:00", "--decision", "SH-D3");
+	const picture = join(folder, "..", "2", "picture.jpg");
+	rmSync(picture);
+	mkdirSync(picture);
+	setNow(new Date("2026-12-20T17:00:00Z"));
+	await sweep();
+	assert.deepEqual(logged.mock.calls.map((call) => String(call.arguments).replace(/EISDIR.*/, "EISDIR")), ["marketing-meta: draft shop/2's Instagram slot: EISDIR"]);
+	assert.equal(graph.seen.filter((each) => each.path.endsWith("/media_publish")).length, 1, "draft 3 went");
+});
+
+test("drafts, draft show and a sweep write nothing in the folder of a draft nobody sends", async (t) => {
+	const { run, folder, draft, sweep } = await load(t);
+	await draft("facebook");
+	const before = statSync(folder, { bigint: true }).mtimeNs;
+	await run("drafts");
+	await run("draft", "show", "1");
+	await sweep();
+	assert.equal(statSync(folder, { bigint: true }).mtimeNs, before, "a reader takes no lock another command would be refused for");
 });
 
 test("a killed command's publishing is unknown from the next command or sweep on, which says to check arthur meta posts first; a new yes then publishes", async (t) => {

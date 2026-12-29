@@ -43,3 +43,4 @@ Out:
 ## Decisions
 
 - 2026-12-29: Source: a review of the server's load that the owner asked for.
+- 2026-12-29: Ticket approved by the owner: AR0890, tests copy a ready Git repository instead of building one each time, budget $42.38; the owner: "AR-D975 AR-D976 AR-D977 yes" (AR-D975)

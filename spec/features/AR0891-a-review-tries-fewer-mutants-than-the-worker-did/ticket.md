@@ -36,3 +36,4 @@ Out:
 ## Decisions
 
 - 2026-12-29: Source: a review of the server's load that the owner asked for.
+- 2026-12-29: Ticket approved by the owner: AR0891, a review tries 30 mutants after the ones the worker tried, dropped if past reviews found more than a few gaps beyond 30, budget $42.38; the owner: "AR-D975 AR-D976 AR-D977 yes" (AR-D976)

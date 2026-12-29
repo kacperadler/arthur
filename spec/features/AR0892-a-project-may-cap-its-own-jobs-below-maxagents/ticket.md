@@ -39,3 +39,4 @@ Out:
 ## Decisions
 
 - 2026-12-29: Source: a review of the server's load that the owner asked for.
+- 2026-12-29: Ticket approved by the owner: AR0892, a project may cap its own jobs below maxAgents, budget $16.60; the owner: "AR-D975 AR-D976 AR-D977 yes" (AR-D977)

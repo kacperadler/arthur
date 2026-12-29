@@ -7176,9 +7176,9 @@
   {
     "id": "AR0888",
     "title": "A schedule entry wakes only the coordinator, so a project agent gets its scheduled work through a hand-passed message",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0888-a-schedule-entry-wakes-only-the-coordinator-so-a-project-agent-gets-its/ticket.md",
-    "updated": "2026-12-29T17:23:22.513Z"
+    "updated": "2026-12-29T19:00:28.336Z"
   },
   {
     "id": "AR0889",
@@ -7190,16 +7190,23 @@
   {
     "id": "AR0890",
     "title": "Tests copy a ready Git repository instead of running git init and commit each time",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0890-tests-copy-a-ready-git-repository-instead-of-running-git-init-and-commit-each/ticket.md",
-    "updated": "2026-12-29T18:55:58.538Z"
+    "updated": "2026-12-29T19:00:21.666Z",
+    "after": [
+      "AR0830",
+      "AR0883",
+      "AR0884",
+      "AR0888",
+      "AR0747"
+    ]
   },
   {
     "id": "AR0891",
     "title": "A review tries fewer mutants than the worker did",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0891-a-review-tries-fewer-mutants-than-the-worker-did/ticket.md",
-    "updated": "2026-12-29T18:55:59.470Z",
+    "updated": "2026-12-29T19:00:23.445Z",
     "after": [
       "AR0890"
     ]
@@ -7207,8 +7214,8 @@
   {
     "id": "AR0892",
     "title": "A project may cap its own jobs below maxAgents",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0892-a-project-may-cap-its-own-jobs-below-maxagents/ticket.md",
-    "updated": "2026-12-29T18:56:00.408Z"
+    "updated": "2026-12-29T19:00:25.101Z"
   }
 ]

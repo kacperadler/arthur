@@ -7176,9 +7176,9 @@
   {
     "id": "AR0888",
     "title": "A schedule entry wakes only the coordinator, so a project agent gets its scheduled work through a hand-passed message",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0888-a-schedule-entry-wakes-only-the-coordinator-so-a-project-agent-gets-its/ticket.md",
-    "updated": "2026-12-29T19:40:17.011Z"
+    "updated": "2026-12-29T20:07:27.551Z"
   },
   {
     "id": "AR0889",
@@ -7221,8 +7221,8 @@
   {
     "id": "AR0893",
     "title": "A branch base that T3 Code or the GitHub CLI notes in the repository config stops every merge, commit and new job",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0893-a-branch-base-that-t3-code-or-the-github-cli-notes-in-the-repository-config/ticket.md",
-    "updated": "2026-12-29T19:43:16.173Z"
+    "updated": "2026-12-29T20:07:04.847Z"
   }
 ]

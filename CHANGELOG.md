@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-29
 
+#### Added
+
+- AR0888 A schedule entry wakes only the coordinator, so a project agent gets its scheduled work through a hand-passed message (c34405c8)
+
 #### Fixed
 
 - AR0727 The coordinator's and the project agent's outside-text rule does not set aside a finding quoted in a ticket (33badf7c)

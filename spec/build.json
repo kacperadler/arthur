@@ -7162,5 +7162,19 @@
     "status": "planning",
     "path": "spec/features/AR0887-the-vision-still-calls-role-agents-planned-and-says-a-voice-reply-follows-its/ticket.md",
     "updated": "2026-12-29T01:16:18.938Z"
+  },
+  {
+    "id": "AR0888",
+    "title": "A schedule entry wakes only the coordinator, so a project agent gets its scheduled work through a hand-passed message",
+    "status": "planning",
+    "path": "spec/features/AR0888-a-schedule-entry-wakes-only-the-coordinator-so-a-project-agent-gets-its/ticket.md",
+    "updated": "2026-12-29T16:00:17.580Z"
+  },
+  {
+    "id": "AR0889",
+    "title": "Tests of speak, listen, video and reels-editor give runs that end by themselves only 1 s, so they fail on a busy machine",
+    "status": "planning",
+    "path": "spec/features/AR0889-tests-of-speak-listen-video-and-reels-editor-give-runs-that-end-by-themselves/ticket.md",
+    "updated": "2026-12-29T16:00:18.078Z"
   }
 ]

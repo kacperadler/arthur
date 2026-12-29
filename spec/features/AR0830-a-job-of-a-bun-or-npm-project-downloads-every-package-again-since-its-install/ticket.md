@@ -20,10 +20,13 @@ Evidence (2026-12-20):
 - Every finished job's record keeps its own copy of the packages until it is pruned, which costs disk on top.
 
 - Kind: perf
+- Plan: yes
 
 ## Done means
 
-To be set with the owner. One way: before the install, the core fills the record's cache from the shared one (a copy, or a reflink where the filesystem has one; never hardlinks, which would let a job change the shared files), so the job downloads only what is missing, and nothing a job writes reaches the shared cache. A test with a fake shared cache shows a job's install finding a package there without the network, and a job's write to its copy leaving the shared file unchanged.
+- `plan.md` in this folder, which the owner approves: the way chosen among those that keep a job from writing the shared cache, measured on this server for Bun and npm (install time and disk with an empty cache and with the chosen way), what happens on a machine or filesystem without reflinks, how the finished jobs' caches are cleaned, and the tickets to build it with their line budgets.
+- One way to weigh: before the install, the core fills the record's cache from the shared one (a copy, or a reflink where the filesystem has one; never hardlinks, which would let a job change the shared files), so the job downloads only what is missing.
+- The building ticket's test: with a fake shared cache a job's install finds a package there without the network, and a job's write to its copy leaves the shared file unchanged.
 
 ## Scope
 
@@ -36,4 +39,3 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->

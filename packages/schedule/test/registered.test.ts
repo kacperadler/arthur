@@ -302,6 +302,10 @@ test("arthur schedule add --project [--agent] writes whose session the message w
 	refused("shop", ["--task", "Look.", "--agent", "seo"], "action: expected either action or job; action.message: expected non-empty text, got nothing");
 	refused("shop", ["--procedure", "docs/drafts.md"], "action.message: expected non-empty text, got nothing");
 	refused("docs", [], "job.task: expected non-empty text, got nothing");
+	// A kind is a job's: beside a message it is refused, never dropped; alone it lacks the task; with nothing at all neither is there.
+	refused(undefined, [...say, "--kind", "worker"], "action: expected either action or job; job.task: expected non-empty text, got nothing");
+	refused(undefined, ["--kind", "worker"], "job.task: expected non-empty text, got nothing");
+	refused(undefined, [], "action: expected either action or job");
 	assert.deepEqual(box.read(), written);
 	const alone = await load(t, [], "2026-10-19T10:00:00+02:00");
 	refused("shop", say, "project shop has no agent; projects with one: none", alone);

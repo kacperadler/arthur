@@ -341,3 +341,14 @@ test("the options: entries and file as the example config has them; every wrong 
 	]);
 	assert.deepEqual(check({ entries: { standup: STANDUP } }), [{ path: "entries", problem: "expected a list of entries, got an object" }]);
 });
+
+test("what arthur setup prints of an action says who gets its message: the coordinator, a project's agent, or a role agent of it", () => {
+	const said = everyOption(table).flatMap(({ path, entry }) => (path.startsWith("entries.*.action") ? [[path.replace("entries.*.", ""), entry.about]] : []));
+	assert.deepEqual(said, [
+		["action", "A message to the coordinator or a project's agent; an entry has either action or job"],
+		["action.message", "The message, sent as [scheduled <id>] <message>"],
+		["action.procedure", "A .md file inside the folder arthur runs in, whose text goes under the message"],
+		["action.project", "The project whose agent gets the message; left out, the coordinator does"],
+		["action.agent", "The role agent of that project which gets the message in place of its lead"],
+	]);
+});

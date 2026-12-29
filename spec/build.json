@@ -5881,9 +5881,9 @@
   {
     "id": "AR0727",
     "title": "The coordinator's and the project agent's outside-text rule does not set aside a finding quoted in a ticket",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0727-the-coordinator-s-and-the-project-agent-s-outside-text-rule-does-not-set-aside-a/ticket.md",
-    "updated": "2026-12-29T17:23:13.757Z"
+    "updated": "2026-12-29T17:54:25.065Z"
   },
   {
     "id": "AR0728",
@@ -7183,8 +7183,8 @@
   {
     "id": "AR0889",
     "title": "Tests of speak, listen, video and reels-editor give runs that end by themselves only 1 s, so they fail on a busy machine",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0889-tests-of-speak-listen-video-and-reels-editor-give-runs-that-end-by-themselves/ticket.md",
-    "updated": "2026-12-29T17:23:12.566Z"
+    "updated": "2026-12-29T17:54:23.756Z"
   }
 ]

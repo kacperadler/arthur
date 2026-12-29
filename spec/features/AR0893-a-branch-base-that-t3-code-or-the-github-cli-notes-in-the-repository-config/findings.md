@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/bash-refusal.ts:134`
 - What: in a job, after `git init -q -b main tmp-goal/shop` in its own worktree, `git -C tmp-goal/shop config branch.x.gh-merge-base main` is refused with `this call writes into the main checkout (git config branch.x.gh-merge-base)`, though it writes only `tmp-goal/shop/.git/config`. The line refuses every `git config` write without `--worktree` or `--file`, whatever repository `-C` names. `git config --file tmp-goal/shop/.git/config <key> <value>` writes the same file and passes, but the refusal does not say so.
 - Suggestion: name the `--file <repository>/.git/config` form in the refusal of a call with `-C`. Judging the repository `-C` names stays out: it needs Git's own lookup, and a wrong answer there lets a job write the shared config.
-- Status: open
+- Status: deferred (client summary)

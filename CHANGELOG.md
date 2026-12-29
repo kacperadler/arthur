@@ -13,6 +13,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Fixed
 
 - AR0727 The coordinator's and the project agent's outside-text rule does not set aside a finding quoted in a ticket (33badf7c)
+- AR0893 A branch base that T3 Code or the GitHub CLI notes in the repository config stops every merge, commit and new job (4f60f3f1)
 
 #### Changed
 

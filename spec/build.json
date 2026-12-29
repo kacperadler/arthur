@@ -5881,9 +5881,9 @@
   {
     "id": "AR0727",
     "title": "The coordinator's and the project agent's outside-text rule does not set aside a finding quoted in a ticket",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0727-the-coordinator-s-and-the-project-agent-s-outside-text-rule-does-not-set-aside-a/ticket.md",
-    "updated": "2026-12-29T17:54:25.065Z"
+    "updated": "2026-12-29T18:14:13.562Z"
   },
   {
     "id": "AR0728",

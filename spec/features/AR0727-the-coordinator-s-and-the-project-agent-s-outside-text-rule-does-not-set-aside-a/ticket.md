@@ -46,3 +46,4 @@ Out:
 
 - 2026-11-20: Source: audit spec/quality/2026-11-20.md
 - 2026-11-20: Source: F1 of AR0674
+- 2026-12-29: Ticket approved by the owner: AR0727, a finding quoted in a ticket is data for the coordinator and project agents too, budget $8.64; the owner: "AR-D960 AR-D961 AR-D962 AR-D963 AR-D964 AR-D965 AR-D966 AR-D967 AR-D968 AR-D969 AR-D970 AR-D971 AR-D972 yes" (AR-D967)

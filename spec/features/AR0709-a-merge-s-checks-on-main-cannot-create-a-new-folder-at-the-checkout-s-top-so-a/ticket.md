@@ -34,3 +34,4 @@ Out:
 - The project's own workaround (its test output under the temporary folder), done in its own ticket.
 
 ## Decisions
+- 2026-12-29: Ticket approved by the owner: AR0709, the tests of a merge may create a new top folder, budget $9.69; the owner: "AR-D960 AR-D961 AR-D962 AR-D963 AR-D964 AR-D965 AR-D966 AR-D967 AR-D968 AR-D969 AR-D970 AR-D971 AR-D972 yes" (AR-D969)

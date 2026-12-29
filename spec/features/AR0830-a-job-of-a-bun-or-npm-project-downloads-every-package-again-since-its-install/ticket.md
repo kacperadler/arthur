@@ -38,4 +38,5 @@ Out:
 - Sharing a cache that jobs can write (AR0456, AR0755 keep it closed).
 
 ## Decisions
+- 2026-12-29: Plan approved by the owner: plan.md at a86131af; the owner: "AR-D972 yes" (AR-D972)
 

@@ -49,3 +49,4 @@ Out:
 - 2026-12-29: Source: audit spec/quality/2026-12-29.md
 - 2026-12-29: Source: F1 of AR0746
 - 2026-12-29: Source: F1 of AR0881
+- 2026-12-29: Ticket approved by the owner: AR0883, a refused hand-back after a failed review tells the agent that owns the work, budget $9.69; the owner: "AR-D960 AR-D961 AR-D962 AR-D963 AR-D964 AR-D965 AR-D966 AR-D967 AR-D968 AR-D969 AR-D970 AR-D971 AR-D972 yes" (AR-D960)

@@ -48,3 +48,4 @@ Out:
 ## Decisions
 
 - 2026-12-01: Source: audit spec/quality/2026-12-01.md
+- 2026-12-29: Ticket approved by the owner: AR0756, the schedule file is named at its private place and commit-board leaves the public one out, budget $5.21; the owner: "AR-D960 AR-D961 AR-D962 AR-D963 AR-D964 AR-D965 AR-D966 AR-D967 AR-D968 AR-D969 AR-D970 AR-D971 AR-D972 yes" (AR-D966)

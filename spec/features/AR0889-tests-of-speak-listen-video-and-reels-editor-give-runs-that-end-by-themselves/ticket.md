@@ -42,3 +42,4 @@ Out:
 ## Decisions
 
 - 2026-12-29: Source: F1 of AR0886
+- 2026-12-29: Ticket approved by the owner: AR0889, seven tests with a 1 s limit stop failing on a busy server, budget $4.53; the owner: "AR-D960 AR-D961 AR-D962 AR-D963 AR-D964 AR-D965 AR-D966 AR-D967 AR-D968 AR-D969 AR-D970 AR-D971 AR-D972 yes" (AR-D965)

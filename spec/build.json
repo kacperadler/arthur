@@ -5734,9 +5734,9 @@
   {
     "id": "AR0709",
     "title": "A merge's checks on main cannot create a new folder at the checkout's top, so a test runner's output folder (Playwright's test-results) fails npm test",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0709-a-merge-s-checks-on-main-cannot-create-a-new-folder-at-the-checkout-s-top-so-a/ticket.md",
-    "updated": "2026-12-29T17:23:14.977Z"
+    "updated": "2026-12-29T17:23:27.850Z"
   },
   {
     "id": "AR0710",
@@ -6672,9 +6672,9 @@
   {
     "id": "AR0830",
     "title": "A job of a Bun or npm project downloads every package again, since its install cache starts empty",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0830-a-job-of-a-bun-or-npm-project-downloads-every-package-again-since-its-install/ticket.md",
-    "updated": "2026-12-29T17:23:16.764Z"
+    "updated": "2026-12-29T17:23:23.888Z"
   },
   {
     "id": "AR0831",
@@ -7138,16 +7138,16 @@
   {
     "id": "AR0883",
     "title": "A failed review hand-back refused at a cost or time cap, or for a changed plan, waits forever and tells nobody",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0883-a-failed-review-hand-back-refused-at-a-cost-or-time-cap-or-for-a-changed-plan/ticket.md",
-    "updated": "2026-12-29T17:23:09.602Z"
+    "updated": "2026-12-29T17:23:25.206Z"
   },
   {
     "id": "AR0884",
     "title": "A draft being published on Facebook or Instagram still counts as a plain draft, so an edit, a drop or a killed command leaves a false record",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0884-a-draft-being-published-on-facebook-or-instagram-still-counts-as-a-plain-draft/ticket.md",
-    "updated": "2026-12-29T17:23:10.192Z"
+    "updated": "2026-12-29T17:23:26.506Z"
   },
   {
     "id": "AR0885",
@@ -7176,9 +7176,9 @@
   {
     "id": "AR0888",
     "title": "A schedule entry wakes only the coordinator, so a project agent gets its scheduled work through a hand-passed message",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0888-a-schedule-entry-wakes-only-the-coordinator-so-a-project-agent-gets-its/ticket.md",
-    "updated": "2026-12-29T17:23:11.974Z"
+    "updated": "2026-12-29T17:23:22.513Z"
   },
   {
     "id": "AR0889",

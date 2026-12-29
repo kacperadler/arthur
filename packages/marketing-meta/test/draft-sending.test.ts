@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import type { Draft, NetworkState } from "../src/drafts.ts";
 import { slotSweeper } from "../src/instagram-slots.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
@@ -23,7 +23,7 @@ const LINE = "Arthur stopped while it was publishing it";
 const CHECK = `${LINE}; check arthur meta posts and arthur meta scheduled before publishing again`;
 
 // The plugin on a fake host at 2026-12-14T12:00:00Z, its uploadUrl the fake's too. `hold(route)` keeps that route's answer
-// back: `asked` ends at its request, `answer` lets it go. `other` runs `arthur meta publish 1` in a process of its own.
+// back: `asked` waits for its request, `answer` lets it go. `other` runs `arthur meta publish 1` in a process of its own.
 async function load(t: TestContext) {
 	const graph = await fakeGraph(t);
 	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: graph.url, uploadUrl: graph.url });
@@ -67,9 +67,10 @@ async function load(t: TestContext) {
 		told: () => fake.emitted.filter(({ name }) => name === "coordinator-message" || name === "notice").map(({ name, data }) => [name, data]),
 		draft: (networks: string, ...more: string[]) => run("draft", "new", "--networks", networks, "--text-file", file("The approved text"), ...more),
 		hold(route: string) {
-			const [asked, answer] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
-			graph.scripted.set(route, { after: () => (asked.resolve(), answer.promise) });
-			return { asked: asked.promise, answer: answer.resolve };
+			const { promise, resolve } = Promise.withResolvers<void>();
+			let asks = 0;
+			graph.scripted.set(route, { after: () => (asks++, promise) });
+			return { asked: () => until(`a request to ${route}`, () => asks > 0), answer: resolve };
 		},
 		other() {
 			const script = [
@@ -115,7 +116,7 @@ for (const { what, networks, verb, route, on, ends } of SENDS)
 		await draft(networks, ...(route.startsWith("reels") ? [...REEL, "--video", file(MP4)] : networks.includes("instagram") ? ["--picture", file(JPEG)] : []));
 		const { asked, answer } = hold(route);
 		const sent = run(...verb, "--decision", "SH-D1");
-		await asked;
+		await asked();
 		const kept = written();
 		uses.length = 0;
 		const busy = `draft shop/1 is publishing on ${on}: arthur meta drafts shows how it ended`;
@@ -138,7 +139,7 @@ test("a reel Meta took is published in the draft while its processing is read, a
 	await draft("facebook", ...REEL, "--video", file(MP4));
 	const { asked, answer } = hold("video-status");
 	const sent = run(...SCHEDULE, "--decision", "SH-D1");
-	await asked;
+	await asked();
 	const id = states().facebook?.id ?? "";
 	assert.deepEqual(states().facebook, { state: "scheduled", id, at: SLOT });
 	uses.length = 0;
@@ -157,7 +158,7 @@ test("a reel's video is not deleted by its id while it goes up", async (t) => {
 	await draft("facebook", ...REEL, "--video", file(MP4));
 	const { asked, answer } = hold("reels-finish");
 	const sent = run("publish", "1", "--decision", "SH-D1");
-	await asked;
+	await asked();
 	const id = states().facebook?.id ?? "";
 	assert.deepEqual(states().facebook, { state: "publishing", id });
 	assert.match(id, /^\d+$/);
@@ -187,7 +188,7 @@ test("the slot timer leaves an Instagram publish alone that a live command in an
 	await draft("instagram", "--picture", file(JPEG));
 	const { asked, answer } = hold("media-publish");
 	const { exited } = other();
-	await asked;
+	await asked();
 	const kept = written();
 	assert.deepEqual(states().instagram, { state: "publishing" });
 	for (const _ of [1, 2]) await sweep();
@@ -204,7 +205,7 @@ test("a killed command's publishing is unknown from the next command or sweep on
 	await draft("facebook,instagram", "--picture", file(JPEG));
 	const { asked } = hold("photos");
 	const { child, exited } = other();
-	await asked;
+	await asked();
 	child.kill("SIGKILL");
 	await exited;
 	graph.scripted.delete("photos");
@@ -241,7 +242,7 @@ test("a killed reel keeps its video id and its slot, and delete removes what Met
 	await draft("facebook", ...REEL, "--video", file(MP4));
 	const { asked } = hold("reels-finish");
 	const { child, exited } = other();
-	await asked;
+	await asked();
 	child.kill("SIGKILL");
 	await exited;
 	const id = states().facebook?.id ?? "";

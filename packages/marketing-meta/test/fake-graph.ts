@@ -431,6 +431,8 @@ export async function fakeGraph(
 	t.after(() => {
 		const { promise, resolve } = Promise.withResolvers<void>();
 		server.close(() => resolve());
+		// An answer a failed test still holds back would keep the server open.
+		server.closeAllConnections();
 		return promise;
 	});
 	const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v27.0`;

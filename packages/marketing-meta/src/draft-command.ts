@@ -26,7 +26,7 @@ export async function draftCommand(folder: string, piece: MetaPiece, project: st
 			if (state === "scheduled" || state === "published" || state === "unknown") throw new Error(`draft ${project}/${n} is ${state} on ${network}: a scheduled, publishing, published or unknown draft is not edited or dropped`);
 		}
 		if (verb === "draft edit") return save(folder, piece, project, n, flags, draft);
-		rmSync(where(folder, project, n), { recursive: true, force: true });
+		rmSync(where(folder, project, n), { recursive: true });
 		return [`draft ${project}/${n} dropped`];
 	});
 }

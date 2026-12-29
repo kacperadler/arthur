@@ -190,6 +190,7 @@ async function run(home: string, id: string, agent: string, place: Parameters<ty
 	record.end();
 	save("commits", commits === "" ? "" : `${commits}\n`);
 	rmSync(join(folder, "mcp"), { recursive: true, force: true }); // The role's MCP secrets, before the state: job-record.ts `writeMcp`.
+	if (state === "ended") try { rmSync(join(folder, "cache"), { recursive: true, force: true }); } catch (error) { note(`cache kept: ${error}`); }
 	note(`${state}: ${said}`);
 	guard(() =>
 		moveJob(home, id, bus, () => {

@@ -7238,9 +7238,9 @@
   {
     "id": "AR0895",
     "title": "Core additions for a plugin like t3code: digits in plugin names, a one-line unknown command, a job's last lines, a refused command",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0895-core-additions-for-a-plugin-like-t3code-digits-in-plugin-names-a-one-line/ticket.md",
-    "updated": "2026-12-30T21:50:51.266Z"
+    "updated": "2026-12-30T22:00:08.264Z"
   },
   {
     "id": "AR0896",

@@ -9,6 +9,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0892 A project may cap its own jobs below maxAgents (33ae9f9c)
+- AR0895 Core additions for a plugin like t3code: digits in plugin names, a one-line unknown command, a job's last lines, a refused command (5e67de1e)
 
 #### Fixed
 

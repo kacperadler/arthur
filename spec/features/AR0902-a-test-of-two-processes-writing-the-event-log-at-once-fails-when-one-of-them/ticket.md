@@ -43,3 +43,4 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: the coordinator, from the failed CI run 52740491804 on main.
+- 2026-12-30: Ticket approved by the owner: AR0902, the test of two programs writing the event log starts both on one signal, budget $4.53; the owner: "AR-D994 1" (AR-D994)

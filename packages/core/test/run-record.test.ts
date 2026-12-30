@@ -77,7 +77,8 @@ test("another call, a successful one, other arguments or another tool between st
 	const between: readonly (readonly [string, AgentEvent[]])[] = [
 		["another failed call", call("bash", { command: "npm test" }, true)],
 		["another call that passed", call("read", { path: "src/cart.ts" }, false)],
-		["the same call, passed", call("edit", EDIT, false)],
+		// It prints what the failed ones print, so that its error flag alone tells it from them.
+		["the same call, passed", call("edit", EDIT, false, "Nothing applied.")],
 		["other arguments under the same path", call("edit", { ...EDIT, edits: [{ oldText: "a", newText: "c" }] }, true)],
 		["another tool with the same arguments", call("write", EDIT, true)],
 		["an end no call started", [{ kind: "tool-end", id: "toolu_unknown", failed: true, output: "Nothing applied." }]],
@@ -104,6 +105,12 @@ test("another call, a successful one, other arguments or another tool between st
 	const failed = four();
 	twice.run.apply([...failed, failed.at(-1)!]);
 	assert.equal(twice.told.loops, 0);
+});
+
+test("the same successful call with the same output is no loop, however often it is repeated", () => {
+	const { run, told } = record();
+	for (let count = 0; count < 2 * LOOP; count++) run.apply(call("bash", { command: "git status --short" }, false, ""));
+	assert.deepEqual([told.loops, run.looped()], [0, ""]);
 });
 
 // AR0904: a worker that ran `npm run mutate` again until every mutant had run, as told, was stopped as looping at its fifth part.

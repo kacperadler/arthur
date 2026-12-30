@@ -7295,9 +7295,9 @@
   {
     "id": "AR0901",
     "title": "Plan: each agent its own Discord bot and tone, and fewer agent-to-agent messages in the owner channels",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0901-plan-each-agent-its-own-discord-bot-and-tone-and-fewer-agent-to-agent-messages/ticket.md",
-    "updated": "2026-12-30T11:04:18.439Z"
+    "updated": "2026-12-30T19:38:07.433Z"
   },
   {
     "id": "AR0902",
@@ -7316,8 +7316,8 @@
   {
     "id": "AR0904",
     "title": "Arthur stops a worker as looping when it only repeats npm run mutate, as told, until every mutant ran",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0904-arthur-stops-a-worker-as-looping-when-it-only-repeats-npm-run-mutate-as-told/ticket.md",
-    "updated": "2026-12-30T19:12:39.364Z"
+    "updated": "2026-12-30T19:38:06.752Z"
   }
 ]

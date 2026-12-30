@@ -45,3 +45,4 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: the end of AR0895's worker, seen by the coordinator. Until this is merged, a worker is told to make one other call between two runs of `npm run mutate`.
+- 2026-12-30: Ticket approved by the owner: AR0904, a repeated failed command counts as a loop only when its output repeats too, budget $9.87; the owner: "AR-D1000 1, AR-D1001 1, AR-D995 1, AR-D996 2, AR-D997 1" (AR-D1001)

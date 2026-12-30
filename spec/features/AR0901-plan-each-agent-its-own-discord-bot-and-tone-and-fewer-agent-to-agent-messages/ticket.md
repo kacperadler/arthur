@@ -61,3 +61,4 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: asked by the owner on Discord. He asked for a plan ticket with no code or config changes yet.
+- 2026-12-30: Plan approved by the owner: plan.md at 4760ebf9; the owner: "AR-D1000 1, AR-D1001 1, AR-D995 1, AR-D996 2, AR-D997 1" (AR-D995)

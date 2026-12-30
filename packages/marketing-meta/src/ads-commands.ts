@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import type { Host } from "@arthur/core/plugin";
+import { readBrief } from "./ads-brief.ts";
 import { create, type Kept, lost, readKept, setState, whereCampaign, writeKept } from "./ads-campaign.ts";
+import { checkName, holding } from "./ads-lock.ts";
 import { adsView, call, field, type Instance, send, text } from "./graph-api.ts";
 import { adsOf, amount, readAccount } from "./meta-ads.ts";
 import type { MetaPiece } from "./meta-page.ts";
@@ -12,18 +14,21 @@ import { type Done, gate } from "./meta-writes.ts";
 // other than the record's and an account with neither a spending limit nor is_prepay_account true (AR-D803: a prepaid
 // account counts as limited by its balance), and sends nothing without the owner's `outside` decision for that exact key
 // (`decision.owner`, used once); it writes no ad set or ad an earlier start sent ACTIVE (none of a campaign started
-// before), and says which of those stay paused (AR0860, AR0864, AR0872); discard deletes only a campaign never started. ads-changes.ts (entry 128) keys its changes
-// on the same lines of what Meta holds.
+// before), and says which of those stay paused (AR0860, AR0864, AR0872); discard deletes only a campaign never started.
+// create and discard hold the campaign's lock (ads-lock.ts). ads-changes.ts (entry 128) keys its changes on the same lines.
 
 type Back = { readonly campaign: unknown; readonly sets: readonly unknown[]; readonly ads: readonly { readonly ad: unknown; readonly creative: unknown }[] };
 
 // The lines to print and the exit code; a refusal throws one line. The caller checked the verb, words and flags.
 export async function campaignCommand(host: Host, instance: Instance, piece: MetaPiece, project: string, checkout: string, verb: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const ads = adsOf(instance, piece, project);
-	if (verb === "ads create") return { code: 0, lines: await create(host.folder, instance, piece, project, checkout, words[0] ?? "") };
+	if (verb === "ads create") {
+		const [path, brief] = [words[0] ?? "", readBrief(checkout, words[0] ?? "")];
+		return holding(host.folder, project, brief.name, async () => ({ code: 0, lines: await create(host.folder, instance, piece, project, path, brief) }));
+	}
 	const name = words[0] ?? "";
+	if (verb === "ads discard") return holding(host.folder, project, name, () => discard(host.folder, instance, project, name, keptCampaign(host.folder, project, name)));
 	const kept = keptCampaign(host.folder, project, name);
-	if (verb === "ads discard") return discard(host.folder, instance, project, name, kept);
 	if (kept.state === "creating") throw new Error(unfinished(kept, project, name));
 	if (verb === "ads start" && kept.state === "ended") throw new Error(`campaign ${project}/${name} is ended: it is never started again; a new campaign needs a new name`);
 	const back = await readBack(adsView(instance), kept, project, name);
@@ -64,7 +69,7 @@ function notActive(word: "ad set" | "ad", ids: Readonly<Record<string, string>>,
 
 // The record of the campaign the owner or an agent named, or one line saying what to run instead.
 export function keptCampaign(folder: string, project: string, name: string): Kept {
-	if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) throw new Error(`${name} is not a campaign name; arthur meta ads status lists them`);
+	checkName(name);
 	const kept = readKept(folder, project, name);
 	if (kept === undefined) throw new Error(`project ${project} has no campaign ${name}; arthur meta ads create <brief> makes one, arthur meta ads status lists them`);
 	return kept;

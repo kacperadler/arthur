@@ -4,6 +4,7 @@ import { creativeForm, type Kept, maker, readKept, tags, upload, writeKept } fro
 import { claim } from "./ads-names.ts";
 import { changeable, idOf } from "./ads-changes.ts";
 import { CREATIVE_FIELDS, every } from "./ads-commands.ts";
+import { holding } from "./ads-lock.ts";
 import { bytesOf } from "./draft-command.ts";
 import { adsView, call, field, type Instance, mask, text } from "./graph-api.ts";
 import { adsOf } from "./meta-ads.ts";
@@ -14,9 +15,13 @@ import type { Done } from "./meta-writes.ts";
 // its UTM tags, so no decision is needed: nothing of it delivers until `ads resume` (or `ads start`) on the owner's yes.
 // The ad is checked as a brief's ads are, before any request; its name is held in the record before Meta is asked, and its
 // ids join it once Meta made the ad. An ad an earlier run made and Meta never answered is taken up, not made twice
-// (AR0860). docs/commands/meta.md.
+// (AR0860). It holds the campaign's lock for its whole run (AR0885). docs/commands/meta.md.
 
 export async function addAd(host: Host, instance: Instance, piece: MetaPiece, project: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
+	return holding(host.folder, project, words[0] ?? "", () => add(host, instance, piece, project, words, flags));
+}
+
+async function add(host: Host, instance: Instance, piece: MetaPiece, project: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<Done> {
 	const ads = adsOf(instance, piece, project);
 	const [campaign = "", adSet = ""] = words;
 	const which = `${project}/${campaign}`;

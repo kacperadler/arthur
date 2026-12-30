@@ -40,7 +40,7 @@ const BUDGETS = {
 
 	manage: 1556,
 
-	"marketing-meta": 3800,
+	"marketing-meta": 3850,
 
 	models: 546,
 

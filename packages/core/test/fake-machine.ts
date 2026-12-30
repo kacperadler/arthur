@@ -7,6 +7,7 @@ import { readEvents } from "../src/event-log.ts";
 import { eventBus } from "../src/events.ts";
 import type { Slice } from "../src/job-scope.ts";
 import { jobRunner } from "../src/jobs.ts";
+import { remoteJobCommand } from "../src/remote-job.ts";
 import { gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 // The machine test files' shared setup: a fake `ssh`, a repository and a machine `gpu` there, and the helpers they read records with.
@@ -64,6 +65,18 @@ export function setup(options: { readonly agent?: string; readonly arthur?: stri
 
 export const read = (home: string, id: string, name: string) => readFileSync(join(home, "jobs", id, name), "utf8");
 export const events = (home: string, name: string) => readEvents(home, 1).filter((event) => event.name === name).map((event) => event.data as Record<string, unknown>);
+
+// What `arthur remote-job <args>` there prints, its command called in this process (AR0890): the fake `ssh` starts the real one. A refusal rejects.
+export async function remoteJob(t: TestContext, ...args: string[]): Promise<string> {
+	const lines: string[] = [];
+	const log = t.mock.method(console, "log", (line: string) => void lines.push(line));
+	try {
+		await remoteJobCommand().run({ args, project: undefined });
+	} finally {
+		log.mock.restore();
+	}
+	return lines.join("\n");
+}
 
 // Git's `push` and `fetch` read `gpu:<there>/repos/acme.git` first as the name of a remote, which a job may add to the checkout's config.
 export const namedAsUrl = (there: string, key: string) => `remote.gpu:${join(there, "repos", "acme.git")}.${key}`;

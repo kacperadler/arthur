@@ -28,7 +28,7 @@ type Entry = { readonly id: string; readonly at: string; readonly option: string
 // The plugin on the fake host, `shop`'s campaign `spring` of these ad sets created (and started) on the fake Meta, its
 // numbers Meta's; `set` changes the numbers, `effective` and `account` are Meta's too. `client` is a project with ads on
 // an instance without an ads token, `bare` one without ads.
-async function load(t: TestContext, sets: Sets, { byMeta = false, start = true, cap = 600, now = "2026-12-23T12:00:00Z", reportAt, objective = "OUTCOME_TRAFFIC", script = 'process.stdout.write(require("node:fs").readFileSync("counts.json"))', schedule = true }: Setup = {}) {
+async function load(t: TestContext, sets: Sets, { byMeta = false, start = true, cap = 600, now = "2026-12-23T12:00:00Z", reportAt, objective = "OUTCOME_TRAFFIC", script = "cat counts.json", schedule = true }: Setup = {}) {
 	const insights: FakeInsight[] = [];
 	const effective: Record<string, string> = {};
 	const account = { ...ACCOUNT };
@@ -36,7 +36,7 @@ async function load(t: TestContext, sets: Sets, { byMeta = false, start = true, 
 	const checkout = temporaryFolder();
 	mkdirSync(join(checkout, "marketing", "ads"), { recursive: true });
 	writeFileSync(join(checkout, "marketing", "ads", "a1.jpg"), Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
-	writeFileSync(join(checkout, "signups.cjs"), script);
+	writeFileSync(join(checkout, "signups.sh"), script);
 	const brief = {
 		name: "spring",
 		objective,
@@ -48,7 +48,7 @@ async function load(t: TestContext, sets: Sets, { byMeta = false, start = true, 
 	};
 	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN" }, { name: "client", tokenEnv: "ARTHUR_MARKETING_META_CLIENT_TOKEN" }], apiUrl: graph.url, ...(reportAt === undefined ? {} : { ads: { reportAt } }) });
 	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env: ENV });
-	const ads = { account: ACCOUNT.id, capPerCampaign: cap, payor: "Acme sp. z o.o.", beneficiary: "Acme", ...(byMeta ? {} : { outcomes: ["node", "signups.cjs"] }) };
+	const ads = { account: ACCOUNT.id, capPerCampaign: cap, payor: "Acme sp. z o.o.", beneficiary: "Acme", ...(byMeta ? {} : { outcomes: ["sh", "signups.sh"] }) };
 	// The other projects live elsewhere, so a report that runs `outcomes` in the wrong checkout finds no script.
 	const elsewhere = temporaryFolder();
 	fake.provide("projects", () => [
@@ -441,7 +441,7 @@ test("a reach ad set's costs are per 1000 reached in an ad that reached no one a
 });
 
 test("when the outcomes command fails no ad is good or weak and nothing is paused or moved; its output is not repeated", async (t) => {
-	const script = 'console.log("postgres://acme:hunter2@db/shop"); console.error("postgres://acme:hunter2@db/shop refused"); process.exit(1)';
+	const script = "echo 'postgres://acme:hunter2@db/shop'; echo 'postgres://acme:hunter2@db/shop refused' >&2; exit 1";
 	const { report, set } = await load(t, pair(), { script });
 	const lines = await report("spring");
 	assert.equal(lines[1], "sign-ups unavailable: no ad is called good or weak today; arthur meta ads stats spring --project shop says why");

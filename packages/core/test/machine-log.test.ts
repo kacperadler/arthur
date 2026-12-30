@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { secretNames } from "../src/secret-names.ts";
 import { fakeAgent, temporaryFolder, until } from "../src/testing.ts";
-import { CLI, endedThere, events, read, setup, starts } from "./fake-machine.ts";
+import { CLI, endedThere, events, read, remoteJob, setup, starts } from "./fake-machine.ts";
 
 // Jobs on another machine (fake-machine.ts): the sweep's copy of a job's log from there.
 
@@ -25,7 +24,7 @@ test("a sweep's copy of the log a job on another machine appended since the last
 	assert.doesNotMatch(read(home, job.id, "log"), /s3cret-t0ken-123/);
 });
 
-test("a copy brings only the log's new bytes, appended here; arthur remote-job records sends the log from the byte asked", async () => {
+test("a copy brings only the log's new bytes, appended here; arthur remote-job records sends the log from the byte asked", async (t) => {
 	const gate = join(temporaryFolder(), "go");
 	const { home, there, jobs } = setup({ agent: fakeAgent({ steps: [{ waitFor: gate }, { message: "Done." }] }) });
 	const job = await jobs.spawn({ task: "Go.", machine: "gpu" });
@@ -38,19 +37,18 @@ test("a copy brings only the log's new bytes, appended here; arthur remote-job r
 	// Two copies at once, as a stop's beside the sweep's: the new bytes are appended once.
 	await Promise.all([jobs.sweep(), jobs.sweep()]);
 	assert.equal(read(home, job.id, "log"), `${before}one more line ✓\n`);
-	const records = (asked: string) => {
-		const run = spawnSync(process.execPath, [CLI, "remote-job", "records", there, `${job.id}=${asked}`], { cwd: there, encoding: "utf8" });
-		return (JSON.parse(run.stdout) as Record<string, { files: Record<string, string>; logFrom: number; logSize: number; logTo: number }>)[job.id];
-	};
+	type Copy = { files: Record<string, string>; logFrom: number; logSize: number; logTo: number };
+	const records = async (asked: string) => (JSON.parse(await remoteJob(t, "records", there, `${job.id}=${asked}`)) as Record<string, Copy>)[job.id];
 	const size = Buffer.byteLength(`${before}one more line ✓\n`);
-	assert.deepEqual(records(`0:${Buffer.byteLength(before)}`), { ...records("0:0"), logFrom: Buffer.byteLength(before), files: { ...records("0:0")?.files, log: "one more line ✓\n" } });
-	assert.deepEqual([records("0:0")?.logFrom, records("0:0")?.logSize, records("0:0")?.logTo, records(`0:${size + 1}`)?.logFrom], [0, size, size, 0], "a log shorter than asked comes whole");
-	assert.deepEqual([records(`0:${size}`)?.logFrom, records(`0:${size}`)?.files.log], [size, ""], "caught up exactly: nothing new, not the whole log");
+	const [whole, grown, past, none] = [await records("0:0"), await records(`0:${Buffer.byteLength(before)}`), await records(`0:${size + 1}`), await records(`0:${size}`)];
+	assert.deepEqual(grown, { ...whole, logFrom: Buffer.byteLength(before), files: { ...whole?.files, log: "one more line ✓\n" } });
+	assert.deepEqual([whole?.logFrom, whole?.logSize, whole?.logTo, past?.logFrom], [0, size, size, 0], "a log shorter than asked comes whole");
+	assert.deepEqual([none?.logFrom, none?.files.log], [size, ""], "caught up exactly: nothing new, not the whole log");
 	writeFileSync(gate, "");
 	await endedThere(there, job.id);
 });
 
-test("a log grown by more than 1 MiB arrives whole over several copies, each cut at a character, and the job ends here only once all of it did", async () => {
+test("a log grown by more than 1 MiB arrives whole over several copies, each cut at a character, and the job ends here only once all of it did", async (t) => {
 	const gate = join(temporaryFolder(), "go");
 	const { home, there, jobs } = setup({ agent: fakeAgent({ steps: [{ waitFor: gate }, { message: "Done." }] }) });
 	const job = await jobs.spawn({ task: "Go.", machine: "gpu" });
@@ -71,8 +69,8 @@ test("a log grown by more than 1 MiB arrives whole over several copies, each cut
 	assert.deepEqual([copies, read(home, job.id, "reason"), events(home, "job-ended").length], [5, "finished", 1]);
 	// Bytes none of which starts a character (a binary log): the cut moves back 3 bytes at most, so each copy still moves on.
 	writeFileSync(join(there, "jobs", job.id, "log"), Buffer.alloc(300_000, 0x80));
-	const run = spawnSync(process.execPath, [CLI, "remote-job", "records", there, `${job.id}=0:0`], { cwd: there, encoding: "utf8" });
-	assert.equal((JSON.parse(run.stdout) as Record<string, { logTo: number }>)[job.id]?.logTo, 256 * 1024 - 3);
+	const copy = JSON.parse(await remoteJob(t, "records", there, `${job.id}=0:0`)) as Record<string, { logTo: number }>;
+	assert.equal(copy[job.id]?.logTo, 256 * 1024 - 3);
 });
 
 test("a line a job there is still writing waits for the next copy, asked from the same time, so a value it splits arrives only as its name", async () => {
@@ -167,7 +165,6 @@ test("a copy of many jobs whose logs grew past 256 KiB brings 512 KiB of log at 
 	// A job asked first that has few bytes to send leaves its share to the jobs after it.
 	const [near, far, other] = ids as [string, string, string];
 	const size = statSync(join(there, "jobs", near, "log")).size;
-	const run = spawnSync(process.execPath, [CLI, "remote-job", "records", there, `${near}=0:${size - 10}`, `${far}=0:0`, `${other}=0:0`], { cwd: there, encoding: "utf8" });
-	const copies = JSON.parse(run.stdout) as Record<string, { logFrom: number; logTo: number }>;
+	const copies = JSON.parse(await remoteJob(t, "records", there, `${near}=0:${size - 10}`, `${far}=0:0`, `${other}=0:0`)) as Record<string, { logFrom: number; logTo: number }>;
 	assert.deepEqual([near, far, other].map((id) => (copies[id]?.logTo ?? 0) - (copies[id]?.logFrom ?? 0)), [10, 262139, 262139]);
 });

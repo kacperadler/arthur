@@ -73,3 +73,4 @@ Out:
 ## Decisions
 
 - 2026-12-29: Source: asked by the owner on Discord; the plan starts once AR0893 is live. His second message replaced the AGENTS.md rules with the MCP server's `instructions`, and keeps everything about T3 Code in the plugin. His third: the plugin adds its own `mcpServers` entry to T3 Code's settings, he does not add it by hand, and changing that one entry is in scope.
+- 2026-12-30: Plan approved by the owner: plan.md at 4ea644f9; the owner: "AR-D987 1" (AR-D987)

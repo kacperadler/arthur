@@ -10,6 +10,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0748 A project agent's restart and handoff texts still call it the coordinator (e59a6b01)
 
+#### Changed
+
+- AR0887 The vision still calls role agents planned, and says a voice reply follows its language (7204c7a6)
+
 ### 2026-12-29
 
 #### Added

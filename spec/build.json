@@ -6090,9 +6090,9 @@
   {
     "id": "AR0756",
     "title": "Examples, docs, roles and commit-board still keep the schedule file in the public spec/schedule.json (AR-D741)",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0756-examples-docs-roles-and-commit-board-still-keep-the-schedule-file-in-the-public/ticket.md",
-    "updated": "2026-12-30T10:58:19.892Z",
+    "updated": "2026-12-30T11:17:57.614Z",
     "after": [
       "AR0888",
       "AR0832"
@@ -7169,9 +7169,9 @@
   {
     "id": "AR0887",
     "title": "The vision still calls role agents planned, and says a voice reply follows its language",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0887-the-vision-still-calls-role-agents-planned-and-says-a-voice-reply-follows-its/ticket.md",
-    "updated": "2026-12-30T10:58:18.196Z"
+    "updated": "2026-12-30T11:28:00.456Z"
   },
   {
     "id": "AR0888",

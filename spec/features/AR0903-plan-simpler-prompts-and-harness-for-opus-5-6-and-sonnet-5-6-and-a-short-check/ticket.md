@@ -57,7 +57,8 @@ Measured on 2026-12-30:
 - **Hard rules:** a table of every rule that only a prompt holds, over all roles: the rule, what goes wrong when it is broken, whether that can be undone, whether code already enforces it and where, and whether code should, with the ticket that does it. It starts with a worker spawned without the owner's approval, and says what `arthur spawn` refuses today and what it lets through (to check: a task with no `Ticket:` line, another job kind, `--ignore-restart`, a budget above the approved one).
 - **Effort:** a level per role and ticket kind, starting from medium, with the reason where it is higher or lower; how it is set (a role's `thinking`, `--thinking`, or a new option by ticket kind); how it replaces the owner's "run all on opus 5.6 high" of 2026-12-29; and how each level is tested before it stays.
 - **What does not change:** the approvals, the sandbox, the guards, CI, the merge rules, named one by one, with what in the plan comes near them.
-- **Overlaps:** AR0891 (a review tries fewer mutants), AR0901 (the tone of each agent), AR0726, and the plan of AR0561, whose rules this one must not bring back or undo without saying so.
+- **Order with AR0901's tickets:** where AR0906 (the coordinator's tone) and AR0907 (a line in two roles) go in: never between a measurement and the one it is compared with. The plan names the gap, and whether a new measurement follows them.
+- **Overlaps:** AR0891 (a review tries fewer mutants), AR0906 and AR0907, AR0726, and the plan of AR0561, whose rules this one must not bring back or undo without saying so.
 - The questions that are the owner's to answer, each with options and a recommendation.
 
 ## Scope
@@ -74,3 +75,4 @@ Out:
 
 - 2026-12-30: Source: asked by the owner on Discord. Plan only, no changes yet; the jobs that run go on.
 - 2026-12-30: Run all 22 eval scenarios, 3 runs each, once Arthur has restarted, stopping at $25, as the measurement before AR0903; the owner: "AR-D998 1" (AR-D998)
+- 2026-12-30: The owner (AR-D995): "do not merge the personality texts or the role change from T4 between an AR0903 eval measurement and the one it is compared with, so each result has one cause."

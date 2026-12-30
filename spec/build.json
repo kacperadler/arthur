@@ -7152,9 +7152,9 @@
   {
     "id": "AR0885",
     "title": "Two arthur meta ads create of one brief at once make two campaigns on Meta, and the record keeps one",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0885-two-arthur-meta-ads-create-of-one-brief-at-once-make-two-campaigns-on-meta-and/ticket.md",
-    "updated": "2026-12-30T17:35:24.481Z",
+    "updated": "2026-12-30T17:46:11.983Z",
     "after": [
       "AR0884"
     ]
@@ -7305,5 +7305,12 @@
     "status": "merged",
     "path": "spec/features/AR0902-a-test-of-two-processes-writing-the-event-log-at-once-fails-when-one-of-them/ticket.md",
     "updated": "2026-12-30T12:40:06.582Z"
+  },
+  {
+    "id": "AR0903",
+    "title": "Plan: simpler prompts and harness for Opus 5.6 and Sonnet 5.6, and a short check in place of a full new review round",
+    "status": "planning",
+    "path": "spec/features/AR0903-plan-simpler-prompts-and-harness-for-opus-5-6-and-sonnet-5-6-and-a-short-check/ticket.md",
+    "updated": "2026-12-30T17:44:37.349Z"
   }
 ]

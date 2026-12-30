@@ -12,7 +12,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: `ads start` does not hold the campaign's lock, which AR0885 gives to `ads create`, `ads add` and `ads discard` alone. Reproduced on the fake Graph API: an `ads discard` run while a first `ads start` waits for the answer to an ad's `ACTIVE` deletes the campaign on Meta and its record; the start then writes the record again (`mark`), state `paused`, and fails at the next ad set, which Meta no longer has. The record names a campaign that is gone, and the next `ads discard` fails at its `DELETE`, so only removing the record by hand frees the name. From the code, not run: `ads pause`, `resume`, `budget` and `end` hold no lock either.
 - Suggestion: run `ads start` and the four changes of `ads-changes.ts` through `holding` of `ads-lock.ts` too, reading the record under it; `ads show` and `ads stats`, which only read, stay out.
 - Budget: 1.5
-- Status: open
+- Status: deferred (client summary)
 
 ## F2. ads-commands.ts holds the start beside show and discard
 

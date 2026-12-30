@@ -16,6 +16,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0748 A project agent's restart and handoff texts still call it the coordinator (e59a6b01)
 - AR0883 A failed review hand-back refused at a cost or time cap, or for a changed plan, waits forever and tells nobody (dd847200)
 - AR0884 A draft being published on Facebook or Instagram still counts as a plain draft, so an edit, a drop or a killed command leaves a false record (5dd2d959)
+- AR0885 Two arthur meta ads create of one brief at once make two campaigns on Meta, and the record keeps one (b5bd6fb7)
 
 #### Changed
 

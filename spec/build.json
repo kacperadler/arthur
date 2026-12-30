@@ -7138,16 +7138,16 @@
   {
     "id": "AR0883",
     "title": "A failed review hand-back refused at a cost or time cap, or for a changed plan, waits forever and tells nobody",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0883-a-failed-review-hand-back-refused-at-a-cost-or-time-cap-or-for-a-changed-plan/ticket.md",
-    "updated": "2026-12-30T12:07:51.231Z"
+    "updated": "2026-12-30T13:12:29.666Z"
   },
   {
     "id": "AR0884",
     "title": "A draft being published on Facebook or Instagram still counts as a plain draft, so an edit, a drop or a killed command leaves a false record",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0884-a-draft-being-published-on-facebook-or-instagram-still-counts-as-a-plain-draft/ticket.md",
-    "updated": "2026-12-30T12:08:45.744Z"
+    "updated": "2026-12-30T13:19:44.365Z"
   },
   {
     "id": "AR0885",

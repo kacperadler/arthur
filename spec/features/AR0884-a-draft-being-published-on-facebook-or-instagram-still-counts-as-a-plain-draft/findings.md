@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/lock.ts` (`holder`, `alive`)
 - What: a lock file names its holder's pid and boot, and `alive` asks only whether a process of that pid exists. A holder killed in this boot whose pid another program then gets counts as live for as long as that program runs (read from the code, not reproduced; pids come round soonest in a container, [INFERENCE]). For a draft (`send.lock`, AR0884) it errs on the safe side: the draft stays `publishing`, every command on it is refused and nothing is posted twice, until that program or the boot ends. `merge.lock`, `continuing` and `run.pid` go through the same function.
 - Suggestion: write the holder's start time beside its pid (`/proc/<pid>/stat` field 22 on Linux, `ps -o lstart=` elsewhere) and count a live pid with another start time as dead. A lock written without it keeps today's rule. No change to the callers.
-- Status: open
+- Status: deferred (client summary)

@@ -7316,9 +7316,9 @@
   {
     "id": "AR0904",
     "title": "Arthur stops a worker as looping when it only repeats npm run mutate, as told, until every mutant ran",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0904-arthur-stops-a-worker-as-looping-when-it-only-repeats-npm-run-mutate-as-told/ticket.md",
-    "updated": "2026-12-30T23:16:53.388Z"
+    "updated": "2026-12-30T23:34:09.218Z"
   },
   {
     "id": "AR0905",

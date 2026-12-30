@@ -450,6 +450,7 @@ test("an entry that is no plugin, or a plugin with a wrong field, is refused by 
 		{ name: "manage", setup() {}, after: ["schedule", 1] },
 		{ name: "voice", setup() {}, doctor: [] },
 		{ name: "dokploy", setup() {}, piece: { app: "x" } },
+		{ setup() {} },
 		fake([], "github", { options: { enabled: "no" } }),
 	]);
 	assert.equal(
@@ -464,6 +465,7 @@ test("an entry that is no plugin, or a plugin with a wrong field, is refused by 
 			"plugins[6]: manage: expected after as a list of plugin names, got a list",
 			"plugins[7]: voice: expected doctor as a function, got a list",
 			"plugins[8]: dokploy: expected piece as a function, got an object",
+			"plugins[9]: expected a plugin name of lowercase letters, digits and dashes, got nothing",
 			'github.enabled: expected true or false, got "no"',
 		]
 			.map((line) => `${loaded.path}: ${line}`)

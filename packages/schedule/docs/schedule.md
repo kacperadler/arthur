@@ -4,7 +4,7 @@ Actions and jobs at set times, so Arthur works while the owner is away. An entry
 
 ```ts
 schedule({
-	file: "spec/schedule.json",
+	file: ".arthur/schedule.json",
 	entries: [{ id: "weekly-summary", at: "09:00", days: ["mon"], action: { message: "Summarise last week's merges for the human." } }],
 }),
 ```

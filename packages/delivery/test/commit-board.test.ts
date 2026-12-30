@@ -56,12 +56,11 @@ async function load(t: TestContext, files: Readonly<Record<string, string>> = FI
 }
 
 test("commit-board commits every changed board file, new, changed and deleted, and nothing else: what else is staged or changed stays as it was", async (t) => {
-	const first = { "spec/roadmap.md": "# Roadmap\n", "spec/features/AC0001-shop/review-1.md": "# Review\n", "spec/quality/2026-01-01.md": "# Audit\n", "spec/retro/2026-01-01.md": "# Retro\n\nA report long enough to be told as renamed.\n" };
+	const first = { "spec/roadmap.md": "# Roadmap\n", "spec/schedule.json": "[]\n", "spec/features/AC0001-shop/review-1.md": "# Review\n", "spec/quality/2026-01-01.md": "# Audit\n", "spec/retro/2026-01-01.md": "# Retro\n\nA report long enough to be told as renamed.\n" };
 	const { root, fake, npm, run, head, shown } = await load(t, { ...FIRST, ...first });
 	const board = {
 		"spec/build.json": '[{ "id": "AC0002" }]\n',
 		"spec/decisions.jsonl": "{}\n",
-		"spec/schedule.json": "[]\n",
 		"CHANGELOG.md": "# Changelog\n",
 		[TICKET]: "# AC0001 - Shop\n\n## Decisions\n",
 		"spec/features/AC0002-cart/ticket.md": "# AC0002 - Cart\n",
@@ -72,17 +71,17 @@ test("commit-board commits every changed board file, new, changed and deleted, a
 		"spec/pyramid/2026-01-02.md": "# Pyramid\n",
 		"spec/pyramid/2026-01-02.html": "<p>Pyramid</p>\n",
 	};
-	// Not the board's: the owner's files, a ticket's attachment, a page no report has, a file below a report folder, the code.
-	const other = { "README.md": "# acme, edited\n", "spec/roadmap.md": "# Roadmap, edited\n", "spec/features/AC0002-cart/shot.png": "png", "spec/other.json": "{}\n", "spec/quality/2026-01-02.html": "<p>Audit</p>\n", "spec/quality/old/2026.md": "# Old\n", "spec/retro/notes.txt": "notes\n" };
+	// Not the board's: the owner's files, a schedule file kept under spec/ (AR-D741), a ticket's attachment, a page no report has, a file below a report folder, the code.
+	const other = { "README.md": "# acme, edited\n", "spec/roadmap.md": "# Roadmap, edited\n", "spec/schedule.json": '[{ "id": "wake" }]\n', "spec/features/AC0002-cart/shot.png": "png", "spec/other.json": "{}\n", "spec/quality/2026-01-02.html": "<p>Audit</p>\n", "spec/quality/old/2026.md": "# Old\n", "spec/retro/notes.txt": "notes\n" };
 	const staged = { "src.ts": "export const shop = 2;\n", "new.ts": "export const cart = 1;\n", "spec/vision.md": "# Vision, edited\n" };
 	write(root, { ...board, ...other, ...staged });
 	rmSync(join(root, "spec/features/AC0001-shop/review-1.md"));
 	// One board file staged before the command, as a `git add` of the coordinator's left it, and one renamed.
-	git(root, "add", "--", ...Object.keys(staged), "spec/schedule.json");
+	git(root, "add", "--", ...Object.keys(staged), "spec/decisions.jsonl");
 	git(root, "mv", "spec/retro/2026-01-01.md", "spec/retro/2026-01-01-2.md");
 	const before = head();
-	const left = [" M README.md", " M spec/roadmap.md", "?? spec/features/AC0002-cart/shot.png", "?? spec/other.json", "?? spec/quality/2026-01-02.html", "?? spec/quality/old/2026.md", "?? spec/retro/notes.txt", "A  new.ts", "M  spec/vision.md", "M  src.ts"];
-	assert.deepEqual(await run(["Board: AC0002 planned"]), { code: undefined, out: `committed Board: AC0002 planned: ${git(root, "rev-parse", "--short", "HEAD")}, 15 files`, err: "" });
+	const left = [" M README.md", " M spec/roadmap.md", " M spec/schedule.json", "?? spec/features/AC0002-cart/shot.png", "?? spec/other.json", "?? spec/quality/2026-01-02.html", "?? spec/quality/old/2026.md", "?? spec/retro/notes.txt", "A  new.ts", "M  spec/vision.md", "M  src.ts"];
+	assert.deepEqual(await run(["Board: AC0002 planned"]), { code: undefined, out: `committed Board: AC0002 planned: ${git(root, "rev-parse", "--short", "HEAD")}, 14 files`, err: "" });
 	assert.equal(git(root, "rev-parse", "HEAD^"), before, "one commit on top");
 	const gone = ["D\tspec/features/AC0001-shop/review-1.md", "D\tspec/retro/2026-01-01.md", "A\tspec/retro/2026-01-01-2.md"];
 	const names = [...Object.keys(board).map((path) => `${path === "spec/build.json" || path === TICKET ? "M" : "A"}\t${path}`), ...gone];
@@ -93,7 +92,7 @@ test("commit-board commits every changed board file, new, changed and deleted, a
 	// A second call finds nothing of the board changed: no commit, and no refusal.
 	const again = await run(["Board: AC0002 planned"]);
 	assert.deepEqual([again.code, again.err, head()], [undefined, "", git(root, "rev-parse", "HEAD")]);
-	assert.match(again.out, new RegExp(`^nothing to commit: no file of spec/build\\.json, spec/decisions\\.jsonl, spec/schedule\\.json, CHANGELOG\\.md, spec/features/\\*\\*/\\*\\.md, .*spec/pyramid/\\*\\.html changed in ${root}$`));
+	assert.match(again.out, new RegExp(`^nothing to commit: no file of spec/build\\.json, spec/decisions\\.jsonl, CHANGELOG\\.md, spec/features/\\*\\*/\\*\\.md, .*spec/pyramid/\\*\\.html changed in ${root}$`));
 	assert.equal(git(root, "rev-list", "--count", "HEAD"), "2");
 	assert.deepEqual(readdirSync(fake.host.folder).filter((name) => name.startsWith("cache_")), [], "its cache folder is removed");
 });
@@ -101,7 +100,7 @@ test("commit-board commits every changed board file, new, changed and deleted, a
 test("a folder named as a board file is none: no file below it is committed, a repository in a report's place neither; a tracked board file a folder replaced stops the commit", async (t) => {
 	const { root, run, head, shown } = await load(t);
 	// As a coordinator that writes only spec/ could leave them: code below folders named as the board's plain files and as its globs' own text.
-	const below = ["spec/schedule.json/evil_spec.rb", "spec/decisions.jsonl/notes.md", "CHANGELOG.md/src/code.ts", "spec/features/**/*.md/evil.rb", "spec/quality/*.md/evil.rb", "spec/features/AC0001-shop/x.md/evil.rb"];
+	const below = ["spec/decisions.jsonl/evil_spec.rb", "spec/decisions.jsonl/notes.md", "CHANGELOG.md/src/code.ts", "spec/features/**/*.md/evil.rb", "spec/quality/*.md/evil.rb", "spec/features/AC0001-shop/x.md/evil.rb"];
 	write(root, Object.fromEntries(below.map((path) => [path, "code\n"])));
 	const nested = join(root, "spec/retro/2026-01-01.md");
 	mkdirSync(nested, { recursive: true });

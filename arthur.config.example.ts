@@ -248,7 +248,7 @@ export default defineConfig({
 		// retro), named `<plugin>.<id>`; `file` holds the ones added by hand or with `arthur schedule add`, and `arthur schedule`
 		// lists every entry with where it comes from and its next run.
 		schedule({
-			file: "spec/schedule.json", // a JSON list of entries like those below, read at every sweep; a broken one is skipped, named
+			file: ".arthur/schedule.json", // outside Git; a JSON list of entries like those below, read at every sweep; a broken one is skipped, named
 			entries: [
 				{ id: "weekly-summary", at: "09:00", days: ["mon"], action: { message: "Summarise last week's merges for the human." } },
 				{ id: "doc-check", at: "03:00", days: ["wed"], job: { kind: "worker", project: "arthur", task: "Check that every command has its doc page." } },

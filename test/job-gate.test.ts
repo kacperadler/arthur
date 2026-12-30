@@ -17,7 +17,7 @@ const PLUGINS = ["orchestration", "projects", "delivery", "develop", "dokploy", 
 const CONFIG = `${PLUGINS.map((name) => `import { ${name} } from ${JSON.stringify(join(PACKAGES, name, "src", `${name}.ts`))};`).join("\n")}
 import { marketingMeta } from ${JSON.stringify(join(PACKAGES, "marketing-meta", "src", "marketing-meta.ts"))};
 export default { plugins: [orchestration({}), projects({ folders: ["projects/shop"] }), delivery({}), develop({}), dokploy({ instances: [{ url: "http://127.0.0.1:9", tokenEnv: "ARTHUR_DOKPLOY_TOKEN" }] }), findings({}),
-	github({ instances: [{ tokenEnv: "ARTHUR_GITHUB_TOKEN" }] }), machines({}), manage({}), marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: "http://127.0.0.1:9" }), models({}), resources({}), schedule({ file: "spec/schedule.json" }), session({}), stats(),
+	github({ instances: [{ tokenEnv: "ARTHUR_GITHUB_TOKEN" }] }), machines({}), manage({}), marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], apiUrl: "http://127.0.0.1:9" }), models({}), resources({}), schedule({ file: ".arthur/schedule.json" }), session({}), stats(),
 	youtrack({ instances: [{ urlEnv: "ARTHUR_YOUTRACK_URL", tokenEnv: "ARTHUR_YOUTRACK_TOKEN" }] })] };
 `;
 
@@ -26,7 +26,7 @@ export default { plugins: [orchestration({}), projects({ folders: ["projects/sho
 function shop(): string {
 	const folder = temporaryFolder();
 	const board = [{ id: "SH0001", title: "Shop", status: "planned", path: "spec/features/SH0001-shop/ticket.md", updated: "2026-10-21T08:00:00Z" }];
-	for (const [path, text] of Object.entries({ "arthur.config.ts": CONFIG, "projects/shop/project.config.ts": 'export default [{ projects: { prefix: "SH", path: "../.." } }];\n', "spec/features/SH0001-shop/ticket.md": "# SH0001 - Shop\n", "spec/build.json": JSON.stringify(board), "spec/schedule.json": "[]\n", [`.arthur/jobs/${RECORD.split("/").at(-1)}/project`]: "shop\n" })) {
+	for (const [path, text] of Object.entries({ "arthur.config.ts": CONFIG, "projects/shop/project.config.ts": 'export default [{ projects: { prefix: "SH", path: "../.." } }];\n', "spec/features/SH0001-shop/ticket.md": "# SH0001 - Shop\n", "spec/build.json": JSON.stringify(board), ".arthur/schedule.json": "[]\n", [`.arthur/jobs/${RECORD.split("/").at(-1)}/project`]: "shop\n" })) {
 		mkdirSync(dirname(join(folder, path)), { recursive: true });
 		writeFileSync(join(folder, path), text);
 	}

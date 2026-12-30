@@ -104,7 +104,7 @@ function line(host: Host, entry: Entry, source: string): string {
 function add({ host, configured, registered, file, root }: Schedule, { words, values }: Flags, project: string | undefined): void {
 	const [id, at] = words;
 	const { days, message, procedure, agent, task, kind } = values;
-	if (file === undefined) throw new Error(`cannot add ${id}: schedule has no file option; set it in arthur.config.ts, such as file: "spec/schedule.json"`);
+	if (file === undefined) throw new Error(`cannot add ${id}: schedule has no file option; set it in arthur.config.ts, such as file: ".arthur/schedule.json"`);
 	const told = message !== undefined || procedure !== undefined || agent !== undefined;
 	const missing = told ? noSession(host, project, agent) : undefined;
 	if (missing !== undefined) throw new Error(`cannot add ${id}: ${missing}`);

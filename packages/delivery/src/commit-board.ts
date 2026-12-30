@@ -13,12 +13,11 @@ import { vetted } from "./merge-outcome.ts";
 // plugin wrote (`arthur init`). docs/commands/commit-board.md.
 
 const USAGE = "usage: arthur commit-board '<subject>' [--project <name>]";
-// What Arthur's commands write on main and the coordinator commits: the board, the decision log, the schedule, each ticket's files, the filed reports with
-// their pages, and the changelog a merge whose `spec:` commit was refused left.
+// What Arthur's commands write on main and the coordinator commits: the board, the decision log, each ticket's files, the filed reports with their pages,
+// and the changelog a merge whose `spec:` commit was refused left. Never the schedule file: its wakes tell of the owner's other work (AR-D741).
 export const BOARD: readonly string[] = [
 	"spec/build.json",
 	"spec/decisions.jsonl",
-	"spec/schedule.json",
 	"CHANGELOG.md",
 	":(glob)spec/features/**/*.md",
 	...["quality/*.md", "retro/*.md", "retro/*.html", "pyramid/*.md", "pyramid/*.html"].map((files) => `:(glob)spec/${files}`),

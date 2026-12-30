@@ -36,3 +36,4 @@ Out:
 
 - 2026-12-30: Source: T2 of the AR0901 plan (plan.md at 4760ebf9), approved by the owner with its texts (AR-D995).
 - 2026-12-30: The owner, on approving the plan (AR-D995): "do not merge the personality texts or the role change from T4 between an AR0903 eval measurement and the one it is compared with, so each result has one cause." So this ticket does not start, and does not merge, while a measurement of AR0903 waits for its comparison; the coordinator starts it in a gap that AR0903's plan names.
+- 2026-12-30: Ticket approved by the owner: AR0906, the tone of the coordinator, budget $5.21, only in a gap between compared AR0903 measurements; the owner: "D1002 1, AR-D1003 1, AR-D1004 1" (AR-D1003)

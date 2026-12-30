@@ -7330,9 +7330,9 @@
   {
     "id": "AR0906",
     "title": "The tone of the coordinator, in coordinator.personality.md",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0906-the-tone-of-the-coordinator-in-coordinator-personality-md/ticket.md",
-    "updated": "2026-12-30T19:39:15.541Z",
+    "updated": "2026-12-30T20:52:15.693Z",
     "after": [
       "AR0903"
     ]
@@ -7340,9 +7340,9 @@
   {
     "id": "AR0907",
     "title": "Messages between agents go to a channel of their own (agentTalk)",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0907-messages-between-agents-go-to-a-channel-of-their-own-agenttalk/ticket.md",
-    "updated": "2026-12-30T19:39:16.218Z",
+    "updated": "2026-12-30T20:52:16.399Z",
     "after": [
       "AR0903"
     ]

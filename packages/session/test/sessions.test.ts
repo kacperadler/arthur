@@ -52,7 +52,7 @@ test("at a slot the sessions compact one after another, never together; one sess
 	assert.deepEqual([existsSync(join(folder, "request.json")), shop.messages()], [false, []], "shop's waits while the coordinator's is asked for");
 	first.open("fail");
 	await until("shop's handoff request", () => shop.messages().length === 1);
-	assert.deepEqual(box.out, ["session: compact: skipped, handoff not written: no new handoff when the coordinator's turn ended"]);
+	assert.deepEqual(box.out, ["session: compact: skipped, handoff not written: no new handoff when the turn ended"]);
 	assert.match(String(shop.messages()[0]?.content), new RegExp(`handoff to ${join(folder, "handoff.md")},`));
 	writeFileSync(join(folder, "handoff.md"), `${HANDOFF}\n`);
 	shop.open("written");

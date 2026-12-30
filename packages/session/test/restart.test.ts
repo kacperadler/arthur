@@ -184,7 +184,7 @@ test("a handoff write that fails withdraws that try with one line; the next try 
 	await box.start();
 	box.at("2026-10-18T23:00:00+02:00");
 	await until("the withdrawn try", () => box.out.length === 1);
-	assert.deepEqual(box.out, ["session: fresh: try withdrawn, handoff not written: no new handoff when the coordinator's turn ended; next try at 23:15"]);
+	assert.deepEqual(box.out, ["session: fresh: try withdrawn, handoff not written: no new handoff when the turn ended; next try at 23:15"]);
 	assert.deepEqual(box.restarts, []);
 	box.at("2026-10-18T23:15:00+02:00");
 	await until("the handoff asked again", () => first.messages().length === 2);

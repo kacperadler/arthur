@@ -11,10 +11,10 @@ import { table } from "../src/schedule-options.ts";
 import { schedule } from "../src/schedule.ts";
 import { sweeper } from "../src/sweep.ts";
 
-const FILE = "spec/schedule.json";
+const FILE = ".arthur/schedule.json";
 const STANDUP: Entry = { id: "standup", at: "09:00", action: { message: "Plan the day." } };
 
-// The sweep of `entries` and of `spec/schedule.json` in a folder of its own, on a fake host in Warsaw at `now`; what it prints,
+// The sweep of `entries` and of `.arthur/schedule.json` in a folder of its own, on a fake host in Warsaw at `now`; what it prints,
 // emits as coordinator messages and as notices, caught.
 function load(t: TestContext, entries: readonly Entry[], now: string, root = temporaryFolder()) {
 	const [logs, errors] = [[] as string[], [] as string[]];
@@ -111,11 +111,11 @@ test("a hand-broken entry of the file is skipped and named once while it lasts; 
 	await box.sweep();
 	assert.deepEqual(box.messages(), ["[scheduled standup] Plan the day.", "[scheduled from-file] From the file."]);
 	const named = [
-		'schedule: spec/schedule.json[1] "bad-time": skipped, at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "25:00"',
-		"schedule: spec/schedule.json[2]: skipped, expected an entry { id, at, action or job }, got null",
-		'schedule: spec/schedule.json[3] "standup": skipped, its id is taken by an entry of the config',
-		'schedule: spec/schedule.json[4] "from-file": skipped, its id is taken by an earlier entry of the file',
-		'schedule: spec/schedule.json[5] "../out": skipped, extra: unknown key; keys: id, at, days, action, job; id: expected letters and digits, joined by single dots, dashes or underscores, got "../out"',
+		'schedule: .arthur/schedule.json[1] "bad-time": skipped, at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "25:00"',
+		"schedule: .arthur/schedule.json[2]: skipped, expected an entry { id, at, action or job }, got null",
+		'schedule: .arthur/schedule.json[3] "standup": skipped, its id is taken by an entry of the config',
+		'schedule: .arthur/schedule.json[4] "from-file": skipped, its id is taken by an earlier entry of the file',
+		'schedule: .arthur/schedule.json[5] "../out": skipped, extra: unknown key; keys: id, at, days, action, job; id: expected letters and digits, joined by single dots, dashes or underscores, got "../out"',
 	];
 	assert.deepEqual(box.notices(), named);
 	assert.deepEqual(box.errors, named);
@@ -124,10 +124,10 @@ test("a hand-broken entry of the file is skipped and named once while it lasts; 
 	box.at("2026-10-20T09:00:00+02:00");
 	await box.sweep();
 	assert.deepEqual(box.messages().slice(2), ["[scheduled standup] Plan the day."], "the config's entry runs while the file is broken");
-	assert.match(box.notices()[5] ?? "", /^schedule: spec\/schedule\.json: none of its entries run: /);
+	assert.match(box.notices()[5] ?? "", /^schedule: \.arthur\/schedule\.json: none of its entries run: /);
 	box.write(FILE, '{ "id": "x" }');
 	await box.sweep();
-	assert.equal(box.notices()[6], "schedule: spec/schedule.json: none of its entries run: expected a JSON list of entries, got an object");
+	assert.equal(box.notices()[6], "schedule: .arthur/schedule.json: none of its entries run: expected a JSON list of entries, got an object");
 	rmSync(join(box.root, FILE));
 	box.at("2026-10-21T09:00:00+02:00");
 	await box.sweep();

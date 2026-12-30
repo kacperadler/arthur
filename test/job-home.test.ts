@@ -63,10 +63,10 @@ test("a job of shop1 gets Permission denied on shop2's record, the event log, pl
 	const commands = ["jobs", "board", "findings SA0001", "ci main"].map((command) => `echo "== ${command}"; node '${CLI}' ${command}`);
 	const agent = join(folder, "agent");
 	writeFileSync(agent, `#!/bin/sh\nwhile [ ! -e '${gate}' ]; do sleep 0.05; done\ncd '${arthur}'\nexport ARTHUR_GITHUB_TOKEN=t ARTHUR_YOUTRACK_URL=http://127.0.0.1:9 ARTHUR_YOUTRACK_TOKEN=t\n{\n${[...lines, ...commands].join("\n")}\n} > "$ARTHUR_JOB/out" 2>&1\n`, { mode: 0o755 });
-	const plugins = PLUGINS.map((name) => (name === "github" ? `github({ instances: [{ tokenEnv: "ARTHUR_GITHUB_TOKEN", apiUrl: ${JSON.stringify(api.apiUrl)} }] })` : name === "projects" ? 'projects({ folders: ["projects/shop1", "projects/shop2"] })' : name === "schedule" ? 'schedule({ file: "spec/schedule.json" })' : name === "youtrack" ? 'youtrack({ instances: [{ urlEnv: "ARTHUR_YOUTRACK_URL", tokenEnv: "ARTHUR_YOUTRACK_TOKEN" }] })' : `${name}({})`));
+	const plugins = PLUGINS.map((name) => (name === "github" ? `github({ instances: [{ tokenEnv: "ARTHUR_GITHUB_TOKEN", apiUrl: ${JSON.stringify(api.apiUrl)} }] })` : name === "projects" ? 'projects({ folders: ["projects/shop1", "projects/shop2"] })' : name === "schedule" ? 'schedule({ file: ".arthur/schedule.json" })' : name === "youtrack" ? 'youtrack({ instances: [{ urlEnv: "ARTHUR_YOUTRACK_URL", tokenEnv: "ARTHUR_YOUTRACK_TOKEN" }] })' : `${name}({})`));
 	write(arthur, {
 		"arthur.config.ts": `${PLUGINS.map((name) => `import { ${name} } from ${JSON.stringify(join(PACKAGES, name, "src", `${name}.ts`))};`).join("\n")}\nexport default { core: { agent: { command: ${JSON.stringify(agent)} } }, plugins: [${plugins.join(", ")}] };\n`,
-		"spec/schedule.json": "[]\n",
+		".arthur/schedule.json": "[]\n",
 		...Object.fromEntries([SHOP1, SHOP2].flatMap((id) => Object.entries(record(id === SHOP1 ? "shop1" : "shop2")).map(([name, text]) => [`.arthur/jobs/${id}/${name}`, text]))),
 		".arthur/events.jsonl": `${JSON.stringify({ seq: 1, time: "2026-10-30T08:00:00Z", plugin: "telegram", name: "message", data: { text: "shop2: the owner's word on shop2" } })}\n`,
 		[`.arthur/delivery/${SHOP2}/checks`]: "check pass 0123456 clean\n",

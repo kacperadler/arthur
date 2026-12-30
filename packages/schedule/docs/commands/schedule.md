@@ -6,6 +6,8 @@ The `schedule` plugin: actions and jobs at set times (roadmap entries 39 and 40)
 
 Inside a job (`arthur help --help`) only the list runs: `add` and `remove`, once their usage is right, print `arthur schedule <add|remove>: refused inside a job <id>: a job runs only the commands its role needs; put what the coordinator should do in your final message` and exit 1, the file unchanged.
 
+A job's sandbox hides Arthur's home (`arthur spawn --help`, "The sandbox"), so with the file in `.arthur/` the list inside a job shows the config's and the plugins' entries, then `.arthur/schedule.json: none of its entries run: EACCES: permission denied, …`: the job cannot read the file, which `arthur run` still does.
+
 ## Options
 
 In `schedule({ ... })` in `arthur.config.ts`; every key optional:
@@ -13,7 +15,7 @@ In `schedule({ ... })` in `arthur.config.ts`; every key optional:
 | Option | Meaning |
 | --- | --- |
 | `entries` | The config's entries, a list; each as below. Default none. |
-| `file` | The path of a JSON file holding a list of entries in the same shape, from the folder `arthur run` runs in, such as `"spec/schedule.json"`: the entries added by hand or with `arthur schedule add`. Read anew at every sweep; a missing file holds no entry. Default none. |
+| `file` | The path of a JSON file holding a list of entries in the same shape, from the folder `arthur run` runs in, such as `".arthur/schedule.json"`, outside Git, so what the entries say stays on the machine: the entries added by hand or with `arthur schedule add`. Read anew at every sweep; a missing file holds no entry. Default none. |
 
 An entry:
 
@@ -59,13 +61,13 @@ standup (config): every day at 09:00, next 2026-10-21 09:00
   message: Plan the day.
 manage.audit (plugin manage, option audit.at): tue, fri at 02:00, next 2026-10-23 02:00
   job (kind audit): Audit the code.
-release (spec/schedule.json): once at 2026-11-02 08:30, next 2026-11-02 08:30
+release (.arthur/schedule.json): once at 2026-11-02 08:30, next 2026-11-02 08:30
   message: Release day. (procedure docs/release.md)
-missed (spec/schedule.json): once at 2026-10-19 22:00, due: runs at the next sweep of arthur run
+missed (.arthur/schedule.json): once at 2026-10-19 22:00, due: runs at the next sweep of arthur run
   message: Missed.
-drafts (spec/schedule.json): every day at 09:10, next 2026-10-21 09:10
+drafts (.arthur/schedule.json): every day at 09:10, next 2026-10-21 09:10
   message to shop/marketing: Write today's drafts.
-spec/schedule.json[4] "broken": skipped, at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "24:00"
+.arthur/schedule.json[4] "broken": skipped, at: expected "HH:MM" for every day or "YYYY-MM-DDTHH:MM" for once, got "24:00"
 ```
 
 A daily entry's next run is its next slot after now; a one-off's is its time, `due: runs at the next sweep of arthur run` once that has passed, and `ran` once its slot is claimed. With no entry at all: `no entries`.
@@ -104,8 +106,8 @@ A slot is claimed before it runs, so a process that ends between the two loses t
 
 The file is a file a human edits, so the sweep checks its entries as the config's are checked and runs the others:
 
-- An entry the checks above refuse is skipped and named: `spec/schedule.json[2] "doc-check": skipped, at: expected ...`. So is one whose id the config, a plugin or an earlier entry of the file already has: `..., its id is taken by an entry of the config`, `..., its id is taken by plugin manage's option audit.at`.
-- A file that is not JSON, or not a list: `spec/schedule.json: none of its entries run: <why>`; the config's and the plugins' entries still run.
+- An entry the checks above refuse is skipped and named: `.arthur/schedule.json[2] "doc-check": skipped, at: expected ...`. So is one whose id the config, a plugin or an earlier entry of the file already has: `..., its id is taken by an entry of the config`, `..., its id is taken by plugin manage's option audit.at`.
+- A file that is not JSON, or not a list: `.arthur/schedule.json: none of its entries run: <why>`; the config's and the plugins' entries still run.
 - A procedure file that cannot be read (missing, unreadable, or one whose path holds a symlink, the file itself or any folder on the way below the folder `arthur run` runs in, or below the plugin's package folder for a registered entry, which is never read) holds its entry back, unclaimed, until it can: `<id>: skipped until its procedure can be read: <why>`, for a symlink `<path> is or goes through a symlink, which is never read`. Its slot then runs, late when it is.
 
 Each such line is printed by `arthur run` as `schedule: <line>` and sent to every channel as one `notice`, once while it lasts; a problem that went away and comes back is said again, and so is every problem at the next start of `arthur run`.

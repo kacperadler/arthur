@@ -8,12 +8,12 @@ Commits the project's board, on the branch its checkout has, as `<subject>`. It 
 
 Each of these files that differs from HEAD, a new and a deleted one included, staged before or not, and nothing else:
 
-- `spec/build.json`, the board; `spec/decisions.jsonl`, the decision log; `spec/schedule.json`, the schedule's entries;
+- `spec/build.json`, the board; `spec/decisions.jsonl`, the decision log;
 - every `.md` file under `spec/features/`, at any depth: tickets, plans, reviews, findings, outcomes;
 - the reports `arthur ticket file` files and their pages: the `.md` files directly in `spec/quality/`, `spec/retro/` and `spec/pyramid/`, and the `.html` files directly in `spec/retro/` and `spec/pyramid/`;
 - `CHANGELOG.md`, which a merge rebuilds and leaves uncommitted when its own `spec:` commit is refused (`arthur merge --help`, step 8).
 
-Every other change in the checkout stays as it was, staged or unstaged: code, the vision and the roadmap, a ticket's attachment that is no `.md`, any other file under `spec/`. Those reach main on a worker's branch or by the owner's own commit. So does every file below a folder named as one of these files (`spec/schedule.json/x_spec.rb`, `CHANGELOG.md/src/code.ts`): a path is the commit's only when it is one of the four files named above, or one of the `.md` and `.html` files in the folders named above.
+Every other change in the checkout stays as it was, staged or unstaged: code, the vision and the roadmap, a ticket's attachment that is no `.md`, any other file under `spec/`. Those reach main on a worker's branch or by the owner's own commit. So does every file below a folder named as one of these files (`spec/decisions.jsonl/x_spec.rb`, `CHANGELOG.md/src/code.ts`): a path is the commit's only when it is one of the three files named above, or one of the `.md` and `.html` files in the folders named above.
 
 ## Steps
 
@@ -30,7 +30,7 @@ Exit code 1, nothing committed and none of the board's files left staged:
 - A merge of the project in a run, or another `arthur commit-board`: `main of <project> is held by pid <pid>, a merge or another commit; nothing committed: run it again once that ended`.
 - The checkout's own Git config sets a key that may name a program: `<file> sets <key>, …; nothing committed`.
 - A symlink or a folder among the changed files, new or in a tracked file's place: `<files>: a symlink or a folder, which this commit never holds; remove it; nothing committed`. A tracked symlink's removal is committed.
-- The project's check refuses, or a file changed while it ran: `<subject> not committed: npm run commit-msg refused: <its last line>; fix what it names, then run it again`, or `… not committed: <files> changed while npm run commit-msg ran; …`. Reword what the check names (a ticket's line, a schedule entry) and run the command again; never commit past it with `git commit`.
+- The project's check refuses, or a file changed while it ran: `<subject> not committed: npm run commit-msg refused: <its last line>; fix what it names, then run it again`, or `… not committed: <files> changed while npm run commit-msg ran; …`. Reword what the check names (a line of a ticket or a report) and run the command again; never commit past it with `git commit`.
 - The check still running after `merge.stepSeconds` (the delivery plugin's option, an hour by default) is killed: `<subject> not committed: npm run commit-msg refused: timed out after <n> s; …`.
 - A project whose folder is no Git checkout: `git status in <folder> failed: <git's words>; nothing committed`.
 - Git's own refusal of the commit (no identity): `<subject> not committed: <git's last line>; …`.

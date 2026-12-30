@@ -13,14 +13,14 @@ const STANDUP: Entry = { id: "standup", at: "09:00", action: { message: "Plan th
 const REPORT = { id: "report", at: "08:00", option: "morningReport.at", action: { message: "Write the morning report." } };
 
 // The schedule plugin set up on a fake host in Warsaw at `now`, as `arthur run` and the `arthur` binary set it up. Its file is
-// `<root>/spec/schedule.json`, given by its absolute path, so nothing reads the folder the tests run in; `manage` is the
+// `<root>/.arthur/schedule.json`, given by its absolute path, so nothing reads the folder the tests run in; `manage` is the
 // package folder of a plugin manage, in the host's `code` after the core's, named unlike the plugin as a scoped package may be.
 // What it prints, and emits, caught.
 async function load(t: TestContext, entries: readonly Entry[], now: string, { root = temporaryFolder(), file = true } = {}) {
 	const code = temporaryFolder();
 	const manage = join(code, "arthur-manage");
 	mkdirSync(join(manage, "roles"), { recursive: true });
-	const path = join(root, "spec", "schedule.json");
+	const path = join(root, ".arthur", "schedule.json");
 	const plugin = schedule({ entries, ...(file ? { file: path } : {}) });
 	const fake = fakeHost({ name: "schedule", options: plugin.options, timeZone: "Europe/Warsaw", now: new Date(now), root, code: [join(code, "core"), manage] });
 	await fake.setup(plugin);
@@ -259,7 +259,7 @@ test("arthur schedule add puts an entry in the file; one with a time that is not
 	assert.throws(() => box.run("add", "x", "10:00", "--message", "x"), { message: new RegExp(`^${box.file}: .*JSON.*; fix it by hand first, nothing was changed$`) });
 	assert.equal(readFileSync(box.file, "utf8"), "[{", "a file that is not a JSON list is never written over");
 	const none = await load(t, [], "2026-10-19T10:00:00+02:00", { file: false });
-	assert.throws(() => none.run("add", "x", "10:00", "--message", "x"), { message: 'cannot add x: schedule has no file option; set it in arthur.config.ts, such as file: "spec/schedule.json"' });
+	assert.throws(() => none.run("add", "x", "10:00", "--message", "x"), { message: 'cannot add x: schedule has no file option; set it in arthur.config.ts, such as file: ".arthur/schedule.json"' });
 });
 
 // Orchestration's answer to `orchestration.sessions`: shop's lead with two role agents, blog's lead alone.
@@ -389,14 +389,14 @@ test("two adds at once, from separate processes, lose neither's entry", async ()
 	const go = Date.now() + 1000;
 	const racer = (n: number) => `import { changeEntries } from ${JSON.stringify(new URL("../src/entry-file.ts", import.meta.url).href)};
 		while (Date.now() < ${go});
-		for (let i = 0; i < 5; i++) changeEntries("spec/schedule.json", ${JSON.stringify(root)}, ${JSON.stringify(folder)}, (list) => [...list, { id: "p${n}-" + i }]);`;
+		for (let i = 0; i < 5; i++) changeEntries(".arthur/schedule.json", ${JSON.stringify(root)}, ${JSON.stringify(folder)}, (list) => [...list, { id: "p${n}-" + i }]);`;
 	await Promise.all(
 		Array.from({ length: 6 }, (_, n) => {
 			const child = spawn(process.execPath, ["--input-type=module", "-e", racer(n)], { stdio: ["ignore", "inherit", "inherit"] });
 			return new Promise<void>((done) => child.on("close", () => done()));
 		}),
 	);
-	const ids = JSON.parse(readFileSync(join(root, "spec", "schedule.json"), "utf8")).map((entry: Entry) => entry.id);
+	const ids = JSON.parse(readFileSync(join(root, ".arthur", "schedule.json"), "utf8")).map((entry: Entry) => entry.id);
 	assert.equal(ids.length, 30);
 	assert.equal(new Set(ids).size, 30);
 });

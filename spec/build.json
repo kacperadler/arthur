@@ -7334,7 +7334,7 @@
     "path": "spec/features/AR0906-the-tone-of-the-coordinator-in-coordinator-personality-md/ticket.md",
     "updated": "2026-12-30T20:52:15.693Z",
     "after": [
-      "AR0903"
+      "AR0908"
     ]
   },
   {
@@ -7344,7 +7344,146 @@
     "path": "spec/features/AR0907-messages-between-agents-go-to-a-channel-of-their-own-agenttalk/ticket.md",
     "updated": "2026-12-30T20:52:16.399Z",
     "after": [
-      "AR0903"
+      "AR0908"
     ]
+  },
+  {
+    "id": "AR0908",
+    "title": "arthur eval prints what each scenario cost and takes a thinking level",
+    "status": "planning",
+    "path": "spec/features/AR0908-arthur-eval-prints-what-each-scenario-cost-and-takes-a-thinking-level/ticket.md",
+    "updated": "2026-12-30T22:19:48.179Z"
+  },
+  {
+    "id": "AR0909",
+    "title": "Review replays: a reviewer judges old commits again whose verdict is known",
+    "status": "planning",
+    "path": "spec/features/AR0909-review-replays-a-reviewer-judges-old-commits-again-whose-verdict-is-known/ticket.md",
+    "updated": "2026-12-30T22:19:48.777Z"
+  },
+  {
+    "id": "AR0910",
+    "title": "A FAIL that misses only a test or a text gets a short check of that fix",
+    "status": "planning",
+    "path": "spec/features/AR0910-a-fail-that-misses-only-a-test-or-a-text-gets-a-short-check-of-that-fix/ticket.md",
+    "updated": "2026-12-30T22:19:49.452Z",
+    "after": [
+      "AR0909"
+    ]
+  },
+  {
+    "id": "AR0911",
+    "title": "Effort per role and per kind of ticket",
+    "status": "planning",
+    "path": "spec/features/AR0911-effort-per-role-and-per-kind-of-ticket/ticket.md",
+    "updated": "2026-12-30T22:19:50.072Z"
+  },
+  {
+    "id": "AR0912",
+    "title": "A worker sees its budget and commits before it runs out",
+    "status": "planning",
+    "path": "spec/features/AR0912-a-worker-sees-its-budget-and-commits-before-it-runs-out/ticket.md",
+    "updated": "2026-12-30T22:19:50.642Z",
+    "after": [
+      "AR0904"
+    ]
+  },
+  {
+    "id": "AR0913",
+    "title": "An agent cannot start a worker without a ticket",
+    "status": "planning",
+    "path": "spec/features/AR0913-an-agent-cannot-start-a-worker-without-a-ticket/ticket.md",
+    "updated": "2026-12-30T22:19:51.270Z"
+  },
+  {
+    "id": "AR0914",
+    "title": "The approved budget of a ticket is recorded, and a spawn above it is refused",
+    "status": "planning",
+    "path": "spec/features/AR0914-the-approved-budget-of-a-ticket-is-recorded-and-a-spawn-above-it-is-refused/ticket.md",
+    "updated": "2026-12-30T22:19:51.953Z",
+    "after": [
+      "AR0726",
+      "AR0913"
+    ]
+  },
+  {
+    "id": "AR0915",
+    "title": "The report style is read only when a page is written",
+    "status": "planning",
+    "path": "spec/features/AR0915-the-report-style-is-read-only-when-a-page-is-written/ticket.md",
+    "updated": "2026-12-30T22:19:52.677Z",
+    "after": [
+      "AR0908",
+      "AR0906",
+      "AR0907"
+    ]
+  },
+  {
+    "id": "AR0916",
+    "title": "The coordinator loads the core of each vision and reads the rest when needed",
+    "status": "planning",
+    "path": "spec/features/AR0916-the-coordinator-loads-the-core-of-each-vision-and-reads-the-rest-when-needed/ticket.md",
+    "updated": "2026-12-30T22:19:53.433Z",
+    "after": [
+      "AR0915"
+    ]
+  },
+  {
+    "id": "AR0917",
+    "title": "The coordinator's role is shortened to what no help page says",
+    "status": "planning",
+    "path": "spec/features/AR0917-the-coordinator-s-role-is-shortened-to-what-no-help-page-says/ticket.md",
+    "updated": "2026-12-30T22:19:54.174Z",
+    "after": [
+      "AR0916"
+    ]
+  },
+  {
+    "id": "AR0918",
+    "title": "The project agents' role is shortened the same way",
+    "status": "planning",
+    "path": "spec/features/AR0918-the-project-agents-role-is-shortened-the-same-way/ticket.md",
+    "updated": "2026-12-30T22:19:54.891Z",
+    "after": [
+      "AR0917"
+    ]
+  },
+  {
+    "id": "AR0919",
+    "title": "The rule on a check's time limit is stated once for every job",
+    "status": "planning",
+    "path": "spec/features/AR0919-the-rule-on-a-check-s-time-limit-is-stated-once-for-every-job/ticket.md",
+    "updated": "2026-12-30T22:19:55.615Z",
+    "after": [
+      "AR0918",
+      "AR0910"
+    ]
+  },
+  {
+    "id": "AR0920",
+    "title": "The worker's role is shortened, and the testing rules live in one place",
+    "status": "planning",
+    "path": "spec/features/AR0920-the-worker-s-role-is-shortened-and-the-testing-rules-live-in-one-place/ticket.md",
+    "updated": "2026-12-30T22:19:56.351Z",
+    "after": [
+      "AR0919"
+    ]
+  },
+  {
+    "id": "AR0921",
+    "title": "The reviewer's role and the review criteria are shortened",
+    "status": "planning",
+    "path": "spec/features/AR0921-the-reviewer-s-role-and-the-review-criteria-are-shortened/ticket.md",
+    "updated": "2026-12-30T22:19:57.041Z",
+    "after": [
+      "AR0920"
+    ]
+  },
+  {
+    "id": "AR0922",
+    "title": "A Dokploy deploy, a new app or an env change needs the owner's recorded decision",
+    "status": "planning",
+    "path": "spec/features/AR0922-a-dokploy-deploy-a-new-app-or-an-env-change-needs-the-owner-s-recorded-decision/ticket.md",
+    "updated": "2026-12-30T22:19:57.843Z"
   }
 ]

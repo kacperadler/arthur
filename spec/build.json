@@ -7309,9 +7309,9 @@
   {
     "id": "AR0903",
     "title": "Plan: simpler prompts and harness for Opus 5.6 and Sonnet 5.6, and a short check in place of a full new review round",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0903-plan-simpler-prompts-and-harness-for-opus-5-6-and-sonnet-5-6-and-a-short-check/ticket.md",
-    "updated": "2026-12-30T17:44:37.349Z"
+    "updated": "2026-12-30T22:18:31.609Z"
   },
   {
     "id": "AR0904",

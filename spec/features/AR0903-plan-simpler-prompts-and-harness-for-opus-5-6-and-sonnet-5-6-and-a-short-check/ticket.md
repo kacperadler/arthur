@@ -76,3 +76,8 @@ Out:
 - 2026-12-30: Source: asked by the owner on Discord. Plan only, no changes yet; the jobs that run go on.
 - 2026-12-30: Run all 22 eval scenarios, 3 runs each, once Arthur has restarted, stopping at $25, as the measurement before AR0903; the owner: "AR-D998 1" (AR-D998)
 - 2026-12-30: The owner (AR-D995): "do not merge the personality texts or the role change from T4 between an AR0903 eval measurement and the one it is compared with, so each result has one cause."
+- 2026-12-30: Plan approved by the owner: plan.md at 8620a792; the owner: "AR-D1005 1, AR-D1006 1, AR-D1007 1, AR-D1008 1, AR-D1009 1" (AR-D1005)
+- 2026-12-30: A missing test for a security or money rule, the code itself right, gets a short check that breaks the rule on purpose and sees the new test fail; the owner: "AR-D1005 1, AR-D1006 1, AR-D1007 1, AR-D1008 1, AR-D1009 1" (AR-D1006)
+- 2026-12-30: The effort levels of the AR0903 plan replace "run all on opus 5.6 high", with the owner condition on high effort recorded beside it; the owner: "AR-D1005 1, AR-D1006 1, AR-D1007 1, AR-D1008 1, AR-D1009 1" (AR-D1007)
+- 2026-12-30: Workers run on Opus 5.6 until the AR0903 plan is done, then a separate comparison with Sonnet 5.6; the owner: "AR-D1005 1, AR-D1006 1, AR-D1007 1, AR-D1008 1, AR-D1009 1" (AR-D1008)
+- 2026-12-30: Three conditions: no short check when the fix changes AGENTS.md, CLAUDE.md or a published .md, or removes or loosens a test; high effort for every ticket on money, data isolation between customers or messages to customers, outside the split; stop after T12 with cost and quality, T13 to T15 only on his word; the owner: "1. A…" (AR-D1010, cut: arthur decisions AR-D1010 prints it whole)

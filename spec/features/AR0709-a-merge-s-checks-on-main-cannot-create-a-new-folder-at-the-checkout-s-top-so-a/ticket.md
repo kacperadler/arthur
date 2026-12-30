@@ -35,3 +35,4 @@ Out:
 
 ## Decisions
 - 2026-12-29: Ticket approved by the owner: AR0709, the tests of a merge may create a new top folder, budget $9.69; the owner: "AR-D960 AR-D961 AR-D962 AR-D963 AR-D964 AR-D965 AR-D966 AR-D967 AR-D968 AR-D969 AR-D970 AR-D971 AR-D972 yes" (AR-D969)
+- 2026-12-29: AR0709 dropped: the merge rule stays, a project that hits it sends its test output elsewhere (option 3); the owner: "AR-D973 3" (AR-D973)

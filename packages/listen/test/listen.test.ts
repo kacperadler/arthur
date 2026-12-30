@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadConfig } from "@arthur/core";
 import { turnText } from "@arthur/core/parts";
 import type { Part } from "@arthur/core/parts";
-import type { Command } from "@arthur/core/plugin";
+import type { Command, Host } from "@arthur/core/plugin";
 import { type FakeHost, fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { listen } from "../src/listen.ts";
-import { checkOptions } from "../src/listen-options.ts";
+import { checkOptions, DEFAULTS } from "../src/listen-options.ts";
 
 // The listen plugin against the fake host, with a fake `ffmpeg` and a fake `whisper-cli` on PATH that print and exit as the
 // real ones do. A note's file is JSON that tells them what to do: its length, whisper's segments, a failure or a hang.
@@ -72,6 +72,15 @@ function fakes(tools: readonly string[] = ["ffmpeg", "whisper-cli"]) {
 	return { dir, calls };
 }
 
+// The host's `run`, where only a run that hangs on purpose gets `seconds`, the plugin's timeoutSeconds, which every run must ask for: a
+// busy machine takes over 1 s to start a fake that ends by itself, so that one gets the default (AR0889).
+const limited = (run: Host["jobs"]["run"], seconds: unknown): Host["jobs"]["run"] => (machine, argv, asked, input) => {
+	assert.equal(asked, seconds, `${argv[0]} is run with timeoutSeconds`);
+	const file = argv[argv.indexOf(argv[0] === "ffmpeg" ? "-i" : "-f") + 1] ?? "";
+	const hangs = existsSync(file) && readFileSync(file, "latin1").includes(`"hang":"${argv[0] === "ffmpeg" ? "ffmpeg" : "whisper"}"`);
+	return run(machine, argv, hangs ? asked : DEFAULTS.timeoutSeconds, input);
+};
+
 // The plugin set up with `options`, the model file in its folder and only `tools` on PATH.
 async function load(options: Readonly<Record<string, unknown>> = {}, tools?: readonly string[], model = true) {
 	const fake = fakeHost({ name: "listen", options });
@@ -80,7 +89,8 @@ async function load(options: Readonly<Record<string, unknown>> = {}, tools?: rea
 		writeFileSync(join(fake.host.folder, "models", "ggml-medium.bin"), "model");
 	}
 	const bin = fakes(tools);
-	await fake.setup(listen(options as never));
+	const plugin = listen(options as never);
+	await fake.setup({ setup: (host) => plugin.setup({ ...host, jobs: { ...host.jobs, run: limited(host.jobs.run, options.timeoutSeconds ?? DEFAULTS.timeoutSeconds) } }) });
 	const notes = temporaryFolder();
 	let count = 0;
 	const note = (content: Note) => {

@@ -6027,9 +6027,9 @@
   {
     "id": "AR0747",
     "title": "A project chat that misspells its bot silently uses the main bot, so its agent never hears the owner",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0747-a-project-chat-that-misspells-its-bot-silently-uses-the-main-bot-so-its-agent/ticket.md",
-    "updated": "2026-12-30T10:58:16.585Z"
+    "updated": "2026-12-30T11:36:03.672Z"
   },
   {
     "id": "AR0748",
@@ -7298,5 +7298,12 @@
     "status": "planning",
     "path": "spec/features/AR0901-plan-each-agent-its-own-discord-bot-and-tone-and-fewer-agent-to-agent-messages/ticket.md",
     "updated": "2026-12-30T11:04:18.439Z"
+  },
+  {
+    "id": "AR0902",
+    "title": "A test of two processes writing the event log at once fails when one of them starts late",
+    "status": "planning",
+    "path": "spec/features/AR0902-a-test-of-two-processes-writing-the-event-log-at-once-fails-when-one-of-them/ticket.md",
+    "updated": "2026-12-30T11:36:04.125Z"
   }
 ]

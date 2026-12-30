@@ -44,3 +44,4 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: T2 of the AR0894 plan (plan.md at 4ea644f9), approved by the owner (AR-D987).
+- 2026-12-30: Ticket approved by the owner: AR0896, a T3 Code thread can read the board, tickets, jobs and open decisions through arthur mcp, budget $16.60; the owner: "AR-D988 1, AR-D989 1, AR-D990 1, AR-D991 1, AR-D992 1, AR-D993 1" (AR-D989)

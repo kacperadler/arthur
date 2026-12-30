@@ -7238,16 +7238,16 @@
   {
     "id": "AR0895",
     "title": "Core additions for a plugin like t3code: digits in plugin names, a one-line unknown command, a job's last lines, a refused command",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0895-core-additions-for-a-plugin-like-t3code-digits-in-plugin-names-a-one-line/ticket.md",
-    "updated": "2026-12-30T09:14:56.106Z"
+    "updated": "2026-12-30T09:19:02.676Z"
   },
   {
     "id": "AR0896",
     "title": "t3code plugin: arthur mcp lets a T3 Code thread read the board, a ticket, the jobs, a job's last lines and the open decisions",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0896-t3code-plugin-arthur-mcp-lets-a-t3-code-thread-read-the-board-a-ticket-the-jobs/ticket.md",
-    "updated": "2026-12-30T09:14:56.693Z",
+    "updated": "2026-12-30T09:19:04.271Z",
     "after": [
       "AR0895"
     ]
@@ -7255,9 +7255,9 @@
   {
     "id": "AR0897",
     "title": "t3code plugin: Arthur adds its own entry to T3 Code's settings, takes it out with arthur mcp remove, and arthur doctor shows it",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0897-t3code-plugin-arthur-adds-its-own-entry-to-t3-code-s-settings-takes-it-out-with/ticket.md",
-    "updated": "2026-12-30T09:14:57.205Z",
+    "updated": "2026-12-30T09:19:06.047Z",
     "after": [
       "AR0896"
     ]
@@ -7265,9 +7265,9 @@
   {
     "id": "AR0898",
     "title": "t3code plugin: the board as a view inside a Claude or Codex thread of T3 Code",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0898-t3code-plugin-the-board-as-a-view-inside-a-claude-or-codex-thread-of-t3-code/ticket.md",
-    "updated": "2026-12-30T09:14:57.708Z",
+    "updated": "2026-12-30T09:19:07.879Z",
     "after": [
       "AR0897"
     ]
@@ -7275,9 +7275,9 @@
   {
     "id": "AR0899",
     "title": "t3code plugin: ticket_new hands Arthur a new ticket from a T3 Code thread, always in planning",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0899-t3code-plugin-ticket-new-hands-arthur-a-new-ticket-from-a-t3-code-thread-always/ticket.md",
-    "updated": "2026-12-30T09:14:58.208Z",
+    "updated": "2026-12-30T09:19:09.632Z",
     "after": [
       "AR0898"
     ]
@@ -7285,9 +7285,9 @@
   {
     "id": "AR0900",
     "title": "t3code plugin: ticket_from_branch hands Arthur a branch made in a T3 Code thread, which a worker takes over as one commit",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0900-t3code-plugin-ticket-from-branch-hands-arthur-a-branch-made-in-a-t3-code-thread/ticket.md",
-    "updated": "2026-12-30T09:14:58.709Z",
+    "updated": "2026-12-30T09:19:11.263Z",
     "after": [
       "AR0899"
     ]

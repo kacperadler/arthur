@@ -7152,9 +7152,9 @@
   {
     "id": "AR0885",
     "title": "Two arthur meta ads create of one brief at once make two campaigns on Meta, and the record keeps one",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0885-two-arthur-meta-ads-create-of-one-brief-at-once-make-two-campaigns-on-meta-and/ticket.md",
-    "updated": "2026-12-30T16:09:53.484Z",
+    "updated": "2026-12-30T17:46:11.983Z",
     "after": [
       "AR0884"
     ]
@@ -7190,9 +7190,9 @@
   {
     "id": "AR0890",
     "title": "Tests copy a ready Git repository instead of running git init and commit each time",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0890-tests-copy-a-ready-git-repository-instead-of-running-git-init-and-commit-each/ticket.md",
-    "updated": "2026-12-29T19:00:21.666Z",
+    "updated": "2026-12-30T16:10:50.786Z",
     "after": [
       "AR0830",
       "AR0883",
@@ -7238,16 +7238,16 @@
   {
     "id": "AR0895",
     "title": "Core additions for a plugin like t3code: digits in plugin names, a one-line unknown command, a job's last lines, a refused command",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0895-core-additions-for-a-plugin-like-t3code-digits-in-plugin-names-a-one-line/ticket.md",
-    "updated": "2026-12-30T12:08:47.237Z"
+    "updated": "2026-12-30T22:00:08.264Z"
   },
   {
     "id": "AR0896",
     "title": "t3code plugin: arthur mcp lets a T3 Code thread read the board, a ticket, the jobs, a job's last lines and the open decisions",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0896-t3code-plugin-arthur-mcp-lets-a-t3-code-thread-read-the-board-a-ticket-the-jobs/ticket.md",
-    "updated": "2026-12-30T09:19:04.271Z",
+    "updated": "2026-12-30T22:09:37.314Z",
     "after": [
       "AR0895"
     ]
@@ -7295,9 +7295,9 @@
   {
     "id": "AR0901",
     "title": "Plan: each agent its own Discord bot and tone, and fewer agent-to-agent messages in the owner channels",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0901-plan-each-agent-its-own-discord-bot-and-tone-and-fewer-agent-to-agent-messages/ticket.md",
-    "updated": "2026-12-30T11:04:18.439Z"
+    "updated": "2026-12-30T19:38:07.433Z"
   },
   {
     "id": "AR0902",
@@ -7305,5 +7305,46 @@
     "status": "merged",
     "path": "spec/features/AR0902-a-test-of-two-processes-writing-the-event-log-at-once-fails-when-one-of-them/ticket.md",
     "updated": "2026-12-30T12:40:06.582Z"
+  },
+  {
+    "id": "AR0903",
+    "title": "Plan: simpler prompts and harness for Opus 5.6 and Sonnet 5.6, and a short check in place of a full new review round",
+    "status": "planning",
+    "path": "spec/features/AR0903-plan-simpler-prompts-and-harness-for-opus-5-6-and-sonnet-5-6-and-a-short-check/ticket.md",
+    "updated": "2026-12-30T17:44:37.349Z"
+  },
+  {
+    "id": "AR0904",
+    "title": "Arthur stops a worker as looping when it only repeats npm run mutate, as told, until every mutant ran",
+    "status": "in-progress",
+    "path": "spec/features/AR0904-arthur-stops-a-worker-as-looping-when-it-only-repeats-npm-run-mutate-as-told/ticket.md",
+    "updated": "2026-12-30T22:08:22.479Z"
+  },
+  {
+    "id": "AR0905",
+    "title": "Discord: one bot reads each channel, and one bot with a wrong token never blocks the others",
+    "status": "planned",
+    "path": "spec/features/AR0905-discord-one-bot-reads-each-channel-and-one-bot-with-a-wrong-token-never-blocks/ticket.md",
+    "updated": "2026-12-30T20:52:40.775Z"
+  },
+  {
+    "id": "AR0906",
+    "title": "The tone of the coordinator, in coordinator.personality.md",
+    "status": "planned",
+    "path": "spec/features/AR0906-the-tone-of-the-coordinator-in-coordinator-personality-md/ticket.md",
+    "updated": "2026-12-30T20:52:15.693Z",
+    "after": [
+      "AR0903"
+    ]
+  },
+  {
+    "id": "AR0907",
+    "title": "Messages between agents go to a channel of their own (agentTalk)",
+    "status": "planned",
+    "path": "spec/features/AR0907-messages-between-agents-go-to-a-channel-of-their-own-agenttalk/ticket.md",
+    "updated": "2026-12-30T20:52:16.399Z",
+    "after": [
+      "AR0903"
+    ]
   }
 ]

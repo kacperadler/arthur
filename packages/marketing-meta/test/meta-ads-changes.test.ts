@@ -658,6 +658,23 @@ test("ads add refuses an ad of that name on Meta that is not paused or shows som
 	assert.equal(record().ids.ads.a3, undefined);
 });
 
+test("of two ads add of one ad at once one makes it, the other sends nothing; a discard meanwhile is refused and the record stays (AR0885)", async (t) => {
+	const { run, graph, posts, record, file } = await load(t, { start: false });
+	const inUse = `campaign shop/spring is in use by another arthur (pid ${process.pid}): run this again once it is done`;
+	const args = addArgs(file);
+	const discarded: string[] = [];
+	graph.scripted.set("creative-create", { after: async () => discarded.push(await refusal(run("ads", "discard", "spring"))) });
+	const ended = await Promise.allSettled([run(...args), refusal(run(...args))]);
+	assert.deepEqual(posts().map(([path]) => path), [`${ACCOUNT.id}/adimages`, `${ACCOUNT.id}/adcreatives`, `${ACCOUNT.id}/ads`], "one ad on Meta");
+	assert.deepEqual(ended.map((each) => (each.status === "fulfilled" ? (typeof each.value === "string" ? each.value : each.value.code) : each.reason)), [0, inUse]);
+	assert.deepEqual([discarded, graph.seen.filter(({ method }) => method === "DELETE")], [[inUse], []]);
+	assert.deepEqual([record().state, Object.keys(record().ids.ads)], ["paused", ["a1", "a2", "a3"]]);
+	// Once it is done the same add is refused for the name, and another ad goes in.
+	assert.equal(await refusal(run(...args)), "campaign shop/spring has an ad a3 already: give the new one its own name");
+	graph.scripted.delete("creative-create");
+	assert.equal((await run(...addArgs(file, { "--name": "a4" }))).code, 0);
+});
+
 test("ads add refuses two ads of that name on Meta, and does not take up a recorded ad renamed to it", async (t) => {
 	const { run, graph, record, posts, file, read } = await load(t);
 	graph.scripted.set("ad-create", "not-json");

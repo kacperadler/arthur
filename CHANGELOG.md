@@ -9,6 +9,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0892 A project may cap its own jobs below maxAgents (33ae9f9c)
+- AR0895 Core additions for a plugin like t3code: digits in plugin names, a one-line unknown command, a job's last lines, a refused command (5e67de1e)
 
 #### Fixed
 
@@ -16,6 +17,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0748 A project agent's restart and handoff texts still call it the coordinator (e59a6b01)
 - AR0883 A failed review hand-back refused at a cost or time cap, or for a changed plan, waits forever and tells nobody (dd847200)
 - AR0884 A draft being published on Facebook or Instagram still counts as a plain draft, so an edit, a drop or a killed command leaves a false record (5dd2d959)
+- AR0885 Two arthur meta ads create of one brief at once make two campaigns on Meta, and the record keeps one (b5bd6fb7)
 
 #### Changed
 

@@ -20,7 +20,7 @@
 		},
 		{
 			"match": "^arthur umami",
-			"output": "arthur: unknown command umami",
+			"output": "arthur: unknown command umami; arthur help lists the commands",
 			"exit": 2
 		}
 	],

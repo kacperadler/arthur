@@ -11,7 +11,7 @@ import { entryProblems } from "./schedule-options.ts";
 // one of `Host.code`), never the relative path the config and the file take, so neither check widens the other: docs/commands/schedule.md.
 export type Registered = Entry & { readonly plugin: string; readonly option: string; readonly code: string; readonly run?: () => Promise<void> };
 
-const PLUGIN = /^[a-z]+(-[a-z]+)*$/;
+const PLUGIN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 // Adds the `entries` of `plugin`, whose package folder is `own`, to `registered`, or throws every problem and adds none.
 export function register(registered: Registered[], configured: readonly Entry[], code: readonly string[], plugin: unknown, entries: unknown, own: unknown): void {

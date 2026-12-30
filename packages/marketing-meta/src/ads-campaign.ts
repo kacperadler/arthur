@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AdSet, type Brief, type BriefAd, most, readBrief } from "./ads-brief.ts";
+import { type AdSet, type Brief, type BriefAd, most } from "./ads-brief.ts";
 import { claim, refuseTaken } from "./ads-names.ts";
 import { adsView, call, field, type Instance, send, text } from "./graph-api.ts";
 import { adsOf, amount, MINOR, readAccount } from "./meta-ads.ts";
@@ -124,9 +124,9 @@ export function creativeForm(piece: MetaPiece, campaign: string, ad: Omit<BriefA
 
 // `arthur meta ads create <brief path>`: the brief and the money checked, then the campaign, its ad sets, pictures,
 // creatives and ads created in that order, every one PAUSED; nothing here or in the record ever starts delivery.
-export async function create(folder: string, instance: Instance, piece: MetaPiece, project: string, checkout: string, path: string): Promise<string[]> {
+// The caller holds the campaign's lock (ads-lock.ts) from before the record is read here.
+export async function create(folder: string, instance: Instance, piece: MetaPiece, project: string, path: string, brief: Brief): Promise<string[]> {
 	const ads = adsOf(instance, piece, project);
-	const brief = readBrief(checkout, path);
 	const before = readKept(folder, project, brief.name);
 	// Before anything is asked of Meta, and before the brief's hash: that refusal would not name a stray campaign.
 	if (before?.asked !== undefined) throw new Error(lost(before, project, brief.name));

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { type TestContext, test } from "node:test";
+import { takeLock } from "@arthur/core/lock";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import type { Kept } from "../src/ads-campaign.ts";
+import { claim } from "../src/ads-names.ts";
 import { ADS_RENEWAL, mask } from "../src/graph-api.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { ACCOUNT, ADS_TOKEN, fakeGraph, graphError, PAGE, PAGE_TOKEN, SHARING_REFUSED, STORED_BALANCE, TOKEN } from "./fake-graph.ts";
@@ -702,6 +705,82 @@ test("ads discard deletes a campaign never started on Meta and removes the recor
 		writeFileSync(join(folder, "ads", "shop", "spring", "campaign.json"), broken);
 		assert.match(await refusal(run("ads", "show", "spring")), /campaign shop\/spring has a broken record: .*campaign\.json is not what arthur meta wrote; fix or remove it/, broken.slice(0, 60));
 	}
+});
+
+const inUse = (pid: number | undefined) => `campaign shop/spring is in use by another arthur (pid ${pid}): run this again once it is done`;
+
+test("of two ads create of one brief at once one makes the campaign, the other sends nothing and names the campaign and the process (AR0885)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, folder, record } = await load(t, graph.url);
+	const ended = await Promise.allSettled([run("ads", "create", PATH), refusal(run("ads", "create", PATH))]);
+	const edges = graph.seen.map(({ method, path }) => `${method} ${path.split("/").at(-1)}`);
+	assert.equal(edges.filter((edge) => edge === "POST campaigns").length, 1, "one campaign on Meta");
+	assert.equal(edges.filter((edge) => edge === `GET ${ACCOUNT.id}`).length, 1, "the other asked nothing of Meta");
+	assert.deepEqual(ended.map((each) => (each.status === "fulfilled" ? (typeof each.value === "string" ? each.value : each.value.code) : each.reason)), [0, inUse(process.pid)]);
+	assert.equal(record().state, "paused");
+	assert.deepEqual(readdirSync(join(folder, "ads", "shop")), ["spring"], "no lock is left");
+});
+
+test("ads discard during a create is refused, before the record exists and after, and the record stays (AR0885)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, folder, record } = await load(t, graph.url);
+	const said: unknown[] = [];
+	const discard = async () => said.push(await refusal(run("ads", "discard", "spring")), existsSync(join(folder, "ads", "shop", "spring", "campaign.json")));
+	graph.scripted.set("ad-account", { after: discard });
+	graph.scripted.set("adset-create", { after: discard });
+	assert.equal((await run("ads", "create", PATH)).code, 0);
+	assert.deepEqual(said, [inUse(process.pid), false, inUse(process.pid), true, inUse(process.pid), true]);
+	assert.deepEqual(graph.seen.filter(({ method }) => method === "DELETE"), []);
+	assert.equal(record().state, "paused");
+});
+
+test("a create and a discard leave the lock another process holds, and take over one a dead process left (AR0885)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, folder, record } = await load(t, graph.url);
+	const lock = join(folder, "ads", "shop", "spring.lock");
+	const dead = String(spawnSync("true").pid);
+	mkdirSync(join(folder, "ads", "shop"), { recursive: true });
+	for (const args of [["create", PATH], ["discard", "spring"]]) {
+		writeFileSync(lock, String(process.ppid));
+		graph.seen.length = 0;
+		assert.equal(await refusal(run("ads", ...args)), inUse(process.ppid), args[0]);
+		assert.deepEqual([graph.seen, readFileSync(lock, "utf8")], [[], String(process.ppid)], args[0]);
+		if (args[0] === "discard") assert.equal(record().state, "paused");
+		writeFileSync(lock, dead);
+		assert.equal((await run("ads", ...args)).code, 0, args[0]);
+		assert.equal(existsSync(lock), false, args[0]);
+	}
+});
+
+test("the lock is outside the folder a discard and a refused claim of names remove, so neither frees a held campaign (AR0885)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, folder, write } = await load(t, graph.url);
+	await run("ads", "create", PATH);
+	const shop = join(folder, "ads", "shop");
+	const during: unknown[] = [];
+	graph.scripted.set("campaign-delete", { after: async () => during.push(await refusal(run("ads", "create", PATH)), readdirSync(shop).toSorted(), readdirSync(join(shop, "spring"))) });
+	assert.equal((await run("ads", "discard", "spring")).code, 0);
+	assert.deepEqual(during, [inUse(process.pid), ["spring", "spring.lock"], ["campaign.json"]]);
+	// autumn takes the name a1; spring's claim of it is refused while spring's lock is held.
+	write({ ...BRIEF, name: "autumn" });
+	assert.equal((await run("ads", "create", PATH)).code, 0);
+	const lock = takeLock(join(shop, "spring.lock"));
+	assert.ok("release" in lock);
+	assert.throws(() => claim(folder, "shop", "spring", { brief: PATH, hash: "0123456789ab", state: "creating", ids: { adSets: {}, images: {}, creatives: {}, ads: {} } }, ["a1"]), /campaign shop\/autumn has an ad a1 already/);
+	assert.equal(existsSync(join(shop, "spring")), false, "the refused claim's record is gone");
+	assert.equal(await refusal(run("ads", "discard", "spring")), inUse(process.pid), "the lock is still held");
+	lock.release();
+});
+
+test("a word that is no campaign name is refused before a lock is made of it, whatever it climbs to (AR0885)", async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, folder } = await load(t, graph.url);
+	for (const name of ["../spring", "/tmp/spring", "Spring", "a".repeat(41), "spring.lock"]) {
+		const said = `${name} is not a campaign name; arthur meta ads status lists them`;
+		assert.equal(await refusal(run("ads", "discard", name)), said);
+		assert.equal(await refusal(run("ads", "add", name, "warsaw", "--name", "a3", "--text-file", "x", "--picture", "y", "--link", "https://acme.example/")), said);
+	}
+	assert.deepEqual([existsSync(join(folder, "ads")), graph.seen], [false, []]);
 });
 
 test("wrong words on the campaign verbs exit 2 with the usage, before Meta is asked", async (t) => {

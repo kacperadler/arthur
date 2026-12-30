@@ -14,6 +14,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0747 A project chat that misspells its bot silently uses the main bot, so its agent never hears the owner (9f8c4947)
 - AR0748 A project agent's restart and handoff texts still call it the coordinator (e59a6b01)
+- AR0883 A failed review hand-back refused at a cost or time cap, or for a changed plan, waits forever and tells nobody (dd847200)
 - AR0884 A draft being published on Facebook or Instagram still counts as a plain draft, so an edit, a drop or a killed command leaves a false record (5dd2d959)
 
 #### Changed

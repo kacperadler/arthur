@@ -7152,9 +7152,9 @@
   {
     "id": "AR0885",
     "title": "Two arthur meta ads create of one brief at once make two campaigns on Meta, and the record keeps one",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0885-two-arthur-meta-ads-create-of-one-brief-at-once-make-two-campaigns-on-meta-and/ticket.md",
-    "updated": "2026-12-30T16:55:13.903Z",
+    "updated": "2026-12-30T17:35:24.481Z",
     "after": [
       "AR0884"
     ]

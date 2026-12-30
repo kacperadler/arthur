@@ -7138,9 +7138,9 @@
   {
     "id": "AR0883",
     "title": "A failed review hand-back refused at a cost or time cap, or for a changed plan, waits forever and tells nobody",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0883-a-failed-review-hand-back-refused-at-a-cost-or-time-cap-or-for-a-changed-plan/ticket.md",
-    "updated": "2026-12-29T20:47:07.984Z"
+    "updated": "2026-12-30T11:08:50.912Z"
   },
   {
     "id": "AR0884",

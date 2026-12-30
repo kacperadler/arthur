@@ -37,7 +37,10 @@ export function sweeper(host: Host, configured: readonly Entry[], registered: re
 			}
 			if (!claim(host.folder, entry.id, slot, now)) continue;
 			host.events.emit("schedule-fired", { id: entry.id, slot: slot.toISOString(), late: late !== "", does: entry.action !== undefined ? "action" : entry.job !== undefined ? "job" : "run" });
-			if (entry.action !== undefined) host.events.emit("coordinator-message", { text: scheduled(entry.id, entry.action.message, procedure?.text, late) });
+			if (entry.action !== undefined) {
+				const { message, project, agent } = entry.action;
+				host.events.emit("coordinator-message", { text: scheduled(entry.id, message, procedure?.text, late), project, agent });
+			}
 			if (entry.job !== undefined) jobs.push({ id: entry.id, job: entry.job, late });
 			const { run } = entry as Registered;
 			if (run !== undefined) runs.push({ id: entry.id, run, late });
@@ -59,7 +62,7 @@ export function sweeper(host: Host, configured: readonly Entry[], registered: re
 	};
 }
 
-// The text the coordinator gets for an action due: `[scheduled <id>]`, the late mark when late, its message and, after a blank
+// The text the session gets for an action due: `[scheduled <id>]`, the late mark when late, its message and, after a blank
 // line, its procedure's text.
 function scheduled(id: string, message: string, procedure: string | undefined, late: string): string {
 	return `[scheduled ${id}]${late} ${message}${procedure === undefined ? "" : `\n\n${procedure.trim()}`}`;
@@ -90,6 +93,7 @@ async function start(host: Host, id: string, { task, kind, project }: JobEntry, 
 		console.log(`schedule: ${id}${late}: started job ${started.id}${started.failed === undefined ? "" : `, which failed: ${started.failed}`}`);
 	} catch (error) {
 		const what = `kind ${kind ?? "worker"}${project === undefined ? "" : `, project ${project}`}`;
-		host.events.emit("coordinator-message", { text: scheduled(id, `Its job (${what}) did not start: ${(error as Error).message}\nIts task: ${task}`, undefined, late) });
+		const text = scheduled(id, `Its job (${what}) did not start: ${(error as Error).message}\nIts task: ${task}`, undefined, late);
+		host.events.emit("coordinator-message", { text, project });
 	}
 }

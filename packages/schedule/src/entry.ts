@@ -1,9 +1,10 @@
 import { clock, type Day } from "@arthur/core/clock";
 
 // One schedule entry (spec/roadmap.md, entry 39), from the config or the `file` option: a daily "HH:MM", only on `days` when
-// given, or a one-off "YYYY-MM-DDTHH:MM", in core.timeZone; it does an action (a message to the coordinator, with the text of
-// a procedure file under it) or a job (a spawn): docs/commands/schedule.md. Its check is schedule-options.ts's.
-export type Action = { readonly message: string; readonly procedure?: string };
+// given, or a one-off "YYYY-MM-DDTHH:MM", in core.timeZone; it does an action (a message, with the text of a procedure file
+// under it, to the coordinator, or to the agent of `project` or its role agent `agent`) or a job (a spawn):
+// docs/commands/schedule.md. Its check is schedule-options.ts's.
+export type Action = { readonly message: string; readonly procedure?: string; readonly project?: string; readonly agent?: string };
 export type JobEntry = { readonly task: string; readonly kind?: string; readonly project?: string };
 export type Entry = { readonly id: string; readonly at: string; readonly days?: readonly Day[]; readonly action?: Action; readonly job?: JobEntry };
 

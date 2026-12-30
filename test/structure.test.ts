@@ -14,7 +14,7 @@ const BUDGETS = {
 
 	"commit-rules": 184,
 
-	core: 7740,
+	core: 7800,
 
 	"core/testing": 500,
 

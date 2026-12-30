@@ -81,7 +81,7 @@ test("a handoff not written in time does not stop the restart, and Restarted. sa
 	await box.start();
 	assert.equal(await box.route("/restart fresh"), "restarting in a fresh conversation: the coordinator writes its handoff first, for at most 120 s; Restarted. follows");
 	await until("the restart", () => box.restarts.length === 1);
-	assert.deepEqual(box.out, ["session: restart: done; the coordinator restarts in a fresh conversation, with no handoff (handoff not written: no new handoff when the coordinator's turn ended (529 overloaded))"]);
+	assert.deepEqual(box.out, ["session: restart: done; the coordinator restarts in a fresh conversation, with no handoff (handoff not written: no new handoff when the turn ended (529 overloaded))"]);
 	await box.coordinator({ steps: [{ waitFor: box.gate("never") }] }, []).up();
 	await until("the notice", () => box.notices().length === 1);
 	assert.deepEqual(box.notices(), ["Restarted. (fresh session; handoff not written)"]);
@@ -141,7 +141,7 @@ test("a compaction still asked for gives way to /restart", async (t) => {
 	box.open("idle");
 	await until("the restart", () => box.restarts.length === 1);
 	assert.deepEqual(first.messages().map((message) => message.content), ["Busy.", ask(box.handoff, "and goes on with this conversation")], "the compaction's handoff is never asked");
-	assert.deepEqual(box.out, ["session: restart: done; the coordinator restarts, with no handoff (handoff not written: no new handoff when the coordinator's turn ended)"]);
+	assert.deepEqual(box.out, ["session: restart: done; the coordinator restarts, with no handoff (handoff not written: no new handoff when the turn ended)"]);
 });
 
 test("a restart's mark that is not one is dropped, named", async (t) => {

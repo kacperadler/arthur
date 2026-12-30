@@ -14,13 +14,13 @@ import { entryProblems } from "./schedule-options.ts";
 export type Schedule = { readonly host: Host; readonly configured: readonly Entry[]; readonly registered: readonly Registered[]; readonly file: string | undefined; readonly root: string };
 
 const USAGE =
-	"usage: arthur schedule [list]; arthur schedule add <id> <at> [--days <day,...>] (--message <text> [--procedure <path>] | --task <text> [--kind <kind>] [--project <name>]); arthur schedule remove <id>";
-const FLAGS: readonly string[] = ["days", "message", "procedure", "task", "kind"];
+	"usage: arthur schedule [list]; arthur schedule add <id> <at> [--days <day,...>] (--message <text> [--procedure <path>] [--project <name> [--agent <name>]] | --task <text> [--kind <kind>] [--project <name>]); arthur schedule remove <id>";
+const FLAGS: readonly string[] = ["days", "message", "procedure", "agent", "task", "kind"];
 
 type Flags = { readonly words: readonly string[]; readonly values: Readonly<Record<string, string>> };
 
 // Writes its output; a refusal throws, wrong usage is exit code 2, a change inside a job exit code 1. `project` is the core's
-// `--project`, a job's project.
+// `--project`: the project whose agent gets the message, or the job's.
 export function scheduleCommand(schedule: Schedule, args: readonly string[], project: string | undefined): number {
 	const [verb = "list", ...rest] = args;
 	const parsed = verb === "add" ? flags(rest) : undefined;
@@ -91,9 +91,10 @@ function line(host: Host, entry: Entry, source: string): string {
 				? "due: runs at the next sweep of arthur run"
 				: `next ${entry.at.replace("T", " ")}`;
 	const { action, job } = entry;
+	const to = action?.project === undefined ? "" : ` to ${action.project}${action.agent === undefined ? "" : `/${action.agent}`}`;
 	const what =
 		action !== undefined
-			? `message: ${action.message}${action.procedure === undefined ? "" : ` (procedure ${action.procedure})`}`
+			? `message${to}: ${action.message}${action.procedure === undefined ? "" : ` (procedure ${action.procedure})`}`
 			: job !== undefined
 				? `job (kind ${job.kind ?? "worker"}${job.project === undefined ? "" : `, project ${job.project}`}): ${job.task}`
 				: "run: the plugin's own code";
@@ -102,10 +103,13 @@ function line(host: Host, entry: Entry, source: string): string {
 
 function add({ host, configured, registered, file, root }: Schedule, { words, values }: Flags, project: string | undefined): void {
 	const [id, at] = words;
-	const { days, message, procedure, task, kind } = values;
+	const { days, message, procedure, agent, task, kind } = values;
 	if (file === undefined) throw new Error(`cannot add ${id}: schedule has no file option; set it in arthur.config.ts, such as file: "spec/schedule.json"`);
-	const action = message !== undefined || procedure !== undefined ? { action: { message, procedure } } : {};
-	const job = task !== undefined || kind !== undefined || project !== undefined ? { job: { task, kind, project } } : {};
+	const told = message !== undefined || procedure !== undefined || agent !== undefined;
+	const missing = told ? noSession(host, project, agent) : undefined;
+	if (missing !== undefined) throw new Error(`cannot add ${id}: ${missing}`);
+	const action = told ? { action: { message, procedure, project, agent } } : {};
+	const job = task !== undefined || kind !== undefined || (project !== undefined && !told) ? { job: { task, kind, project } } : {};
 	// As the file will hold it: a flag not given is no key.
 	const entry = JSON.parse(JSON.stringify({ id, at, ...(days === undefined ? {} : { days: days.split(",") }), ...action, ...job }));
 	const problems = entryProblems(entry, "");
@@ -117,6 +121,20 @@ function add({ host, configured, registered, file, root }: Schedule, { words, va
 		return [...list, entry];
 	});
 	console.log(`added ${line(host, entry, file)}`);
+}
+
+// Why no session `arthur run` keeps (orchestration's list) is the agent of `project`, or its role agent `agent`; undefined when
+// one is, or neither is named.
+function noSession(host: Host, project: string | undefined, agent: string | undefined): string | undefined {
+	const sessions = host.collect<readonly { readonly project?: string; readonly agent?: string }[]>("orchestration.sessions").flat();
+	const roles = sessions.filter((each) => each.agent !== undefined);
+	const names = (list: readonly (string | undefined)[]) => list.join(", ") || "none";
+	if (project === undefined)
+		return agent === undefined ? undefined : `--agent ${agent} needs --project, the project whose role agent it is; role agents: ${names(roles.map((each) => `${each.project}/${each.agent}`))}`;
+	const leads = sessions.flatMap((each) => (each.project === undefined || each.agent !== undefined ? [] : [each.project]));
+	if (!leads.includes(project)) return `project ${project} has no agent; projects with one: ${names(leads)}`;
+	const own = roles.filter((each) => each.project === project).map((each) => each.agent);
+	return agent === undefined || own.includes(agent) ? undefined : `project ${project} has no role agent ${agent}; its role agents: ${names(own)}`;
 }
 
 function remove({ host, configured, registered, file, root }: Schedule, id: string): void {

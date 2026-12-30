@@ -4,9 +4,10 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { turnText } from "@arthur/core/parts";
 import type { Part } from "@arthur/core/parts";
+import type { Host } from "@arthur/core/plugin";
 import { fakeHost, temporaryFolder } from "@arthur/core/testing";
 import { video } from "../src/video.ts";
-import { videoOptions } from "../src/video-options.ts";
+import { DEFAULTS, videoOptions } from "../src/video-options.ts";
 
 // The video plugin against the fake host, with a fake `ffprobe` and `ffmpeg` on PATH that print and exit as the real ones do,
 // and the test as the listen plugin, answering `listen.transcribe`. A video's file is JSON that tells the fakes what it holds:
@@ -71,6 +72,15 @@ type Listen = ((wav: string) => { readonly seconds: number; readonly text: strin
 
 const HELLO: Listen = () => ({ seconds: 12, text: "Hello there. How are you?", segments: [{ start: 0, end: 1.46, text: "Hello there." }, { start: 1.46, end: 3, text: "How are you?" }] });
 
+// The host's `run`, where only a run that hangs on purpose gets `seconds`, the plugin's timeoutSeconds, which every run must ask for: a
+// busy machine takes over 1 s to start a fake that ends by itself, so that one gets the default (AR0889).
+const limited = (run: Host["jobs"]["run"], seconds: unknown): Host["jobs"]["run"] => (machine, argv, asked, input) => {
+	const step: Step = argv[0] === "ffprobe" ? "probe" : argv.includes("-vf") ? "frames" : "sound";
+	assert.equal(asked, seconds, `${step} is run with timeoutSeconds`);
+	const clip: Clip = JSON.parse(readFileSync((step === "probe" ? argv.at(-1) : argv[argv.indexOf("-i") + 1]) ?? "", "utf8"));
+	return run(machine, argv, clip.hang === step ? asked : DEFAULTS.timeoutSeconds, input);
+};
+
 // The plugin set up with `options`, only `tools` on PATH, and `listen` answering `listen.transcribe` when given.
 async function load(options: Readonly<Record<string, unknown>> = {}, listen: Listen = HELLO, tools?: readonly string[]) {
 	const fake = fakeHost({ name: "video", options });
@@ -82,7 +92,8 @@ async function load(options: Readonly<Record<string, unknown>> = {}, listen: Lis
 			if (answer instanceof Error) throw answer;
 			return answer;
 		});
-	await fake.setup(video(options as never));
+	const plugin = video(options as never);
+	await fake.setup({ setup: (host) => plugin.setup({ ...host, jobs: { ...host.jobs, run: limited(host.jobs.run, options.timeoutSeconds ?? DEFAULTS.timeoutSeconds) } }) });
 	const bin = fakes(tools);
 	const clips = temporaryFolder();
 	let count = 0;

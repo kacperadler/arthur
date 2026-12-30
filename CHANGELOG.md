@@ -4,11 +4,29 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-30
+
+#### Fixed
+
+- AR0748 A project agent's restart and handoff texts still call it the coordinator (e59a6b01)
+
 ### 2026-12-29
+
+#### Added
+
+- AR0888 A schedule entry wakes only the coordinator, so a project agent gets its scheduled work through a hand-passed message (c34405c8)
+
+#### Fixed
+
+- AR0727 The coordinator's and the project agent's outside-text rule does not set aside a finding quoted in a ticket (33badf7c)
+- AR0893 A branch base that T3 Code or the GitHub CLI notes in the repository config stops every merge, commit and new job (4f60f3f1)
 
 #### Changed
 
+- AR0830 A job of a Bun or npm project downloads every package again, since its install cache starts empty (3e51fc1d)
+- AR0832 The project role still says the marketing agent works with drafts and tickets until a marketing plugin lands (e3fa7dc1)
 - AR0886 A Chatterbox test gives fakes that fail by themselves only 1 s, so it fails on a busy machine (21a08cfa)
+- AR0889 Tests of speak, listen, video and reels-editor give runs that end by themselves only 1 s, so they fail on a busy machine (aa803b55)
 
 ### 2026-12-28
 

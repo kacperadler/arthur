@@ -86,6 +86,22 @@ test("the end of a job with no owner and a plugin's message naming a project wak
 	assert.deepEqual(box.inbox(), { [box.name(docs)]: { text: wake }, [box.name(none)]: { plugin: "test", text: "Write the morning report." }, [box.name(gone)]: { from: "agent:blog", text: "For a removed agent." } });
 });
 
+test("a plugin's message goes to the coordinator, to the lead of the project it names, or to the role agent it names too; one removed since to its lead, a removed project's to the coordinator", (t) => {
+	const box = routed(t, { shop: SHOP, "shop+seo": { plugin: "discord", place: "8" }, blog: BLOG });
+	const say = (data: object) => {
+		const event = box.fake.emit("coordinator-message", { text: "[scheduled drafts] Write the drafts.", ...data });
+		return ["coordinator", "shop", "shop+seo", "blog"].filter((session) => box.inbox(session)[box.name(event)]?.plugin === "test");
+	};
+	assert.deepEqual(say({}), ["coordinator"]);
+	assert.deepEqual(say({ project: "shop" }), ["shop"]);
+	assert.deepEqual(say({ project: "shop", agent: "seo" }), ["shop+seo"]);
+	assert.deepEqual(say({ project: "shop", agent: "gone" }), ["shop"], "a role agent removed since");
+	assert.deepEqual(say({ project: "blog", agent: "seo" }), ["blog"], "another project's role agent of that name");
+	assert.deepEqual(say({ project: "gone" }), ["coordinator"], "a project removed since, or without an agent");
+	assert.deepEqual(say({ project: "gone", agent: "seo" }), ["coordinator"]);
+	assert.deepEqual(say({ agent: "seo" }), ["coordinator"], "an agent of no project names no session");
+});
+
 test("nothing is queued twice across a restart of either session: each event replayed after its file moved on, in its session or another", async (t) => {
 	const box = routed(t);
 	box.run.start();

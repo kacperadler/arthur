@@ -127,8 +127,8 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			for (const name of ["project", ...new Set(sessions.flatMap((each) => (each.agent === undefined ? [] : [`agent-${each.agent}`])))])
 				host.jobs.registerRole({ name, file: project, criteria: ["styleguide", "autopilot", "report"], personality: true });
 			const chats = sessions.flatMap(({ project, agent, chat }) => (project === undefined || chat === undefined ? [] : [{ project: agent === undefined ? project : `${project}/${agent}`, ...chat }]));
-			// For a channel's `arthur doctor` lines (telegram's topics): every agent's chat, `{ project, plugin, instance?, place }`,
-			// `project` being `<project>/<agent>` for a role agent's.
+			// For a channel's `arthur doctor` lines (a bot it does not have, telegram's topics): every agent's chat,
+			// `{ project, plugin, instance?, place }`, `project` being `<project>/<agent>` for a role agent's.
 			host.provide("orchestration.chats", () => chats);
 			// A chat its plugin cannot send to would leave its agent mute; `channel.send` with no file is refused before anything is sent.
 			const senders = () => host.collectEach("channel.send", { files: [] }).map((answer) => answer.plugin);

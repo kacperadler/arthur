@@ -19,6 +19,8 @@ export type BotOptions = { readonly name?: string; readonly botTokenEnv: string;
 
 export type TelegramOptions = { readonly enabled?: boolean; readonly bots: readonly BotOptions[]; readonly apiUrl?: string };
 
+// An agent's chat, as orchestration's `orchestration.chats` lists it.
+type Chat = { readonly project: string; readonly plugin: string; readonly instance?: string };
 const asRecord = (value: unknown) => (typeof value === "object" && value !== null ? value : {}) as Readonly<Record<string, unknown>>;
 // Telegram's own Bot API server, when `apiUrl` is left out.
 export const API_URL = "https://api.telegram.org";
@@ -75,8 +77,12 @@ export function telegram(options: TelegramOptions): Plugin {
 			host.provide("channel.main", () => main.name);
 			// Each bot a project's chat names (orchestration's `orchestration.chats`, roadmap 85) talks in topics of its private chat.
 			host.provide("doctor", () => {
-				const chats = host.collect<readonly { readonly project: string; readonly plugin: string; readonly instance?: string }[]>("orchestration.chats").flat().filter((chat) => chat.plugin === "telegram");
-				return [...new Set(chats.map((chat) => chat.instance))].map((instance) => topics(instance === undefined ? main : bots.find((each) => each.name === instance), instance, chats.filter((chat) => chat.instance === instance).map((chat) => chat.project)));
+				const chats = host.collect<readonly Chat[]>("orchestration.chats").flat().filter((chat) => chat.plugin === "telegram");
+				const talks = [...new Set(chats.map((chat) => chat.instance))].flatMap((instance) => {
+					const found = instance === undefined ? main : bots.find((each) => each.name === instance);
+					return found === undefined ? [] : [topics(found, chats.filter((chat) => chat.instance === instance).map((chat) => chat.project))];
+				});
+				return [...talks, ...unknownBots(chats, bots, main)];
 			});
 		},
 		start() {
@@ -100,14 +106,26 @@ function bot(env: Readonly<Record<string, string>>, { name, botTokenEnv, chatIdE
 	return { ...(name === undefined ? {} : { name }), label: name ?? "(unnamed)", token, chat: Number(id), apiUrl };
 }
 
-// `bot` undefined: no bot of that name. getMe's `has_topics_enabled` is true once topics are on for the bot's private chats.
-function topics(bot: Bot | undefined, instance: string | undefined, projects: readonly string[]): Requirement {
+// getMe's `has_topics_enabled` is true once topics are on for the bot's private chats.
+function topics(bot: Bot, projects: readonly string[]): Requirement {
 	const check = async () => {
-		if (bot === undefined) return `missing: no bot named ${instance} in bots`;
 		const me = await call(bot, "getMe", {}, AbortSignal.timeout(10_000)).catch((error: Error) => error);
 		if (me instanceof Error) return `missing: ${me.message}`;
 		return (me as { readonly has_topics_enabled?: unknown } | null)?.has_topics_enabled === true ? "ok" : "missing: getMe.has_topics_enabled is not true: topics are off in the bot's private chat";
 	};
 	const costs = `the agents of ${projects.join(", ")} have no topic to talk in`;
-	return { name: `bot ${bot?.label ?? instance} topics`, check, costs, fix: "turn on topics for the bot's private chats in @BotFather, then run arthur doctor" };
+	return { name: `bot ${bot.label} topics`, check, costs, fix: "turn on topics for the bot's private chats in @BotFather, then run arthur doctor" };
+}
+
+// A chat whose `instance` no bot has refuses the start (AR0747): its agent would never hear the owner, and its replies would go
+// through the main bot.
+function unknownBots(chats: readonly Chat[], bots: readonly Bot[], main: Bot): Requirement[] {
+	const unknown = chats.filter(({ instance }) => instance !== undefined && !bots.some(({ name }) => name === instance));
+	return unknown.map(({ project, instance }) => ({
+		name: `chat of ${project}`,
+		check: () => `missing: no bot named ${JSON.stringify(instance)} in bots; the bots: ${bots.map(({ label }) => label).join(", ")}`,
+		costs: `no agent of project ${project}, nor arthur run`,
+		fix: `name one of the bots in the chat of ${project}'s orchestration.project(...), or leave its instance out for the main bot, ${main.label}`,
+		critical: true,
+	}));
 }

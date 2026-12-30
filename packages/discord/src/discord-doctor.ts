@@ -16,6 +16,8 @@ const PORTAL = "the Bot page of the application at discord.com/developers/applic
 const CALL_MS = 5000;
 
 type Answer = Readonly<Record<string, unknown>> | ApiError;
+// An agent's chat, as orchestration's `orchestration.chats` lists it.
+export type Chat = { readonly project: string; readonly plugin: string; readonly instance?: string };
 
 export function requirements(bot: Bot, want: () => readonly MenuCommand[], record: string): Requirement[] {
 	const ask = (path: string) => {
@@ -69,4 +71,17 @@ export function requirements(bot: Bot, want: () => readonly MenuCommand[], recor
 			fix: `invite the bot again with scope=bot+applications.commands (packages/discord/docs/discord.md, step 4), remove ${record} and restart Arthur`,
 		},
 	];
+}
+
+// A chat whose `instance` no bot has refuses the start (AR0747): its agent would never hear the owner, and its replies would go
+// through the main bot.
+export function unknownBots(chats: readonly Chat[], bots: readonly Bot[], main: Bot): Requirement[] {
+	const unknown = chats.filter(({ plugin, instance }) => plugin === "discord" && instance !== undefined && !bots.some(({ name }) => name === instance));
+	return unknown.map(({ project, instance }) => ({
+		name: `chat of ${project}`,
+		check: () => `missing: no bot named ${JSON.stringify(instance)} in bots; the bots: ${bots.map(({ label }) => label).join(", ")}`,
+		costs: `no agent of project ${project}, nor arthur run`,
+		fix: `name one of the bots in the chat of ${project}'s orchestration.project(...), or leave its instance out for the main bot, ${main.label}`,
+		critical: true,
+	}));
 }

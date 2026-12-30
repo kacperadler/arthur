@@ -563,6 +563,35 @@ test("doctor: the token, the Message Content Intent, the server's 2FA and its tw
 	]);
 });
 
+test("doctor: a critical line per project's chat whose bot is not in bots, naming the project and the bots (AR0747); none for a bot of bots, no bot, another plugin's chat or no chat", async (t) => {
+	const api = await fakeDiscord(t);
+	const bots = [{ ...BOT_OPTIONS, name: "shop", tokenEnv: "ARTHUR_DISCORD_SECOND_BOT_TOKEN" }, BOT_OPTIONS];
+	const { fake } = await load(t, { apiUrl: api.url, bots }, { env: { ...ENV, ARTHUR_DISCORD_SECOND_BOT_TOKEN: SECOND } });
+	let chats: unknown[] = [];
+	fake.provide("orchestration.chats", () => chats);
+	const lines = async () => Promise.all(fake.collect<readonly Requirement[]>("doctor").flat().filter((each) => !each.name.startsWith("bot ")).map(async (each) => [each.name, await each.check(), each.costs, each.fix, each.critical]));
+	assert.deepEqual(await lines(), [], "no chat");
+	chats = [
+		{ project: "blog", plugin: "discord", place: "4" },
+		{ project: "shop", plugin: "discord", instance: "shop", place: "5" },
+		{ project: "web", plugin: "telegram", instance: "web", place: "7" },
+	];
+	assert.deepEqual(await lines(), [], "no bot named, a bot of bots, another plugin's");
+	chats.push({ project: "docs", plugin: "discord", instance: "docs", place: "6" }, { project: "docs/seo", plugin: "discord", instance: "(unnamed)", place: "8" });
+	const line = (project: string, instance: string) => [
+		`chat of ${project}`,
+		`missing: no bot named "${instance}" in bots; the bots: shop, (unnamed)`,
+		`no agent of project ${project}, nor arthur run`,
+		`name one of the bots in the chat of ${project}'s orchestration.project(...), or leave its instance out for the main bot, (unnamed)`,
+		true,
+	];
+	assert.deepEqual(await lines(), [line("docs", "docs"), line("docs/seo", "(unnamed)")]);
+	// Every bot named: a chat that names none is the first one's.
+	const named = await load(t, { apiUrl: api.url, bots: bots.slice(0, 1) }, { env: { ...ENV, ARTHUR_DISCORD_SECOND_BOT_TOKEN: SECOND } });
+	named.fake.provide("orchestration.chats", () => [{ project: "blog", plugin: "discord", place: "4" }]);
+	assert.deepEqual(named.fake.collect<readonly Requirement[]>("doctor").flat().filter((each) => !each.name.startsWith("bot ")), []);
+});
+
 // Each default `table` writes as a value, by its path, parsed as JSON when it parses; `words` are the paths of those written as
 // words for a person, left out.
 function valueDefaults(options: OptionTable, words: readonly string[]): Record<string, unknown> {

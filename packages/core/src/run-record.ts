@@ -12,8 +12,10 @@ const FIELDS = ["messages", "input", "output", "cacheRead", "cacheWrite", "cost"
 export const LOOP = 5;
 
 // What a failed call printed, to tell whether it printed the same as the time before: without what omp words anew for the same
-// output, its line on how long the call took (none, with its blank lines, for a short one) and the number of the artifact that keeps a long one.
-const printed = (output: string): string => output.split("\n").filter((line) => line !== "" && !/^Wall time: [\d.]+ seconds$/.test(line)).join("\n").replace(/artifact:\/\/\d+/g, "artifact://");
+// output, its line on how long the call took (none, with its blank lines, for a short one), the one on a call run beside another
+// in a copy of the shell, and the number of the artifact that keeps a long output.
+const OMP = /^(Wall time: [\d.]+ seconds|Ran in a copy of the busy session shell; changes here won't persist\.)$/;
+const printed = (output: string): string => output.split("\n").filter((line) => line !== "" && !OMP.test(line)).join("\n").replace(/artifact:\/\/\d+/g, "artifact://");
 
 // The record's `usage` file, `{}` when it is missing or not a JSON object; a field that is no number counts 0.
 export function usageOf(text: string | undefined): Usage {

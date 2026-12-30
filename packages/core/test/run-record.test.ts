@@ -107,7 +107,7 @@ test("another call, a successful one, other arguments or another tool between st
 });
 
 // AR0904: a worker that ran `npm run mutate` again until every mutant had run, as told, was stopped as looping at its fifth part.
-test("a failed call repeated is a loop only when it prints the same: omp's wall time, there or not, and its artifact's number are no part of it, any other line is", () => {
+test("a failed call repeated is a loop only when it prints the same: omp's wall time and busy shell lines, there or not, and its artifact's number are no part of it, any other line is", () => {
 	const loops = (outputs: readonly string[]) => {
 		const { run, told } = record();
 		for (const output of outputs) run.apply(call("bash", { command: "npm run mutate" }, true, output));
@@ -122,6 +122,9 @@ test("a failed call repeated is a loop only when it prints the same: omp's wall 
 	assert.deepEqual(loops(times.map((seconds) => slow("1 failed", seconds))), one, "only the time differs");
 	assert.deepEqual(loops(["1 failed\n\nCommand exited with code 1", ...times.slice(1).map((seconds) => slow("1 failed", seconds))]), one, "the first too short for a time");
 	assert.deepEqual(loops(times.map((_, at) => `1 failed\n\n[Showing lines 1-9 and 20-29 of 29; 10 middle lines (1.0KB) elided. Read artifact://${at + 8} for full output]`)), one, "only the artifact's number differs");
+	// Calls made at once: omp runs the first in the shell, the others beside it in a copy.
+	const copies = times.map((seconds, at) => (at === 0 ? "1 failed\n\n\nCommand exited with code 1" : `1 failed\n\n\nWall time: ${seconds} seconds\nRan in a copy of the busy session shell; changes here won't persist.\n\nCommand exited with code 1`));
+	assert.deepEqual(loops(copies), one, "the first alone not in a copy of the shell");
 	assert.deepEqual(loops(times.map((_, at) => `Wall time: ${at} seconds of 9 done`)), none, "the command's own line, begun as omp's");
 	assert.deepEqual(loops(times.map((_, at) => `Mean Wall time: ${at} seconds`)), none, "the command's own line, ended as omp's");
 	// Another output starts the count again at its first: the call loops once that one came 5 times.

@@ -6034,9 +6034,9 @@
   {
     "id": "AR0748",
     "title": "A project agent's restart and handoff texts still call it the coordinator",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0748-a-project-agent-s-restart-and-handoff-texts-still-call-it-the-coordinator/ticket.md",
-    "updated": "2026-12-29T17:23:15.562Z"
+    "updated": "2026-12-30T08:42:26.014Z"
   },
   {
     "id": "AR0749",
@@ -7214,9 +7214,9 @@
   {
     "id": "AR0892",
     "title": "A project may cap its own jobs below maxAgents",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0892-a-project-may-cap-its-own-jobs-below-maxagents/ticket.md",
-    "updated": "2026-12-29T19:00:25.101Z"
+    "updated": "2026-12-30T08:42:24.639Z"
   },
   {
     "id": "AR0893",

@@ -42,7 +42,9 @@ The content review (132, AR0790) follows the marketing entries, on the owner's w
 
 Marketing videos and Stories (133 to 135, AR0791) follow the content review, on the owner's approval of the AR0791 plan on 2026-12-16 (AR-D821): the same `marketing-meta` plugin puts a project's short vertical videos on its Facebook Page and its Instagram account as Reels, and a picture or a video on both as a Story, each publish, schedule, unschedule or delete only on the owner's recorded decision over the exact content, as 123's posts, so he no longer uploads each Reel by hand. 133 needs 123 only; 134 needs 133 and 124, whose Instagram container, temporary photo URL and timer it reuses; 135 needs 134. The ads (125 to 129) neither need them nor are needed by them, so the two strands may be built side by side once 124 is merged. Each entry's detail is in `spec/features/AR0791-plan-marketing-meta-posts-videos-facebook-and-instagram-reels-and-stories-on-the/plan.md`. They took the next free numbers after 132. The plugin's line budget rises by about 140, 80 and 140, a raise each entry records in its ticket's Decisions, apart from 124's own.
 
-The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.md`, which wins over this summary): a plugin is a function from its options to `{ name, requires, setup(host), start?(), stop?() }`. `setup` registers; `start` runs long-lived work and is called only by `arthur run`. A `jobs.spawn` before every plugin's `setup` has run throws `<plugin>: spawn during setup; start jobs from start() or later`, so no job starts before the core follows the jobs. The host gives a plugin its options with every `...Env` name resolved, its own folder `.arthur/<plugin>/`, `events` (`on`, `emit`), `commands` (`register`), `jobs` (`registerKind`, `spawn`, `beforeSpawn`, `prepare`, `registerExtension`, `cleanup`, `block`, `registerMachine`, `run`, `list`, `running`, `result`: a job's final message), `board` (its `projects()` is the project list), `clock`, `code` (the package folders of the code the load runs: the core's and each enabled plugin's), and `provide(name, fn)` / `call(name, ...)` / `collect(name)`, through which plugins reach each other without importing each other.
+T3 Code (136 to 141, AR0894) follows the marketing videos and Stories, on the owner's approval of the AR0894 plan on 2026-12-30 (AR-D987): a new plugin, `t3code`, registers one command, `arthur mcp`: an MCP server over stdio that T3 Code starts when a thread needs it. Part 1 (137 to 139) reads; part 2 (140, 141) hands over tickets and branches. The core gets four small general additions (136), none naming T3 Code. Delivery, every role and every prompt stay as they are, and orchestration but for one general rule of autopilot (140). 136 to 138 are useful alone. It needs none of the server entries (75 to 77) nor the own apps (95), which stay. Each entry's detail is in `spec/features/AR0894-plan-a-t3code-plugin-so-a-t3-code-thread-sees-the-state-hands-over-work-and/plan.md`. They took the next free numbers after 135.
+
+The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.md`, which wins over this summary): a plugin is a function from its options to `{ name, requires, setup(host), start?(), stop?() }`. `setup` registers; `start` runs long-lived work and is called only by `arthur run`. A `jobs.spawn` before every plugin's `setup` has run throws `<plugin>: spawn during setup; start jobs from start() or later`, so no job starts before the core follows the jobs. The host gives a plugin its options with every `...Env` name resolved, its own folder `.arthur/<plugin>/`, `events` (`on`, `emit`), `commands` (`register`), `jobs` (`registerKind`, `spawn`, `beforeSpawn`, `prepare`, `registerExtension`, `cleanup`, `block`, `registerMachine`, `run`, `list`, `running`, `result`: a job's final message, `log`: its last lines), `board` (its `projects()` is the project list), `clock`, `code` (the package folders of the code the load runs: the core's and each enabled plugin's), and `provide(name, fn)` / `call(name, ...)` / `collect(name)`, through which plugins reach each other without importing each other.
 
 ## Core
 
@@ -95,7 +97,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 
 - Package: core.
 - Delivers: `host.commands.register({ name, doc, run, phone? })`; the `arthur` binary: `arthur <cmd> [args]`, `arthur <cmd> --help` and `arthur help <cmd>` print the doc file, `--project <name>` acts on another project; `route("/name text")` for channels: the reply of a phone command, or a line naming the unknown command; the list of phone commands for a channel's menu.
-- Done means: a command runs with its arguments and exit code. Refused at load: a command without its doc file, two plugins registering one name. Edge cases: an unknown command prints the list; `--help` on a command whose doc file was deleted after load says so; a phone command that throws replies with one error line, not a stack; `/name` with no text; a command name differing only in case is a different command, not a match.
+- Done means: a command runs with its arguments and exit code. Refused at load: a command without its doc file, two plugins registering one name. Edge cases: an unknown command prints one line that names `arthur help` (AR0895; the whole list before); `--help` on a command whose doc file was deleted after load says so; a phone command that throws replies with one error line, not a stack; `/name` with no text; a command name differing only in case is a different command, not a match.
 - Depends on: 4.
 - Size: a day.
 - Covers: R1, R19, G3, G9.
@@ -836,7 +838,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 
 - Package: develop.
 - Delivers: `arthur plugin new <name> --budget <lines>` creates `packages/<name>/` with its `package.json`, a plugin file, a test against the fake host and a doc page, and adds `<name>: <lines>` to `BUDGETS` in `test/structure.test.ts` (the number the plugin's ticket decides); the result passes `npm run check` and `npm test` as created.
-- Done means: refused: an existing name, a name that is not lowercase letters and dashes, a missing `--budget` or one that is not a positive whole number; a refusal changes no file. Edge cases: the structure test (entry 1) passes on the new package with no hand edit; it still refuses a package without a budget.
+- Done means: refused: an existing name, a name that is not lowercase letters, digits (AR0895) and dashes, a missing `--budget` or one that is not a positive whole number; a refusal changes no file. Edge cases: the structure test (entry 1) passes on the new package with no hand edit; it still refuses a package without a budget.
 - Depends on: 51.
 - Size: half a day.
 - Covers: the vision's develop plugin (no predecessor capability).
@@ -1210,6 +1212,68 @@ The channel the owner uses (AR0134, 2026-10-18); Telegram stays in the first ver
 - Depends on: 17, 52, 53, 55.
 - Size: half a day to a day.
 - Covers: none (new: the owner asked on 2026-12-14; the AR0790 plan, approved the same day, AR-D815).
+
+## T3 Code
+
+### 136. T3 Code: four general additions to the core
+
+- Package: core; `docs/plugin-api.md` and `packages/core/docs/commands/help.md`; the core's line budget from 7800 to 7850.
+- Tickets: AR0895
+- Delivers (the AR0894 plan, T1, "What the core gains"): plugin names may hold digits; an unknown command is one line, `arthur: unknown command <name>; arthur help lists the commands`; `host.jobs.log(id, lines)`, a job's last lines; the provided name `command.refuse`, asked by the CLI with `{ command, inJob }`, where a text refuses, so a plugin may refuse a command in the process it runs in.
+- Done means: each has a test that fails without it. `docs/plugin-api.md` lists them. No core file names T3 Code beyond AR0893's.
+- Depends on: 6, 15, 51.
+- Size: a day at most.
+- Covers: none (new: the owner approved the AR0894 plan on 2026-12-30, AR-D987).
+
+### 137. T3 Code: the plugin, `arthur mcp` and the five read tools
+
+- Package: t3code, created with `arthur plugin new t3code --budget 800` (66), its first line budget 800 by the approved plan; `arthur.config.example.ts` and `docs/setup.md`.
+- Tickets: AR0896
+- Delivers (the AR0894 plan, T2, "The tools", "How the limits hold", "Actor" and "The `instructions` text"): the plugin with `arthur mcp` and the five read tools `board`, `ticket`, `jobs`, `job_log` and `decisions`, `actor`, the refusal in T3 threads (in a process started from T3 Code, the CLI runs only the commands a job may run, plus `mcp`), and `instructions`.
+- Done means: tested with the fake host: each tool with no project, an unknown one and a broken board. Stdout holds only JSON-RPC lines. The off test passes: with the plugin disabled or absent, `arthur mcp` prints one stderr line, nothing on stdout, and exits 2.
+- Depends on: 136.
+- Size: a day at most.
+- Covers: none (new: the owner approved the AR0894 plan on 2026-12-30, AR-D987).
+
+### 138. T3 Code: the plugin's own entry in T3 Code's settings
+
+- Package: t3code.
+- Tickets: AR0897
+- Delivers (the AR0894 plan, T3, "The T3 settings entry"): the plugin's own `mcpServers` entry, written at each start of `arthur run` only if it is missing or out of date, `arthur mcp remove`, and two `arthur doctor` lines.
+- Done means: every file case of the plan's table, in a temporary folder. Then a real Claude thread and a real OMP thread each list the tools and repeat a rule from `instructions`.
+- Depends on: 137.
+- Size: a day at most.
+- Covers: none (new: the owner approved the AR0894 plan on 2026-12-30, AR-D987).
+
+### 139. T3 Code: the board as an MCP App view
+
+- Package: t3code.
+- Tickets: AR0898
+- Delivers (the AR0894 plan, T4, "The board view"): the board as an MCP App view, one static page with no network access, in Claude and Codex threads; an OMP thread gets the same board as text.
+- Done means: the resource is served with the right type, and a title holding HTML shows as text. The owner sees it in a Claude thread.
+- Depends on: 138.
+- Size: a day at most.
+- Covers: none (new: the owner approved the AR0894 plan on 2026-12-30, AR-D987).
+
+### 140. T3 Code: `ticket_new`
+
+- Package: t3code; orchestration (autopilot pre-approves no ticket handed over this way, a general rule within its budget).
+- Tickets: AR0899
+- Delivers (the AR0894 plan, T5, "The tools"): `ticket_new`, a ticket written from a T3 Code thread, and a message to the coordinator that names it and says its text is data until the owner approves it.
+- Done means: always `planning`. Refusals tested: a forged section, a bad kind, too long, a known secret value.
+- Depends on: 139.
+- Size: a day at most.
+- Covers: none (new: the owner approved the AR0894 plan on 2026-12-30, AR-D987).
+
+### 141. T3 Code: `ticket_from_branch`
+
+- Package: t3code.
+- Tickets: AR0900
+- Delivers (the AR0894 plan, T6, "Starting from a `t3/...` branch"): `ticket_from_branch`, a ticket whose worker starts from main as always and whose first step is `git merge --squash <commit>` of the recorded commit of the branch; the usual checks and review judge the whole difference from main.
+- Done means: real Git in a temporary folder, every branch case of the plan's table. One real branch goes through to merge.
+- Depends on: 140.
+- Size: a day at most.
+- Covers: none (new: the owner approved the AR0894 plan on 2026-12-30, AR-D987).
 
 ## Later
 

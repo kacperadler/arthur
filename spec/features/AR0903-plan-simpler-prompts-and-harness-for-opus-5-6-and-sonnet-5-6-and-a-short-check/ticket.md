@@ -73,3 +73,4 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: asked by the owner on Discord. Plan only, no changes yet; the jobs that run go on.
+- 2026-12-30: Run all 22 eval scenarios, 3 runs each, once Arthur has restarted, stopping at $25, as the measurement before AR0903; the owner: "AR-D998 1" (AR-D998)

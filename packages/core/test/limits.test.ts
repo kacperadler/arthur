@@ -220,7 +220,7 @@ test("a kind that asks for it is resumed once at its budget, doubled, and stoppe
 });
 
 // AR0739: a worker's last message was "Nothing applied; retrying the same edit as the tool says.", and the retries spent the rest of its budget.
-test("an agent that repeats the same failed tool call 5 times in a row is stopped, limit: loop naming the call, and not resumed; 4 times, twice, with a call between is not", async () => {
+test("an agent that repeats the same failed tool call 5 times in a row is stopped, limit: loop naming the call, and not resumed; 4 times, twice, with a call between is not, nor 5 whose output moves on", async () => {
 	const failing = (count: number) => Array.from({ length: count }, () => ({ tool: "edit", args: { path: "src/cart.ts", edits: [{ oldText: "a", newText: "b" }] }, output: "Nothing applied.", failed: true }));
 	const looping = fakeAgent({ steps: [...failing(5), stuck()] });
 	const { home, jobs } = setup(looping);
@@ -232,6 +232,12 @@ test("an agent that repeats the same failed tool call 5 times in a row is stoppe
 	const trying = setup(fakeAgent({ steps: [...failing(4), { tool: "read", args: { path: "src/cart.ts" } }, ...failing(4), { message: "Done." }] }));
 	const other = await trying.jobs.spawn({ task: "Go." });
 	assert.deepEqual(await ended(trying.home, other.id), { id: other.id, kind: "worker", project: "acme", state: "ended", reason: "finished" });
+	// AR0904: the same failed call whose output moves on, as `npm run mutate` cut by its time, is work: the job ends with its final message.
+	const parts = [20, 32, 48, 74, 91].map((count) => ({ tool: "bash", args: { command: "npm run mutate" }, output: `mutate: ${count} mutants\n\n\nWall time: 1500.00 seconds\n\nCommand exited with code 1`, failed: true }));
+	const moving = setup(fakeAgent({ steps: [...parts, { message: "All mutants ran." }] }));
+	const worker = await moving.jobs.spawn({ task: "Go." });
+	assert.deepEqual(await ended(moving.home, worker.id), { id: worker.id, kind: "worker", project: "acme", state: "ended", reason: "finished" });
+	assert.equal(field(moving.home, worker.id, "result").trim(), "All mutants ran.");
 });
 
 test("an agent that ignores SIGTERM at its limit gets SIGKILL after the grace; its time out while it stops at its budget, it is not resumed", () =>

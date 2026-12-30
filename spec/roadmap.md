@@ -152,7 +152,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 - Package: core.
 - Delivers: `jobs.timeoutMinutes` and `jobs.budgetUsd` from the config, per-kind defaults from `registerKind`, `--timeout` and `--budget` on spawn; a job past its limit is stopped and its state says which limit; a kind may ask for one automatic resume with the budget doubled.
 - Done means: edge cases: budget `0` is no limit; a cost exactly at the budget stops, one cent below does not; a timeout during a long tool call; the automatic resume happens once, never twice, and only for kinds that ask for it.
-- Also delivers (AR0739, a worker whose retries of one failing edit spent the rest of its budget): a run whose agent makes the same tool call, the tool and every argument equal, 5 times in a row and each fails, no other call ending between, is stopped and ends `limit: loop: the agent repeated the same failed tool call 5 times (<tool> <detail>)`, never resumed; 4 times, or with another call between, is none.
+- Also delivers (AR0739, a worker whose retries of one failing edit spent the rest of its budget): a run whose agent makes the same tool call, the tool and every argument equal, 5 times in a row and each fails with the same output, no other call ending between, is stopped and ends `limit: loop: the agent repeated the same failed tool call 5 times (<tool> <detail>)`, never resumed; 4 times, or with another call between, is none, nor is one whose output moves on, omp's `Wall time` line, blank lines and artifact number left out (AR0904, a worker stopped as it ran `npm run mutate` again until every mutant ran).
 - Depends on: 11.
 - Size: half a day.
 - Covers: R4, the job settings of the settings table.

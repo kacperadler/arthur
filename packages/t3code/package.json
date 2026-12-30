@@ -1,0 +1,11 @@
+{
+  "name": "@arthur/t3code",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/t3code.ts",
+    "./options": "./src/t3code.ts"
+  }
+}

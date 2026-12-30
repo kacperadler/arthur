@@ -1,0 +1,37 @@
+# arthur mcp
+
+Usage: `arthur mcp [--from <folder>] [--project <name>]`. Comes with the `t3code` plugin (roadmap entry 137, `packages/t3code/docs/t3code.md`); a config without it has no such command.
+
+An MCP server over stdio, which T3 Code starts for a thread: one JSON-RPC 2.0 message a line on stdin, one answer a line on stdout, nothing else on stdout. It reads Arthur's state and changes nothing. It listens on no port, and it ends when its stdin closes or on SIGTERM, exit code 0. One `command-ran` event is then logged, by the actor `t3code`; a single tool call is not.
+
+- `--from <folder>`: the thread's folder, the working folder when left out. Arthur reads `arthur.config.ts` from the working folder, so a client starts the command there and names its own folder here.
+- `--project <name>`: the project a tool acts on when its call names none, in place of the one `--from` belongs to.
+
+The server speaks the protocol versions 2025-11-25, 2025-06-18 and 2024-11-05; a client that asks for another gets the first. Its `instructions` tell the agent how to work beside Arthur.
+
+## Tools
+
+| Tool | Arguments | Answer | Left out |
+| --- | --- | --- | --- |
+| `board` | `project?`, `all?` | A line per ticket, `AR0894 planning feat Plan: a t3code plugin`: every open one and the 10 newest merged; `all: true`, every ticket | Ticket texts |
+| `ticket` | `id` | Its id and status, then its `ticket.md` | What stands in double quotation marks under its Decisions, the owner's words among it, as `[quoted words left out]` |
+| `jobs` | `project?`, `state?` | A line per job, `AR0747 worker working $5.26/$9.69 f2f38913`, and its reason when it has one; the newest spawn first, the ended ones last; `state` one of `blocked`, `working`, `idle`, `ended` | Tasks and prompts |
+| `job_log` | `id`, `lines?` | The last lines of the job's log, 20, or `lines` from 1 to 100; `id` full or short | The notes of `arthur continue` and of each steer, and the note of the agent's start with its arguments, which hold a continue's instruction |
+| `decisions` | `project?` | A line per question that waits for the owner, `AR-D985 merge AR0883: Merge it? 1. Merge 2. Not yet` | Answered and closed questions, and every answer |
+
+- An answer has at most 8,000 characters; a longer text ends after them with the line `cut: <n> more characters`.
+- Each value of the env file, and of a plugin's variable set in the shell, of 8 characters or more is `[hidden]` in every answer (`host.secrets`, `docs/plugin-api.md`).
+- Words of the owner that an agent copied into a ticket's other sections, or into a job's own output, cannot be told from the rest and stay.
+- Without `project`, a tool takes the project whose repository `--from` belongs to, a worktree of it included.
+
+## Refused
+
+A tool's refusal is its answer, with `isError`, and the other tools go on:
+
+- No `project`, and a folder in no project's repository, or in one that several projects share: `<folder> belongs to the repository of no project: give project, one of <names>`.
+- An unknown project: `unknown project <name>; projects: <names>`.
+- A ticket on no board: `<id>: on no project's board; projects: <name> (<prefix>), ...`; a job that does not exist: `<id>: no such job in <home>/jobs`.
+- A board file or a decision log broken by hand: the error that names the file, which is left as it is.
+- An argument the tool does not take, one of the wrong type or out of its range, or one missing: `<tool>: ...`, naming it.
+
+An unknown tool or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, as every command its role does not need (`arthur help --help`).

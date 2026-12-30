@@ -7316,16 +7316,16 @@
   {
     "id": "AR0904",
     "title": "Arthur stops a worker as looping when it only repeats npm run mutate, as told, until every mutant ran",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0904-arthur-stops-a-worker-as-looping-when-it-only-repeats-npm-run-mutate-as-told/ticket.md",
-    "updated": "2026-12-30T23:34:09.218Z"
+    "updated": "2026-12-30T23:51:54.817Z"
   },
   {
     "id": "AR0905",
     "title": "Discord: one bot reads each channel, and one bot with a wrong token never blocks the others",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0905-discord-one-bot-reads-each-channel-and-one-bot-with-a-wrong-token-never-blocks/ticket.md",
-    "updated": "2026-12-30T20:52:40.775Z"
+    "updated": "2026-12-30T23:52:05.729Z"
   },
   {
     "id": "AR0906",

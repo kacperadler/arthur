@@ -68,7 +68,7 @@ test("a plugin registers its entries from its options: ids namespaced by the plu
 		],
 		box.manage,
 	);
-	box.register("voice2-3d", [{ id: "tidy", at: "2026-10-21T04:00", option: "tidy.at", action: { message: "Tidy the models." } }]);
+	box.register("voice9-9d", [{ id: "tidy", at: "2026-10-21T04:00", option: "tidy.at", action: { message: "Tidy the models." } }]);
 	await box.sweep("2026-10-20T08:00:00+02:00");
 	await until("the report", () => box.messages().length === 1);
 	assert.deepEqual(box.messages(), ["[scheduled manage.report] Write the morning report.\n\n# Morning report\n\nWhat was built overnight."]);
@@ -81,7 +81,7 @@ test("a plugin registers its entries from its options: ids namespaced by the plu
 			`  message: Write the morning report. (procedure ${procedure})`,
 			"manage.audit (plugin manage, option audit.at): tue, fri at 02:00, next 2026-10-23 02:00",
 			"  job (kind audit): Audit the code.",
-			"voice2-3d.tidy (plugin voice2-3d, option tidy.at): once at 2026-10-21 04:00, next 2026-10-21 04:00",
+			"voice9-9d.tidy (plugin voice9-9d, option tidy.at): once at 2026-10-21 04:00, next 2026-10-21 04:00",
 			"  message: Tidy the models.",
 		].join("\n"),
 	]);

@@ -429,7 +429,7 @@ test("a spawn during the load refuses it, from any plugin's host, and creates no
 });
 
 test("a plugin's name may hold digits after a letter, as a command's does; any other form is refused", async () => {
-	for (const name of ["acme2", "a1b", "acme-2", "a-2b-c3"]) {
+	for (const name of ["acme2", "a1b", "acme-2", "a-2b-c3", "acme9-9d"]) {
 		const { plugins } = await loadPlugins(config([fake([], "orchestration"), fake([], name)]), {});
 		assert.deepEqual(plugins.map((plugin) => plugin.name), ["orchestration", name]);
 	}

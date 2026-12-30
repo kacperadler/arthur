@@ -110,7 +110,7 @@ export default function handoffs(pi: ExtensionApi): void {
 		const mtime = changed();
 		if (mtime === undefined || mtime === before) {
 			const error = ended?.last?.errorMessage;
-			return failed(`no new handoff when the coordinator's turn ended${error ? ` (${error})` : ""}`);
+			return failed(`no new handoff when the turn ended${error ? ` (${error})` : ""}`);
 		}
 		if (!compact) return finish(request, "handoff written");
 		compacting = true;
@@ -138,7 +138,7 @@ export default function handoffs(pi: ExtensionApi): void {
 		// the agent stays unread, for the next start.
 		const last = Number(existsSync(read) ? readFileSync(read, "utf8") : "") || Number.NEGATIVE_INFINITY;
 		try {
-			if ((changed() ?? Number.NEGATIVE_INFINITY) > last) readBack("The coordinator just started again. Before that you wrote this handoff");
+			if ((changed() ?? Number.NEGATIVE_INFINITY) > last) readBack("This session just started again. Before that you wrote this handoff");
 		} catch {}
 		ctx.setInterval(() => tick(ctx), TICK_MS);
 	});

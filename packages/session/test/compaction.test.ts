@@ -49,7 +49,7 @@ test("a handoff write that fails withdraws the compaction with one line and leav
 		trigger.fire(box);
 		await until("the outcome", () => box.out.length === 1);
 		const why = ending.stopReason === "error" ? " (529 overloaded)" : "";
-		assert.deepEqual(box.out, [`session: compact: skipped, handoff not written: no new handoff when the coordinator's turn ended${why}`]);
+		assert.deepEqual(box.out, [`session: compact: skipped, handoff not written: no new handoff when the turn ended${why}`]);
 		assert.deepEqual(agent.compactions(), [], "not compacted");
 		assert.equal(agent.messages().length, 1, "nothing read back");
 		assert.equal(readFileSync(box.handoff, "utf8"), "An older handoff.\n");

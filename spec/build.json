@@ -6090,9 +6090,9 @@
   {
     "id": "AR0756",
     "title": "Examples, docs, roles and commit-board still keep the schedule file in the public spec/schedule.json (AR-D741)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0756-examples-docs-roles-and-commit-board-still-keep-the-schedule-file-in-the-public/ticket.md",
-    "updated": "2026-12-29T17:23:13.157Z",
+    "updated": "2026-12-30T09:03:19.226Z",
     "after": [
       "AR0888",
       "AR0832"

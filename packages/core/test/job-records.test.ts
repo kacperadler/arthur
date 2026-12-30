@@ -12,7 +12,7 @@ import { eventBus } from "../src/events.ts";
 import { jobCommands } from "../src/job-commands.ts";
 import { findJob } from "../src/job-records.ts";
 import { type JobRunner, jobRunner } from "../src/jobs.ts";
-import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { fakeAgent, fakeHost, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const NOW = new Date("2026-10-16T12:00:00Z");
@@ -185,8 +185,11 @@ test("host.jobs.log(id, lines): the log's last lines, all when it has fewer, non
 	assert.deepEqual(jobs.log("2026-10-16-worker-0000000b", 5), ["> Half a li"], "a line not ended yet");
 	record(home, "2026-10-16-worker-0000000c", { state: "working" }, NOW);
 	record(home, "2026-10-16-worker-0000000d", { state: "working", log: "" }, NOW);
-	record(home, "2026-10-16-worker-0000000e", { state: "working", log: "\n" }, NOW);
-	assert.deepEqual(["c", "d", "e"].map((hex) => jobs.log(`2026-10-16-worker-0000000${hex}`, 5)), [[], [], []], "none written, an empty one, one empty line");
+	record(home, "2026-10-16-worker-0000000e", { state: "working", log: "\n\n> Go.\n\n" }, NOW);
+	assert.deepEqual(["c", "d", "e"].map((hex) => jobs.log(`2026-10-16-worker-0000000${hex}`, 5)), [[], [], ["", "", "> Go.", ""]], "none written, an empty one, empty lines at both ends");
+	const { host } = fakeHost({ name: "reader" });
+	record(dirname(host.folder), id, { state: "ended", log: "one\ntwo\nthree\n" }, NOW);
+	assert.deepEqual(host.jobs.log(id, 2), ["two", "three"], "as a plugin asks it");
 	for (const unknown of ["2026-10-16-worker-0000000f", `../jobs/${id}`, `${id}/../${id}`, ""]) assert.throws(() => jobs.log(unknown, 5), { message: `${unknown}: no such job in ${join(home, "jobs")}` });
 });
 

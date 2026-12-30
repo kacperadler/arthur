@@ -81,8 +81,9 @@ export function jobUpkeep(home: string, time: Clock, bus: Bus, keep: (job: Finis
 			return field(home, id)("result");
 		},
 		log(id: string, lines: number): string[] {
-			const all = field(home, findJob(home, id))("log").replace(/\n$/, "").split("\n");
-			return all.length === 1 && all[0] === "" ? [] : all.slice(Math.max(0, all.length - lines));
+			const all = field(home, findJob(home, id))("log").split("\n");
+			if (all.at(-1) === "") all.pop();
+			return all.slice(Math.max(0, all.length - lines));
 		},
 		running,
 		async stopAll() {

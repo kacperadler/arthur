@@ -6027,9 +6027,9 @@
   {
     "id": "AR0747",
     "title": "A project chat that misspells its bot silently uses the main bot, so its agent never hears the owner",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0747-a-project-chat-that-misspells-its-bot-silently-uses-the-main-bot-so-its-agent/ticket.md",
-    "updated": "2026-12-29T18:32:01.549Z"
+    "updated": "2026-12-30T10:58:16.585Z"
   },
   {
     "id": "AR0748",
@@ -6090,9 +6090,9 @@
   {
     "id": "AR0756",
     "title": "Examples, docs, roles and commit-board still keep the schedule file in the public spec/schedule.json (AR-D741)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0756-examples-docs-roles-and-commit-board-still-keep-the-schedule-file-in-the-public/ticket.md",
-    "updated": "2026-12-30T09:03:19.226Z",
+    "updated": "2026-12-30T10:58:19.892Z",
     "after": [
       "AR0888",
       "AR0832"
@@ -7169,9 +7169,9 @@
   {
     "id": "AR0887",
     "title": "The vision still calls role agents planned, and says a voice reply follows its language",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0887-the-vision-still-calls-role-agents-planned-and-says-a-voice-reply-follows-its/ticket.md",
-    "updated": "2026-12-30T08:52:43.861Z"
+    "updated": "2026-12-30T10:58:18.196Z"
   },
   {
     "id": "AR0888",

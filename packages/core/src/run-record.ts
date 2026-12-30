@@ -3,13 +3,19 @@ import { type AgentEvent, count, type Spent } from "./agent-stream.ts";
 // What the agent's events make of the job record while the wrapper runs it (spec/roadmap.md, entries 11 and 108): `log`, `tool-calls`,
 // `activity`, `cost` and `usage` kept current through `save`, each message's text in `log` too, a line `> <line>` per line of it (AR0670);
 // `end` writes `cost`, `tool-calls` and `activity` with their final value, and `result`. It also tells a loop (AR0739): the same
-// tool call, its arguments too, failed `LOOP` times in a row, no other call ending between.
+// tool call, its arguments too, failed `LOOP` times in a row with the same output (AR0904), no other call ending between.
 
 type Save = (name: string, text: string, append?: boolean) => void;
 // Per `<provider>/<model>`: its messages, its tokens and its cost in USD.
 export type Usage = { readonly [model: string]: Spent & { readonly messages: number } };
 const FIELDS = ["messages", "input", "output", "cacheRead", "cacheWrite", "cost"] as const;
 export const LOOP = 5;
+
+// What a failed call printed, to tell whether it printed the same as the time before: without what omp words anew for the same
+// output, its line on how long the call took (none, with its blank lines, for a short one), the one on a call run beside another
+// in a copy of the shell, and the number of the artifact that keeps a long output.
+const OMP = /^(Wall time: [\d.]+ seconds|Ran in a copy of the busy session shell; changes here won't persist\.)$/;
+const printed = (output: string): string => output.split("\n").filter((line) => line !== "" && !OMP.test(line)).join("\n").replace(/artifact:\/\/\d+/g, "artifact://");
 
 // The record's `usage` file, `{}` when it is missing or not a JSON object; a field that is no number counts 0.
 export function usageOf(text: string | undefined): Usage {
@@ -46,7 +52,7 @@ export function runRecord(save: Save, cost: number, used: Usage, message: (cost:
 	let activity = "";
 	let result = "";
 	let stopped = "";
-	// The calls not ended yet by their id; the call that ended last, and how often it failed in a row.
+	// The calls not ended yet by their id; the call that ended last with what it printed, and how often it failed so in a row.
 	const open = new Map<string, { readonly call: string; readonly shown: string }>();
 	let [last, failures, looped] = ["", 0, ""];
 	const act = (name: string) => name !== activity && save("activity", (activity = name));
@@ -66,8 +72,10 @@ export function runRecord(save: Save, cost: number, used: Usage, message: (cost:
 					open.delete(event.id);
 					if (!event.failed || ended === undefined) failures = 0;
 					else {
-						failures = ended.call === last ? failures + 1 : 1;
-						last = ended.call;
+						// The call's arguments are JSON, on one line, so the line break parts the two.
+						const now = `${ended.call}\n${printed(event.output)}`;
+						failures = now === last ? failures + 1 : 1;
+						last = now;
 						// Told once, with the first call that looped.
 						if (failures !== LOOP || looped !== "") continue;
 						looped = ended.shown;

@@ -19,11 +19,11 @@ function record() {
 	return { files, run, told };
 }
 
-// A tool call and its end as omp's JSON mode prints them, read by the stream: `args` whole, `intent` what the agent says it is for.
+// A tool call and its end as omp's JSON mode prints them, read by the stream: `args` whole, `intent` what the agent says it is for, `output` the result's text.
 let calls = 0;
-function call(toolName: string, args: Readonly<Record<string, unknown>>, isError: boolean, intent = `Try ${calls}`): AgentEvent[] {
+function call(toolName: string, args: Readonly<Record<string, unknown>>, isError: boolean, output = isError ? "Nothing applied." : "ok", intent = `Try ${calls}`): AgentEvent[] {
 	const toolCallId = `toolu_${++calls}`;
-	const result = { content: [{ type: "text", text: isError ? "Nothing applied." : "ok" }], details: {} };
+	const result = { content: [{ type: "text", text: output }], details: {} };
 	const lines = [{ type: "tool_execution_start", toolCallId, toolName, args: { ...args, i: intent }, intent }, { type: "tool_execution_end", toolCallId, toolName, result, isError }];
 	return agentStream().push(`${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
 }
@@ -62,12 +62,14 @@ test("the same failed tool call 5 times in a row is a loop, told once with the c
 	assert.deepEqual([other.told.loops, other.run.looped()], [1, "todo"]);
 });
 
-test("the stream reads a tool call's id, whole arguments and error flag, each missing one as none", () => {
+test("the stream reads a tool call's id, whole arguments, error flag and output's text, each missing one as none", () => {
 	const read = (line: object) => agentStream().push(`${JSON.stringify(line)}\n`);
 	assert.deepEqual(read({ type: "tool_execution_start", toolCallId: "toolu_1", toolName: "bash", args: { command: "npm  test\n", timeout: 5, i: "Run the tests" } }), [{ kind: "tool", id: "toolu_1", name: "bash", detail: "npm test ", call: 'bash {"command":"npm  test\\n","timeout":5}' }]);
 	assert.deepEqual(read({ type: "tool_execution_start", toolName: "todo" }), [{ kind: "tool", id: "", name: "todo", detail: "", call: "todo {}" }]);
-	assert.deepEqual(read({ type: "tool_execution_end", toolCallId: "toolu_1", toolName: "bash", result: { content: [] }, isError: true }), [{ kind: "tool-end", id: "toolu_1", failed: true }]);
-	for (const isError of [false, undefined, "true", 1]) assert.deepEqual(read({ type: "tool_execution_end", toolCallId: "toolu_1", isError }), [{ kind: "tool-end", id: "toolu_1", failed: false }], String(isError));
+	const end = (rest: object) => read({ type: "tool_execution_end", toolCallId: "toolu_1", toolName: "bash", ...rest });
+	assert.deepEqual(end({ result: { content: [{ type: "text", text: "1 failed\n" }, { type: "image", data: "aGk=", mimeType: "image/png" }, { type: "text", text: "exit 1" }], details: {} }, isError: true }), [{ kind: "tool-end", id: "toolu_1", failed: true, output: "1 failed\nexit 1" }]);
+	for (const result of [undefined, null, "text", {}, { content: [] }, { content: "text" }]) assert.deepEqual(end({ result, isError: true }), [{ kind: "tool-end", id: "toolu_1", failed: true, output: "" }], JSON.stringify(result));
+	for (const isError of [false, undefined, "true", 1]) assert.deepEqual(end({ isError }), [{ kind: "tool-end", id: "toolu_1", failed: false, output: "" }], String(isError));
 });
 
 test("another call, a successful one, other arguments or another tool between starts the count again; calls at once count each", () => {
@@ -75,10 +77,12 @@ test("another call, a successful one, other arguments or another tool between st
 	const between: readonly (readonly [string, AgentEvent[]])[] = [
 		["another failed call", call("bash", { command: "npm test" }, true)],
 		["another call that passed", call("read", { path: "src/cart.ts" }, false)],
-		["the same call, passed", call("edit", EDIT, false)],
+		// It prints what the failed ones print, so that its error flag alone tells it from them.
+		["the same call, passed", call("edit", EDIT, false, "Nothing applied.")],
 		["other arguments under the same path", call("edit", { ...EDIT, edits: [{ oldText: "a", newText: "c" }] }, true)],
 		["another tool with the same arguments", call("write", EDIT, true)],
-		["an end no call started", [{ kind: "tool-end", id: "toolu_unknown", failed: true }]],
+		["an end no call started", [{ kind: "tool-end", id: "toolu_unknown", failed: true, output: "Nothing applied." }]],
+		["the same call, failed with another output", call("edit", EDIT, true, "The file changed.")],
 	];
 	for (const [what, events] of between) {
 		const { run, told } = record();
@@ -101,4 +105,38 @@ test("another call, a successful one, other arguments or another tool between st
 	const failed = four();
 	twice.run.apply([...failed, failed.at(-1)!]);
 	assert.equal(twice.told.loops, 0);
+});
+
+test("the same successful call with the same output is no loop, however often it is repeated", () => {
+	const { run, told } = record();
+	for (let count = 0; count < 2 * LOOP; count++) run.apply(call("bash", { command: "git status --short" }, false, ""));
+	assert.deepEqual([told.loops, run.looped()], [0, ""]);
+});
+
+// AR0904: a worker that ran `npm run mutate` again until every mutant had run, as told, was stopped as looping at its fifth part.
+test("a failed call repeated is a loop only when it prints the same: omp's wall time and busy shell lines, there or not, and its artifact's number are no part of it, any other line is", () => {
+	const loops = (outputs: readonly string[]) => {
+		const { run, told } = record();
+		for (const output of outputs) run.apply(call("bash", { command: "npm run mutate" }, true, output));
+		return [told.loops, run.looped()];
+	};
+	const [none, one] = [[0, ""], [1, "bash npm run mutate"]];
+	// As omp 18 prints a failed bash call: the output, the time once it took a while, the exit code.
+	const slow = (output: string, seconds: string) => `${output}\n\n\nWall time: ${seconds} seconds\n\nCommand exited with code 1`;
+	const parts = [20, 32, 48, 74, 91].map((count) => `mutate: ${count} mutants, ${count - 1} caught, 1 survived`);
+	assert.deepEqual(loops(parts.map((part) => slow(part, "1500.00"))), none, "moves on");
+	const times = ["6.00", "5.68", "1500.12", "61", "7.10"];
+	assert.deepEqual(loops(times.map((seconds) => slow("1 failed", seconds))), one, "only the time differs");
+	assert.deepEqual(loops(["1 failed\n\nCommand exited with code 1", ...times.slice(1).map((seconds) => slow("1 failed", seconds))]), one, "the first too short for a time");
+	assert.deepEqual(loops(times.map((_, at) => `1 failed\n\n[Showing lines 1-9 and 20-29 of 29; 10 middle lines (1.0KB) elided. Read artifact://${at + 8} for full output]`)), one, "only the artifact's number differs");
+	// Calls made at once: omp runs the first in the shell, the others beside it in a copy.
+	const copies = times.map((seconds, at) => (at === 0 ? "1 failed\n\n\nCommand exited with code 1" : `1 failed\n\n\nWall time: ${seconds} seconds\nRan in a copy of the busy session shell; changes here won't persist.\n\nCommand exited with code 1`));
+	assert.deepEqual(loops(copies), one, "the first alone not in a copy of the shell");
+	assert.deepEqual(loops(times.map((_, at) => `Wall time: ${at} seconds of 9 done`)), none, "the command's own line, begun as omp's");
+	assert.deepEqual(loops(times.map((_, at) => `Mean Wall time: ${at} seconds`)), none, "the command's own line, ended as omp's");
+	// Another output starts the count again at its first: the call loops once that one came 5 times.
+	const stuck = Array.from({ length: LOOP }, () => parts[4]!);
+	assert.deepEqual(loops([...parts.slice(0, 4), ...stuck.slice(1)]), none, "the last output 4 times");
+	assert.deepEqual(loops([...parts.slice(0, 4), ...stuck]), one, "the last output 5 times");
+	assert.deepEqual(loops([0, 1, 0, 1, 0, 1].map((at) => parts[at]!)), none, "two outputs in turn");
 });

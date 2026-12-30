@@ -4,9 +4,9 @@
 
 export type AgentEvent =
 	// `id` pairs a call with its end; `call` is the tool with its whole arguments, by which a repeated call is told (run-record.ts),
-	// without omp's intent (`i`), which the agent words anew for each call; `failed` omp's error flag of the tool's result.
+	// without omp's intent (`i`), which the agent words anew for each call; `failed` omp's error flag of the tool's result, `output` its text.
 	| { readonly kind: "tool"; readonly id: string; readonly name: string; readonly detail: string; readonly call: string }
-	| { readonly kind: "tool-end"; readonly id: string; readonly failed: boolean }
+	| { readonly kind: "tool-end"; readonly id: string; readonly failed: boolean; readonly output: string }
 	| { readonly kind: "turn" }
 	// `stopReason` as omp says it (`stop` ends the run, `toolUse` a turn); `error` omp's text for a failed one; `model` `<provider>/<model>`.
 	| ({ readonly kind: "message"; readonly text: string; readonly stopReason: string; readonly error: string; readonly model: string } & Spent)
@@ -21,6 +21,7 @@ type Raw = {
 	readonly toolName?: unknown;
 	readonly args?: Readonly<Record<string, unknown>>;
 	readonly isError?: unknown;
+	readonly result?: { readonly content?: unknown } | null;
 	readonly message?: {
 		readonly role?: unknown;
 		readonly content?: unknown;
@@ -70,7 +71,7 @@ function interpret(event: Raw, hide: (text: string) => string): AgentEvent[] {
 		const detail = String(args.command ?? args.path ?? args.pattern ?? "");
 		return [{ kind: "tool", id, name, detail: hide(detail).replace(/\s+/g, " ").slice(0, 100), call: `${name} ${JSON.stringify(args)}` }];
 	}
-	if (event.type === "tool_execution_end") return [{ kind: "tool-end", id, failed: event.isError === true }];
+	if (event.type === "tool_execution_end") return [{ kind: "tool-end", id, failed: event.isError === true, output: text(event.result?.content) }];
 	if (event.type === "turn_start") return [{ kind: "turn" }];
 	const message = event.message;
 	if (event.type !== "message_end" || message?.role !== "assistant") return [];

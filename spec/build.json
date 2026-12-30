@@ -7312,5 +7312,12 @@
     "status": "planning",
     "path": "spec/features/AR0903-plan-simpler-prompts-and-harness-for-opus-5-6-and-sonnet-5-6-and-a-short-check/ticket.md",
     "updated": "2026-12-30T17:44:37.349Z"
+  },
+  {
+    "id": "AR0904",
+    "title": "Arthur stops a worker as looping when it only repeats npm run mutate, as told, until every mutant ran",
+    "status": "planning",
+    "path": "spec/features/AR0904-arthur-stops-a-worker-as-looping-when-it-only-repeats-npm-run-mutate-as-told/ticket.md",
+    "updated": "2026-12-30T19:12:39.364Z"
   }
 ]

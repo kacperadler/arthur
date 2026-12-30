@@ -8,8 +8,9 @@ import { failsSincePass, LIMIT, type Review, type Verdict } from "./review-recor
 // The hand-back after a FAIL review (spec/roadmap.md, entry 55), in `arthur run` alone, so one process acts: the FAIL filed, its
 // worker continued with the findings and a new budget (`resume`), the next review spawned when the worker's run finished, each through
 // the host, so every `beforeSpawn` (`maxAgents`) holds. Another plugin's refusal keeps the step for the next `job-ended`, when a
-// slot may be free, or `room-back` (resources), when a machine refused for lack of room has it again; the core's or delivery's
-// own, which neither lifts, and any other error drop the hand-back and tell the worker's owner. `stop-all` drops every
+// slot may be free, or `room-back` (resources), when a machine refused for lack of room has it again; one its plugin answers
+// `refusal.lasting` for (a ticket at its money or time cap, a plan no longer the approved one; AR0883), the core's or delivery's
+// own, none of which a wait lifts, and any other error drop the hand-back and tell the worker's owner. `stop-all` drops every
 // hand-back, and a job a step started meanwhile is stopped. The fourth FAIL (LIMIT) since the last PASS starts none: the
 // limit's procedure comes in the review's wake. docs/commands/review.md, "Hand-back".
 
@@ -70,7 +71,8 @@ export function handBack(host: Host, scale: BudgetScale): HandBack {
 			id = await run();
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			if (!message.startsWith("refused by ") || ["core", host.name].some((owner) => message.startsWith(`refused by ${owner}: `))) tell(record, message);
+			const lasting = host.collect<boolean>("refusal.lasting", message.slice(message.indexOf(": ") + 2)).includes(true);
+			if (lasting || !message.startsWith("refused by ") || ["core", host.name].some((owner) => message.startsWith(`refused by ${owner}: `))) tell(record, message);
 			return;
 		}
 		if (read(record.worker) === undefined) await host.jobs.block(id, CANCELLED, true);

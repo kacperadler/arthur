@@ -201,6 +201,33 @@ test("a worker on a Plan: yes ticket needs its plan.md committed, approved by th
 	await assert.rejects(jobs.spawn({ task }), { message: unapproved });
 });
 
+test("a worker's continue refused for its plan is one no wait lifts, as refusal.lasting answers delivery's hand-back: a plan.md changed since the approval, or a Plan line its task lacks; at maxAgents it is none", async (t) => {
+	const { jobs, fake, root, commit, approve, ended, home } = await load(t, undefined, { maxAgents: 1 });
+	const lasting = async (id: string, refusal: RegExp) => {
+		const reason = await jobs.continue(id, "Fix the findings.").then(() => "", (error: Error) => error.message);
+		assert.match(reason, refusal);
+		return fake.collect("refusal.lasting", reason.replace(/^refused by orchestration: /, ""));
+	};
+	writeFileSync(join(root, PLAN), "# plan one\n");
+	await approve(commit("plan one"));
+	commit("approved");
+	const worker = await jobs.spawn({ task: `Ticket: ${TICKET}\nPlan: ${PLAN}` });
+	await ended(worker.id);
+	assert.deepEqual(fake.collect("refusal.lasting", "its plan"), [false], "nothing refused yet");
+	const running = join(home, "jobs", "2026-01-01-worker-0000000a");
+	mkdirSync(running, { recursive: true });
+	for (const [name, text] of Object.entries({ kind: "worker", project: "acme", state: "working" })) writeFileSync(join(running, name), text);
+	assert.deepEqual(await lasting(worker.id, /^refused by orchestration: maxAgents is 1 and 1 job is in a run/), [false]);
+	writeFileSync(join(running, "state"), "ended");
+	writeFileSync(join(root, PLAN), "# plan two\n");
+	commit("plan two");
+	assert.deepEqual(await lasting(worker.id, /^refused by orchestration: AC0001: its plan\.md at HEAD is not one the owner approved: /), [true]);
+	writeFileSync(join(root, PLAN), "# plan one\n");
+	commit("plan one again");
+	writeFileSync(join(home, "jobs", worker.id, "task"), `Ticket: ${TICKET}`);
+	assert.deepEqual(await lasting(worker.id, /^refused by orchestration: AC0001: the task needs the line Plan: /), [true]);
+});
+
 test("a plan approval counts only as the owner's own answer, in his message, to a plan question of the ticket picking option 1 and approving that commit: a line by hand, or naming another decision, is refused (AR0665, AR0688)", async (t) => {
 	const { jobs, root, commit, approve, decision } = await load(t);
 	const task = `Ticket: ${TICKET}\nPlan: ${PLAN}`;

@@ -142,7 +142,9 @@ test("every spawn is refused while no machine has room, naming each machine and 
 	const machines =
 		"local: no room, short of 0.5 GB memory and 0.3 cores (1.5 GB, 0.8 cores free; keepFree 1.0 GB, 0.5 cores; a job reserves 1.0 GB, 0.5 cores); " +
 		"gpu: no room, short of 0.5 cores (3.0 GB, 0.5 cores free; keepFree 1.0 GB, 0.5 cores; a job reserves 1.0 GB, 0.5 cores)";
-	await assert.rejects(fake.host.jobs.spawn({ task: "Go." }), { message: `refused by resources: no room on local for another job: ${machines}; the coordinator is told once local has room again: spawn again then` });
+	const reason = `no room on local for another job: ${machines}; the coordinator is told once local has room again: spawn again then`;
+	await assert.rejects(fake.host.jobs.spawn({ task: "Go." }), { message: `refused by resources: ${reason}` });
+	assert.deepEqual(fake.collect("refusal.lasting", reason), [false], "a wait lifts it: delivery's hand-back keeps its step");
 	await assert.rejects(fake.host.jobs.spawn({ task: "Go.", machine: "gpu" }), { message: `refused by resources: no room on gpu for another job: ${machines}; the coordinator is told once gpu has room again: spawn again then` });
 	assert.deepEqual(records(), []);
 });

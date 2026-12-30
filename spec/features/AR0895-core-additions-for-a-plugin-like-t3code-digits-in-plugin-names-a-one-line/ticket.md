@@ -43,3 +43,4 @@ Out:
 
 - 2026-12-30: Source: T1 of the AR0894 plan (plan.md at 4ea644f9), approved by the owner (AR-D987).
 - 2026-12-30: Ticket approved by the owner: AR0895, four small general additions to Arthur core that the T3 Code plugin needs, budget $16.60; the owner: "AR-D988 1, AR-D989 1, AR-D990 1, AR-D991 1, AR-D992 1, AR-D993 1" (AR-D988)
+- 2026-12-30: Line budget: the core goes from 7800 to 7850 (`test/structure.test.ts`), as the approved plan of AR0894 names it (AR-D987).

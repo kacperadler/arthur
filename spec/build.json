@@ -7291,5 +7291,12 @@
     "after": [
       "AR0899"
     ]
+  },
+  {
+    "id": "AR0901",
+    "title": "Plan: each agent its own Discord bot and tone, and fewer agent-to-agent messages in the owner channels",
+    "status": "planning",
+    "path": "spec/features/AR0901-plan-each-agent-its-own-discord-bot-and-tone-and-fewer-agent-to-agent-messages/ticket.md",
+    "updated": "2026-12-30T11:04:18.439Z"
   }
 ]

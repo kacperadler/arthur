@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-30
 
+#### Added
+
+- AR0892 A project may cap its own jobs below maxAgents (33ae9f9c)
+
 #### Fixed
 
 - AR0747 A project chat that misspells its bot silently uses the main bot, so its agent never hears the owner (9f8c4947)

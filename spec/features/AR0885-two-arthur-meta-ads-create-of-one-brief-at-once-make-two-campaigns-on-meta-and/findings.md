@@ -22,4 +22,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - What: AR0885 took it from 215 lines to the last yellow one, so the next line added makes it red. What reads a campaign back from Meta and makes its key (`every`, the `*_FIELDS`, `campaignLine`, `setLine`, `adLine`, `digest`, `readBack`, `hashOfBack`) is a job apart, with callers in `ads-add.ts`, `ads-changes.ts` and `ads-stats.ts`.
 - Suggestion: move those into a file of their own; no behavior changes.
 - Budget: 1
-- Status: open
+- Status: dropped (F1 of AR0872 records the split of this file already)

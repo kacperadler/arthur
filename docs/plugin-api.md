@@ -19,7 +19,7 @@ export function schedule(options: ScheduleOptions = {}): Plugin {
 
 | Key | What it is |
 | --- | --- |
-| `name` | Lowercase letters and dashes; one plugin per name in a load. |
+| `name` | Lowercase letters, digits and dashes, a letter first, as a command's name; one plugin per name in a load. |
 | `module` | Its own module's `import.meta.url`: `host.code` then holds the package folder around it, and `host.package` is that folder. |
 | `options` | As written in the config. `enabled: false` means the host neither loads the plugin nor reads its env variables. |
 | `requires` | The plugins it needs: each must be in the list and enabled, and its `setup` runs first. |
@@ -77,6 +77,7 @@ What `setup` gets, one host per plugin. `@arthur/core/testing`'s `fakeHost` give
 | `jobs.running()` | The ids of the jobs in a run: working, idle, or held. |
 | `jobs.prune(ids)` | `arthur prune <id>...` of those jobs, one after another: each ended one's worktree, branch and record freed as far as Git and `jobs.keep` allow, after the `jobs.cleanup` hooks; a promise of one line `<id>: <what was done>` each; any id that names no job rejects them all before anything is removed (above, "Changes since entry 51"). |
 | `jobs.result(id)` | Job `id`'s final message, empty while it runs or when it wrote none. |
+| `jobs.log(id, lines)` | The last `lines` lines of job `id`'s log, a list, the oldest first: every line when it has fewer, none before it wrote one or for `lines` of 0 or less. `id` is the full or the short id; one that names no job is refused, `<id>: no such job in <home>/jobs`. A job on another machine gives its log as last copied from there (below, "Changes since entry 51"). |
 | `jobs.file(id, job)` | `arthur ticket file [<id>] <job>`: the finished job filed by its kind's `file`, in ticket `id`'s folder, or, `id` undefined, where the kind keeps a job of no ticket; the path written (above, "Changes since entry 51"). |
 | `jobs.prompt(role, project?)` | The prompt a role's job gets in a project, `{ prompt, warnings }`. |
 | `jobs.vision(project?, checkout?)` | A project's vision, `{ project, path, text?, problem? }`; read in `checkout`, a folder holding a copy of the project's repository, when given (above, "Changes since entry 51"). |
@@ -162,6 +163,7 @@ Each decided in the ticket that made it.
 - AR0882 (its Done means: a command without `--project` from an agent's eval tool acts on the agent's project): the provided name `actor.project`, by orchestration, asked by the core's CLI with `collect` when neither `--project` nor `ARTHUR_PROJECT` names a project: the project of the agent this command runs for, or undefined. No host member changed.
 - AR0883 (its Scope: what resources and orchestration provide so delivery knows a refusal that no wait lifts): the provided name `refusal.lasting`, by resources and orchestration, which delivery's hand-back asks with `collect`. No host member changed.
 - AR0888 (its Done means: a schedule entry's message wakes the project's agent or the role agent it names): `coordinator-message` takes an optional `agent`, a role agent's name beside its `project`, and orchestration queues it for that role agent, for the project's lead when the project has no such agent; a `job` it names still goes first, to the job's owner. Schedule names both from its entry, and the project of a job that did not start; its `arthur schedule add` asks `orchestration.sessions` with `collect` which agents there are. No host member changed.
+- AR0895 (its Done means: the four general additions of the approved AR0894 plan, T1; the owner approved it on 2026-12-30, AR-D987, AR-D988): a plugin's `name` may hold digits, as a command's does, and so may the name `arthur plugin new` takes and the one `schedule.register` is given; `jobs.log(id, lines)`, a job's last lines, which no member gave a plugin (`jobs.result` gives only the final message); the provided name `command.refuse`, asked by the core's CLI with `collect` before a command runs, so a plugin may refuse a command in the process it runs in; and an unknown command is one line on stderr, `arthur: unknown command <name>; arthur help lists the commands` (`arthur help --help`).
 
 ### Project pieces
 
@@ -221,7 +223,7 @@ Emitted by the core, named `core` unless said otherwise; `data` holds the fields
 | `ticket-after` | `id`, `project`, `after` | `arthur ticket after` changed what a ticket waits for. |
 | `notice` | `text` | Something the owner must know: a machine running jobs without a systemd scope, a critical requirement missing at `arthur run`. |
 | `doctor` | `lines` | The requirements missing at `arthur run`'s start, none critical. |
-| `command-ran` | `command`, `args`, `project?`, `code` | A command run from a shell, the coordinator's included, after it returned; never inside a job, nor when `arthur.config.ts` did not load. `args` are its first `loggedWords` words when the command sets it, else all. Logged only: `arthur run` delivers it, the next start that of `run` itself. |
+| `command-ran` | `command`, `args`, `project?`, `code` | A command run from a shell, the coordinator's included, after it returned, one refused for its project or by a plugin's `command.refuse` too (`code` 1); never inside a job, nor when `arthur.config.ts` did not load. `args` are its first `loggedWords` words when the command sets it, else all. Logged only: `arthur run` delivers it, the next start that of `run` itself. |
 | `phone-command` | `channel`, `place?`, `instance?`, `text` | A channel handed `/name text` to `commands.route`, named by that channel; never inside a job. A command whose event cannot be logged (a full disk) still runs and answers, with one line on stderr naming it and the error. |
 | `run-started` | `pid`, `plugins` | `arthur run` started every plugin. |
 
@@ -281,6 +283,7 @@ The names plugins provide and ask for today; who provides, who asks, and what th
 | `actor` | orchestration | the core, `collect` at each event it logs; marketing-meta (`arthur meta`, who may run it); umami (`arthur umami`, who may run it) | Who acts in this process, `{ actor, on? }`, or undefined (above, "Who acted"). |
 | `actor.chat` | orchestration | the core (`arthur send`) | The chat of the project agent whose session this process runs in, `{ plugin, instance?, place }`, or undefined in any other process: where `arthur send` goes there. |
 | `actor.project` | orchestration | the core's CLI, when neither `--project` nor `ARTHUR_PROJECT` names a project | The project of the agent this command runs for, or undefined: the command's default project (`arthur help --help`). |
+| `command.refuse` | no plugin yet | the core's CLI, before each command it runs, the core's own included; not for `--help`, an unknown command, one refused inside a job, a channel's `/name`, or without the load | `{ command, inJob }`, the command's name and whether it is one a job may run (`Command.inJob`), not whether this process is in a job: a text refuses the command, which prints `arthur <command>: <text>` and exits 1, the first text when several plugins answer; a throw refuses it too, with its message; anything else, an empty text or a promise included, lets it run. |
 | `chat.project` | orchestration | the core (`commands.route`, each phone command) | `{ channel?, place?, instance? }`, where a phone command came from: the project whose agent gets that chat's messages, as the inbox routes them (a chat that names no bot being its channel's main one), or undefined for the coordinator's. |
 | `coordinator.silent` | orchestration | discord, telegram | Whether the silent mode holds a notice. |
 | `messages.stuck` | orchestration, discord | the core (`/jobs`, with `{}`), session (`/restart`, with `{}`), orchestration (its watchdog, once a minute in `arthur run`, with `{ retry: true }`), each through `collectEach`: a throw is one line naming the plugin | Lines of what of the owner's messages and Arthur's replies is stuck, none when nothing is: orchestration's owner messages not in any inbox and replies left in an outbox, each over 5 minutes; discord's owner messages the event log did not take, at once, and its outbox slices waiting over 5 minutes. With `retry: true` the provider also tries them again (`arthur coordinator --help`, "The watchdog"). |

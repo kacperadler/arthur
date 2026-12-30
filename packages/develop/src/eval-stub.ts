@@ -20,7 +20,7 @@ const words = process.argv.slice(2).filter((word, index, all) => word !== "--pro
 const [name = "help", ...rest] = words[0] === "--help" ? [] : words;
 const usage = "usage: arthur <command> [args] [--project <name>]; arthur <command> --help; arthur help <command>\\n";
 const names = "commands: " + Object.keys(pages).sort().join(", ") + "\\n";
-const page = (word) => (Object.hasOwn(pages, word) ? [pages[word], 0] : ["arthur: unknown command " + word + "\\n" + names, 2]);
+const page = (word) => (Object.hasOwn(pages, word) ? [pages[word], 0] : ["arthur: unknown command " + word + "; arthur help lists the commands\\n", 2]);
 const help = rest.includes("--help") ? page(name) : name !== "help" ? undefined : rest.length === 1 ? page(rest[0]) : rest.length > 1 ? ["arthur: help takes one command name\\n" + usage, 2] : [usage + names, 0];
 if (help !== undefined) {
 	fs.appendFileSync(log, JSON.stringify({ call, help: true }) + "\\n");

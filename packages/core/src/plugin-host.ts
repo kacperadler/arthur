@@ -18,14 +18,14 @@ export type Registry = {
 
 type Call = (...args: readonly unknown[]) => unknown;
 
-const PLUGIN_NAME = /^[a-z]+(-[a-z]+)*$/;
+const PLUGIN_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 // One entry of the config's plugin list as a `Plugin`, else why it is not one.
 export function asPlugin(entry: unknown): Plugin | string {
 	if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return `expected a plugin such as youtrack({ ... }), got ${describe(entry)}`;
 	const plugin = entry as Readonly<Record<string, unknown>>;
 	const { name, options, requires, after, module } = plugin;
-	if (typeof name !== "string" || !PLUGIN_NAME.test(name)) return `expected a plugin name of lowercase letters and dashes, got ${describe(name)}`;
+	if (typeof name !== "string" || !PLUGIN_NAME.test(name)) return `expected a plugin name of lowercase letters, digits and dashes, got ${describe(name)}`;
 	if (options !== undefined && (typeof options !== "object" || options === null || Array.isArray(options)))
 		return `${name}: expected options as an object, got ${describe(options)}`;
 	for (const [key, list] of [["requires", requires], ["after", after]] as const)
@@ -138,6 +138,7 @@ export function pluginHost(
 			running: () => runner.running(),
 			prune: (ids) => runner.prune(ids),
 			result: (id) => runner.result(id),
+			log: (id, lines) => runner.log(id, lines),
 			file: (id, job) => runner.file(tickets, id, job),
 			prompt: (role, project) => runner.prompt(role, project),
 			vision: (project, checkout) => runner.vision(project, checkout),

@@ -136,13 +136,49 @@ test("arthur help, arthur --help and arthur alone list every command", () => {
 	assert.equal(arthur(folder, "help", "echo", "boom").status, 2);
 });
 
-test("an unknown command prints the list; a name differing only in case is unknown", () => {
+test("an unknown command prints one line on stderr and nothing on stdout; a name differing only in case is unknown", () => {
 	const folder = project();
 	for (const args of [["nothing"], ["Echo"], ["ECHO", "--help"], ["help", "Echo"]]) {
 		const run = arthur(folder, ...args);
 		const name = args.at(-1) === "--help" ? args[0] : args.at(-1);
-		assert.deepEqual([run.status, run.stdout, run.stderr], [2, "", `arthur: unknown command ${name}\n${ALL}`], args.join(" "));
+		assert.deepEqual([run.status, run.stdout, run.stderr], [2, "", `arthur: unknown command ${name}; arthur help lists the commands\n`], args.join(" "));
 	}
+});
+
+// AR0895: two plugins provide `command.refuse`; the first answers what `answer.json` holds for the command (`throw` throws it), and
+// notes what it is asked in `asked.jsonl`; the second always answers `second`, for `boom` alone.
+test("a plugin's command.refuse is asked before a command runs: a text refuses it with that text, exit 1, any other answer lets it run; --help is not asked", () => {
+	const folder = project(`import { appendFileSync, readFileSync } from "node:fs";
+${CONFIG.replace('import { rmSync } from "node:fs";\n', "").replace('name: "quiet", doc: doc("quiet")', 'name: "quiet", doc: doc("quiet"), inJob: true').replace('rmSync(doc("gone"));', `host.provide("command.refuse", (asked) => {
+		appendFileSync(new URL("./asked.jsonl", import.meta.url), JSON.stringify(asked) + "\\n");
+		const answer = JSON.parse(readFileSync(new URL("./answer.json", import.meta.url), "utf8"))[asked.command];
+		if (answer?.throw) throw new Error(answer.throw);
+		return answer;
+	});`).replace("} }] };", '} }, { name: "second", setup(host) { host.provide("command.refuse", ({ command }) => (command === "boom" ? "second" : undefined)); } }] };')}`);
+	const answers = (each: Readonly<Record<string, unknown>>) => writeFileSync(join(folder, "answer.json"), JSON.stringify(each));
+	const ran = (...args: string[]) => {
+		const { status, stdout, stderr } = arthur(folder, ...args);
+		return [status, stdout, stderr];
+	};
+	const echoed = [3, `${JSON.stringify({ args: ["x"] })}\n`, ""];
+	answers({ echo: "use another terminal", ticket: "not from here" });
+	assert.deepEqual(ran("echo", "x"), [1, "", "arthur echo: use another terminal\n"]);
+	assert.deepEqual(ran("echo", "x", "--project", "blog"), [1, "", "arthur echo: use another terminal\n"], "before the project is looked at");
+	assert.deepEqual(ran("ticket", "new", "Lost"), [1, "", "arthur ticket: not from here\n"], "a command of the core too");
+	assert.equal(existsSync(join(folder, "spec")), false, "the refused command ran nothing");
+	assert.deepEqual(ran("quiet"), [0, "", ""], "no text for it");
+	assert.deepEqual(ran("boom"), [1, "", "arthur boom: second\n"], "the next plugin's text");
+	const asked = readFileSync(join(folder, "asked.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+	assert.deepEqual(asked, [["echo", false], ["echo", false], ["ticket", false], ["quiet", true], ["boom", false]].map(([command, inJob]) => ({ command, inJob })));
+	assert.deepEqual(ran("echo", "--help"), [0, "# arthur echo\n", ""]);
+	for (const other of [undefined, null, "", true, 7, {}, ["no"]]) {
+		answers({ echo: other });
+		assert.deepEqual(ran("echo", "x"), echoed, JSON.stringify(other));
+	}
+	answers({ echo: { throw: "cannot tell" } });
+	assert.deepEqual(ran("echo", "x"), [1, "", "arthur echo: cannot tell\n"], "a provider that throws refuses too");
+	const logged = readFileSync(join(folder, ".arthur", "events.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line).data);
+	assert.deepEqual(logged[0], { command: "echo", args: ["x"], code: 1 }, "a refused command is logged as any other");
 });
 
 test("--help on a command whose doc file was deleted after load says so", () => {
@@ -200,7 +236,7 @@ test("when the config does not load, the core's commands still run and a list of
 	assert.deepEqual([check.status, check.stdout, check.stderr], [1, `${refusal}\n${untyped}\nno enabled plugin names an env variable\n`, ""]);
 	const why = `only the core's commands are listed: arthur.config.ts did not load:\n${refusal}\n`;
 	const unknown = arthur(folder, "echo");
-	assert.deepEqual([unknown.status, unknown.stderr], [2, `arthur: unknown command echo\n${CORE_LIST}${why}`]);
+	assert.deepEqual([unknown.status, unknown.stdout, unknown.stderr], [2, "", `arthur: unknown command echo; arthur help lists the commands\n${why}`]);
 	const help = arthur(folder, "help");
 	assert.deepEqual([help.status, help.stdout.split("\n")[1], help.stderr], [0, CORE_LIST.trim(), why]);
 	const none = arthur(temporaryFolder(), "echo");

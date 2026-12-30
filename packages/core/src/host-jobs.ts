@@ -36,6 +36,8 @@ export type Jobs = RoleReads & {
 	prune(ids: readonly string[]): Promise<string[]>;
 	// The final message of job `id`, empty while it runs or when it wrote none; refused for anything but a job's id.
 	result(id: string): string;
+	// The last `lines` lines of job `id`'s log, the oldest first, all when it has fewer, none before it wrote one; the full or short id, refused when it names no job. On another machine, the log as last copied from there.
+	log(id: string, lines: number): string[];
 	// `arthur ticket file [<id>] <job>`: job `job`, finished on ticket `id` or, undefined, on none, filed by its kind's `file`; the path written (ticket-file.ts).
 	file(id: string | undefined, job: string): string;
 };

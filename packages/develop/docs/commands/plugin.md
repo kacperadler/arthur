@@ -34,7 +34,7 @@ As created, the package passes `npm run check`, `npm test` and the structure tes
 
 Refused, exit 1, with `refused: <why>; nothing was written` on stderr, before any file is written:
 
-- a name that is not lowercase letters and dashes, a dash only between letters (`uptime`, `commit-rules`), as the host takes a plugin's name;
+- a name that is not lowercase letters, digits and dashes, a letter first and a dash only between two of the others (`uptime`, `commit-rules`), as the host takes a plugin's name;
 - a name whose function would be a JavaScript reserved word (`new`, `delete`, `class`, ...) or a name the new files declare or import (`assert`, `test`, `fakeHost`, `checkOptions`, `summary`, `tools`, `table`);
 - `--budget` missing, not a positive whole number (`0`, `1.5`, `01`, `=-1`), or below the lines the new package's `src/` holds as created (25);
 - a name taken: `packages/<name>` exists, the core's included, or `BUDGETS` has a budget of that name;

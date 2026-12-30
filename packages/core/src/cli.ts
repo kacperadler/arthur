@@ -24,9 +24,9 @@ async function main(argv: readonly string[]): Promise<number> {
 	if (typeof parsed === "string") return usage(parsed);
 	const { words: rest, values: { project: named = process.env.ARTHUR_PROJECT || undefined } } = parsed;
 	const [name = "help", ...args] = rest[0] === "--help" ? [] : rest;
-	const { commands, problem, project: known, ownProject, home, append } = await load();
+	const { commands, problem, project: known, ownProject, refuse, home, append } = await load();
 	const command = commands.find(name);
-	if (command === undefined) return unknown(name, commands, problem);
+	if (command === undefined) return unknown(name, problem);
 	if (args.includes("--help")) return printDoc(command, args[0]);
 	// Inside a job (inside-job.ts, AR0354) only a command that declares `inJob` runs (AR0353); the plugins' commands are known
 	// only once they loaded, which every command a job may run loads too.
@@ -38,6 +38,9 @@ async function main(argv: readonly string[]): Promise<number> {
 	let code = 1;
 	let project = named;
 	try {
+		// A plugin may refuse the command in the process it runs in (AR0895), whatever its project; one that throws refuses it too.
+		const refusal = refuse?.(name, command.inJob === true);
+		if (refusal !== undefined) throw new Error(refusal);
 		// Neither names one: the project of the agent this command runs for, which a plugin knows with no variable too (AR0882).
 		project ??= ownProject?.();
 		// No command runs for a project Arthur does not know; without a load the commands that read the list refuse anyway.
@@ -58,17 +61,17 @@ async function main(argv: readonly string[]): Promise<number> {
 }
 
 // Every command, the core's and the plugins'; when the config or a plugin does not load, the core's alone and the reason.
-async function load(): Promise<{ readonly commands: CommandRegistry; readonly problem?: string; readonly project?: LoadedPlugins["project"]; readonly ownProject?: LoadedPlugins["ownProject"]; readonly home?: string; readonly append?: LoadedPlugins["append"] }> {
+async function load(): Promise<{ readonly commands: CommandRegistry; readonly problem?: string; readonly home?: string } & Partial<Pick<LoadedPlugins, "project" | "ownProject" | "refuse" | "append">>> {
 	let loaded: Loaded | undefined;
 	let read: LoadedConfig | undefined;
 	const commands = coreCommands(undefined, () => loaded);
 	try {
 		const config = await loadConfig("arthur.config.ts");
 		read = config;
-		const { plugins, jobs, board, follow, project, ownProject, autopilot, owner, doctor: checks, emit, append, channels, hide, stuck } = await loadPlugins(config, process.env, commands, insideJob(config.core.home));
+		const { plugins, jobs, board, follow, project, ownProject, refuse, autopilot, owner, doctor: checks, emit, append, channels, hide, stuck } = await loadPlugins(config, process.env, commands, insideJob(config.core.home));
 		loaded = { plugins, home: config.core.home, follow, jobs, board, autopilot, owner, doctor: checks, emit, channels, stuck };
 		printNames(hide);
-		return { commands, project, ownProject, home: config.core.home, append };
+		return { commands, project, ownProject, refuse, home: config.core.home, append };
 	} catch (error) {
 		const problem = error instanceof Error ? error.message : String(error);
 		return { commands: coreCommands(problem, () => undefined, read), problem, home: read?.core.home };

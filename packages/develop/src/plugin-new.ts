@@ -11,7 +11,7 @@ import { pluginFiles } from "./plugin-template.ts";
 
 const USAGE = "usage: arthur plugin new <name> --budget <lines> [--project <name> | --root <job's worktree>]";
 // A plugin's name, as the host checks it at load.
-const NAME = /^[a-z]+(-[a-z]+)*$/;
+const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const STRUCTURE = "test/structure.test.ts";
 const BUDGETS = /^const BUDGETS = \{\n((?:\t.+,\n\n)*)\};$/gm;
 // Names whose function the new files cannot declare: JavaScript's reserved words, and the names those files declare or import.
@@ -29,7 +29,7 @@ function replace(path: string, text: string): void {
 
 // What is wrong with the call, or the repository it would change; undefined when nothing is. `files`: the new package's.
 function refusal(root: string, name: string, budget: string | undefined, fn: string, files: Readonly<Record<string, string>>): string | undefined {
-	if (!NAME.test(name)) return `plugin name "${name}": lowercase letters and dashes, such as uptime or commit-rules`;
+	if (!NAME.test(name)) return `plugin name "${name}": lowercase letters, digits and dashes, such as uptime or commit-rules`;
 	if (UNUSABLE.includes(fn)) return `plugin name "${name}": its function would be named ${fn}, which the new package's files cannot declare`;
 	if (budget === undefined) return "--budget is missing: the plugin's line budget, the number its ticket decides";
 	if (!/^[1-9]\d*$/.test(budget)) return `--budget "${budget}": a positive whole number of lines`;
@@ -76,7 +76,7 @@ function pluginNew(checkout: string, args: readonly string[], home: string): num
 		console.error(USAGE);
 		return 2;
 	}
-	const fn = name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+	const fn = name.replace(/-([a-z0-9])/g, (_, first: string) => first.toUpperCase());
 	const [root, misplaced] = target(checkout, at, home);
 	const files = pluginFiles(name, fn, existsSync(join(root, "package.json")) ? JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version : "");
 	const refused = misplaced ?? refusal(root, name, budget, fn, files);

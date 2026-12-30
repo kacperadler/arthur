@@ -112,7 +112,7 @@ export function coreCommands(problem: string | undefined, loaded: () => Loaded |
 			const [name] = args;
 			if (name !== undefined) {
 				const command = commands.find(name);
-				return command === undefined ? unknown(name, commands, problem) : printDoc(command);
+				return command === undefined ? unknown(name, problem) : printDoc(command);
 			}
 			console.log(`${USAGE}\ncommands: ${commands.names().join(", ")}`);
 			if (problem !== undefined) console.error(notLoaded(problem));
@@ -127,8 +127,8 @@ export function usage(problem: string): number {
 	return 2;
 }
 
-export function unknown(name: string, commands: CommandRegistry, problem: string | undefined): number {
-	console.error(`arthur: unknown command ${name}\ncommands: ${commands.names().join(", ")}`);
+export function unknown(name: string, problem: string | undefined): number {
+	console.error(`arthur: unknown command ${name}; arthur help lists the commands`);
 	if (problem !== undefined) console.error(notLoaded(problem));
 	return 2;
 }

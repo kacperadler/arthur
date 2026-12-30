@@ -96,6 +96,7 @@ Plugins. First = in the first version, later = after it. Named = the owner named
 | slack (named) | later | A channel, through Slack's Socket Mode: an outbound WebSocket, no Request URL; phone commands as `/arthur <name> <text>`. |
 | whatsapp (named) | later | A channel, through a local bridge. The official Business API is out: it delivers incoming messages by webhook. |
 | server (named) | later | The core's events and commands over HTTP and a stream, for clients: the web panel, the owner's own mobile app (Expo), a T3 Code-like UI. Bound to a private network and reached by the VPS's Tailscale name, with a token. |
+| t3code (named) | later | An MCP server over stdio for T3 Code threads on this server: reads the board, jobs and open decisions, hands over a ticket or a branch; approves nothing. |
 
 Order of the later plugins, cheapest first: signal (a local process), then slack (an official bot, no ban risk, but a gateway client that has to stay alive), then whatsapp (an unofficial bridge: the account may be banned), then server (needs a stable event protocol and auth), and the owner's own apps on it. Project agents (roadmap 85 to 88) came before all of them and are built; marketing-meta is being built beside them, on the owner's word of 2026-12-13 (AR-D778): roadmap 122 to 129 and 133 built, 134 and 135 to come.
 

@@ -67,6 +67,11 @@ test("each default the option table writes as a value is the one the code applie
 	assert.deepEqual([coordinator.model, coordinator.thinking, roleOptions({}, "worker")], [undefined, undefined, {}], "the agent's own: nothing is passed");
 });
 
+// AR0892: `arthur setup` shows this line, the one place there that tells of a cap set in a project's file, not here.
+test("the line of maxAgents in the option table says a project's file may cap its own jobs", () => {
+	assert.match(table.maxAgents?.about ?? "", /across every project .*; a project's file may cap its own jobs below it$/);
+});
+
 test("each wrong option is refused, naming its path", () => {
 	assert.deepEqual(
 		paths({

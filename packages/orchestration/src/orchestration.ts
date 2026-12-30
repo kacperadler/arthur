@@ -21,7 +21,7 @@ import { checkOptions, coordinatorOptions } from "./orchestration-options.ts";
 import { keepOwners } from "./owners.ts";
 import { paperCheck } from "./paper-check.ts";
 import { plans } from "./plans.ts";
-import { type Chat, chatProblem, mainBots, oneAtATime, type Session, sessionFor, sessionList, sessionOf } from "./sessions.ts";
+import { type Chat, chatProblem, mainBots, oneAtATime, type Piece, type Session, sessionFor, sessionList, sessionOf } from "./sessions.ts";
 import { silentMode } from "./silent.ts";
 import { spawnRules } from "./spawn-rules.ts";
 import { stuckLines, watchdog } from "./watchdog.ts";
@@ -198,6 +198,6 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 	};
 }
 
-// A project file's piece: `orchestration.project({ chat: { plugin: "telegram", place: "42" }, agents: { marketing: { chat } } })`,
-// its own agent (the lead) in that chat, and one role agent per `agents` entry, each in its own chat (roadmap 116).
-orchestration.project = (piece: { readonly chat: Chat; readonly agents?: Readonly<Record<string, { readonly chat: Chat }>> }) => ({ orchestration: piece });
+// A project file's piece: `orchestration.project({ chat: { plugin: "telegram", place: "42" }, agents: { marketing: { chat } }, maxAgents: 2 })`,
+// its own agent (the lead) in that chat, one role agent per `agents` entry, each in its own chat (roadmap 116), and its own cap (AR0892).
+orchestration.project = (piece: Piece) => ({ orchestration: piece });

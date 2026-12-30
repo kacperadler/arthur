@@ -82,7 +82,7 @@ test("refused at load, naming the project and the agent: agents without a chat, 
 		});
 	for (const agents of ["marketing", [{ chat: chat("5") }], 3])
 		await assert.rejects(load(t, { shop: { ...whole, agents } }), {
-			message: `project shop: orchestration.project(...): expected { chat: { plugin, instance?, place }, agents?: { <name>: { chat } } }, each a non-empty string, got ${JSON.stringify({ ...whole, agents })}`,
+			message: `project shop: orchestration.project(...): expected { chat: { plugin, instance?, place }, agents?: { <name>: { chat } }, maxAgents? }, each of a chat's a non-empty string, or { maxAgents } alone, got ${JSON.stringify({ ...whole, agents })}`,
 		});
 });
 

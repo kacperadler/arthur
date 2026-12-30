@@ -284,6 +284,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 
 - Package: orchestration.
 - Delivers: `maxAgents` enforced through `beforeSpawn` across all projects, for every spawn, the human's included; the model and thinking level of each role and the quick model from `roles`; `--model` on a spawn wins.
+- Extended (AR0892): a project may cap its own jobs below `maxAgents` with `orchestration.project({ maxAgents })` in its project file (103); a spawn or continue at it is refused, naming the cap and that project's running jobs, and the global one still holds for all projects together.
 - Done means: refused: a spawn when `maxAgents` jobs run (the message names them); an invalid thinking level, before any job record exists. Edge cases: `maxAgents` of 1; a job ending frees its slot at once; a role without a model uses the agent's default.
 - Depends on: 23.
 - Size: half a day.
@@ -1221,6 +1222,7 @@ The channel the owner uses (AR0134, 2026-10-18); Telegram stays in the first ver
 - Stats (AR0480 plan, Approach, section 1): orchestration sets, for each project agent's `omp`, a variable that names its session (`ARTHUR_ORCHESTRATION_SESSION=agent:<project>`; none for the coordinator, whose lines stay under `coordinator`), from which the stats extension (109) names its turn lines.
 - Extended (AR0214): a project's piece may also name role agents beside its agent, `agents: { <name>: { chat } }`, each one more supervised `omp` with its own session, folder, tmux session and chat (116).
 - Extended (AR0775): an orchestration option, `sharedAgents: { <name>: { chat } }`, declares one agent for several projects, each picking it with `orchestration.project({ sharedAgent: "<name>" })` in place of `chat`; it is one more supervised `omp` as this entry's, with session `agent:<name>`, folder `<home>/orchestration/agents/<name>/` and tmux session `<the coordinator's session>-<name>` (130).
+- Extended (AR0892): the piece may also hold `maxAgents`, the project's own cap on its jobs in a run (26), beside `chat` or alone; it is the `chat` that turns the project's agent on.
 - Done means: tested with the fake agent and a tmux socket in the test's folder. Refused at load, naming the projects: two projects with one place on one channel; a `chat` of the wrong shape. A `chat` whose plugin provides no `channel.send` is a critical `arthur doctor` line, which refuses the start of `arthur run` (a plugin's `piece` sees no other plugin, AR0669's plan); so is the chat of the later of two projects in one place of one bot, one naming the channel's main bot and the other no bot, in either order (AR0715: a channel answers which bot is main only after the load). Edge cases: no project with a `chat` starts only the coordinator, as before; one agent crashing in a loop leaves the coordinator and the other agents running; `attach` of a project without an agent names the projects that have one; topics turned off for the bot (doctor names the setting).
 - Also delivers (AR0747): a `chat` whose `instance` names a bot its channel does not have is a critical `arthur doctor` line of that channel, telegram or discord, naming the project and the bots, since its agent would never hear the owner.
 - Depends on: 23, 41, 49.
@@ -1248,6 +1250,7 @@ The channel the owner uses (AR0134, 2026-10-18); Telegram stays in the first ver
 - Delivers: entry 25's context for one project, on each of its agent's turns: its vision, a warning per missing criteria file, its board digest, its jobs by state (27), the slots of `maxAgents` in use (`n of maxAgents`, counted across every project), the local time and whether it is night. In the coordinator's context, one line per project agent: up since, or down since.
 - Extended (AR0214): each agent's context names the agents of its project, each up or down, and which one it is; each job of the project shows its owner (117).
 - Extended (AR0775): a shared agent's context holds each of its projects' vision, board, open decisions and jobs, each job naming its project; the coordinator's context lists it as `- <name> (acme-site, acme-shop): up since …` (130).
+- Extended (AR0892): the slots line ends with the project's own cap in use when its file sets one (26).
 - Done means: edge cases: a project without a vision file gets a warning line, not a failure; a job of another project never shows in a project agent's context but counts in its slots; an agent down shows as down in the coordinator's context.
 - Depends on: 86, 25.
 - Size: half a day.

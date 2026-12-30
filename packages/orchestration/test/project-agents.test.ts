@@ -87,7 +87,7 @@ test("a chat of the wrong shape refuses the load, naming the project and the hel
 	];
 	for (const value of shapes)
 		await assert.rejects(load(t, { docs: undefined, shop: value }), {
-			message: `project shop: orchestration.project(...): expected { chat: { plugin, instance?, place }, agents?: { <name>: { chat } } }, each a non-empty string, got ${JSON.stringify(value)}`,
+			message: `project shop: orchestration.project(...): expected { chat: { plugin, instance?, place }, agents?: { <name>: { chat } }, maxAgents? }, each of a chat's a non-empty string, or { maxAgents } alone, got ${JSON.stringify(value)}`,
 		});
 	const { fake } = await load(t, { shop: chat("telegram", "4", "shop"), blog: chat("telegram", "5") });
 	assert.deepEqual(fake.collect("orchestration.chats"), [[{ project: "shop", plugin: "telegram", instance: "shop", place: "4" }, { project: "blog", plugin: "telegram", place: "5" }]]);
@@ -493,5 +493,5 @@ test("in the shell, with orchestration before projects in the config: the agent 
 	assert.deepEqual([other.status, other.stderr], [1, "arthur attach: project blog has no agent (no orchestration.project({ chat }) in its project file); projects with one: shop\n"]);
 	assert.equal(arthur("coordinator", "stop", "shop").stdout, `arthur coordinator stop: tmux session arthur-shop (socket ${SOCKET}) was not running; it stays stopped until arthur run starts again\n`);
 	writeFileSync(join(folder, "arthur.config.ts"), config({ chat: { plugin: "telegram" } }));
-	assert.match(arthur("attach", "shop").stderr, /plugin orchestration: setup failed: project shop: orchestration\.project\(\.\.\.\): expected \{ chat: \{ plugin, instance\?, place \}, agents\?: \{ <name>: \{ chat \} \} \}/);
+	assert.match(arthur("attach", "shop").stderr, /plugin orchestration: setup failed: project shop: orchestration\.project\(\.\.\.\): expected \{ chat: \{ plugin, instance\?, place \}, agents\?: \{ <name>: \{ chat \} \}, maxAgents\? \}/);
 });

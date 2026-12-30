@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { describe } from "@arthur/core";
 import { insideJob } from "@arthur/core/inside-job";
 import type { Host } from "@arthur/core/plugin";
 import { PID_FILE, ps } from "./coordinator.ts";
-import { type Coordinator, roleOptions } from "./orchestration-options.ts";
+import { agentsCap, type Coordinator, roleOptions } from "./orchestration-options.ts";
 
 // The sessions `arthur run` keeps running (spec/roadmap.md, entries 23, 85 and 116): the coordinator's, then per project whose
 // project file holds `orchestration.project({ chat, agents? })`, its project agent (the lead) and one role agent per `agents`
@@ -18,8 +19,11 @@ export type Chat = { readonly plugin: string; readonly instance?: string; readon
 export type Session = { readonly name: string; readonly project?: string; readonly agent?: string; readonly chat?: Chat; readonly folder: string; readonly coordinator: Coordinator };
 // What the inbox and the notices read of a session; the coordinator's first in a list.
 export type Box = Pick<Session, "name" | "project" | "agent" | "chat" | "folder">;
-type Piece = { readonly chat: Chat; readonly agents?: Readonly<Record<string, { readonly chat: Chat }>> };
-type Listed = { readonly name: string; readonly pieces?: { readonly orchestration?: Piece } };
+// A project file's piece: its agents' chats, the most of its jobs in a run at once (spawn-rules.ts), or both.
+export type Piece =
+	| { readonly chat: Chat; readonly agents?: Readonly<Record<string, { readonly chat: Chat }>>; readonly maxAgents?: number }
+	| { readonly chat?: undefined; readonly agents?: undefined; readonly maxAgents: number };
+export type Listed = { readonly name: string; readonly pieces?: { readonly orchestration?: Piece } };
 
 // An array is an object here too: its keys are indices, which no piece and no chat takes.
 const fields = (value: unknown) => (typeof value === "object" && value !== null ? (value as Readonly<Record<string, unknown>>) : {});
@@ -28,21 +32,25 @@ const text = (value: unknown) => typeof value === "string" && value !== "";
 // nor a dash at an end or doubled, and `agent-<name>` always passes the core's role-name rule (roles.ts).
 export const AGENT_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-// A project's piece, `orchestration.project({ chat, agents? })`, checked before the plugin's setup: the lead's chat, and one
-// chat per role agent under `agents`, each name of `AGENT_NAME`'s form.
+// A project's piece, `orchestration.project({ chat, agents?, maxAgents? })` or `{ maxAgents }` alone, checked before the plugin's
+// setup: the lead's chat, one chat per role agent under `agents`, each name of `AGENT_NAME`'s form, and the project's own cap.
 export function chatProblem(value: unknown): string | undefined {
-	const { agents, ...lead } = fields(value);
+	const { agents, maxAgents, ...lead } = fields(value);
 	const one = (of: unknown): boolean => {
 		const { chat, ...rest } = fields(of);
 		const { plugin, instance, place, ...more } = fields(chat);
 		return Object.keys(rest).length === 0 && Object.keys(more).length === 0 && text(plugin) && text(place) && (instance === undefined || text(instance));
 	};
-	const shape = "expected { chat: { plugin, instance?, place }, agents?: { <name>: { chat } } }, each a non-empty string";
+	const chatShape = "expected { chat: { plugin, instance?, place } }, each a non-empty string";
+	const shape = "expected { chat: { plugin, instance?, place }, agents?: { <name>: { chat } }, maxAgents? }, each of a chat's a non-empty string, or { maxAgents } alone";
+	const cap = maxAgents === undefined ? undefined : agentsCap(maxAgents);
+	if (cap !== undefined) return `maxAgents: expected ${cap}, got ${describe(maxAgents)}`;
 	if (agents !== undefined && !("chat" in lead)) return `agents needs chat beside it, the project's lead: role agents stand beside a lead, never alone, got ${JSON.stringify(value)}`;
+	if (maxAgents !== undefined && Object.keys(lead).length === 0) return undefined;
 	if (!one(lead) || (agents !== undefined && (typeof agents !== "object" || agents === null || Array.isArray(agents)))) return `${shape}, got ${JSON.stringify(value)}`;
 	for (const [name, each] of Object.entries(fields(agents))) {
 		if (!AGENT_NAME.test(name)) return `agents: an agent's name is lowercase letters, digits and dashes, never a dash at an end or doubled, got ${JSON.stringify(name)}`;
-		if (!one(each)) return `agents.${name}: ${shape.replace(", agents?: { <name>: { chat } }", "")}, got ${JSON.stringify(each)}`;
+		if (!one(each)) return `agents.${name}: ${chatShape}, got ${JSON.stringify(each)}`;
 	}
 	return undefined;
 }

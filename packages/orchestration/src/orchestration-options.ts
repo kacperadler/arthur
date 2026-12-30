@@ -32,9 +32,11 @@ export const QUICK = "quick";
 const quick: OptionTable = { model: { about: "omp's quick model (--smol) for every job and the coordinator", default: "the agent's own", check: text } };
 // The most jobs in a run at once, across every project and machine, when `maxAgents` is left out: the harness Arthur replaces held 3.
 export const MAX_AGENTS = 3;
+// `maxAgents`' check, the option's and that of a project file's own, `orchestration.project({ maxAgents })` (sessions.ts).
+export const agentsCap = whole(1);
 
 export const table: OptionTable = {
-	maxAgents: { about: "Jobs in a run at once, across every project and machine, the human's spawns included", default: String(MAX_AGENTS), check: whole(1) },
+	maxAgents: { about: "Jobs in a run at once, across every project and machine, the human's spawns included; a project's file may cap its own jobs below it", default: String(MAX_AGENTS), check: agentsCap },
 	coordinator: {
 		about: "The coordinator's agent and the tmux session it runs in",
 		fields: {

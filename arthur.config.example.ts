@@ -93,7 +93,8 @@ export default defineConfig({
 		// that project, and its jobs count in the same `maxAgents`.
 		orchestration({
 			maxAgents: 3, // jobs in a run at once, across all projects and machines, the human's spawns included; default 3. With
-			// `resources` on, fewer when resources are short. A spawn above it is refused, naming the running jobs
+			// `resources` on, fewer when resources are short. A spawn above it is refused, naming the running jobs. A project may
+			// cap its own jobs below it in its project file (projects, below)
 			coordinator: {
 				model: "anthropic/claude-opus-5-5",
 				thinking: "high",
@@ -573,10 +574,11 @@ export default defineConfig({
 // dokploy's), its Facebook Page and the Instagram account linked to it
 // (`marketingMeta.project({ instance?, page, instagram?, ads? })`), what a merge makes of its findings, `docker.project(false)` to leave its jobs'
 // Docker resources unlabelled and uncleaned (default: labelled, and removed with the worktree, while the docker plugin is), and
-// `orchestration.project({ chat, agents? })`, the place of a channel (a Telegram topic, a Discord or Slack channel) where the project's
+// `orchestration.project({ chat, agents?, maxAgents? })`, the place of a channel (a Telegram topic, a Discord or Slack channel) where the project's
 // own agent talks with you, an `omp` `arthur run` keeps beside the coordinator (`arthur attach <project>`), and under `agents`
-// one role agent per name beside it, each in its own place (`arthur attach <project>/<agent>`); without the piece the
-// coordinator handles the project. One repository may be several projects, each
+// one role agent per name beside it, each in its own place (`arthur attach <project>/<agent>`); without a `chat` the
+// coordinator handles the project. Its `maxAgents`, also without a `chat`, is the most of the project's jobs in a run at once,
+// below orchestration's; left out, that one alone holds. One repository may be several projects, each
 // checkout its own folder. Each file imports the helpers it uses: `import { projects } from "@arthur/projects";`.
 //
 // projects/arthur/project.config.ts
@@ -586,6 +588,7 @@ export default defineConfig({
 //		youtrack.project({ project: "ART" }),
 //		github.project({ workflow: "ci.yml" }),
 //		commitRules.project({ regex: "^(?=.{1,72}$)(feat|fix|refactor|perf|test|docs|build|ci|chore|revert)(\\([\\w-]+\\))?!?: .+$" }),
+//		orchestration.project({ maxAgents: 2 }), // at most 2 jobs of this project in a run at once, reviews included, so it leaves slots to the others
 //	];
 //
 // projects/acme-shop/project.config.ts

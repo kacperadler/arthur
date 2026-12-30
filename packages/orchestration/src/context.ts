@@ -10,6 +10,7 @@ import { ownerOf } from "./owners.ts";
 import type { Box } from "./sessions.ts";
 import { DAY_MS } from "./silent-end.ts";
 import { silentContext } from "./silent.ts";
+import { ownSlots } from "./spawn-rules.ts";
 
 // The coordinator's context (spec/roadmap.md, entry 25), in two parts, so the system prompt stays the same from turn to turn and
 // the provider's cache of the conversation holds (AR0856). `system`: its role, read as every role is; a warning per file missing;
@@ -19,7 +20,7 @@ import { silentContext } from "./silent.ts";
 // session whose question was answered in another's chat sees the answer; the time and night; the silent mode while on (entry 47); each plugin's answer to `collect("coordinator.context")`.
 // A part holds instants, never how long ago, so it changes only with what it says. A vision, a board or a plugin that fails costs
 // its own lines: docs/commands/coordinator.md. With `project`, its agent's (entry 87): the same for that project alone, the slots
-// of `maxAgents` in use in place of the agents' lines. context-message.ts turns it into text.
+// of `maxAgents` in use, and of the project's own cap, in place of the agents' lines. context-message.ts turns it into text.
 
 const firstLine = (error: unknown) => (error instanceof Error ? error.message : String(error)).split("\n")[0];
 const ORDER = ["blocked", "working", "idle"];
@@ -120,8 +121,12 @@ export function coordinatorContext(
 		const name = scope.agent === undefined ? own : `${own}/${scope.agent}`;
 		parts.push({ title: "Session", text: `You are the ${scope.agent === undefined ? `project agent of ${own}, its lead` : `role agent ${name}`}: arthur attach, arthur coordinator stop and arthur coordinator context take ${name} for this session.` });
 	}
-	// Every job in a run takes a slot, whatever its project (spawn-rules.ts), so the agent sees what it may still spawn.
-	if (own !== undefined) parts.push({ title: "Slots", text: `Slots: ${host.jobs.running().length} of ${(host.options.maxAgents as number | undefined) ?? MAX_AGENTS} in use, every project counted.` });
+	// Every job in a run takes a slot, whatever its project, and one of its project's own cap (spawn-rules.ts), so the agent sees what it may still spawn.
+	if (own !== undefined) {
+		const slots = ownSlots(host, own);
+		const capped = slots === undefined ? "" : `; ${own}'s own: ${slots.running.length} of ${slots.max}`;
+		parts.push({ title: "Slots", text: `Slots: ${host.jobs.running().length} of ${(host.options.maxAgents as number | undefined) ?? MAX_AGENTS} in use, every project counted${capped}.` });
+	}
 	parts.push({ title: "Time", text: timeContext(host, checkout?.at ?? host.clock.now()) });
 	const silent = checkout === undefined ? silentContext(host) : "";
 	if (silent !== "") parts.push({ title: "Silent", text: silent });

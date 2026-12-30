@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/schedule/src/entry-file.ts:26`
 - What: with `file: ".arthur/schedule.json"` a job's sandbox hides the file with the rest of Arthur's home. `arthur schedule` run inside a job from the owner's checkout printed `.arthur/schedule.json: none of its entries run: EACCES: permission denied, open '…'`. The entries do run in `arthur run`, which reads the file; a job could report the schedule as broken. The doc page now says what the line means; the text itself is unchanged, since this ticket's Scope leaves out how the plugin reads the file.
 - Suggestion: inside a job, print that the file is kept in Arthur's home, which a job cannot read, as `arthur stats` does (`HIDDEN` in `packages/stats/src/stats-command.ts`). The sweep's own notice for a file it cannot read stays as it is.
-- Status: open
+- Status: deferred (client summary)

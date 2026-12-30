@@ -73,7 +73,7 @@ export async function metaCommand(host: Host, servers: readonly Instance[], proj
 	const checkout = projects.find((project) => project.name === target)?.path ?? "";
 	if (verb === "ads stats") for (const line of await statsOfAds(host, instance, piece, target, checkout, words[0], days)) print(line);
 	if (verb === "ads report") for (const line of await adsReport(host, { name: target, instance, piece }, checkout, words[0])) print(line);
-	if (verb === "drafts" || verb.startsWith("draft ")) for (const line of draftCommand(host.folder, piece, target, verb, words, flags)) print(line);
+	if (verb === "drafts" || verb.startsWith("draft ")) for (const line of await draftCommand(host.folder, piece, target, verb, words, flags)) print(line);
 	if (["publish", "schedule", "unschedule", "delete"].includes(verb)) {
 		const { code, lines } = await (verb === "delete" ? deleteCommand(host, instance, piece, target, words, flags) : writeCommand(host, instance, piece, target, verb, words, flags));
 		for (const line of lines) print(line);

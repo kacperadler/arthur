@@ -10,7 +10,8 @@ import { withLock } from "@arthur/core/lock";
 
 export const NETWORKS = ["facebook", "instagram"] as const;
 export type Network = (typeof NETWORKS)[number];
-// `publishing`: an Instagram slot `arthur run` took and is sending (entry 124), which no command changes meanwhile.
+// `publishing`: a command or the slot timer is sending it to that network now, and nothing else changes the draft
+// meanwhile (draft-sending.ts).
 const STATES = ["draft", "scheduled", "publishing", "published", "failed", "unknown", "missed"] as const;
 // `at`: the UTC minute a scheduled post goes live; `line`: the one-line failure Meta answered a `failed` post with, or
 // what a reel's processing left unsettled; `key`: an Instagram slot's key hash, the owner's yes the timer publishes it on.
@@ -44,8 +45,8 @@ export function writeDraft(folder: string, project: string, n: string, draft: Dr
 	keep(where(folder, project, n), "draft.json", `${JSON.stringify(draft, null, "\t")}\n`);
 }
 
-// `run` under the draft's own lock, `draft.lock` beside `draft.json` (the core's lock between processes): the slot timer
-// of `arthur run` and a command never change a draft's states at once, so a slot is published or unscheduled, never both.
+// `run` under the draft's own lock, `draft.lock` beside `draft.json` (the core's lock between processes), for one read and
+// write of its states; a whole send holds the draft by `send.lock` (draft-sending.ts).
 export function lockDraft<T>(folder: string, project: string, n: string, run: () => T): T {
 	return withLock(join(where(folder, project, n), "draft.lock"), run);
 }

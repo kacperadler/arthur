@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import fs, { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
@@ -253,6 +253,27 @@ test("a reel without text or mark sends neither; a video changed in the draft wh
 	const [, upload, finish] = graph.seen;
 	assert.deepEqual(upload?.bytes, MP4);
 	assert.deepEqual(finish?.fields, { upload_phase: "finish", video_id: finish?.fields?.video_id, video_state: "PUBLISHED" });
+});
+
+test("the copy of the video that went up is closed once the publish ends, sent or refused", { skip: !existsSync("/proc/self/fd") }, async (t) => {
+	const graph = await fakeGraph(t);
+	const { run, file } = await load(t, graph.url);
+	// The unlinked copy each open descriptor still names; one closed meanwhile names none.
+	const open = () =>
+		readdirSync("/proc/self/fd").filter((fd) => {
+			try {
+				return readlinkSync(`/proc/self/fd/${fd}`).includes("/.upload.");
+			} catch {
+				return false;
+			}
+		}).length;
+	await run(...REEL, "--video", file(MP4));
+	graph.scripted.set("rupload", { status: 400, body: {} });
+	await refusal(run("publish", "1", "--decision", "SH-D1"));
+	assert.equal(open(), 0);
+	graph.scripted.delete("rupload");
+	await run("publish", "1", "--decision", "SH-D2");
+	assert.equal(open(), 0);
 });
 
 test("a draft edited after the decision, its video, cover, AI mark or text, makes another key and nothing is sent", async (t) => {

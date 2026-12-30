@@ -1,5 +1,6 @@
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { draftAt, holding, settle } from "./draft-sending.ts";
 import { badVideo, keptDigest, videoOf, writeVideo } from "./draft-video.ts";
 import { badAi, badAlt, badCover, badPicture, badText, claim, coverOf, type Draft, hashOf, numbers, parseNetworks, pictureOf, readDraft, where, writeCover, writeDraft, writePicture } from "./drafts.ts";
 import type { MetaPiece } from "./meta-page.ts";
@@ -7,27 +8,27 @@ import type { MetaPiece } from "./meta-page.ts";
 // `arthur meta drafts|draft new|edit|show|drop` (spec/roadmap.md, entries 123 and 133): a post or a reel an agent writes
 // before the owner decides on it, kept in the plugin's own folder with a copy of its picture, or of its video and cover.
 // The media is checked first, then the caption; an edit changes the draft's key, so an old decision no longer fits; a
-// scheduled, publishing, published or unknown draft is neither edited nor dropped. docs/commands/meta.md.
+// scheduled, publishing, published or unknown draft is neither edited nor dropped. What a killed command left
+// `publishing` is `unknown` from the next of these on, which says so (draft-sending.ts). docs/commands/meta.md.
 
 // The lines to print; a refusal throws one line. The caller checked the verb, the word count and the flags.
-export function draftCommand(folder: string, piece: MetaPiece, project: string, verb: string, words: readonly string[], flags: ReadonlyMap<string, string>): string[] {
-	if (verb === "drafts") return list(folder, project);
+export async function draftCommand(folder: string, piece: MetaPiece, project: string, verb: string, words: readonly string[], flags: ReadonlyMap<string, string>): Promise<string[]> {
+	if (verb === "drafts") return [...numbers(folder, project).flatMap((each) => settle(folder, project, each) ?? []), ...list(folder, project)];
 	if (verb === "draft new") return save(folder, piece, project, undefined, flags);
 	const n = words[0] ?? "";
 	if (!/^\d{1,6}$/.test(n)) throw new Error(`${n} is not a draft number; arthur meta drafts lists them`);
-	const draft = readDraft(folder, project, n);
-	if (draft === undefined) throw new Error(`draft ${project}/${n} does not exist; arthur meta drafts lists them`);
-	if (verb === "draft show") return show(folder, project, n, draft);
-	// An edit or drop of a scheduled, publishing, published or unknown draft is refused: what is live, waiting, being sent
-	// or unconfirmed on Meta is not changed under the owner's recorded yes.
-	for (const network of draft.networks) {
-		const state = draft.states[network]?.state;
-		if (state === "scheduled" || state === "publishing" || state === "published" || state === "unknown")
-			throw new Error(`draft ${project}/${n} is ${state} on ${network}: a scheduled, publishing, published or unknown draft is not edited or dropped`);
-	}
-	if (verb === "draft edit") return save(folder, piece, project, n, flags, draft);
-	rmSync(where(folder, project, n), { recursive: true, force: true });
-	return [`draft ${project}/${n} dropped`];
+	if (verb === "draft show") return [settle(folder, project, n) ?? [], show(folder, project, n, draftAt(folder, project, n))].flat();
+	return holding(folder, project, n, (draft) => {
+		// An edit or drop of a scheduled, published or unknown draft is refused, as `holding` refuses one being sent: what is
+		// live, waiting or unconfirmed on Meta is not changed under the owner's recorded yes.
+		for (const network of draft.networks) {
+			const state = draft.states[network]?.state;
+			if (state === "scheduled" || state === "published" || state === "unknown") throw new Error(`draft ${project}/${n} is ${state} on ${network}: a scheduled, publishing, published or unknown draft is not edited or dropped`);
+		}
+		if (verb === "draft edit") return save(folder, piece, project, n, flags, draft);
+		rmSync(where(folder, project, n), { recursive: true });
+		return [`draft ${project}/${n} dropped`];
+	});
 }
 
 // The file a flag names, whole; a path that cannot be read is one line naming the flag, the path and the code. `ads add` reads its files with it.

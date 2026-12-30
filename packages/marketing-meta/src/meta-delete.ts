@@ -1,5 +1,6 @@
 import type { Host } from "@arthur/core/plugin";
 import { keptReel, numbers, readDraft, setState } from "./drafts.ts";
+import { holding } from "./draft-sending.ts";
 import { field, type Instance, send } from "./graph-api.ts";
 import { mediaNode } from "./instagram-post.ts";
 import type { MetaPiece } from "./meta-page.ts";
@@ -27,6 +28,8 @@ export async function deleteCommand(host: Host, instance: Instance, piece: MetaP
 	const reel = network === "facebook" && /^\d{1,30}$/.test(post) && (keptReel(host.folder, project, post) || numbers(host.folder, project).some((n) => draftOf(n)?.kind === "reel" && held(n) === post));
 	if (network === "facebook" && !reel && !/^\d{1,30}_\d{1,30}$/.test(post)) throw new Error(`${post} is not a post id (<page id>_<post id>); arthur meta posts lists them`);
 	if (network === "facebook" && !reel && !post.startsWith(`${piece.page}_`)) throw new Error(`${post} is not on project ${project}'s Page (${piece.page}_...); arthur meta posts lists them`);
+	// A draft that holds the post and is being sent now is left to that send: what it records last would call the deleted post live.
+	for (const n of numbers(host.folder, project)) if (held(n) === post) await holding(host.folder, project, n, () => {});
 	const key = `meta delete ${project}/${network}/${post}`;
 	const refused = gate(host, flags, project, key, key);
 	if (refused !== undefined) return refused;

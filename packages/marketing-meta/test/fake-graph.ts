@@ -31,11 +31,12 @@ export type FakeAccount = { readonly id: string; readonly name: string; readonly
 // debug_token's answer, where a test turns the token bad: is_valid, when it ends (0: never) and what it may do.
 export type FakeToken = { readonly is_valid?: boolean; readonly expires_at?: number; readonly scopes?: readonly string[] };
 // What a route answers in place of its own: a status, body and headers, a redirect to `location`, text that is not
-// JSON, `hang`: never an answer, so the client's own timeout is the only end, or `pages`: a 200 body made from each
+// JSON, `after`: the route's own answer once that promise ends, `hang`: never an answer, so the client's own timeout is the only end, or `pages`: a 200 body made from each
 // request's query, as a server whose paging changes from one request to the next.
 export type Scripted =
 	| { readonly status: number; readonly body: unknown; readonly headers?: Readonly<Record<string, string>> }
 	| { readonly redirect: string }
+	| { readonly after: () => Promise<unknown> }
 	| { readonly pages: (query: Readonly<Record<string, string>>) => unknown }
 	| "not-json"
 	| "hang";
@@ -416,12 +417,13 @@ export async function fakeGraph(
 				response.writeHead(302, { Location: script.redirect });
 				return response.end();
 			}
-			if (script !== undefined) return answer(script.status, script.body, script.headers);
+			if (script !== undefined && !("after" in script)) return answer(script.status, script.body, script.headers);
 			const ads = ["ad-account", "ad-account-funds", "targeting-interest", "targeting-place", "debug_token_ads", "campaign-create", "adset-create", "adimage-create", "creative-create", "ad-create", "campaign-read", "campaign-adsets", "campaign-ads", "creative-read", "object-update", "campaign-delete", "campaign-adsets-stats", "campaign-ads-stats", "campaign-insights-daily", "campaign-insights", "ad-read", "campaign-update", "campaign-ads-watch", "campaign-insights-spend", "campaign-insights-adset"];
 			const wants = ads.includes(name) ? adsKey : key;
 			if (auth !== `Bearer ${wants}`) return answer(401, graphError(401, 190, "Invalid OAuth access token - Cannot parse access token").body);
 			if (name === "debug_token" && query.input_token !== key) return answer(400, graphError(400, 100, "Invalid parameter").body);
-			return answer(status, body);
+			void script?.after().then(() => answer(status, body));
+			if (script === undefined) answer(status, body);
 		});
 	});
 	server.listen(0, "127.0.0.1");
@@ -429,6 +431,8 @@ export async function fakeGraph(
 	t.after(() => {
 		const { promise, resolve } = Promise.withResolvers<void>();
 		server.close(() => resolve());
+		// An answer a failed test still holds back would keep the server open.
+		server.closeAllConnections();
 		return promise;
 	});
 	const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v27.0`;

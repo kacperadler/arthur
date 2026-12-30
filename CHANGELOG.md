@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-30
+
+#### Fixed
+
+- AR0748 A project agent's restart and handoff texts still call it the coordinator (e59a6b01)
+
 ### 2026-12-29
 
 #### Added

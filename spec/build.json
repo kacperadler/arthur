@@ -6034,9 +6034,9 @@
   {
     "id": "AR0748",
     "title": "A project agent's restart and handoff texts still call it the coordinator",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0748-a-project-agent-s-restart-and-handoff-texts-still-call-it-the-coordinator/ticket.md",
-    "updated": "2026-12-30T09:03:07.400Z"
+    "updated": "2026-12-30T09:14:29.627Z"
   },
   {
     "id": "AR0749",
@@ -7228,9 +7228,9 @@
   {
     "id": "AR0894",
     "title": "Plan: a t3code plugin, so a T3 Code thread sees the state, hands over work and gives a branch to Arthur",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0894-plan-a-t3code-plugin-so-a-t3-code-thread-sees-the-state-hands-over-work-and/ticket.md",
-    "updated": "2026-12-29T20:08:20.568Z",
+    "updated": "2026-12-30T09:09:49.904Z",
     "after": [
       "AR0893"
     ]

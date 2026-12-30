@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { temporaryFolder } from "@arthur/core/testing";
+import { gitRepository } from "@arthur/core/testing";
 
 // AR0353: inside a job (the wrapper sets ARTHUR_JOB to its record) the real CLI, with every plugin that registers a command
 // loaded, runs only the commands its roles need, and refuses every other one before it acts. A plugin's own tests never load
@@ -24,13 +24,12 @@ export default { plugins: [orchestration({}), projects({ folders: ["projects/sho
 // The project `shop` holding the config, its board with SH0001 and a schedule file, and the home holding the job's record,
 // which names its project; one run outside a job first makes the home folder as a live one has it.
 function shop(): string {
-	const folder = temporaryFolder();
+	const folder = gitRepository(null);
 	const board = [{ id: "SH0001", title: "Shop", status: "planned", path: "spec/features/SH0001-shop/ticket.md", updated: "2026-10-21T08:00:00Z" }];
 	for (const [path, text] of Object.entries({ "arthur.config.ts": CONFIG, "projects/shop/project.config.ts": 'export default [{ projects: { prefix: "SH", path: "../.." } }];\n', "spec/features/SH0001-shop/ticket.md": "# SH0001 - Shop\n", "spec/build.json": JSON.stringify(board), ".arthur/schedule.json": "[]\n", [`.arthur/jobs/${RECORD.split("/").at(-1)}/project`]: "shop\n" })) {
 		mkdirSync(dirname(join(folder, path)), { recursive: true });
 		writeFileSync(join(folder, path), text);
 	}
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: folder });
 	assert.equal(arthur(folder, "", "version").status, 0);
 	return folder;
 }

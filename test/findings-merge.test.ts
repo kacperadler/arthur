@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { Plugin } from "@arthur/core/plugin";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, until } from "@arthur/core/testing";
 import { delivery } from "@arthur/delivery";
 import { findings } from "@arthur/findings";
 import { projects } from "@arthur/projects";
@@ -21,17 +21,9 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user
 // with `settings`; `merged(passed)` runs a worker on SH0001 whose branch commits a findings.md with F1 open and F2 fixed, then
 // `arthur merge --unreviewed`, or, with `passed`, `arthur review` whose reviewer answers it and `arthur merge`.
 async function load(t: TestContext, withFindings: boolean, settings: Readonly<Record<string, unknown>> = {}) {
-	const shop = temporaryFolder();
 	const board = [{ id: "SH0001", title: "Shop", status: "planned", path: `${FOLDER}/ticket.md`, updated: "2026-10-21T08:00:00Z" }];
-	for (const [path, text] of Object.entries({ "README.md": "# Shop\n", [`${FOLDER}/ticket.md`]: "# SH0001 - Shop\n", "spec/build.json": JSON.stringify(board) })) {
-		mkdirSync(dirname(join(shop, path)), { recursive: true });
-		writeFileSync(join(shop, path), text);
-	}
-	git(shop, "init", "--quiet", "--initial-branch=main");
-	git(shop, "add", "--all");
-	git(shop, "commit", "--quiet", "-m", "first");
-	git(shop, "config", "user.name", "t");
-	git(shop, "config", "user.email", "t@example.com");
+	const files = { "README.md": "# Shop\n", [`${FOLDER}/ticket.md`]: "# SH0001 - Shop\n", "spec/build.json": JSON.stringify(board) };
+	const shop = gitRepository(files, undefined, [["config", "user.name", "t"], ["config", "user.email", "t@example.com"]]);
 	const list = [{ name: "shop", prefix: "SH", path: shop }];
 	const given = projectFolders(list);
 	const fake = fakeHost({ name: "projects", now: new Date("2026-10-21T10:00:00Z") });

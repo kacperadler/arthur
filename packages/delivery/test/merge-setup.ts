@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { delivery } from "../src/delivery.ts";
 import { fakeNpm } from "./fake-npm.ts";
 
@@ -16,9 +16,17 @@ export const PROCEDURE = readFileSync(new URL("../roles/coordinator/after-merge.
 export const DONE = `\n${PROCEDURE}`;
 // The project's own checks: `npm test` prints node --test's summary and fails while a file `broken` exists.
 const TEST_JS = 'const broken = require("node:fs").existsSync("broken");\nconsole.log(`ℹ tests 2\\nℹ pass ${broken ? 1 : 2}`);\nprocess.exit(broken ? 1 : 0);\n';
-export const PACKAGE = JSON.stringify({ scripts: { check: 'node -e ""', test: "node test.js" } });
+export const PACKAGE = JSON.stringify({ scripts: { check: "true", test: "node test.js" } });
 // The decision the fake `decision.owner` takes as the owner's; orchestration's own checks are its tests' (AR0355).
 export const OWNER = "AC-D1";
+// The Git calls after a project's first commit: an identity of its own, so `arthur merge`'s own `git merge` has one on a runner with no global one, and a merge of the
+// owner's own, so no commit has code since one (AR0361): main as `arthur merge` finds it in a project merged before delivery recorded its last merge (AR0441).
+// `load`'s `take()` takes main as it is as docs/commands/merge.md tells the owner now.
+export const MERGED = [
+	["config", "user.name", "t"], ["config", "user.email", "t@example.com"],
+	["switch", "--quiet", "--create", "side"], ["commit", "--quiet", "--allow-empty", "-m", "main as it is"], ["switch", "--quiet", "main"],
+	["merge", "--quiet", "--no-ff", "-m", "Take main as it is", "side"], ["branch", "--quiet", "-D", "side"],
+];
 
 // The repository `acme` (prefix AC): AC0001 "Shop" planned, AC0002 waiting for it, AC0003 for it and AC0002, all on the
 // board; the project's checks in package.json; a `bun.lock`, whose install is a fake `bun` that notes each call in `bun.log`.
@@ -31,25 +39,13 @@ export const OWNER = "AC-D1";
 // there only on a host without the sandbox (merge-checks.test.ts tests it), nowhere; `hear(fn)` has `fn` see each line printed,
 // as it is printed.
 export async function load(t: TestContext, options: Parameters<typeof delivery>[0] = {}) {
-	const root = join(temporaryFolder(), "acme");
 	const tickets = [["AC0001", "Shop"], ["AC0002", "Cart", ["AC0001"]], ["AC0003", "Pay", ["AC0001", "AC0002"]]] as const;
 	const files: Record<string, string> = { "package.json": PACKAGE, "test.js": TEST_JS, "bun.lock": "{}\n", "README.md": "# acme\n" };
 	for (const [id, title] of tickets) files[`spec/features/${id}-${title.toLowerCase()}/ticket.md`] = `# ${id} - ${title}\n\n\`\`\`json\n{ "id": "${id}" }\n\`\`\`\n`;
 	const board = tickets.map(([id, title, after]) => ({ id, title, status: "planned", path: `spec/features/${id}-${title.toLowerCase()}/ticket.md`, updated: "2026-01-01T00:00:00Z", ...(after && { after }) }));
 	files["spec/build.json"] = JSON.stringify(board);
-	for (const [path, text] of Object.entries(files)) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
+	const root = gitRepository(files, join(temporaryFolder(), "acme"), MERGED);
 	const git = (at: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", at, ...args], { encoding: "utf8" }).trim();
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "config", "user.name", "t");
-	git(root, "config", "user.email", "t@example.com");
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
-	// A merge of the owner's own, so no commit has code since one: main as `arthur merge` finds it in a project merged before
-	// delivery recorded its last merge (AR0441). `take()` takes main as it is as docs/commands/merge.md tells the owner now.
-	git(root, "merge", "--quiet", "--no-ff", "-m", "Take main as it is", git(root, "commit-tree", "-p", "HEAD", "-m", "main as it is", "HEAD^{tree}"));
 	const bin = temporaryFolder();
 	writeFileSync(join(bin, "bun"), `#!/bin/sh\necho "$@" >> '${join(bin, "bun.log")}'\nmkdir -p "$BUN_INSTALL_CACHE_DIR" && echo "$BUN_INSTALL_CACHE_DIR" >> '${join(bin, "caches")}'\n[ ! -e '${join(bin, "fail")}' ] || { echo 'error: lockfile had changes' >&2; exit 1; }\n`, { mode: 0o755 });
 	const bun = () => (existsSync(join(bin, "bun.log")) ? readFileSync(join(bin, "bun.log"), "utf8") : "");

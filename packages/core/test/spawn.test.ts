@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { readEvents } from "../src/event-log.ts";
-import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const USAGE = "usage: arthur spawn <task> [--kind <name>] [--model <model>[,<model>...]] [--thinking <level>] [--timeout <minutes>] [--budget <usd> [--decision <id>]] [--machine <name>] [--requires <labels>] [--ignore-restart]";
@@ -29,14 +29,8 @@ const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root
 
 // A repository holding the config and a committed ticket, planned on the board; its home folder is `.arthur/` inside it, as by default.
 function repository(config = CONFIG): string {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(join(root, "spec/features/AC0001-one"), { recursive: true });
-	writeFileSync(join(root, "spec/features/AC0001-one/ticket.md"), "# AC0001\n");
-	writeFileSync(join(root, "spec/build.json"), JSON.stringify([{ id: "AC0001", title: "One", status: "planned", path: "spec/features/AC0001-one/ticket.md", updated: "2026-10-16T00:00:00Z" }]));
-	writeFileSync(join(root, ".gitignore"), ".arthur/\n");
-	git(dirname(root), "init", "--quiet", "--initial-branch=main", root);
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
+	const board = JSON.stringify([{ id: "AC0001", title: "One", status: "planned", path: "spec/features/AC0001-one/ticket.md", updated: "2026-10-16T00:00:00Z" }]);
+	const root = gitRepository({ "spec/features/AC0001-one/ticket.md": "# AC0001\n", "spec/build.json": board, ".gitignore": ".arthur/\n" }, join(temporaryFolder(), "acme"));
 	writeFileSync(join(root, "arthur.config.ts"), config);
 	writeFileSync(join(root, "reviewer.md"), "# Reviewer\n");
 	return root;
@@ -295,9 +289,7 @@ test("without a project list a worker naming a ticket is refused, one naming non
 
 test("--project starts the job from that project's HEAD, in its repository, and records its name", () => {
 	const root = repository();
-	const shop = join(dirname(root), "shop");
-	git(dirname(root), "init", "--quiet", "--initial-branch=main", shop);
-	git(shop, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "shop");
+	const shop = gitRepository({}, join(dirname(root), "shop"));
 	const list = `[{ name: "acme", path: import.meta.dirname, prefix: "AC" }, { name: "shop", path: ${JSON.stringify(shop)}, prefix: "SH" }]`;
 	writeFileSync(join(root, "arthur.config.ts"), CONFIG.replace(/\[\{ name: "acme".*?\}\]/, list));
 	const run = arthur(root, "spawn", "Go.", "--project", "shop");

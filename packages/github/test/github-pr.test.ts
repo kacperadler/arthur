@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { type GithubOptions, github } from "../src/github.ts";
 import { DOCS, type FakePull, fakeGithub } from "./fake-github.ts";
 
@@ -16,12 +16,7 @@ const LIST = "/repos/acme/shop/pulls?state=open&sort=updated&direction=desc&per_
 
 // A repository with one commit whose origin is `origin`, none when null.
 function checkout(origin: string | null) {
-	const path = temporaryFolder();
-	const git = (...args: readonly string[]) => execFileSync("git", ["-C", path, "-c", "user.name=test", "-c", "user.email=test@example.com", ...args]);
-	git("init", "--quiet", "--initial-branch=main");
-	if (origin !== null) git("remote", "add", "origin", origin);
-	git("commit", "--quiet", "--allow-empty", "-m", "first");
-	return path;
+	return gitRepository({}, undefined, origin === null ? [] : [["remote", "add", "origin", origin]]);
 }
 
 type Project = { readonly name: string; readonly path: string; readonly prefix: string };

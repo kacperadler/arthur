@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
@@ -7,7 +6,7 @@ import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { loadConfig } from "@arthur/core";
 import { everyOption, type OptionTable } from "@arthur/core/option-table";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { table } from "../src/resource-options.ts";
 import { type ResourcesOptions, resources } from "../src/resources.ts";
 import { roomOf } from "../src/room.ts";
@@ -69,9 +68,7 @@ const OPTIONS: ResourcesOptions = { perJob: { cpu: 0.5, memory: "1G" }, keepFree
 // the fake agent that waits until the test releases it.
 async function load(t: TestContext, options: ResourcesOptions = OPTIONS) {
 	rmSync(sshLog, { force: true });
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const root = gitRepository();
 	const gate = join(temporaryFolder(), "gate");
 	const saved = process.env.PATH;
 	process.env.PATH = [dirname(fakeAgent({ steps: [{ waitFor: gate }, { message: "Done." }] })), saved].join(delimiter);

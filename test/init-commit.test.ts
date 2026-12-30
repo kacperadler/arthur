@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { Plugin } from "@arthur/core/plugin";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository } from "@arthur/core/testing";
 import { delivery } from "@arthur/delivery";
 import { projects } from "@arthur/projects";
 import { projectFolders } from "./project-folders.ts";
@@ -18,12 +18,7 @@ const ONBOARD = "start the onboarding: arthur spawn --kind onboarding --project 
 // `shop`, a repository with `files` committed, none and no commit without any, an identity of its own, and `arthur init shop` on
 // projects and delivery: its exit code and what it printed, without the lines a host with no user manager or sandbox adds.
 async function init(t: TestContext, files: Readonly<Record<string, string>>) {
-	const shop = temporaryFolder();
-	git(shop, "init", "--quiet", "--initial-branch=main");
-	for (const [key, value] of [["user.name", "t"], ["user.email", "t@example.com"]] as const) git(shop, "config", key, value);
-	for (const [path, text] of Object.entries(files)) writeFileSync(join(shop, path), text);
-	if (Object.keys(files).length > 0) git(shop, "add", "--all");
-	if (Object.keys(files).length > 0) git(shop, "commit", "--quiet", "-m", "first");
+	const shop = gitRepository(Object.keys(files).length > 0 ? files : null, undefined, [["config", "user.name", "t"], ["config", "user.email", "t@example.com"]]);
 	const given = projectFolders([{ name: "shop", prefix: "SH", path: shop }]);
 	const fake = fakeHost({ name: "projects" });
 	const plugins: [Plugin, Readonly<Record<string, unknown>>][] = [[projects(given), given], [delivery(), {}]];

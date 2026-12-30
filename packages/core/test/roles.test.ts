@@ -10,7 +10,7 @@ import { eventBus } from "../src/events.ts";
 import { type JobRunner, jobRunner } from "../src/jobs.ts";
 import { EVERY_JOB } from "../src/roles.ts";
 import { type Registry, registry } from "../src/plugin-host.ts";
-import { jobSlice, temporaryFolder } from "../src/testing.ts";
+import { gitRepository, jobSlice, temporaryFolder } from "../src/testing.ts";
 
 const WORKER_FILE = fileURLToPath(new URL("../roles/worker.md", import.meta.url));
 const WORKER = readFileSync(WORKER_FILE, "utf8");
@@ -23,9 +23,7 @@ const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root
 // A repository `<folder>/acme` with one commit of `files`, a `{ link }` committed as a symlink; a home folder beside it.
 function repository(files: Readonly<Record<string, string | { readonly link: string }>> = {}): { readonly root: string; readonly home: string } {
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
+	const root = gitRepository(null, join(folder, "acme"));
 	const all: Readonly<Record<string, string | { readonly link: string }>> = { "README.md": "acme\n", ...files };
 	for (const [path, content] of Object.entries(all)) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });

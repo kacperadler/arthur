@@ -16,7 +16,7 @@ import { fill, filled } from "../src/job-cache.ts";
 import { hidden, misplaced, noSandbox, sandboxed, stepSandbox, writable } from "../src/job-sandbox.ts";
 import { guardedPlaces } from "../src/job-place.ts";
 import { jobRunner } from "../src/jobs.ts";
-import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 
@@ -350,13 +350,7 @@ test("a job on a host without the sandbox fails before its install or agent star
 // A repository `acme` with a job's worktree on its branch, and the job's record in a home folder beside it.
 function repository(): { readonly folder: string; readonly root: string; readonly home: string } {
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "acme\n");
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "first");
-	return { folder, root, home: join(folder, "home") };
+	return { folder, root: gitRepository({ "README.md": "acme\n" }, join(folder, "acme")), home: join(folder, "home") };
 }
 
 test("writable: the worktree, the record, the Git folders a commit writes, taken from the root, the temporary folder, /dev, omp's state, and each extension's folder, made", () => {
@@ -370,8 +364,7 @@ test("writable: the worktree, the record, the Git folders a commit writes, taken
 	assert.deepEqual(writable(record, { root, worktree }, `${extension}\n`), expected);
 	assert.equal(existsSync(join(home, "delivery", "2026-10-24-worker-0a1b2c3d")), true);
 	// The agent writes its worktree's `.git` and its own `worktrees/<id>`: a `gitdir` or `commondir` there naming another repository changes nothing.
-	const other = join(folder, "other");
-	git(folder, "init", "--quiet", other);
+	const other = gitRepository(null, join(folder, "other"));
 	writeFileSync(join(worktree, ".git"), `gitdir: ${join(other, ".git")}\n`);
 	writeFileSync(join(dotGit, "worktrees", "2026-10-24-worker-0a1b2c3d", "commondir"), `${join(other, ".git")}\n`);
 	assert.deepEqual(writable(record, { root, worktree }, `${extension}\n`), expected);
@@ -391,8 +384,7 @@ test("misplaced: a continue's record whose root or worktree is not the spawn's, 
 	assert.equal(misplaced(id, { ...job, worktree: join(folder, "other") }, root), `its record names the checkout ${root} and the worktree ${join(folder, "other")}, ${where}`);
 	assert.equal(misplaced(id, { ...job, worktree: `${worktree}/` }, root), `its record names the checkout ${root} and the worktree ${worktree}/, ${where}`);
 	// Another repository beside it, whose jobs' worktrees share `.arthur-worktrees`: Git added no worktree of this id to it.
-	const other = join(folder, "other");
-	git(folder, "init", "--quiet", other);
+	const other = gitRepository(null, join(folder, "other"));
 	assert.equal(misplaced(id, { project: "other", root: other, worktree }, other), `Git added no worktree ${id} to the repository of ${other}`);
 	assert.equal(misplaced(id, { project: "gone", root: join(folder, "gone"), worktree }, join(folder, "gone")), `Git added no worktree ${id} to the repository of ${join(folder, "gone")}`);
 });
@@ -1056,8 +1048,7 @@ test("where the user's Git config signs with a key in ~/.ssh, a job's install an
 	assert.equal(readFileSync(join(record, "agent-err"), "utf8"), "");
 	assert.deepEqual(git(worktree, "log", "-2", "--format=%s %G? %an").split("\n"), ["agent N given", "install N given"]);
 	const step = stepSandbox(root, join(folder, "merge-cache"), { envFile: join(root, "env"), home, config: join(root, "arthur.config.ts") }, () => {});
-	const repo = temporaryFolder();
-	git(repo, "init", "--quiet", "--initial-branch=main");
+	const repo = gitRepository(null);
 	const checked = spawnSync(...step(commit("step")), { cwd: repo, encoding: "utf8" });
 	assert.equal(checked.status, 0, checked.stderr);
 	assert.equal(git(repo, "log", "-1", "--format=%s %G? %an"), "step N given");
@@ -1252,13 +1243,7 @@ test("a job whose agent rewrote its record's project, root and worktree is not c
 	const folder = temporaryFolder();
 	// shop1 and shop2 in one parent folder: their jobs' worktrees share one `.arthur-worktrees`, so shop2's place there is this job's.
 	const [shop1, shop2, arthur, home, outside, temporary] = ["shop1", "shop2", "arthur", "home", "outside", "tmp"].map((name) => join(folder, name)) as [string, string, string, string, string, string];
-	for (const root of [shop1, shop2]) {
-		mkdirSync(root);
-		git(root, "init", "--quiet", "--initial-branch=main");
-		writeFileSync(join(root, "README.md"), `${root}\n`);
-		git(root, "add", "--all");
-		git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "first");
-	}
+	for (const root of [shop1, shop2]) gitRepository({ "README.md": `${root}\n` }, root);
 	for (const made of [arthur, outside, temporary]) mkdirSync(made);
 	mkdirSync(join(home, "projects"), { recursive: true });
 	writeFileSync(join(home, "projects", "checkouts"), `shop1 ${shop1}\nshop2 ${shop2}\n`);

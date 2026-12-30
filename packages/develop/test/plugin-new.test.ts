@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync,
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { JOB_SCOPE } from "@arthur/core/inside-job";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { develop } from "../src/develop.ts";
 
 // `arthur plugin new` against the fake host, in a copy of this repository made in the test's own temporary folder, never in
@@ -23,7 +23,7 @@ function copy(): string {
 	for (const tool of ["typescript", "@types"]) symlinkSync(join(REPOSITORY, "node_modules", tool), join(root, "node_modules", tool));
 	mkdirSync(join(root, "node_modules", ".bin"));
 	symlinkSync(join("..", "typescript", "bin", "tsc"), join(root, "node_modules", ".bin", "tsc"));
-	git(root, "init", "--quiet", "--initial-branch=main");
+	gitRepository(null, root);
 	commit(root);
 	return root;
 }

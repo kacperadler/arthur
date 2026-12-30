@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { PhoneFrom } from "@arthur/core/plugin";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { AUDIT_TASK } from "../src/audit.ts";
 import { type ManageOptions, manage } from "../src/manage.ts";
 import { PYRAMID_TASK } from "../src/pyramid.ts";
@@ -47,15 +47,8 @@ async function load(t: TestContext, options: ManageOptions = {}, run: AgentRun =
 		git(root, "commit", "--quiet", "--allow-empty", "-m", message);
 		return git(root, "rev-parse", "HEAD");
 	};
-	const [root, beta, gamma] = ["acme", "beta", "gamma"].map((name) => {
-		const path = join(folder, name);
-		mkdirSync(join(path, "spec"), { recursive: true });
-		writeFileSync(join(path, "spec/vision.md"), "# Vision\n");
-		if (name !== "beta") writeFileSync(join(path, "spec/build.json"), "[]");
-		git(path, "init", "--quiet", "--initial-branch=main");
-		commit(path, "first");
-		return path;
-	}) as [string, string, string];
+	const [vision, board] = [{ "spec/vision.md": "# Vision\n" }, { "spec/build.json": "[]" }];
+	const [root, beta, gamma] = [gitRepository({ ...vision, ...board }, join(folder, "acme")), gitRepository(vision, join(folder, "beta")), gitRepository({ ...vision, ...board }, join(folder, "gamma"))];
 	process.env.PATH = `${dirname(fakeAgent(run))}${delimiter}${PATH}`;
 	t.after(() => {
 		process.env.PATH = PATH;

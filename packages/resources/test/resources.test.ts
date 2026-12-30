@@ -6,7 +6,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { loadConfig } from "@arthur/core";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type ResourcesOptions, resources } from "../src/resources.ts";
 
 const manager = spawnSync("systemctl", ["--user", "show-environment"]).status === 0;
@@ -63,10 +63,7 @@ test("jobs.limits answers perJob's caps for every job, and nothing for one left 
 });
 
 test("a job spawned with the plugin gets its caps on its own scope, in the test kit's slice", { skip: !manager && "no systemd user manager" }, async (t) => {
-	const root = temporaryFolder();
-	const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
-	git("init", "--quiet", "--initial-branch=main");
-	git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first");
+	const root = gitRepository();
 	const gate = join(temporaryFolder(), "gate");
 	const saved = process.env.PATH;
 	t.after(() => void (process.env.PATH = saved));

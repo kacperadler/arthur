@@ -9,7 +9,7 @@ import type { Shell } from "../src/env.ts";
 import { readEvents } from "../src/event-log.ts";
 import { loadPlugins } from "../src/host.ts";
 import type { Host, Plugin } from "../src/plugin.ts";
-import { fakeAgent, temporaryFolder, until } from "../src/testing.ts";
+import { fakeAgent, gitRepository, temporaryFolder, until } from "../src/testing.ts";
 
 // A loaded config with its own home folder and no env file.
 function config(plugins: readonly unknown[]): LoadedConfig {
@@ -116,9 +116,7 @@ test("a job spawned by a host whose environment holds the Claude token writes it
 	const agent = join(temporaryFolder(), "omp");
 	writeFileSync(agent, `#!/bin/sh\nenv | grep '^${name}='\nexec '${played}' "$@"\n`, { mode: 0o755 });
 	const base = config([fake([], "orchestration")]);
-	const root = dirname(base.path);
-	writeFileSync(join(root, ".gitignore"), ".arthur/\n");
-	for (const args of [["init", "--quiet", "--initial-branch=main"], ["add", ".gitignore"], ["commit", "--quiet", "-m", "first"]]) execFileSync("git", ["-C", root, ...args]);
+	gitRepository({ ".gitignore": ".arthur/\n" }, dirname(base.path));
 	const loaded = { ...base, core: { ...base.core, agent: { command: agent } } };
 	const { jobs, emit } = await loadPlugins(loaded);
 	const job = await jobs.spawn({ task: `Call the API with ${token}.` });
@@ -408,10 +406,7 @@ test("host.jobs.defaultBudgetUsd is the core's jobs.budgetUsd after the config, 
 });
 
 test("a spawn during the load refuses it, from any plugin's host, and creates nothing; after the load a spawn goes to the runner", async () => {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(root);
-	execFileSync("git", ["-C", root, "init", "--quiet", "--initial-branch=main"]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const root = gitRepository({}, join(temporaryFolder(), "acme"));
 	const inRoot = (plugins: readonly unknown[]): LoadedConfig => ({ ...config(plugins), path: join(root, "arthur.config.ts") });
 	const hosts: Host[] = [];
 	const keep = (host: Host) => void hosts.push(host);

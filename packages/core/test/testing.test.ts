@@ -8,7 +8,7 @@ import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Plugin } from "@arthur/core/plugin";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 
 // A plugin as a later one will be: it provides one name and calls another in its setup.
 const schedule = (options: { readonly at: string }): Plugin => ({
@@ -116,10 +116,7 @@ const delivery: Plugin = {
 };
 
 test("the fake host records the kinds and roles a plugin registers and spawns on the test's repository with its checks, steps and prompt", async () => {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(root);
-	for (const args of [["init", "--quiet"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]])
-		execFileSync("git", ["-C", root, ...args]);
+	const root = gitRepository({}, join(temporaryFolder(), "acme"));
 	const fake = fakeHost({ name: "delivery", root });
 	await fake.setup(delivery);
 	assert.deepEqual(fake.kinds, [{ name: "review", readOnly: true, role: "reviewer" }]);
@@ -145,14 +142,10 @@ test("the fake host records the kinds and roles a plugin registers and spawns on
 
 // The repository `acme` (prefix AC) with one committed ticket AC0001 in `status`, and the fake host on it with its project list.
 function acme(status: string) {
-	const root = join(temporaryFolder(), "acme");
 	const ticket = "spec/features/AC0001-one/ticket.md";
-	mkdirSync(join(root, dirname(ticket)), { recursive: true });
-	writeFileSync(join(root, ticket), "# AC0001\n");
+	const list = JSON.stringify([{ id: "AC0001", title: "One", status, path: ticket, updated: "2026-01-01T00:00:00Z" }]);
+	const root = gitRepository({ [ticket]: "# AC0001\n", "spec/build.json": list }, join(temporaryFolder(), "acme"));
 	const board = join(root, "spec/build.json");
-	writeFileSync(board, JSON.stringify([{ id: "AC0001", title: "One", status, path: ticket, updated: "2026-01-01T00:00:00Z" }]));
-	for (const args of [["init", "--quiet"], ["add", "--all"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "first"]])
-		execFileSync("git", ["-C", root, ...args]);
 	const fake = fakeHost({ name: "delivery", root });
 	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
 	return { root, ticket, fake, status: () => JSON.parse(readFileSync(board, "utf8"))[0].status };
@@ -294,7 +287,7 @@ test("a run SIGKILL ended leaves its root with closed folders in it; the next te
 
 test("a gone run's root the kit cannot take, a folder of this process's pid in its name's place, is kept with a line and nothing else is removed", () => {
 	const temp = temporaryFolder();
-	const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+	const gone = spawnSync("true").pid;
 	mkdirSync(join(temp, `arthur-test-${gone}-zzzzzz`, "inside"), { recursive: true });
 	// `exec` keeps the shell's pid, which names the folder in the way.
 	const kit = import.meta.resolve("@arthur/core/testing");
@@ -370,6 +363,56 @@ test("under the kit, HOME and TMPDIR are folders of its own, git commits as its 
 	// GIT_TRACE names each program Git starts; the second commit turns maintenance on again, to show the trace would name it.
 	const traced = (...config: string[]) => spawnSync("git", ["-C", repository, ...config, "commit", "--quiet", "--allow-empty", "-m", "next"], { env: { ...process.env, GIT_TRACE: "1" }, encoding: "utf8" });
 	assert.deepEqual([traced(), traced("-c", "maintenance.auto=true")].map((run) => [run.status, run.stderr.includes("git maintenance run --auto")]), [[0, false], [0, true]]);
+});
+
+const inside = (repository: string, ...args: string[]) => execFileSync("git", ["-C", repository, ...args], { encoding: "utf8" }).trim();
+
+test("two copies of one gitRepository share no state: a commit, a branch, a config key or a file changed in one is in no other, nor in one made after", () => {
+	const files = { "README.md": "# demo\n", "spec/build.json": "[]\n" };
+	const [one, other] = [gitRepository(files), gitRepository(files)];
+	const first = inside(other, "rev-parse", "HEAD");
+	writeFileSync(join(one, "README.md"), "# changed\n");
+	inside(one, "commit", "--quiet", "--all", "-m", "second");
+	inside(one, "branch", "side");
+	inside(one, "config", "acme.key", "one");
+	writeFileSync(join(one, "spec/build.json"), "[1]\n");
+	assert.equal(inside(one, "log", "--format=%s"), "second\nfirst");
+	for (const copy of [other, gitRepository(files)]) {
+		assert.deepEqual([inside(copy, "rev-parse", "HEAD"), inside(copy, "log", "--all", "--format=%s"), inside(copy, "branch", "--format=%(refname:short)")], [first, "first", "main"]);
+		assert.deepEqual([spawnSync("git", ["-C", copy, "config", "acme.key"]).status, inside(copy, "status", "--porcelain")], [1, ""]);
+		assert.deepEqual(Object.keys(files).map((path) => readFileSync(join(copy, path), "utf8")), Object.values(files));
+		assert.notEqual(spawnSync("git", ["-C", copy, "cat-file", "-e", inside(one, "rev-parse", "HEAD")]).status, 0, "nor the commit's object");
+	}
+});
+
+test("gitRepository: branch main with the files in its one commit, an empty one without any, none for null; at a path given beside what lies there, its parents made; then its setup calls", () => {
+	const commits = (repository: string) => inside(repository, "log", "--format=%s by %an <%ae>", "--name-only");
+	assert.equal(commits(gitRepository({ "a/b/c.md": "c\n" })), "first by test <test@example.com>\n\na/b/c.md");
+	assert.equal(commits(gitRepository()), "first by test <test@example.com>");
+	const path = join(temporaryFolder(), "in", "acme");
+	mkdirSync(path, { recursive: true });
+	writeFileSync(join(path, "own.md"), "own\n");
+	assert.equal(gitRepository(null, path), path);
+	assert.deepEqual([inside(path, "symbolic-ref", "HEAD"), spawnSync("git", ["-C", path, "rev-parse", "--verify", "--quiet", "HEAD"]).status, inside(path, "status", "--porcelain")], ["refs/heads/main", 1, "?? own.md"]);
+	const made = gitRepository({}, join(temporaryFolder(), "in", "acme"), [["tag", "v1"], ["commit", "--quiet", "--allow-empty", "-m", "next"]]);
+	assert.equal(inside(made, "log", "--format=%s%d"), "next (HEAD -> main)\nfirst (tag: v1)");
+});
+
+test("gitRepository starts git for the first of the same files and setup calls only; a first one that failed is made at the next call; the user's config neither signs its commit nor has to name him", (t) => {
+	const saved = { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL };
+	t.after(() => void Object.assign(process.env, saved));
+	const files = { "once.md": "once\n" };
+	gitRepository(files);
+	gitRepository(files, undefined, [["tag", "v1"]]);
+	process.env.PATH = temporaryFolder();
+	const copy = gitRepository(files);
+	const tagged = gitRepository(files, undefined, [["tag", "v1"]]);
+	for (const [other, setup] of [[{ "other.md": "" }], [null, [["tag", "v1"]]], [files, [["tag", "v2"]]]] as const) assert.throws(() => gitRepository(other, undefined, setup), { code: "ENOENT" });
+	process.env.PATH = saved.PATH;
+	assert.deepEqual([copy, tagged].map((repository) => inside(repository, "tag", "--list")), ["", "v1"]);
+	process.env.GIT_CONFIG_GLOBAL = join(temporaryFolder(), "gitconfig");
+	writeFileSync(process.env.GIT_CONFIG_GLOBAL, "[user]\n\tuseConfigOnly = true\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = false\n");
+	assert.equal(inside(gitRepository({ "other.md": "" }), "log", "--format=%s"), "first");
 });
 
 // A child that loads the kit in `cwd` with `cache` as its NODE_COMPILE_CACHE (undefined: unset) prints the variable after the load, its

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { jobSlice, temporaryFolder, until } from "@arthur/core/testing";
+import { gitRepository, jobSlice, temporaryFolder, until } from "@arthur/core/testing";
 import { fakeGithub } from "../packages/github/test/fake-github.ts";
 
 // AR0590: a job of shop1, spawned by the real CLI with every plugin that registers an in-job command, in its real sandbox, reads
@@ -36,10 +36,8 @@ test("a job of shop1 gets Permission denied on shop2's record, the event log, pl
 		const id = `${prefix}0001`;
 		const ticket = `spec/features/${id}-${name}/ticket.md`;
 		const board = [{ id, title: `The ${name} ticket`, status: "planned", path: ticket, updated: "2026-10-30T08:00:00Z" }];
-		write(join(folder, name), { [ticket]: `# ${id} - The ${name} ticket\n`, [ticket.replace("ticket.md", "findings.md")]: `# ${id} - Findings\n\n## F1. A ${name} finding\n\n- Status: open\n`, "spec/build.json": JSON.stringify(board) });
-		git(join(folder, name), "init", "--quiet", "--initial-branch=main");
-		git(join(folder, name), "add", "--all");
-		git(join(folder, name), "commit", "--quiet", "-m", "first");
+		const files = { [ticket]: `# ${id} - The ${name} ticket\n`, [ticket.replace("ticket.md", "findings.md")]: `# ${id} - Findings\n\n## F1. A ${name} finding\n\n- Status: open\n`, "spec/build.json": JSON.stringify(board) };
+		gitRepository(files, join(folder, name));
 		git(join(folder, name), "remote", "add", "origin", join(folder, "acme", `${name}.git`));
 		const pieces = [{ projects: { prefix, path: `../../../${name}` } }, { github: { workflow: "ci.yml" } }];
 		write(arthur, { [`projects/${name}/project.config.ts`]: `export default ${JSON.stringify(pieces)};\n` });

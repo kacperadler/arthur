@@ -17,7 +17,7 @@ import { processTable } from "../src/process-table.ts";
 import { type JobRunner, jobRunner } from "../src/jobs.ts";
 import steerExtension from "../src/steer.ts";
 import { queueSteer } from "../src/steer-inbox.ts";
-import { type AgentRun, fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { type AgentRun, fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
@@ -26,12 +26,7 @@ const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 // kind `review` and `audit`, which resumes once at its budget of $1.
 function setup(agent: string): { readonly root: string; readonly home: string; readonly jobs: JobRunner; readonly bus: Bus } {
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "acme\n");
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
+	const root = gitRepository({ "README.md": "acme\n" }, join(folder, "acme"));
 	const home = join(folder, "home");
 	const time = clock("UTC", undefined, () => new Date("2026-10-16T08:00:00Z"));
 	const bus = eventBus(home);
@@ -877,12 +872,7 @@ test("a continued worker moves its ticket from review back to in-progress with o
 
 // A repository `acme` whose config runs `agent` and whose plugin `orchestration` runs `plugin`, source text, at its setup; `arthur` is the binary there.
 function binary(agent: string, plugin = "") {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(root);
-	writeFileSync(join(root, ".gitignore"), ".arthur/\n");
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
+	const root = gitRepository({ ".gitignore": ".arthur/\n" }, join(temporaryFolder(), "acme"));
 	writeFileSync(join(root, "arthur.config.ts"), `import { existsSync } from "node:fs";\nexport default { core: { timeZone: "UTC", jobs: { unsandboxed: true }, agent: { command: ${JSON.stringify(agent)} } }, plugins: [{ name: "orchestration", setup(host) { ${plugin}; } }] };\n`);
 	const arthur = (...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH ?? "", XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_JOB_SLICE: jobSlice.slice } });
 	return { root, home: join(root, ".arthur"), arthur };

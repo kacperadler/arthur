@@ -7,7 +7,7 @@ import { readEvents } from "../src/event-log.ts";
 import { eventBus } from "../src/events.ts";
 import type { Slice } from "../src/job-scope.ts";
 import { jobRunner } from "../src/jobs.ts";
-import { jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 // The machine test files' shared setup: a fake `ssh`, a repository and a machine `gpu` there, and the helpers they read records with.
 
@@ -45,10 +45,7 @@ export const calls = () => (existsSync(sshLog) ? readFileSync(sshLog, "utf8").sp
 export function setup(options: { readonly agent?: string; readonly arthur?: string; readonly place?: () => readonly unknown[]; readonly caps?: () => readonly unknown[]; readonly roles?: () => readonly unknown[]; readonly prompt?: () => readonly unknown[]; readonly hide?: (text: string) => string; readonly slice?: Slice; readonly unsandboxed?: boolean } = {}) {
 	rmSync(sshLog, { force: true });
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	commit(root, "first");
+	const root = gitRepository({}, join(folder, "acme"));
 	const home = join(folder, "home");
 	const machine = temporaryFolder();
 	writeFileSync(join(bin, "machine"), machine);

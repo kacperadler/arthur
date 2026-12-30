@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import checks from "../src/checks-extension.ts";
 import { delivery } from "../src/delivery.ts";
 
@@ -22,12 +22,8 @@ type Call = { readonly toolName: string; readonly input?: object; readonly outpu
 // worktree's HEAD in it written `<commit>`; `begin(id, call)` and `end(id, call)` play one half of a call; `stop()` plays the run's
 // end, `session_stop`, and answers what each handler said; `job(fields)` writes the job record's files.
 function load(t: TestContext, packageJson: string | null = BOTH) {
-	const [home, worktree] = [temporaryFolder(), temporaryFolder()];
+	const [home, worktree] = [temporaryFolder(), gitRepository(packageJson === null ? {} : { "package.json": packageJson })];
 	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", worktree, ...args], { encoding: "utf8" }).trim();
-	git("init", "--quiet");
-	if (packageJson !== null) writeFileSync(join(worktree, "package.json"), packageJson);
-	git("add", "--all");
-	git("commit", "--quiet", "--allow-empty", "-m", "first");
 	const [before, record] = [process.env.ARTHUR_JOB, join(home, "jobs", "2026-01-01-worker-00000001")];
 	process.env.ARTHUR_JOB = record;
 	t.after(() => (before === undefined ? delete process.env.ARTHUR_JOB : (process.env.ARTHUR_JOB = before)));
@@ -367,9 +363,7 @@ test("the run's end gets one answer, the checks' reminder then the processes', e
 });
 
 test("delivery registers this extension alone, the one that answers a run's end: a job's record names it and no other", async () => {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(root);
-	for (const args of [["init", "--quiet", "--initial-branch=main"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]]) execFileSync("git", ["-C", root, ...args]);
+	const root = gitRepository({}, join(temporaryFolder(), "acme"));
 	const fake = fakeHost({ name: "delivery", root });
 	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
 	await fake.setup(delivery());

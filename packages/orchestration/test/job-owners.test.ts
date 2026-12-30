@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { orchestration } from "../src/orchestration.ts";
 import { ownerSaid } from "./owner-said.ts";
 
@@ -20,30 +19,19 @@ const LOGO = "spec/features/SH0002-x/ticket.md";
 // A folder whose id has 3 digits, which is no ticket's.
 const SHORT = "spec/features/SH003-x/notes.md";
 const BOARD = JSON.stringify([CART, LOGO].map((path, index) => ({ id: `SH000${index + 1}`, title: "Fix", status: "planned", path, updated: "2026-01-01T00:00:00.000Z" })));
+// What each project's repository holds.
+const FILES = { "spec/build.json": BOARD, [CART]: "# Cart\n", [CART_PLAN]: "# Plan\n", [LOGO]: "# Logo\n", [SHORT]: "# Notes\n" };
 const list = (folder: string) => (existsSync(folder) ? readdirSync(folder).sort() : []);
-
-function repository(): string {
-	const root = temporaryFolder();
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
-	git("init", "--quiet", "--initial-branch=main");
-	for (const [path, text] of [["spec/build.json", BOARD], [CART, "# Cart\n"], [CART_PLAN, "# Plan\n"], [LOGO, "# Logo\n"], [SHORT, "# Notes\n"]] as const) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
-	return root;
-}
 
 // The plugin on a fake host with `shop`'s agents, `blog`'s lead and `docs` without one; every job's agent ends at once with `message`.
 async function load(t: TestContext, message = "Done.", piece: object = AGENTS) {
 	process.env.PATH = `${dirname(fakeAgent({ steps: [{ message }] }))}${delimiter}${PATH}`;
 	const fake = fakeHost({ name: "orchestration", now: new Date("2026-03-10T12:00:00Z") });
-	const root = repository();
+	const root = gitRepository(FILES);
 	fake.provide("projects", () => [
 		{ name: "shop", path: root, prefix: "SH", pieces: { orchestration: piece } },
-		{ name: "docs", path: repository(), prefix: "DC" },
-		{ name: "blog", path: repository(), prefix: "BL", pieces: { orchestration: { chat: chat("9") } } },
+		{ name: "docs", path: gitRepository(FILES), prefix: "DC" },
+		{ name: "blog", path: gitRepository(FILES), prefix: "BL", pieces: { orchestration: { chat: chat("9") } } },
 	]);
 	const out: string[] = [];
 	const err: string[] = [];

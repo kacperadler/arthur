@@ -6,7 +6,7 @@ import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { JOB_SCOPE } from "@arthur/core/inside-job";
-import { type AgentRun, type FakeHost, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, type FakeHost, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { orchestration } from "../src/orchestration.ts";
 import { ownerSaid } from "./owner-said.ts";
 
@@ -45,7 +45,7 @@ async function setup(t: TestContext, env: Record<string, string> = {}) {
 		writeFileSync(path, text);
 	}
 	// The coordinator's context reads each project's prompt, which needs its repository.
-	for (const root of [acme, shop]) execFileSync("git", ["init", "--quiet", root]);
+	for (const root of [acme, shop]) gitRepository(null, root);
 	const projects = [{ name: "acme", path: acme, prefix: "AC" }, { name: "shop", path: shop, prefix: "SH" }];
 	const fake = fakeHost({ name: "orchestration", timeZone: "Europe/Warsaw", now: NOW, env });
 	fake.provide("projects", () => projects);

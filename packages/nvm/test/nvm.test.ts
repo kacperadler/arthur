@@ -1,32 +1,22 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Requirement } from "@arthur/core/plugin";
-import { fakeAgent, type FakeHost, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, type FakeHost, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { checkOptions } from "../src/nvm-options.ts";
 import { nvm } from "../src/nvm.ts";
 
 // The nvm plugin against the fake host and a fake `$NVM_DIR/nvm.sh`, whose `nvm which <version>` answers the newest
 // `versions/node/v<version>*/bin/node` there as nvm does, and says what nvm says of a version not installed.
 
-const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 // What `arthur init` writes into a repository: the major version of the Node it runs on.
 const MAJOR = process.versions.node.split(".")[0] ?? "";
 const CLI = fileURLToPath(import.meta.resolve("@arthur/core/cli"));
 
 function repository(files: Readonly<Record<string, string>>): string {
-	const root = temporaryFolder();
-	git(root, "init", "--quiet", "--initial-branch=main");
-	for (const [path, text] of Object.entries({ "README.md": "# demo\n", ...files })) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
-	return root;
+	return gitRepository({ "README.md": "# demo\n", ...files });
 }
 
 // nvm in `folder` with each of `versions` installed, its `node` this Node; each call of `nvm` noted in `folder/calls`.

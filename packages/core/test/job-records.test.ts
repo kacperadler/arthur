@@ -12,7 +12,7 @@ import { eventBus } from "../src/events.ts";
 import { jobCommands } from "../src/job-commands.ts";
 import { findJob } from "../src/job-records.ts";
 import { type JobRunner, jobRunner } from "../src/jobs.ts";
-import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const NOW = new Date("2026-10-16T12:00:00Z");
@@ -21,12 +21,7 @@ const NOW = new Date("2026-10-16T12:00:00Z");
 // on a registry, as a channel routes them, `stuck` the lines `/jobs` adds; the plugin `delivery` owns the read-only kind `review`.
 function setup(agent = fakeAgent({ steps: [{ message: "Done." }] }), keep: (job: unknown) => unknown = () => undefined) {
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "acme\n");
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
+	const root = gitRepository({ "README.md": "acme\n" }, join(folder, "acme"));
 	const home = join(folder, "home");
 	mkdirSync(home);
 	const time = clock("UTC", undefined, () => NOW);
@@ -289,8 +284,7 @@ test("arthur prune keeps a job's worktree, branch and record while the worktree 
 
 test("arthur prune keeps the worktree, branch and record of a job whose record names a branch, worktree or root its spawn did not make, saying why", async () => {
 	const { root, home, jobs } = setup();
-	const [job, other, repository] = [await worker(jobs, home), await worker(jobs, home), temporaryFolder()];
-	git(repository, "init", "--quiet");
+	const [job, other, repository] = [await worker(jobs, home), await worker(jobs, home), gitRepository(null)];
 	git(root, "branch", "owner");
 	const write = (name: string, value: string) => writeFileSync(join(home, "jobs", job.id, name), value);
 	const kept = (why: string) => [`${job.id}: kept its worktree, branch and record: ${why}`];

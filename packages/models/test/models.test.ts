@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { everyOption, type OptionTable } from "@arthur/core/option-table";
 import type { Requirement } from "@arthur/core/plugin";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { checkOptions, table } from "../src/model-options.ts";
 import { DEFAULTS, type ModelsOptions, models } from "../src/models.ts";
 
@@ -290,9 +290,7 @@ async function ended(home: string, id: string): Promise<string> {
 
 // A repository with one commit, and `omp` the fake agent playing `run` with its environment written to `env` beside it.
 function repository(run: AgentRun) {
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const root = gitRepository();
 	const omp = fakeAgent(run);
 	const bin = temporaryFolder();
 	writeFileSync(join(bin, "omp"), `#!/bin/sh\nenv > '${join(bin, "env")}'\nexec '${omp}' "$@"\n`, { mode: 0o755 });

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync 
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { takeLock } from "@arthur/core/lock";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { delivery } from "../src/delivery.ts";
 import { fakeNpm } from "./fake-npm.ts";
 import { noIdentityAnywhere, plantAfterCheck } from "./merge-setup.ts";
@@ -28,15 +28,9 @@ const FIRST = { "README.md": "# acme\n", "src.ts": "export const shop = 1;\n", "
 // answers, no PATH ("") without `onNvm`; `run` runs `arthur commit-board` as the CLI does, a throw being `arthur commit-board: <message>` and exit code 1,
 // without the lines a host with no user manager or sandbox adds.
 async function load(t: TestContext, files: Readonly<Record<string, string>> = FIRST, options: Parameters<typeof delivery>[0] = {}, onNvm = true) {
-	const [root, blog, plain, bin, nvm] = [join(temporaryFolder(), "acme"), join(temporaryFolder(), "blog"), temporaryFolder(), temporaryFolder(), temporaryFolder()];
-	for (const each of [root, blog]) {
-		mkdirSync(each);
-		git(each, "init", "--quiet", "--initial-branch=main");
-		for (const [key, value] of [["user.name", "t"], ["user.email", "t@example.com"]] as const) git(each, "config", key, value);
-	}
-	write(root, files);
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
+	const [plain, bin, nvm] = [temporaryFolder(), temporaryFolder(), temporaryFolder()];
+	const identity = [["config", "user.name", "t"], ["config", "user.email", "t@example.com"]];
+	const [root, blog] = [gitRepository(files, join(temporaryFolder(), "acme"), identity), gitRepository(null, join(temporaryFolder(), "blog"), identity)];
 	const fake = fakeHost({ name: "delivery", root });
 	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }, { name: "blog", path: blog, prefix: "BL" }, { name: "plain", path: plain, prefix: "PL" }]);
 	const npm = fakeNpm(bin);
@@ -102,10 +96,7 @@ test("a folder named as a board file is none: no file below it is committed, a r
 	// As a coordinator that writes only spec/ could leave them: code below folders named as the board's plain files and as its globs' own text.
 	const below = ["spec/decisions.jsonl/evil_spec.rb", "spec/decisions.jsonl/notes.md", "CHANGELOG.md/src/code.ts", "spec/features/**/*.md/evil.rb", "spec/quality/*.md/evil.rb", "spec/features/AC0001-shop/x.md/evil.rb"];
 	write(root, Object.fromEntries(below.map((path) => [path, "code\n"])));
-	const nested = join(root, "spec/retro/2026-01-01.md");
-	mkdirSync(nested, { recursive: true });
-	git(nested, "init", "--quiet");
-	git(nested, "commit", "--quiet", "--allow-empty", "-m", "nested");
+	gitRepository({}, join(root, "spec/retro/2026-01-01.md"));
 	const [before, dirty] = [head(), status(root)];
 	const nothing = await run(["Board: nothing"]);
 	assert.deepEqual([nothing.code, nothing.err, head(), status(root)], [undefined, "", before, dirty]);

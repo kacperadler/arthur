@@ -79,7 +79,7 @@ test("a lock this process released counts as a dead holder's, also a file of its
 });
 
 test("a lock of a dead pid, one that names no pid, or one an earlier boot wrote is taken over", () => {
-	const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+	const dead = spawnSync("true").pid;
 	// A live pid other than this one: only the boot it names makes the lock stale, on a system that names its boot.
 	const earlierBoot = existsSync(BOOT_ID) ? [`${process.ppid} 00000000-0000-0000-0000-000000000000`] : [];
 	for (const text of [String(dead), crashed(dead), "", "not a pid", ...earlierBoot]) {
@@ -159,7 +159,7 @@ test("takeLock refuses while its holder lives, naming it, and release removes on
 });
 
 test("a takeover guard left by a crashed taker is cleared, and the dead holder's lock is taken over", () => {
-	const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+	const dead = spawnSync("true").pid;
 	const folder = temporaryFolder();
 	const path = join(folder, "board.lock");
 	writeFileSync(path, crashed(dead));
@@ -179,7 +179,7 @@ test("processes racing for a dead holder's lock past a crashed taker's guard hol
 // Before each round the files are written with a dead pid; then 8 processes take `board.lock` at once, each holding it
 // 1 ms. The moments each held it, on the machine's monotonic clock that all processes share, must never overlap.
 async function race(seeded: readonly string[], rounds: number): Promise<void> {
-	const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+	const dead = spawnSync("true").pid;
 	const folder = temporaryFolder();
 	const code = `const { withLock } = await import(${JSON.stringify(import.meta.resolve("../src/lock.ts"))});
 		const sleep = new Int32Array(new SharedArrayBuffer(4));

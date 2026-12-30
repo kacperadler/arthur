@@ -6,7 +6,7 @@ import { availableParallelism } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { loadConfig } from "@arthur/core";
-import { fakeAgent, fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { type ResourcesOptions, resources } from "../src/resources.ts";
 import { checkSample } from "../src/machine-free.ts";
 import { roomOf } from "../src/room.ts";
@@ -68,9 +68,7 @@ const FREE = JSON.stringify({ cores: 8, load: 0, free: 8 * GB, total: 16 * GB })
 // df run on the paths the plugin's answer names, as the check's one ssh call runs it there, its errors in its output.
 async function load(t: TestContext, options: ResourcesOptions) {
 	for (const file of [dfLog, sshLog]) rmSync(file, { force: true });
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const root = gitRepository();
 	const gate = join(temporaryFolder(), "gate");
 	const saved = process.env.PATH;
 	process.env.PATH = [dirname(fakeAgent({ steps: [{ waitFor: gate }, { message: "Done." }] })), saved].join(delimiter);

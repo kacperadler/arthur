@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { PhoneFrom } from "@arthur/core/plugin";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { findings } from "../src/findings.ts";
 
 const CLI = fileURLToPath(import.meta.resolve("@arthur/core/plugin").replace(/plugin\.ts$/, "cli.ts"));
@@ -93,7 +93,7 @@ test("/findings: the newest unmerged branch of a job of the ticket whose finding
 	};
 	tickets(demo, "DM", "in-progress", 2);
 	writeFileSync(file("DM0001"), "main\n");
-	git("2026-10-01T00:00:00Z", "init", "--quiet", "--initial-branch", "main");
+	gitRepository(null, demo);
 	git("2026-10-01T00:00:00Z", "add", "--all");
 	git("2026-10-01T00:00:00Z", "commit", "--quiet", "--message", "first");
 	const one = "spec/features/DM0001-ticket/ticket.md";
@@ -138,7 +138,7 @@ test("/findings: a replacement under refs/replace does not change the branch's f
 	const file = join(demo, "spec", "features", "DM0001-ticket", "findings.md");
 	tickets(demo, "DM", "in-progress", 1);
 	writeFileSync(file, "main\n");
-	git("init", "--quiet", "--initial-branch", "main");
+	gitRepository(null, demo);
 	git("add", "--all");
 	git("commit", "--quiet", "--message", "first");
 	for (const [name, text] of [["arthur/new", "new\n"], ["arthur/forged", "forged\n"]] as const) {

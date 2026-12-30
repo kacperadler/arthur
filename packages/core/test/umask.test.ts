@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { readEvents } from "../src/event-log.ts";
-import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const LOCK = join(import.meta.dirname, "..", "src", "lock.ts");
-const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 
 const alive = (pid: number) => {
 	try {
@@ -28,12 +27,7 @@ const open = (folder: string) =>
 test("under umask 022 every file and folder an arthur command and its job write is its user's alone: the record, the logs, a lock and the worktree", async (t) => {
 	const mask = process.umask(0o022);
 	t.after(() => process.umask(mask));
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(root);
-	writeFileSync(join(root, ".gitignore"), ".arthur/\n");
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
+	const root = gitRepository({ ".gitignore": ".arthur/\n" }, join(temporaryFolder(), "acme"));
 	const agent = fakeAgent({ steps: [{ message: "Built it.", cost: 0 }] });
 	// A lock the plugin takes at each load and never releases, so its file stays to be looked at.
 	const setup = `setup(host) { takeLock(join(host.folder, "held.lock")); }`;

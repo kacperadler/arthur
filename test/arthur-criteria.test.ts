@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Plugin } from "@arthur/core/plugin";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository } from "@arthur/core/testing";
 import { delivery } from "@arthur/delivery";
 import { manage } from "@arthur/manage";
 import { orchestration } from "@arthur/orchestration";
@@ -40,8 +39,7 @@ test("every role of the plugins that register one reads each of its criteria fil
 // AR0273: `arthur init` of a new project, with the packages of this repository loaded, writes each criteria file a role
 // reads as its package ships it; the reviewer's `review.md` is delivery's, never its title alone.
 test("arthur init writes the criteria files the loaded packages ship, delivery's review.md included", async (t) => {
-	const shop = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: shop });
+	const shop = gitRepository(null);
 	const code = ["core", "projects", "delivery", "manage", "orchestration"].map((name) => join(ROOT, "packages", name));
 	const fake = await load([{ name: "shop", prefix: "SH", path: shop }], code);
 	const log = t.mock.method(console, "log", () => undefined);

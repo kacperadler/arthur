@@ -9,7 +9,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { doctor } from "../src/doctor.ts";
 import { noSandbox } from "../src/job-sandbox.ts";
 import { coreRequirements } from "../src/requirements.ts";
-import { temporaryFolder, until } from "../src/testing.ts";
+import { gitRepository, temporaryFolder, until } from "../src/testing.ts";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const USER = userInfo().username;
@@ -242,7 +242,7 @@ test("arthur doctor: an env file in a Git checkout that does not ignore it is a 
 		return [run.status, run.stdout.split("\n").find((text) => text.startsWith("core env ignored: "))];
 	};
 	assert.deepEqual(line(), [0, "core env ignored: ok"], "outside any checkout");
-	git("init", "-q");
+	gitRepository(null, folder);
 	const missing = `core env ignored: missing: the env file ${join(folder, "env")} lies in the Git checkout ${folder}, which does not ignore it; without it: a commit there takes its values into the repository, and a push sends them to every clone; fix: printf '\\n%s\\n' 'env' >> '${join(folder, ".gitignore")}', or move it to ~/.config/arthur/.env and remove core.envFile from arthur.config.ts (docs/setup.md, step 6)`;
 	assert.deepEqual(line(), [1, missing], "not ignored, even before the file exists");
 	writeFileSync(join(folder, ".gitignore"), ".env\n");
@@ -266,10 +266,8 @@ test("arthur doctor: an env file in a Git checkout that does not ignore it is a 
 });
 
 test("each env file fix runs as printed, in a folder with a space, for a name with a quote or what a .gitignore line reads as its own syntax, and gives ok", async () => {
-	const folder = join(temporaryFolder(), "my 'secret' files");
-	mkdirSync(folder);
+	const folder = gitRepository(null, join(temporaryFolder(), "my 'secret' files"));
 	const git = (...args: string[]) => assert.equal(spawnSync("git", ["-C", folder, ...args], { encoding: "utf8" }).status, 0, args.join(" "));
-	git("init", "-q");
 	for (const name of ["my env", "it's", "#env", "!env", "env ", "e[nv]", "e\\nv"]) {
 		const envFile = join(folder, name);
 		writeFileSync(envFile, "ARTHUR_X=1\n");
@@ -293,8 +291,7 @@ test("each env file fix runs as printed, in a folder with a space, for a name wi
 test("the env file's own folder decides whether it lies in a Git checkout, not the folder arthur runs in", async (t) => {
 	const cwd = process.cwd();
 	t.after(() => process.chdir(cwd));
-	const [repository, plain] = [temporaryFolder(), temporaryFolder()];
-	assert.equal(spawnSync("git", ["-C", repository, "init", "-q"]).status, 0);
+	const [repository, plain] = [gitRepository(null), temporaryFolder()];
 	const line = async (envFile: string) => {
 		const ignored = coreRequirements({ home: "/unused", envFile, agent: { command: "omp" }, jobs: { unsandboxed: false } }, () => []).filter((requirement) => requirement.name === "env ignored");
 		return (await doctor(ignored, []))[0]?.text;

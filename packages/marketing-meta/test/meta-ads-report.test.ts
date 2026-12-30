@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { cutReport } from "../src/ads-send.ts";
 import { marketingMeta } from "../src/marketing-meta.ts";
 import { ACCOUNT, ADS_TOKEN, type FakeInsight, fakeGraph, graphError, PAGE, PAGE_TOKEN, TOKEN } from "./fake-graph.ts";
@@ -708,8 +708,7 @@ test("without ads.reportAt nothing is registered; with it and no schedule plugin
 });
 
 test("a config that lists the schedule plugin after marketing-meta loads: its setup runs after schedule's, so ads.reportAt finds it", () => {
-	const folder = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", folder]);
+	const folder = gitRepository(null);
 	const plugin = JSON.stringify(fileURLToPath(new URL("../src/marketing-meta.ts", import.meta.url)));
 	const stub = (name: string, provides: string, answer: string) => `{ name: "${name}", setup(host) { host.provide("${provides}", () => ${answer}); } }`;
 	const plugins = [`{ name: "orchestration", setup() {} }`, stub("projects", "projects", "[]"), `marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN" }], ads: { reportAt: "09:00" } })`, stub("schedule", "schedule.register", "undefined")];

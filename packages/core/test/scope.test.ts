@@ -13,7 +13,7 @@ import { insideJob } from "../src/inside-job.ts";
 import type { Caps, Slice } from "../src/job-scope.ts";
 import { oomFirst } from "../src/job-memory.ts";
 import { jobRunner, type Spawn } from "../src/jobs.ts";
-import { type AgentRun, fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { type AgentRun, fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 // Every job here runs in the kit's slice, `jobSlice`, never Arthur's own, and the kit removes it when the process exits.
 const manager = spawnSync("systemctl", ["--user", "show-environment"]).status === 0;
@@ -27,12 +27,7 @@ const show = (unit: string, property: string) => execFileSync("systemctl", ["--u
 // spawn's `jobs.limits`, one answer per plugin that provides it.
 function setup(agent: string, slice: Slice = jobSlice, caps: (spawn: Spawn) => readonly Caps[] = () => []) {
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "acme\n");
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "first");
+	const root = gitRepository({ "README.md": "acme\n" }, join(folder, "acme"));
 	const home = join(folder, "home");
 	const time = clock("UTC", undefined, () => new Date("2026-10-16T08:00:00Z"));
 	const collect = (name: string, [spawn]: readonly unknown[]) => (name === "jobs.limits" ? [...caps(spawn as Spawn)] : []);

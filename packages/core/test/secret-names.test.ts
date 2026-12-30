@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { readEvents } from "../src/event-log.ts";
 import { namedChunks, secretNames } from "../src/secret-names.ts";
-import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const NAME = "ARTHUR_ORCHESTRATION_TOKEN";
@@ -40,8 +40,6 @@ export default { core: { timeZone: "UTC", jobs: { unsandboxed: true }, envFile: 
 `;
 }
 
-const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
-
 // Without the user manager's variables, so a job runs bare, and with the kit's slice, so it never joins Arthur's own.
 function arthur(root: string, ...args: string[]): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
 	return spawnSync(process.execPath, [CLI, ...args], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH ?? "", XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_JOB_SLICE: jobSlice.slice } });
@@ -60,12 +58,7 @@ test("a token of the env file never lands under the home, in a line the CLI prin
 	const agent = join(secrets, "omp");
 	// Its stderr ends on the token's first characters, which wait for the pipe's end.
 	writeFileSync(agent, `#!/bin/sh\nprintf 'split ${token.slice(0, 10)}' >&2\nsleep 0.3\nprintf '${token.slice(10)} ends\\n' >&2\n'${played}' "$@"\ncode=$?\nprintf 'last ${token.slice(0, 10)}' >&2\nexit $code\n`, { mode: 0o755 });
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(root);
-	writeFileSync(join(root, ".gitignore"), ".arthur/\n");
-	git(dirname(root), "init", "--quiet", "--initial-branch=main", root);
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "first");
+	const root = gitRepository({ ".gitignore": ".arthur/\n" }, join(temporaryFolder(), "acme"));
 	writeFileSync(join(root, "arthur.config.ts"), config(sent, join(secrets, "env"), agent));
 	writeFileSync(join(root, "doc.md"), "# arthur\n");
 	const home = join(root, ".arthur");

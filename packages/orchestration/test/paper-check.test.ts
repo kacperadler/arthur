@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { orchestration } from "../src/orchestration.ts";
 
 // AR0570: orchestration's `merge.check` refuses a worker's branch that changes a ticket's ticket.md, the decision log or the
@@ -27,13 +27,9 @@ async function setup(t: TestContext) {
 	t.after(() => {
 		if (saved !== undefined) process.env.ARTHUR_JOB = saved;
 	});
-	const root = join(temporaryFolder(), "acme");
+	const root = gitRepository(FILES, join(temporaryFolder(), "acme"));
 	const write = (path: string, text: string) => (mkdirSync(dirname(join(root, path)), { recursive: true }), writeFileSync(join(root, path), text));
-	for (const [path, text] of Object.entries(FILES)) write(path, text);
 	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", root, ...args], { encoding: "utf8" });
-	git("init", "--quiet", "--initial-branch=main");
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
 	const fake = fakeHost({ name: "orchestration", root, timeZone: "UTC", now: new Date("2026-10-30T08:00:00Z") });
 	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
 	await fake.setup(orchestration());

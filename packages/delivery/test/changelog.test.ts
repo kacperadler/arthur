@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { delivery } from "../src/delivery.ts";
 
 // `arthur changelog` against the fake host, over the projects acme and beta, whose boards and ticket folders the test writes
@@ -105,7 +105,7 @@ function history(root: string, steps: readonly Step[]): string[] {
 		const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
 		return execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", root, ...args], { encoding: "utf8", env }).trim();
 	};
-	git(steps[0]?.at ?? "", "init", "--quiet", "--initial-branch=main");
+	gitRepository(null, root);
 	return steps.map(({ at, files, branch }) => {
 		if (branch) git(at, "checkout", "--quiet", "-b", "side");
 		for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
-import { type FakeHost, fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { type Project, type ProjectsOptions, projects } from "../src/projects.ts";
 import { type Listed, projectFolders } from "./folders.ts";
 
@@ -11,15 +11,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd,
 
 // A new repository with `files` in its one commit.
 function repository(files: Readonly<Record<string, string>> = { "README.md": "# demo\n" }): string {
-	const root = temporaryFolder();
-	git(root, "init", "--quiet", "--initial-branch=main");
-	for (const [path, text] of Object.entries(files)) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
-	return root;
+	return gitRepository(files);
 }
 
 // The options of these tests: the projects, each written to its own folder, and reposDir.
@@ -224,8 +216,7 @@ test("a clone's refusals name a repo's host and path, never the credential its U
 		assert.doesNotMatch(error.message, /my pass/);
 		return true;
 	});
-	git(reposDir, "init", "--quiet", "other");
-	git(join(reposDir, "other"), "remote", "add", "origin", "https://token:t0ken@example.com/acme/other.git");
+	gitRepository(null, join(reposDir, "other"), [["remote", "add", "origin", "https://token:t0ken@example.com/acme/other.git"]]);
 	await assert.rejects(load({ reposDir, list: [{ name: "other", prefix: "OT", repo }] }), {
 		message: `project other: ${join(reposDir, "other")} holds https://example.com/acme/other.git, not git://127.0.0.1:1/acme/shop.git; it is left as it is`,
 	});

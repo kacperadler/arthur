@@ -7,7 +7,7 @@ import { clock } from "../src/clock.ts";
 import { readEvents } from "../src/event-log.ts";
 import { eventBus } from "../src/events.ts";
 import { type Job, jobRunner } from "../src/jobs.ts";
-import { jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 import { guardedPlaces, jobPlace } from "../src/job-place.ts";
 import worktreeGuard, { worktreeRefusal } from "../src/worktree-guard.ts";
 
@@ -16,26 +16,14 @@ const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root
 
 // A new repository `<temporary folder>/<name>` with one commit.
 function repository(name: string): string {
-	const root = join(temporaryFolder(), name);
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), `${name}\n`);
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
-	return root;
+	return gitRepository({ "README.md": `${name}\n` }, join(temporaryFolder(), name));
 }
 
 // The repository `acme` with its home folder `acme/.arthur`, and two worker jobs the runner spawned from it, `own` and
 // `other`, ended, with `guarded`, the list their launch gave them. Their agent is an `omp` stand-in that loads each `-e`
 // extension as omp does, asks it about each of `calls`, and writes what was refused, in order, to `<its worktree's name>.json` beside itself.
 async function jobs(calls: readonly Call[] = []): Promise<{ readonly root: string; readonly home: string; readonly own: Job; readonly other: Job; readonly agent: string; readonly guarded: string }> {
-	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "acme\n");
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
+	const root = gitRepository({ "README.md": "acme\n" }, join(temporaryFolder(), "acme"));
 	const home = join(root, ".arthur");
 	const agent = join(temporaryFolder(), "omp");
 	writeFileSync(
@@ -1098,8 +1086,7 @@ test("a call writing a .git or commondir is refused, and a git write through one
 	// back, and a `.git` file that is no link.
 	mkdirSync(join(z, "sub"), { recursive: true });
 	writeFileSync(join(z, ".git"), `gitdir: ${root}/.git\n`);
-	mkdirSync(join(z, "inner"));
-	git(join(z, "inner"), "init", "--quiet");
+	gitRepository(null, join(z, "inner"));
 	writeFileSync(file, `gitdir: ${root}/.git\n`);
 	for (const folder of [g, join(gdir, ".git")]) {
 		for (const each of ["refs", "objects"]) mkdirSync(join(folder, each), { recursive: true });

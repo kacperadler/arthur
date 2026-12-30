@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { delivery } from "../src/delivery.ts";
+import { MERGED } from "./merge-setup.ts";
 
 // AR0665: who `arthur merge` asks for the owner's decision, held without its checks on main (merge-steps.test.ts holds those).
 const PATH = process.env.PATH ?? "";
@@ -14,18 +15,12 @@ const USAGE = "usage: arthur merge <job> (--auto | [--unreviewed] [--no-ci] --de
 // The repository `acme` (AC) with AC0001 planned and no checks; `decision.owner` passing AC-D1 for every merge, AC-D2 for
 // --unreviewed alone and AC-D3 for --no-ci alone, each request noted in `asked`; `merge(...args)` as the CLI runs it.
 async function load(t: TestContext) {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(dirname(join(root, TICKET)), { recursive: true });
-	writeFileSync(join(root, TICKET), '# AC0001 - Shop\n\n```json\n{ "id": "AC0001" }\n```\n');
-	writeFileSync(join(root, "spec/build.json"), JSON.stringify([{ id: "AC0001", title: "Shop", status: "planned", path: TICKET, updated: "2026-01-01T00:00:00Z" }]));
+	const files = {
+		[TICKET]: '# AC0001 - Shop\n\n```json\n{ "id": "AC0001" }\n```\n',
+		"spec/build.json": JSON.stringify([{ id: "AC0001", title: "Shop", status: "planned", path: TICKET, updated: "2026-01-01T00:00:00Z" }]),
+	};
+	const root = gitRepository(files, join(temporaryFolder(), "acme"), MERGED);
 	const git = (at: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", at, ...args], { encoding: "utf8" }).trim();
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "config", "user.name", "t");
-	git(root, "config", "user.email", "t@example.com");
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
-	// A merge, so no commit has code since one (`arthur merge --help`, AR0361).
-	git(root, "merge", "--quiet", "--no-ff", "-m", "Take main as it is", git(root, "commit-tree", "-p", "HEAD", "-m", "main as it is", "HEAD^{tree}"));
 	process.env.PATH = [dirname(fakeAgent({ steps: [{ message: "Done." }] })), PATH].join(delimiter);
 	t.after(() => {
 		process.env.PATH = PATH;

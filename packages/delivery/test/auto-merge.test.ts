@@ -3,15 +3,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { ciWaits } from "../src/ci-wait.ts";
 import { delivery } from "../src/delivery.ts";
 import { saveReview } from "../src/review-records.ts";
 import { fakeNpm } from "./fake-npm.ts";
+import { MERGED } from "./merge-setup.ts";
 
 const PATH = process.env.PATH ?? "";
 const TEST_JS = 'console.log("ℹ tests 1\\nℹ pass 1");\n';
-const PACKAGE = JSON.stringify({ scripts: { check: 'node -e ""', test: "node test.js" } });
+const PACKAGE = JSON.stringify({ scripts: { check: "true", test: "node test.js" } });
 const T0 = "2026-01-01T00:00:00Z";
 const TICKETS = 9;
 
@@ -26,7 +27,6 @@ const ciRun = (sha: string, branch: string, more: Partial<CiRun> = {}): CiRun =>
 // noted. `worker(n, files)` runs a worker on AC000n that commits `files`; `review(job, message)` a review ending on `message`;
 // `merge(...args)` runs `arthur merge` as the CLI does.
 async function load(t: TestContext, github = true) {
-	const root = join(temporaryFolder(), "acme");
 	const files: Record<string, string> = { "package.json": PACKAGE, "test.js": TEST_JS, "README.md": "# acme\n", "spec/vision.md": "# Acme\n", ".github/workflows/ci.yml": "on: push\n" };
 	const ids = Array.from({ length: TICKETS }, (_, at) => `AC000${at + 1}`);
 	for (const id of ids) files[`spec/features/${id}-t/ticket.md`] = `# ${id} - T\n\n\`\`\`json\n{ "id": "${id}" }\n\`\`\`\n`;
@@ -38,15 +38,7 @@ async function load(t: TestContext, github = true) {
 			writeFileSync(join(at, path), text);
 		}
 	};
-	write(root, files);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	// Repo-local, so `arthur merge`'s own `git merge` has an identity on a runner with no global one.
-	git(root, "config", "user.name", "t");
-	git(root, "config", "user.email", "t@example.com");
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
-	// A merge, so no commit has code since one (`arthur merge --help`, AR0361).
-	git(root, "merge", "--quiet", "--no-ff", "-m", "Take main as it is", git(root, "commit-tree", "-p", "HEAD", "-m", "main as it is", "HEAD^{tree}"));
+	const root = gitRepository(files, join(temporaryFolder(), "acme"), MERGED);
 	t.after(() => {
 		process.env.PATH = PATH;
 	});

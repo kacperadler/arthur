@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { board as ticketBoard } from "../src/board.ts";
-import { type FakeHost, fakeHost, temporaryFolder } from "../src/testing.ts";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder } from "../src/testing.ts";
 
 // 22:30 UTC is already the next day in Warsaw: the ticket's date is the core's time zone's.
 const NOW = new Date("2026-10-16T22:30:00Z");
@@ -408,7 +408,7 @@ test("a writer killed mid-write leaves nothing Git shows, and the next write tak
 		[`create("Two")`, "ticket.md", "ticket.md.tmp"],
 	]) {
 		const { board, root } = setup();
-		git(root, "init", "--quiet");
+		gitRepository(null, root);
 		board.create("One");
 		git(root, "add", "--all");
 		git(root, "commit", "--quiet", "--message", "One");

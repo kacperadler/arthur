@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:f
 import { delimiter, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { JobRecord, Ticket } from "@arthur/core/plugin";
-import { temporaryFolder } from "@arthur/core/testing";
+import { gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { AUDITS } from "../src/audit.ts";
 import { diskLines, HOUR_MS, type Space, stalledTickets, uncommittedBoard, unfiledReports, unpushed } from "../src/health-checks.ts";
 import { fileReport } from "../src/report-file.ts";
@@ -58,8 +58,7 @@ function repository() {
 	const git = (at: string, when: string, ...args: string[]) =>
 		execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", at, ...args], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when } }).trim();
 	execFileSync("git", ["init", "--quiet", "--bare", "--initial-branch=main", origin]);
-	mkdirSync(work);
-	git(work, ago(600), "init", "--quiet", "--initial-branch=main");
+	gitRepository(null, work);
 	const commit = (when: string, file: string) => {
 		writeFileSync(join(work, file), file);
 		git(work, when, "add", "--all");

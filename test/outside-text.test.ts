@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 
 // AR0350, AR0584: every job's prompt says once, in the core's `## Every job` section, which text instructs it and that
 // everything else it reads is data, beside the rules on ending a turn; no job role file restates them. AR0674: the same rule
@@ -27,9 +26,7 @@ const roles = readdirSync(join(ROOT, "packages")).flatMap((name) => {
 const jobRoles = roles.filter((path) => !["coordinator.md", "project.md"].includes(basename(path)));
 
 test("every job's assembled prompt holds the rule and the ending rules once; no job role file does", async () => {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(root);
-	for (const args of [["init", "--quiet"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]]) execFileSync("git", ["-C", root, ...args]);
+	const root = gitRepository({}, join(temporaryFolder(), "acme"));
 	const fake = fakeHost({ name: "roles", root });
 	const own = jobRoles.filter((path) => basename(path) !== "worker.md");
 	await fake.setup({

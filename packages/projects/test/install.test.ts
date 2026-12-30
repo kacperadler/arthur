@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
-import { type FakeHost, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { projects } from "../src/projects.ts";
 import { type Listed, projectFolders } from "./folders.ts";
 
@@ -15,10 +15,7 @@ const commit = (root: string, files: Readonly<Record<string, string>>) => {
 };
 
 function repository(files: Readonly<Record<string, string>> = { "README.md": "# demo\n" }): string {
-	const root = temporaryFolder();
-	git(root, "init", "--quiet", "--initial-branch=main");
-	commit(root, files);
-	return root;
+	return gitRepository(files);
 }
 
 // Fake `npm` and `bun` first on `PATH`, each noting its folder and arguments in `calls`; `bun` exits 1 when `fail` exists.

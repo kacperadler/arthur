@@ -5,7 +5,7 @@ import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadConfig } from "@arthur/core";
-import { fakeAgent, fakeHost, jobSlice, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, jobSlice, temporaryFolder, until } from "@arthur/core/testing";
 import { type ResourcesOptions, resources } from "../src/resources.ts";
 
 const manager = spawnSync("systemctl", ["--user", "show-environment"]).status === 0;
@@ -15,14 +15,8 @@ const TASK = `Ticket: ${TICKET}. Go.`;
 // The project `acme` as the projects plugin serves it: one commit holding ticket AC0001 on its board, in progress, whose
 // `ticket.md` has `json` as its JSON block.
 function acme(json = '{ "id": "AC0001" }'): string {
-	const folder = join(temporaryFolder(), "acme");
-	mkdirSync(join(folder, "spec/features/AC0001-one"), { recursive: true });
-	writeFileSync(join(folder, TICKET), ticketText(json));
-	writeFileSync(join(folder, "spec/build.json"), JSON.stringify([{ id: "AC0001", title: "One", status: "in-progress", path: TICKET, updated: "2026-10-18T00:00:00Z" }]));
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", folder]);
-	execFileSync("git", ["-C", folder, "add", "--all"]);
-	execFileSync("git", ["-C", folder, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first"]);
-	return folder;
+	const board = JSON.stringify([{ id: "AC0001", title: "One", status: "in-progress", path: TICKET, updated: "2026-10-18T00:00:00Z" }]);
+	return gitRepository({ [TICKET]: ticketText(json), "spec/build.json": board }, join(temporaryFolder(), "acme"));
 }
 const ticketText = (json: string) => `# AC0001 - One\n\n\`\`\`json\n${json}\n\`\`\`\n\n## Goal\n`;
 

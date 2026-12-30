@@ -236,7 +236,8 @@ test("with nvm.path provided, the install and checks run on its PATH, asked for 
 		return answer;
 	});
 	writeFileSync(join(root, "install.js"), 'console.log("installed");\n');
-	git(root, "add", "install.js");
+	writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { check: 'node -e ""', test: "node test.js" } }));
+	git(root, "add", "install.js", "package.json");
 	git(root, "commit", "--quiet", "-m", "an install script");
 	await take();
 	installAs("node install.js");

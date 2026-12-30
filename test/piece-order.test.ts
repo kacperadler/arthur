@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { temporaryFolder } from "@arthur/core/testing";
+import { gitRepository } from "@arthur/core/testing";
 
 // AR0589: a plugin with a piece sets up after projects, whatever the config's order, so the host checks its pieces before
 // its setup. Each listed alone before projects here, delivery, machines and docker still refuse a bad piece of theirs. A plugin's own tests
@@ -19,8 +19,7 @@ export default { plugins: [{ name: "orchestration", setup() {} }, ${plugin}({}),
 
 // `arthur projects` in a folder holding the config of `plugin` and project shop, whose file holds `pieces` after its projects piece.
 function projectsWith(plugin: string, pieces: string): { readonly status: number | null; readonly out: string } {
-	const folder = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: folder });
+	const folder = gitRepository(null);
 	mkdirSync(join(folder, "projects", "shop"), { recursive: true });
 	writeFileSync(join(folder, "arthur.config.ts"), config(plugin));
 	writeFileSync(join(folder, "projects", "shop", "project.config.ts"), `export default [{ projects: { prefix: "SH", path: "../.." } }, ${pieces}];\n`);

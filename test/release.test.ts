@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { temporaryFolder } from "@arthur/core/testing";
+import { gitRepository, temporaryFolder } from "@arthur/core/testing";
 
 // .github/workflows/release.yml and its step, test/release.ts, run in a clone of a real Git origin, with a fake `npm` and a
 // fake `gh` first on PATH that note each call in `calls`; `gh` notes the notes it reads from its stdin in `notes`.
@@ -25,9 +25,8 @@ function release({ pkg = { name: "acme", version: "0.2.0" }, changelog = CHANGEL
 	const root = temporaryFolder();
 	const [bare, work, bin] = [join(root, "origin.git"), join(root, "shop"), join(root, "bin")];
 	const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", cwd, ...args], { encoding: "utf8" }).trim();
-	mkdirSync(work);
 	git(root, "init", "--quiet", "--bare", bare);
-	git(work, "init", "--quiet", "--initial-branch=main");
+	gitRepository(null, work);
 	writeFileSync(join(work, "package.json"), `${JSON.stringify(pkg)}\n`);
 	writeFileSync(join(work, "CHANGELOG.md"), changelog);
 	git(work, "add", "--all");

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { everyOption } from "@arthur/core/option-table";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import type { Entry } from "../src/entry.ts";
 import { claim } from "../src/run-state.ts";
 import { table } from "../src/schedule-options.ts";
@@ -251,9 +251,7 @@ test("an action names its project and role agent in its message, from the config
 });
 
 test("a job entry spawns a job of its kind, the kind the option table names when it names none, late saying so; a spawn the core refuses goes to the coordinator with the reason", async (t) => {
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const root = gitRepository();
 	const saved = process.env.PATH;
 	t.after(() => void (process.env.PATH = saved));
 	process.env.PATH = [dirname(fakeAgent({ steps: [{ message: "Checked." }] })), saved].join(delimiter);

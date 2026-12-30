@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { type FakeHost, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type FakeHost, fakeAgent, fakeHost, gitRepository, until } from "@arthur/core/testing";
 import { PIECE } from "../src/project-options.ts";
 import { type ProjectEntry, projects } from "../src/projects.ts";
 import { projectFolders } from "./folders.ts";
@@ -14,14 +14,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user
 
 // The repository `shop` with a README, its vision and styleguide in one commit, the plugin set up on the fake host with it.
 async function load(entry: Partial<ProjectEntry> = {}): Promise<{ readonly fake: FakeHost; readonly shop: string; readonly home: string }> {
-	const shop = temporaryFolder();
-	git(shop, "init", "--quiet", "--initial-branch=main");
-	for (const [path, text] of Object.entries({ "README.md": "# Shop\n", "spec/vision.md": "# Vision\n", ".agents/arthur/criteria/styleguide.md": "# Styleguide\n" })) {
-		mkdirSync(dirname(join(shop, path)), { recursive: true });
-		writeFileSync(join(shop, path), text);
-	}
-	git(shop, "add", "--all");
-	git(shop, "commit", "--quiet", "-m", "first");
+	const shop = gitRepository({ "README.md": "# Shop\n", "spec/vision.md": "# Vision\n", ".agents/arthur/criteria/styleguide.md": "# Styleguide\n" });
 	const options = { folders: projectFolders([{ name: "shop", prefix: "SH", path: shop, ...entry }]) };
 	const fake = fakeHost({ name: "projects" });
 	await fake.setup({ setup: (host) => projects(options).setup({ ...host, options }) });

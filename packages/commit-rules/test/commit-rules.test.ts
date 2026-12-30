@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import type { Job } from "@arthur/core/plugin";
-import { type FakeHost, fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { checkOptions, table } from "../src/commit-rules-options.ts";
 import { commitRules, type Rule } from "../src/commit-rules.ts";
 import { hookStep } from "../src/hook.ts";
@@ -22,10 +22,8 @@ const commit = (cwd: string, message: string, ...more: string[]) => {
 };
 
 function repository(files: Readonly<Record<string, string>> = {}): string {
-	const root = temporaryFolder();
-	git(root, "init", "--quiet", "--initial-branch=main");
 	// As the core's config check sets it before a spawn (AR0615), so the plugin's own change is all a test sees.
-	git(root, "config", "core.useReplaceRefs", "false");
+	const root = gitRepository(null, undefined, [["config", "core.useReplaceRefs", "false"]]);
 	for (const [path, text] of Object.entries({ "README.md": "# demo\n", ...files })) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
 		writeFileSync(join(root, path), text, { mode: path.includes("hooks/") ? 0o755 : 0o644 });

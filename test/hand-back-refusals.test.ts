@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { Plugin } from "@arthur/core/plugin";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { delivery } from "@arthur/delivery";
 import { orchestration } from "@arthur/orchestration";
 import { resources } from "@arthur/resources";
@@ -20,16 +20,12 @@ const TICKET = `${FOLDER}/ticket.md`;
 // refusals, and delivery on the same host under its own name, started as `arthur run` starts it; a worker whose review said
 // FAIL, whose end is not told yet, and which cost `spent`. `tries` counts the spawns and continues asked for since.
 async function load(t: TestContext, spent: string) {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(join(root, FOLDER), { recursive: true });
-	const write = (path: string, text: string) => writeFileSync(join(root, path), text);
-	const ticket = (goal: string) => write(TICKET, `# AC0001 - Shop\n\n\`\`\`json\n{ "id": "AC0001" }\n\`\`\`\n\n## Goal\n\n${goal}`);
-	ticket("A change.\n");
-	write("spec/build.json", JSON.stringify([{ id: "AC0001", title: "Shop", status: "planned", path: TICKET, updated: "2026-01-01T00:00:00Z" }]));
+	const ticketText = (goal: string) => `# AC0001 - Shop\n\n\`\`\`json\n{ "id": "AC0001" }\n\`\`\`\n\n## Goal\n\n${goal}`;
+	const board = JSON.stringify([{ id: "AC0001", title: "Shop", status: "planned", path: TICKET, updated: "2026-01-01T00:00:00Z" }]);
+	const root = gitRepository({ [TICKET]: ticketText("A change.\n"), "spec/build.json": board }, join(temporaryFolder(), "acme"));
+	const ticket = (goal: string) => writeFileSync(join(root, TICKET), ticketText(goal));
 	const git = (at: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", at, ...args], { encoding: "utf8" }).trim();
 	const commit = (at: string, message: string) => (git(at, "add", "--all"), git(at, "commit", "--quiet", "-m", message));
-	git(root, "init", "--quiet", "--initial-branch=main");
-	commit(root, "first");
 	const saved = process.env.PATH;
 	t.after(() => void (process.env.PATH = saved));
 	const agent = (message: string) => void (process.env.PATH = [dirname(fakeAgent({ steps: [{ message }] })), saved].join(delimiter));

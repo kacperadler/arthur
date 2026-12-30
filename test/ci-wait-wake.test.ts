@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import type { Plugin } from "@arthur/core/plugin";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { delivery } from "@arthur/delivery";
 import { github } from "@arthur/github";
 import { projects } from "@arthur/projects";
@@ -38,16 +38,8 @@ test("a waiting branch's CI end wakes the job's owner once, delivery's wake; the
 	git(origin, "init", "--quiet", "--bare", "--initial-branch=main");
 	const board = [{ id: "SH0001", title: "Shop", status: "planned", path: `${FOLDER}/ticket.md`, updated: "2026-10-21T08:00:00Z" }];
 	const files = { "README.md": "# Shop\n", [`${FOLDER}/ticket.md`]: "# SH0001 - Shop\n", "spec/build.json": JSON.stringify(board), "package.json": JSON.stringify({ scripts: { check: 'node -e ""', test: "node test.js" } }), "test.js": 'console.log("ℹ tests 1\\nℹ pass 1");\n' };
-	for (const [path, text] of Object.entries(files)) {
-		mkdirSync(dirname(join(shop, path)), { recursive: true });
-		writeFileSync(join(shop, path), text);
-	}
-	git(shop, "init", "--quiet", "--initial-branch=main");
 	// Repo-local, so `arthur merge`'s own `git merge` has an identity on a runner with no global one.
-	git(shop, "config", "user.name", "t");
-	git(shop, "config", "user.email", "t@example.com");
-	git(shop, "add", "--all");
-	git(shop, "commit", "--quiet", "-m", "first");
+	gitRepository(files, shop, [["config", "user.name", "t"], ["config", "user.email", "t@example.com"]]);
 	// A merge, so no commit has code since one (`arthur merge --help`, AR0361).
 	git(shop, "merge", "--quiet", "--no-ff", "-m", "Take main as it is", git(shop, "commit-tree", "-p", "HEAD", "-m", "main as it is", "HEAD^{tree}"));
 	git(shop, "remote", "add", "origin", origin);

@@ -4,14 +4,13 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { head, topLevel } from "../src/git.ts";
-import { temporaryFolder } from "../src/testing.ts";
+import { gitRepository, temporaryFolder } from "../src/testing.ts";
 
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 
 // A repository with no commit yet, and a folder two levels inside it.
 function repository(): { readonly root: string; readonly inside: string } {
-	const root = realpathSync(temporaryFolder());
-	git(root, "init", "--quiet", "--initial-branch=main");
+	const root = gitRepository(null, realpathSync(temporaryFolder()));
 	mkdirSync(join(root, "a", "b"), { recursive: true });
 	return { root, inside: join(root, "a", "b") };
 }

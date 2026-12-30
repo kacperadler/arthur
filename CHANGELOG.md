@@ -19,6 +19,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0756 Examples, docs, roles and commit-board still keep the schedule file in the public spec/schedule.json (AR-D741) (8cd467d7)
 - AR0887 The vision still calls role agents planned, and says a voice reply follows its language (7204c7a6)
+- AR0902 A test of two processes writing the event log at once fails when one of them starts late (433c610e)
 
 ### 2026-12-29
 

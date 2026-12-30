@@ -7302,8 +7302,8 @@
   {
     "id": "AR0902",
     "title": "A test of two processes writing the event log at once fails when one of them starts late",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0902-a-test-of-two-processes-writing-the-event-log-at-once-fails-when-one-of-them/ticket.md",
-    "updated": "2026-12-30T12:30:04.822Z"
+    "updated": "2026-12-30T12:40:06.582Z"
   }
 ]

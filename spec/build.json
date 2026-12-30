@@ -7214,9 +7214,9 @@
   {
     "id": "AR0892",
     "title": "A project may cap its own jobs below maxAgents",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0892-a-project-may-cap-its-own-jobs-below-maxagents/ticket.md",
-    "updated": "2026-12-30T10:59:28.374Z"
+    "updated": "2026-12-30T11:59:53.190Z"
   },
   {
     "id": "AR0893",

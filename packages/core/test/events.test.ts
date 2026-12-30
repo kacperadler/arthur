@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { appendFileSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -98,19 +99,25 @@ test("two processes appending at once never interleave a line nor repeat a seque
 	const home = temporaryFolder();
 	const events = JSON.stringify(import.meta.resolve("../src/events.ts"));
 	const count = 300;
-	// Both start at one moment and write lines of 6 to 7 KB, more than one atomic pipe write. The child imports the core by
-	// its path, given at run time.
-	const startAt = Date.now() + 1000;
-	const writer = (plugin: string) => {
-		const { promise, resolve } = Promise.withResolvers<number | null>();
+	// Both start on one signal, sent once each has imported the core, and write lines of 6 to 7 KB, more than one atomic pipe
+	// write. The child imports the core by its path, given at run time.
+	const writers = ["daemon", "command"].map((plugin) => {
 		const code = `const { eventBus } = await import(${events});
 			const bus = eventBus(${JSON.stringify(home)});
-			while (Date.now() < ${startAt});
-			for (let i = 0; i < ${count}; i++) bus.emit("${plugin}", "tick", { i, pad: "${plugin}".repeat(1000) });`;
-		spawn(process.execPath, ["--input-type=module", "-e", code], { stdio: "inherit" }).on("exit", resolve);
-		return promise;
-	};
-	assert.deepEqual(await Promise.all([writer("daemon"), writer("command")]), [0, 0]);
+			process.once("message", () => {
+				for (let i = 0; i < ${count}; i++) bus.emit("${plugin}", "tick", { i, pad: "${plugin}".repeat(1000) });
+			});
+			process.send("ready");`;
+		const child = spawn(process.execPath, ["--input-type=module", "-e", code], { stdio: ["ignore", "inherit", "inherit", "ipc"] });
+		return { plugin, child, ready: once(child, "message"), exited: once(child, "exit") };
+	});
+	try {
+		await Promise.all(writers.map(({ plugin, ready, exited }) => Promise.race([ready, exited.then(([status]) => assert.fail(`${plugin} exited with ${status} before it was ready`))])));
+		for (const { child } of writers) child.send("go");
+		assert.deepEqual(await Promise.all(writers.map(async ({ exited }) => (await exited)[0])), [0, 0]);
+	} finally {
+		for (const { child } of writers) child.kill();
+	}
 	const lines = readFileSync(logOf(home), "utf8").split("\n");
 	assert.equal(lines.pop(), "");
 	const logged = lines.map((line) => JSON.parse(line) as Event);

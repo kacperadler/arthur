@@ -80,6 +80,10 @@ export function jobUpkeep(home: string, time: Clock, bus: Bus, keep: (job: Finis
 			if (!ID.test(id)) throw new Error(`${JSON.stringify(id)}: not a job id (<date>-<kind>-<8 hex digits>)`);
 			return field(home, id)("result");
 		},
+		log(id: string, lines: number): string[] {
+			const all = field(home, findJob(home, id))("log").replace(/\n$/, "").split("\n");
+			return all.length === 1 && all[0] === "" ? [] : all.slice(Math.max(0, all.length - lines));
+		},
 		running,
 		async stopAll() {
 			const ids = running();

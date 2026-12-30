@@ -70,8 +70,8 @@ test("a new package passes npm run check, its own test and the structure test as
 		].join("\n"),
 		err: "",
 	});
-	assert.equal((await plugin(["new", "acmetest", "--budget=25"])).code, 0, "a budget of exactly the new src/ lines");
-	assert.equal(budgets(root), `\t"acme-test-plugin": 40,\n\n\tacmetest: 25,\n\n${before}`, "one package per line, a blank line after each, in name order");
+	assert.equal((await plugin(["new", "acme2-3d", "--budget=25"])).code, 0, "a budget of exactly the new src/ lines, a name with digits");
+	assert.equal(budgets(root), `\t"acme-test-plugin": 40,\n\n\t"acme2-3d": 25,\n\n${before}`, "one package per line, a blank line after each, in name order");
 	assert.deepEqual(changed(root).split("\n").filter(Boolean).sort(), [
 		" M package-lock.json",
 		" M test/structure.test.ts",
@@ -79,10 +79,10 @@ test("a new package passes npm run check, its own test and the structure test as
 		"?? packages/acme-test-plugin/package.json",
 		"?? packages/acme-test-plugin/src/acme-test-plugin.ts",
 		"?? packages/acme-test-plugin/test/acme-test-plugin.test.ts",
-		"?? packages/acmetest/docs/acmetest.md",
-		"?? packages/acmetest/package.json",
-		"?? packages/acmetest/src/acmetest.ts",
-		"?? packages/acmetest/test/acmetest.test.ts",
+		"?? packages/acme2-3d/docs/acme2-3d.md",
+		"?? packages/acme2-3d/package.json",
+		"?? packages/acme2-3d/src/acme2-3d.ts",
+		"?? packages/acme2-3d/test/acme2-3d.test.ts",
 	]);
 	const [lock, release] = [JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")).packages, JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version];
 	assert.deepEqual([lock["node_modules/@arthur/acme-test-plugin"], lock["packages/acme-test-plugin"]], [{ resolved: "packages/acme-test-plugin", link: true }, { name: "@arthur/acme-test-plugin", version: release, license: "Apache-2.0" }]);
@@ -95,10 +95,10 @@ test("a new package passes npm run check, its own test and the structure test as
 
 	const check = run(root, "npm", "run", "check");
 	assert.equal(check.status, 0, check.stdout + check.stderr);
-	const files = ["packages/acme-test-plugin/test/acme-test-plugin.test.ts", "packages/acmetest/test/acmetest.test.ts", "test/structure.test.ts", "packages/core/test/plugin-range.test.ts"];
+	const files = ["packages/acme-test-plugin/test/acme-test-plugin.test.ts", "packages/acme2-3d/test/acme2-3d.test.ts", "test/structure.test.ts", "packages/core/test/plugin-range.test.ts"];
 	const tests = run(root, process.execPath, "--import", "@arthur/core/testing", "--test", ...files);
 	assert.equal(tests.status, 0, tests.stdout + tests.stderr);
-	for (const ran of ["acme-test-plugin sets up on the fake host", "acmetest sets up on the fake host", "the repository keeps every rule", "one release: "]) assert.match(tests.stdout, new RegExp(`^✔ ${ran}`, "m"), ran);
+	for (const ran of ["acme-test-plugin sets up on the fake host", "acme2-3d sets up on the fake host", "the repository keeps every rule", "one release: "]) assert.match(tests.stdout, new RegExp(`^✔ ${ran}`, "m"), ran);
 	// The specifier as an argument: written out here, the structure test would take it for this package's import.
 	const options = run(root, process.execPath, "--input-type=module", "-e", "const o = await import(process.argv[1]); console.log(o.summary, Object.keys(o.table).length, o.tools.length)", "@arthur/acme-test-plugin/options");
 	assert.equal(options.stdout, "acme-test-plugin: what the plugin does, in one line 0 0\n", "arthur setup reads its options file");
@@ -146,8 +146,8 @@ test("refused, exit 1, before any write: a bad name, a missing or wrong budget, 
 	const plugin = await load(t, root);
 	const refused = (why: string) => ({ code: 1, out: "", err: `refused: ${why}; nothing was written` });
 	const usage = "usage: arthur plugin new <name> --budget <lines> [--project <name> | --root <job's worktree>]";
-	for (const name of ["Acme", "acme_bot", "acme2", "acme-", "acme--bot", "é"])
-		assert.deepEqual(await plugin(["new", name, "--budget", "100"]), refused(`plugin name "${name}": lowercase letters and dashes, such as uptime or commit-rules`), name);
+	for (const name of ["Acme", "acme_bot", "2acme", "acme-", "acme--bot", "é"])
+		assert.deepEqual(await plugin(["new", name, "--budget", "100"]), refused(`plugin name "${name}": lowercase letters, digits and dashes, such as uptime or commit-rules`), name);
 	for (const [name, fn] of [["new", "new"], ["delete", "delete"], ["fake-host", "fakeHost"], ["check-options", "checkOptions"], ["summary", "summary"]] as const)
 		assert.deepEqual(await plugin(["new", name, "--budget", "100"]), refused(`plugin name "${name}": its function would be named ${fn}, which the new package's files cannot declare`), name);
 	assert.deepEqual(await plugin(["new", "acme"]), refused("--budget is missing: the plugin's line budget, the number its ticket decides"));
@@ -314,5 +314,5 @@ test("the planner and the worker are told the line that makes a new plugin from 
 	assert.equal(repository, bare);
 	writeFileSync(join(record, "worktree"), `${there}\n`);
 	const far = spawnSync("sh", ["-c", elsewhere(repository).replace(worktree, there)], { cwd: there, env, encoding: "utf8" });
-	assert.deepEqual([far.status, far.stderr.split("\n")[0]], [2, "arthur: unknown command plugin"], "in the bare repository there the CLI has no plugin command");
+	assert.deepEqual([far.status, far.stderr.split("\n")[0]], [2, "arthur: unknown command plugin; arthur help lists the commands"], "in the bare repository there the CLI has no plugin command");
 });

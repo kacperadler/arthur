@@ -68,7 +68,7 @@ test("a plugin registers its entries from its options: ids namespaced by the plu
 		],
 		box.manage,
 	);
-	box.register("voice", [{ id: "tidy", at: "2026-10-21T04:00", option: "tidy.at", action: { message: "Tidy the models." } }]);
+	box.register("voice2", [{ id: "tidy", at: "2026-10-21T04:00", option: "tidy.at", action: { message: "Tidy the models." } }]);
 	await box.sweep("2026-10-20T08:00:00+02:00");
 	await until("the report", () => box.messages().length === 1);
 	assert.deepEqual(box.messages(), ["[scheduled manage.report] Write the morning report.\n\n# Morning report\n\nWhat was built overnight."]);
@@ -81,7 +81,7 @@ test("a plugin registers its entries from its options: ids namespaced by the plu
 			`  message: Write the morning report. (procedure ${procedure})`,
 			"manage.audit (plugin manage, option audit.at): tue, fri at 02:00, next 2026-10-23 02:00",
 			"  job (kind audit): Audit the code.",
-			"voice.tidy (plugin voice, option tidy.at): once at 2026-10-21 04:00, next 2026-10-21 04:00",
+			"voice2.tidy (plugin voice2, option tidy.at): once at 2026-10-21 04:00, next 2026-10-21 04:00",
 			"  message: Tidy the models.",
 		].join("\n"),
 	]);
@@ -123,7 +123,7 @@ test("a registration that clashes or is wrong is refused whole, naming the plugi
 	for (const own of [join(dirname(box.manage), "core"), `${box.manage}-other`, join(box.manage, "roles"), ""])
 		refused("manage", [{ ...REPORT, id: "other" }], `schedule.register from plugin manage: expected its own package folder (host.package) after its entries, one of the plugins' in host.code, got ${JSON.stringify(own)}`, own);
 	refused(undefined, [REPORT], "schedule.register: expected the registering plugin's name, then its entries, got nothing");
-	refused("Manage", [REPORT], 'schedule.register: expected the registering plugin\'s name, then its entries, got "Manage"');
+	for (const name of ["Manage", "2manage", "manage-"]) refused(name, [REPORT], `schedule.register: expected the registering plugin's name, then its entries, got ${JSON.stringify(name)}`);
 	refused("manage", REPORT, "schedule.register from plugin manage: expected a list of entries, got an object");
 	refused(
 		"manage",

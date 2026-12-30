@@ -1132,8 +1132,8 @@ test("a sandboxed job reads no token of the env file: not by its path, a link, n
 	assert.match(out.hard ?? "", /^ln: /);
 	const skipped = "arthur: inside a job, not loaded: secret: each names an env variable, and a job's CLI reads no env file\n";
 	assert.equal(out.plain, `${skipped}plain ran\n`);
-	assert.match(out.leak ?? "", new RegExp(`^${skipped}arthur: unknown command leak\n`));
-	assert.match(out.attack ?? "", new RegExp(`^arthur: unknown command leak\n[\\s\\S]*${envFile}: cannot be read \\(EACCES\\)`));
+	assert.equal(out.leak, `${skipped}arthur: unknown command leak; arthur help lists the commands\n`);
+	assert.match(out.attack ?? "", new RegExp(`^arthur: unknown command leak; arthur help lists the commands\n[\\s\\S]*${envFile}: cannot be read \\(EACCES\\)`));
 	assert.match(readFileSync(join(record, "log"), "utf8"), new RegExp(`\\] sandbox: the agent writes only in .*, reads every file but ${envFile}, `));
 	const worktree = readFileSync(join(record, "worktree"), "utf8");
 	// The CLI names the value it prints (secret-names.ts), so the name shows the command read the token itself.

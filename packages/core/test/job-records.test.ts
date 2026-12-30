@@ -173,6 +173,23 @@ test("host.jobs.result(id): the record's final message, empty without one; anyth
 		assert.throws(() => jobs.result(id), { message: `${JSON.stringify(id)}: not a job id (<date>-<kind>-<8 hex digits>)` });
 });
 
+test("host.jobs.log(id, lines): the log's last lines, all when it has fewer, none without a log; an unknown job is refused", () => {
+	const { home, jobs } = setup();
+	const id = "2026-10-16-worker-0000000a";
+	record(home, id, { state: "working", log: "> Reading.\n\nbash npm test\n> Done.\n" }, NOW);
+	assert.deepEqual(jobs.log(id, 2), ["bash npm test", "> Done."]);
+	assert.deepEqual(jobs.log("0000000a", 1), ["> Done."], "by its short id");
+	for (const lines of [4, 5, 100]) assert.deepEqual(jobs.log(id, lines), ["> Reading.", "", "bash npm test", "> Done."], `${lines}`);
+	assert.deepEqual([jobs.log(id, 3)[0], jobs.log(id, 0), jobs.log(id, -1)], ["", [], []], "an empty line of the log is one");
+	record(home, "2026-10-16-worker-0000000b", { state: "working", log: "> Half a li" }, NOW);
+	assert.deepEqual(jobs.log("2026-10-16-worker-0000000b", 5), ["> Half a li"], "a line not ended yet");
+	record(home, "2026-10-16-worker-0000000c", { state: "working" }, NOW);
+	record(home, "2026-10-16-worker-0000000d", { state: "working", log: "" }, NOW);
+	record(home, "2026-10-16-worker-0000000e", { state: "working", log: "\n" }, NOW);
+	assert.deepEqual(["c", "d", "e"].map((hex) => jobs.log(`2026-10-16-worker-0000000${hex}`, 5)), [[], [], []], "none written, an empty one, one empty line");
+	for (const unknown of ["2026-10-16-worker-0000000f", `../jobs/${id}`, `${id}/../${id}`, ""]) assert.throws(() => jobs.log(unknown, 5), { message: `${unknown}: no such job in ${join(home, "jobs")}` });
+});
+
 test("a job is named by its full or short id; a short id that matches two jobs is refused with both, an unknown one too", () => {
 	const { home } = setup();
 	record(home, "2026-10-16-worker-0000000a", {}, NOW);

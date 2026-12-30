@@ -428,6 +428,17 @@ test("a spawn during the load refuses it, from any plugin's host, and creates no
 	await assert.rejects(async () => hosts[0]?.jobs.spawn({ task: " " }), { message: "the task is empty" });
 });
 
+test("a plugin's name may hold digits after a letter, as a command's does; any other form is refused", async () => {
+	for (const name of ["acme2", "a1b", "acme-2", "a-2b-c3"]) {
+		const { plugins } = await loadPlugins(config([fake([], "orchestration"), fake([], name)]), {});
+		assert.deepEqual(plugins.map((plugin) => plugin.name), ["orchestration", name]);
+	}
+	for (const name of ["2acme", "2", "Acme2", "acme_2", "acme2-", "-acme2", "acme--2", "acme.2", "acme 2", "acme2\n", "../acme2", "é2", ""]) {
+		const loaded = config([fake([], "orchestration"), fake([], name)]);
+		assert.equal(await refusal(loaded), `${loaded.path}: plugins[1]: expected a plugin name of lowercase letters, digits and dashes, got ${JSON.stringify(name)}`);
+	}
+});
+
 test("an entry that is no plugin, or a plugin with a wrong field, is refused by its place", async () => {
 	const loaded = config([
 		"orchestration",
@@ -445,7 +456,7 @@ test("an entry that is no plugin, or a plugin with a wrong field, is refused by 
 		await refusal(loaded),
 		[
 			'plugins[0]: expected a plugin such as youtrack({ ... }), got "orchestration"',
-			'plugins[1]: expected a plugin name of lowercase letters and dashes, got "Telegram"',
+			'plugins[1]: expected a plugin name of lowercase letters, digits and dashes, got "Telegram"',
 			"plugins[2]: telegram: expected a setup function, got nothing",
 			"plugins[3]: schedule: expected requires as a list of plugin names, got \"orchestration\"",
 			"plugins[4]: session: expected options as an object, got a list",

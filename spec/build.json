@@ -6027,9 +6027,9 @@
   {
     "id": "AR0747",
     "title": "A project chat that misspells its bot silently uses the main bot, so its agent never hears the owner",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0747-a-project-chat-that-misspells-its-bot-silently-uses-the-main-bot-so-its-agent/ticket.md",
-    "updated": "2026-12-30T11:36:03.672Z"
+    "updated": "2026-12-30T11:44:34.574Z"
   },
   {
     "id": "AR0748",

@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0747 A project chat that misspells its bot silently uses the main bot, so its agent never hears the owner (9f8c4947)
 - AR0748 A project agent's restart and handoff texts still call it the coordinator (e59a6b01)
 
 #### Changed

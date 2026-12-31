@@ -20,12 +20,13 @@ const echo: Tool = {
 	run: ({ text, count = 1, loud }) => (loud === true ? String(text).toUpperCase() : String(text)).repeat(Number(count)),
 };
 const broken: Tool = { name: "broken", description: "Fails", takes: {}, run: () => { throw new Error("it broke"); } };
+const drawn: Tool = { name: "drawn", description: "Has a view", takes: {}, view: { uri: "ui://x/drawn", name: "drawn view", description: "Draws it", text: "<!doctype html><p>hi</p>" }, run: () => "said" };
 
 test("initialize answers the client's protocol version when it is known, else the newest, with the plan's instructions", async () => {
 	const versions = ["2025-11-25", "2025-06-18", "2024-11-05", "2025-03-26", undefined];
 	const answers = await talk([echo], versions.map((protocolVersion, id) => request(id, "initialize", { protocolVersion, capabilities: {}, clientInfo: { name: "t3", version: "0.1.18" } })));
 	assert.deepEqual(answers.map((each) => each.result?.protocolVersion), ["2025-11-25", "2025-06-18", "2024-11-05", "2025-11-25", "2025-11-25"]);
-	assert.deepEqual(answers[0], { jsonrpc: "2.0", id: 0, result: { protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "arthur", version: arthurVersion() }, instructions: INSTRUCTIONS } });
+	assert.deepEqual(answers[0], { jsonrpc: "2.0", id: 0, result: { protocolVersion: "2025-11-25", capabilities: { tools: {}, resources: {} }, serverInfo: { name: "arthur", version: arthurVersion() }, instructions: INSTRUCTIONS } });
 	const quoted = readFileSync(PLAN, "utf8").split("### The `instructions` text\n\n")[1]?.split("\n\n")[0]?.replace(/^> /gm, "");
 	assert.equal(INSTRUCTIONS, quoted);
 });
@@ -43,6 +44,18 @@ test("ping and tools/list answer; a notification, a client's own answer and an e
 	]);
 });
 
+test("a tool with a view names it, and the view is a ui:// resource of the MCP Apps type; the tool's answer is the same text alone", async () => {
+	const [tools, list, read, called, unknown, none] = await talk([echo, drawn], [request(1, "tools/list"), request(2, "resources/list"), request(3, "resources/read", { uri: "ui://x/drawn" }), request(4, "tools/call", { name: "drawn" }), request(5, "resources/read", { uri: "ui://x/other" }), request(6, "resources/read")]);
+	const [empty] = await talk([echo], [request(7, "resources/list")]);
+	assert.deepEqual(tools?.result?.tools?.map((each) => each._meta), [undefined, { ui: { resourceUri: "ui://x/drawn" } }]);
+	const mimeType = "text/html;profile=mcp-app";
+	assert.deepEqual(list?.result, { resources: [{ uri: "ui://x/drawn", name: "drawn view", description: "Draws it", mimeType }] });
+	assert.deepEqual(read?.result, { contents: [{ uri: "ui://x/drawn", mimeType, text: "<!doctype html><p>hi</p>", _meta: { ui: { prefersBorder: true } } }] });
+	assert.deepEqual(called?.result, { content: [{ type: "text", text: "said" }] });
+	assert.deepEqual([unknown?.error, none?.error], ['"ui://x/other"', "nothing"].map((what) => ({ code: -32002, message: `unknown resource ${what}; resources: ui://x/drawn` })));
+	assert.deepEqual(empty?.result, { resources: [] });
+});
+
 test("a message split anywhere, two in one chunk, a line separator inside a text and a last line without its break are each read whole", async () => {
 	const said = "zażółć \u2028 gęślą";
 	const bytes = Buffer.from(request(1, "tools/call", { name: "echo", arguments: { text: said } }) + request(2, "ping") + request(3, "ping").trimEnd());
@@ -53,7 +66,7 @@ test("a message split anywhere, two in one chunk, a line separator inside a text
 });
 
 test("what is no request is a JSON-RPC error, with its id when it has one, and the server goes on", async () => {
-	const answers = await talk([echo], ["{nope\n", "[]\n", "null\n", '{"id":4,"method":"ping"}\n', '{"jsonrpc":"2.0","id":5}\n', '{"jsonrpc":"2.0","id":null,"method":"ping"}\n', '{"jsonrpc":"2.0","id":{},"method":"ping"}\n', request(6, "ping", [1]), request(7, "resources/list"), request(8, "tools/call", { name: "spawn" }), request(9, "tools/call"), request(10, "ping")]);
+	const answers = await talk([echo], ["{nope\n", "[]\n", "null\n", '{"id":4,"method":"ping"}\n', '{"jsonrpc":"2.0","id":5}\n', '{"jsonrpc":"2.0","id":null,"method":"ping"}\n', '{"jsonrpc":"2.0","id":{},"method":"ping"}\n', request(6, "ping", [1]), request(7, "prompts/list"), request(8, "tools/call", { name: "spawn" }), request(9, "tools/call"), request(10, "ping")]);
 	assert.deepEqual(answers.map(({ id, error }) => [id, error?.code, error?.message]), [
 		[null, -32700, "not JSON"],
 		[null, -32600, "not a JSON-RPC 2.0 request"],
@@ -63,7 +76,7 @@ test("what is no request is a JSON-RPC error, with its id when it has one, and t
 		[null, -32600, "not a JSON-RPC 2.0 request"],
 		[null, -32600, "not a JSON-RPC 2.0 request"],
 		[6, -32602, "params: expected an object"],
-		[7, -32601, "unknown method resources/list"],
+		[7, -32601, "unknown method prompts/list"],
 		[8, -32602, 'unknown tool "spawn"; tools: echo'],
 		[9, -32602, "unknown tool nothing; tools: echo"],
 		[10, undefined, undefined],

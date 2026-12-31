@@ -4,12 +4,19 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2027-01-01
+
+#### Added
+
+- AR0909 Review replays: a reviewer judges old commits again whose verdict is known (f9fa2a28)
+
 ### 2026-12-31
 
 #### Added
 
 - AR0896 t3code plugin: arthur mcp lets a T3 Code thread read the board, a ticket, the jobs, a job's last lines and the open decisions (9c9f9a78)
 - AR0897 t3code plugin: Arthur adds its own entry to T3 Code's settings, takes it out with arthur mcp remove, and arthur doctor shows it (427e9b71)
+- AR0898 t3code plugin: the board as a view inside a Claude or Codex thread of T3 Code (b3166641)
 - AR0905 Discord: one bot reads each channel, and one bot with a wrong token never blocks the others (0611e87c)
 - AR0908 arthur eval prints what each scenario cost and takes a thinking level (acb65cc2)
 - AR0912 A worker sees its budget and commits before it runs out (b7331f19)

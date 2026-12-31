@@ -489,8 +489,8 @@ export default defineConfig({
 		// log names the actor `t3code`. No options but `enabled`. packages/t3code/docs/t3code.md.
 		t3code(),
 
-		// Plugins for developing Arthur: `arthur plugin new` and `arthur eval`. The test kit (fake host, fake agent) is core's
-		// `@arthur/core/testing`, so a plugin tests against it without importing another plugin.
+		// Plugins for developing Arthur: `arthur plugin new`, `arthur eval` and `arthur review-replay`. The test kit (fake host,
+		// fake agent) is core's `@arthur/core/testing`, so a plugin tests against it without importing another plugin.
 		develop({
 			evals: {
 				runs: 3, // arthur eval runs each scenario (a package's evals/<name>/) this often, all at once; --runs overrides it

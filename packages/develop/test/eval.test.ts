@@ -392,7 +392,7 @@ test("a help call never takes an answer and no expectation counts it: it prints 
 	const answer = await eval_.eval("--runs", "1");
 	assert.deepEqual(answer, { code: 0, header: answer.header, out: ["develop/one: 1/1 (no baseline)", "passed 1/1 runs; moved against the baseline: none"], err: "" });
 	const usage = "usage: arthur <command> [args] [--project <name>]; arthur <command> --help; arthur help <command>\n";
-	const names = "commands: eval, plugin\n";
+	const names = "commands: eval, plugin, review-replay\n";
 	const [shown, list] = [[`${page}exit 0\n`, ""], [`${usage}${names}exit 0\n`, ""]];
 	const unknown = (name: string) => ["exit 2\n", `arthur: unknown command ${name}; arthur help lists the commands\n`];
 	const printed = Array.from({ length: 11 }, (_, index) => [`help-${index + 1}`, `help-${index + 1}.err`].map((file) => readFileSync(join(eval_.spy, file), "utf8")));

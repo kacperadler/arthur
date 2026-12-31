@@ -8,7 +8,7 @@ import { readTools } from "./read-tools.ts";
 import { removeEntry, requirements, writeEntry } from "./t3-settings.ts";
 import { inT3Thread } from "./t3-thread.ts";
 
-// The t3code plugin (spec/roadmap.md, entries 137 and 138): `arthur mcp`, the MCP server a T3 Code thread reads Arthur's state
+// The t3code plugin (spec/roadmap.md, entries 137 to 139): `arthur mcp`, the MCP server a T3 Code thread reads Arthur's state
 // from; its entry in T3 Code's settings (t3-settings.ts), written at `arthur run`'s start; the actor `t3code`; and, in a process
 // started from T3 Code, the refusal of every command a job may not run. docs/t3code.md.
 

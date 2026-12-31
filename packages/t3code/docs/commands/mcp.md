@@ -1,6 +1,6 @@
 # arthur mcp
 
-Usage: `arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove`. Comes with the `t3code` plugin (roadmap entries 137 and 138, `packages/t3code/docs/t3code.md`); a config without it has no such command.
+Usage: `arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove`. Comes with the `t3code` plugin (roadmap entries 137 to 139, `packages/t3code/docs/t3code.md`); a config without it has no such command.
 
 An MCP server over stdio, which T3 Code starts for a thread: one JSON-RPC 2.0 message a line on stdin, one answer a line on stdout, nothing else on stdout. It reads Arthur's state and changes nothing. It listens on no port, and it ends when its stdin closes or on SIGTERM, exit code 0. One `command-ran` event is then logged, by the actor `t3code`; a single tool call is not.
 
@@ -33,6 +33,12 @@ Takes the plugin's own entry, `arthur`, out of T3 Code's `~/.t3/userdata/setting
 - Words of the owner that an agent copied into a ticket's other sections, or into a job's own output, cannot be told from the rest and stay.
 - Without `project`, a tool takes the project whose repository `--from` belongs to, a worktree of it included.
 
+## The board view
+
+The `board` tool also names a view, the resource `ui://arthur/board` of type `text/html;profile=mcp-app` (MCP Apps, specification 2026-01-26; `resources/list`, `resources/read`). A client that shows MCP Apps draws the tool's answer in it: a row per ticket with its id, status, kind and title, and every other line, a refusal too, as a line under the table. T3 Code does so in Claude and Codex threads. Any other client, an OMP thread among them, gets the same text as without the view.
+
+The view is one static page that holds no ticket: the client hands it the answer, already without secret values and cut at 8,000 characters. It loads nothing from any address, calls no tool, and puts every title in as plain text, HTML in it too. No other tool has a view.
+
 ## Refused
 
 A tool's refusal is its answer, with `isError`, and the other tools go on:
@@ -43,4 +49,4 @@ A tool's refusal is its answer, with `isError`, and the other tools go on:
 - A board file or a decision log broken by hand: the error that names the file, which is left as it is.
 - An argument the tool does not take, one of the wrong type or out of its range, or one missing: `<tool>: ...`, naming it.
 
-An unknown tool or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, `remove` too, as every command its role does not need (`arthur help --help`).
+An unknown tool, resource or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, `remove` too, as every command its role does not need (`arthur help --help`).

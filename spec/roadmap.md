@@ -850,6 +850,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 
 - Package: develop.
 - Delivers: `arthur eval` replays coordinator turns (a job ended, a schedule entry due, a message), or a project agent's for a scenario with `agent` (AR0716), against scenarios, on a copy of a fixture, with `arthur` replaced by a recording stub; a scenario is scored by what the run left behind (files, refs, the stub's log); pass rates against a baseline; every command refuses to run inside an eval session.
+- Since AR0909: `arthur review-replay` measures the reviewer as `arthur eval` measures the coordinator: ten old commits whose review is known, judged again by a read-only job, each scored against the known verdict and finding; a run that saw the known review does not count.
 - Done means: edge cases: a scenario whose fixture is missing fails alone; a turn that never ends hits the scenario's timeout; the stub never reaches the live home folder (asserted).
 - Depends on: 25, 66.
 - Size: a day.

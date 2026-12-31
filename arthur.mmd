@@ -82,7 +82,7 @@ flowchart TD
       end
       subgraph SELF[Arthur itself]
         manage[manage<br/>arthur health, /health, the daily prune<br/>the audit, the retro, arthur retro-due, /retro<br/>arthur repeats, /repeats]
-        develop[develop<br/>arthur plugin new, arthur eval<br/>and its scenarios]
+        develop[develop<br/>arthur plugin new, arthur eval<br/>and its scenarios, arthur review-replay]
         stats[stats<br/>the tokens, cost and time of each job run<br/>and coordinator turn; arthur stats, /stats,<br/>arthur stats tickets, arthur stats windows]
         activity[activity<br/>who did what, one file per day<br/>its actor and the messages acted on<br/>arthur log, /log]
         manage ~~~ develop ~~~ stats ~~~ activity

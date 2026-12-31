@@ -2,13 +2,15 @@ import type { Readable, Writable } from "node:stream";
 import { arthurVersion, describe } from "@arthur/core";
 
 // The MCP server of `arthur mcp`: JSON-RPC 2.0 over stdio, one message a line (modelcontextprotocol.io/specification, "stdio"),
-// with tools alone. docs/commands/mcp.md.
+// with tools, and the views some of them name as resources (MCP Apps, specification 2026-01-26). docs/commands/mcp.md.
 
 type Values = Readonly<Record<string, unknown>>;
 // One argument of a tool, as its JSON Schema names it.
 export type Argument = { readonly type: "string" | "boolean" | "integer"; readonly description: string; readonly enum?: readonly string[]; readonly minimum?: number; readonly maximum?: number };
+// A page a host that shows MCP Apps draws a tool's answer in; `uri` starts with `ui://`, `text` is the whole HTML document.
+export type View = { readonly uri: string; readonly name: string; readonly description: string; readonly text: string };
 // `run` gets arguments its `takes` and `needs` let through; what it throws is the tool's error, which the agent reads.
-export type Tool = { readonly name: string; readonly description: string; readonly takes: Readonly<Record<string, Argument>>; readonly needs?: readonly string[]; run(values: Values): string };
+export type Tool = { readonly name: string; readonly description: string; readonly takes: Readonly<Record<string, Argument>>; readonly needs?: readonly string[]; readonly view?: View; run(values: Values): string };
 
 // The approved text of the AR0894 plan, "The `instructions` text".
 export const INSTRUCTIONS = `Arthur runs this owner's projects: tickets, agent jobs, review and merge. These tools show its state and hand work to it.
@@ -21,6 +23,7 @@ export const INSTRUCTIONS = `Arthur runs this owner's projects: tickets, agent j
 // The protocol versions whose messages these are, the newest first; 2025-03-26 is left out, as a server of it must take batches.
 const VERSIONS = ["2025-11-25", "2025-06-18", "2024-11-05"];
 const MOST = 8000;
+const VIEW_TYPE = "text/html;profile=mcp-app";
 
 // Answers what comes on `input` until it ends or is destroyed. `secrets`: values no answer may hold.
 export function serve(input: Readable, output: Writable, tools: readonly Tool[], secrets: readonly string[]): Promise<void> {
@@ -57,10 +60,22 @@ function reply(line: string, tools: readonly Tool[], secrets: readonly string[])
 	if (!record(params)) return refuse(id, -32602, "params: expected an object");
 	if (method === "initialize") {
 		const protocolVersion = VERSIONS.find((version) => version === params.protocolVersion) ?? VERSIONS[0];
-		return { id, result: { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "arthur", version: arthurVersion() }, instructions: INSTRUCTIONS } };
+		return { id, result: { protocolVersion, capabilities: { tools: {}, resources: {} }, serverInfo: { name: "arthur", version: arthurVersion() }, instructions: INSTRUCTIONS } };
 	}
 	if (method === "ping") return { id, result: {} };
-	if (method === "tools/list") return { id, result: { tools: tools.map(({ name, description, takes, needs = [] }) => ({ name, description, inputSchema: { type: "object", properties: takes, required: needs, additionalProperties: false }, annotations: { readOnlyHint: true } })) } };
+	if (method === "tools/list") {
+		// Named to every client, its capabilities not asked: one that shows no views ignores `_meta`.
+		const listed = ({ name, description, takes, needs = [], view }: Tool) => ({ name, description, inputSchema: { type: "object", properties: takes, required: needs, additionalProperties: false }, annotations: { readOnlyHint: true }, _meta: view && { ui: { resourceUri: view.uri } } });
+		return { id, result: { tools: tools.map(listed) } };
+	}
+	const views = tools.flatMap(({ view }) => view ?? []);
+	if (method === "resources/list") return { id, result: { resources: views.map(({ uri, name, description }) => ({ uri, name, description, mimeType: VIEW_TYPE })) } };
+	if (method === "resources/read") {
+		const view = views.find((each) => each.uri === params.uri);
+		if (view === undefined) return refuse(id, -32002, `unknown resource ${describe(params.uri)}; resources: ${views.map((each) => each.uri).join(", ")}`);
+		// No `csp`: the host then allows no address at all.
+		return { id, result: { contents: [{ uri: view.uri, mimeType: VIEW_TYPE, text: view.text, _meta: { ui: { prefersBorder: true } } }] } };
+	}
 	if (method !== "tools/call") return refuse(id, -32601, `unknown method ${method}`);
 	const tool = tools.find((each) => each.name === params.name);
 	if (tool === undefined) return refuse(id, -32602, `unknown tool ${describe(params.name)}; tools: ${tools.map((each) => each.name).join(", ")}`);

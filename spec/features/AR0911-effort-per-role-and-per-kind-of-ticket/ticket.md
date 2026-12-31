@@ -42,3 +42,4 @@ Out:
 - 2026-12-30: The owner (AR-D1010): "Workers use high effort, whatever the ticket kind, when the ticket touches money, data isolation between customers, or messages sent to customers. Keep these out of the medium/high split."
 - 2026-12-31: Ticket approved by the owner: AR0911, effort per role and per kind of ticket, budget $16.60; the owner: "AR-D1014 1" (AR-D1014)
 - 2026-12-31: Line budget of `orchestration` 3900 to 3950, as the plan expected; no file moved into yellow or red.
+- 2026-12-31: Line budget of `core` 7900 to 7950: AR0912 had raised it to 7900, and the two branches together need 7906 lines.

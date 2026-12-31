@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { type ApiError, type Bot, rest } from "./rest.ts";
+import { type ApiError, type Bot, record, rest } from "./rest.ts";
 
 // One bot's connection to Discord's gateway (spec/roadmap.md, entry 89), outbound over Node's own WebSocket, so nothing listens:
 // Hello, a heartbeat every interval (the first after a random part of it), Identify with the GUILDS, GUILD_MESSAGES and
@@ -8,8 +8,8 @@ import { type ApiError, type Bot, rest } from "./rest.ts";
 // 4007 and 4009, which start a new session, as op 9 does unless its `d` is true, after 1 to 5 s. A connection that never
 // got to READY or RESUMED waits before the next, from 1 s doubling to 60 s. A new session asks `GET /gateway/bot` first and
 // does not identify while fewer than 50 of Discord's session starts are left (Discord resets the token after 1000 in a day),
-// until they reset. A close Discord says not to retry (4004, 4010 to 4014), or a gateway address that is not wss: (ws: only on
-// loopback, for a test), ends it, said once by `fatal`; a stop closes with 1000: packages/discord/docs/discord.md, "Receiving".
+// until they reset. A close Discord says not to retry (4004, 4010 to 4014), a 401 to that call (AR0905), or a gateway address that
+// is not wss: (ws: only on loopback, for a test), ends it, said once by `fatal`; a stop closes with 1000: docs/discord.md.
 
 // GUILDS (1 << 0), GUILD_MESSAGES (1 << 9), MESSAGE_CONTENT (1 << 15).
 export const INTENTS = 33281;
@@ -21,9 +21,10 @@ const MOST_MS = 60_000;
 const CLOSE_MS = 5000;
 const PORTAL = "the Bot page of the application at discord.com/developers/applications";
 
+const token = (bot: Bot, answer: string) => `Discord refused the token in ${bot.tokenEnv} (${answer}): reset it on ${PORTAL}, put the new one in ${bot.tokenEnv} and restart Arthur`;
 const FATAL = (bot: Bot, code: number) =>
 	({
-		4004: `Discord refused the token in ${bot.tokenEnv} (4004 Authentication failed): reset it on ${PORTAL}, put the new one in ${bot.tokenEnv} and restart Arthur`,
+		4004: token(bot, "4004 Authentication failed"),
 		4010: "Discord refused the shard sent (4010 Invalid shard)",
 		4011: "Discord asks for sharding (4011 Sharding required), which a bot on one server never needs",
 		4012: "Discord refused the gateway version, v10 (4012 Invalid API version)",
@@ -32,7 +33,6 @@ const FATAL = (bot: Bot, code: number) =>
 	})[code];
 
 type Payload = { readonly op?: unknown; readonly d?: unknown; readonly s?: unknown; readonly t?: unknown };
-const record = (value: unknown) => (typeof value === "object" && value !== null ? value : {}) as Readonly<Record<string, unknown>>;
 const secure = (url: URL | null) => url?.protocol === "wss:" || (url?.protocol === "ws:" && /^(localhost|127(\.\d+){3}|\[::1\])$/.test(url.hostname));
 
 export async function gateway(bot: Bot, signal: AbortSignal, on: (type: string, data: Readonly<Record<string, unknown>>) => void, fatal: (line: string) => void, closeMs = CLOSE_MS): Promise<void> {
@@ -54,7 +54,8 @@ export async function gateway(bot: Bot, signal: AbortSignal, on: (type: string, 
 				found = record(await rest(bot, "GET", "/gateway/bot", undefined, signal));
 			} catch (error) {
 				if (signal.aborted) return;
-				const { message, retryAfter } = error as ApiError;
+				const { message, code, retryAfter } = error as ApiError;
+				if (code === 401) return fatal(`${name}: ${token(bot, "401 Unauthorized")}`);
 				const ms = Math.max(wait, retryAfter * 1000);
 				say(`${message}; the gateway connects again in ${ms / 1000} s`);
 				await pause(ms);

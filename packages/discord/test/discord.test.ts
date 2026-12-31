@@ -482,21 +482,21 @@ test("messages.stuck: the slices waiting over 5 minutes, since the oldest, with 
 	await until("the retry's send", () => sends() > before);
 });
 
-test("every bot hears its own server; a reply goes by each bot the messages it answers came through, the rest by the bot its instance names, else the unnamed one", async (t) => {
+test("each bot reads its own channel; a reply goes by each bot the messages it answers came through, the rest by the bot its instance names, else the unnamed one", async (t) => {
 	const api = await fakeDiscord(t);
 	const bots = [{ ...BOT_OPTIONS, name: "second", tokenEnv: "ARTHUR_DISCORD_SECOND_BOT_TOKEN" }, BOT_OPTIONS];
 	const { fake, plugin, received } = await load(t, { apiUrl: api.url, bots }, { env: { ...ENV, ARTHUR_DISCORD_SECOND_BOT_TOKEN: SECOND } });
+	fake.provide("orchestration.chats", () => [{ project: "blog", plugin: "discord", instance: "second", place: PROJECT }]);
 	// The main bot's name for orchestration's routing of a chat that names no bot: none for the unnamed one; the first when every bot has a name.
 	const named = await load(t, { apiUrl: api.url, bots: bots.map((each) => ({ name: "first", ...each })) }, { env: { ...ENV, ARTHUR_DISCORD_SECOND_BOT_TOKEN: SECOND } });
 	assert.deepEqual([fake.call("channel.main"), named.fake.call("channel.main")], [undefined, "second"]);
 	await plugin.start?.();
 	await until("both identified", () => api.sent(2).length === 2);
-	const to = (token: string) => api.connections.find((each) => each.got.some((payload) => payload.op === 2 && (payload.d as { token?: unknown }).token === token));
-	to(SECOND)?.send({ op: 0, d: message(snowflake(NOW.getTime(), 1), { content: "To the second bot." }), s: 3, t: "MESSAGE_CREATE" });
+	api.write({ content: "To the second bot.", channel_id: PROJECT });
 	await until("the second's", () => received().length === 1);
-	to(TOKEN)?.send({ op: 0, d: message(snowflake(NOW.getTime(), 2), { content: "To the unnamed bot." }), s: 3, t: "MESSAGE_CREATE" });
+	api.write({ content: "To the unnamed bot." });
 	await until("both", () => received().length === 2);
-	assert.deepEqual(received(), [{ channel: "discord", parts: said("To the second bot."), instance: "second" }, { channel: "discord", parts: said("To the unnamed bot.") }]);
+	assert.deepEqual(received(), [{ channel: "discord", parts: said("To the second bot."), place: PROJECT, instance: "second" }, { channel: "discord", parts: said("To the unnamed bot.") }]);
 	const seq = (text: string) => fake.emitted.find((event) => event.name === "message-received" && JSON.stringify(event.data).includes(text))?.seq;
 	fake.emit("coordinator-replied", { text: "To the second.", answers: [seq("To the second bot.")], channels: ["discord"] });
 	fake.emit("coordinator-replied", { text: "To both.", answers: [seq("To the unnamed bot."), seq("To the second bot.")], channels: ["discord"] });
@@ -510,7 +510,7 @@ test("every bot hears its own server; a reply goes by each bot the messages it a
 	const by = (token: string) => api.calls.filter((call) => call.method === "POST" && call.headers.authorization === `Bot ${token}`).map((call) => (call.body as { content: string }).content);
 	assert.deepEqual(by(SECOND), ["To the second.", "To both.", "Blog's wake.", "Blog asks."]);
 	assert.deepEqual(by(TOKEN), ["To both.", "A notice.", "Shop asks."]);
-	assert.deepEqual(api.took.at(-1), sent(MAIN, "Shop asks."));
+	assert.deepEqual(api.took.filter((each) => each.body.content === "Shop asks."), [sent(MAIN, "Shop asks.")]);
 });
 
 // Each requirement the plugin provides to `arthur doctor`: its name, its check's line and whether it is critical.

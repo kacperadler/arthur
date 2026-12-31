@@ -2,6 +2,7 @@ import { mkdirSync, renameSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Kind, Part } from "@arthur/core/parts";
+import { record } from "./rest.ts";
 
 // The files of one message the owner sent (spec/roadmap.md, entry 90), as parts: each attachment downloaded at once, since
 // Discord's CDN links expire, to `<folder>/media/<attachment id>-<its file name>`, a voice message (IS_VOICE_MESSAGE) as `voice`
@@ -12,8 +13,6 @@ import type { Kind, Part } from "@arthur/core/parts";
 const VOICE = 8192;
 const DOWNLOAD_MS = 5 * 60_000;
 const KINDS: readonly [string, Kind][] = [["image/", "photo"], ["video/", "video"], ["audio/", "audio"]];
-
-const record = (value: unknown) => (typeof value === "object" && value !== null ? value : {}) as Readonly<Record<string, unknown>>;
 
 // The attachments of `messages` (a message, and the one it forwards), in order. A stop under way makes the caller drop them.
 export async function attachments(folder: string, messages: readonly Readonly<Record<string, unknown>>[], signal: AbortSignal): Promise<Part[]> {

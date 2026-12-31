@@ -524,6 +524,8 @@ export default defineConfig({
 		// Discord through its gateway: an outbound WebSocket, no Interactions Endpoint URL, so nothing listens. One private server,
 		// and in it only your user. Turn on Message Content Intent in Discord's developer portal; without it Discord refuses the
 		// connection (4014). Text, files and voice messages both ways; phone commands are picked from Discord's `/` menu or typed as `/name text`.
+		// An agent's own bot on the same server is one more entry with a `name`, which the agent's `chat.instance` gives; one bot reads
+		// each channel: `{ name: "lead", tokenEnv: "ARTHUR_DISCORD_LEAD_BOT_TOKEN", guildIdEnv: ..., userIdEnv: ..., channelIdEnv: ... }`.
 		discord({
 			enabled: false,
 			bots: [

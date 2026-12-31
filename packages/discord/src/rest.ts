@@ -17,6 +17,8 @@ export type Bot = {
 
 // A refusal or no answer; `code` is the HTTP status, 0 when none came; `retryAfter` the seconds a 429 says to wait, else 0.
 export type ApiError = Error & { readonly code: number; readonly retryAfter: number };
+// A JSON object's fields, none for any other value.
+export const record = (value: unknown) => (typeof value === "object" && value !== null ? value : {}) as Readonly<Record<string, unknown>>;
 
 const AGENT = "DiscordBot (https://github.com/kacperadler/arthur, 1)";
 const CALL_MS = 30_000;

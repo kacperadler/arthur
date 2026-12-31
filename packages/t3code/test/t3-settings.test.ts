@@ -332,6 +332,19 @@ test("T3 Code saving at the same moment loses nothing: its save is kept and the 
 	assert.deepEqual([said, readdirSync(dirname(file))], [[], ["settings.json"]]);
 });
 
+test("a file that changes before each rename keeps the other's save, and no temporary file stays", async (t) => {
+	const { file, start, said } = await setup(t, settings(undefined));
+	let saves = 0;
+	meanwhile(t, "writeFileSync", 9, () => {
+		const draft = join(dirname(file), "theirs");
+		fs.appendFileSync(draft, JSON.stringify({ saves: ++saves }));
+		renameSync(draft, file);
+	});
+	start();
+	assert.deepEqual([text(file), readdirSync(dirname(file))], ['{"saves":2}', ["settings.json"]]);
+	assert.deepEqual(said, [`t3code: ${file} did not keep what was written to it, twice: another program writes it at the same moment`]);
+});
+
 test("an entry T3 Code writes over is written once more; taken back twice, the start says so and goes on", async (t) => {
 	const { file, folder, start, said, lines } = await setup(t, settings(undefined));
 	const given = text(file);

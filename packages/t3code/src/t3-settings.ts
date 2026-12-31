@@ -50,18 +50,19 @@ export function writeEntry(folder: string): void {
 export function removeEntry(folder: string): string {
 	const file = settingsFile();
 	let said = `${file} has no entry arthur`;
+	// An entry has its `servers` around it.
 	rewrite(file, ({ text = "", servers, entry, value }) => {
-		if (servers === undefined || entry === undefined) return undefined;
+		if (entry === undefined) return undefined;
 		if (!own(folder, value)) throw new Error(`the entry arthur of ${file} is not the plugin's, so it stays; take it out in T3 Code, Settings, Tools`);
 		said = `took the entry arthur out of ${file}; now disable t3code in arthur.config.ts and restart arthur run, or its next start writes it again`;
-		return without(text, servers, entry);
+		return without(text, servers as Place, entry);
 	});
 	return said;
 }
 
 // The plugin's two `arthur doctor` lines. An entry the next start of `arthur run` writes is none missing: the check also runs at
 // that very start, before it. `running`: whether an `arthur run` runs, whose start should have written it.
-export function requirements(folder: string, running: () => true | undefined): Requirement[] {
+export function requirements(folder: string, running: () => boolean | undefined): Requirement[] {
 	const file = settingsFile();
 	const look = (): Settings | string => {
 		if (!existsSync(dirname(file))) return `T3 Code is not installed: no ${dirname(file)}`;

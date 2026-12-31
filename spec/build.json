@@ -7354,9 +7354,9 @@
   {
     "id": "AR0908",
     "title": "arthur eval prints what each scenario cost and takes a thinking level",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0908-arthur-eval-prints-what-each-scenario-cost-and-takes-a-thinking-level/ticket.md",
-    "updated": "2026-12-31T14:35:51.256Z"
+    "updated": "2026-12-31T14:46:41.456Z"
   },
   {
     "id": "AR0909",

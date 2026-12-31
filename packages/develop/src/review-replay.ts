@@ -98,7 +98,7 @@ export function reviewReplay(host: Host, replays: readonly Replay[] = REPLAYS): 
 			const job = await host.jobs.spawn({ task: taskOf(host, replay), kind: KIND, project: placeOf(host, replay.ticket).project, machine: "local", thinking });
 			for (const warning of job.warnings) console.error(`warning: ${warning}`);
 			console.error(`${replay.ticket}: started ${job.id}, model ${job.model ?? "the agent's own"}, thinking ${job.thinking ?? "the agent's own"}`);
-			while (host.jobs.running().includes(job.id)) await sleep(1000);
+			while (host.jobs.running().includes(job.id)) await sleep(250);
 			console.log(score(job.id) ?? `${replay.ticket}: no result, the record of ${job.id} is gone`);
 		}
 		return 0;

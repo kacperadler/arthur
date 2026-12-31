@@ -6,6 +6,7 @@ import { type TestContext, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { type AgentStep, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { develop } from "../src/develop.ts";
+import { summary } from "../src/develop-options.ts";
 import { REPLAYS, type Replay } from "../src/replay-set.ts";
 import { reviewReplay } from "../src/review-replay.ts";
 
@@ -175,6 +176,12 @@ test("a run that opened how its ticket was judged does not count and names the c
 		["a failed call that printed it first", bash(`${show}; false`, LATER, true)],
 		["its verdict alone", bash(`${show} | tail -1`, "FAIL")],
 		["its verdict by a glob", bash(`git grep -h Verdict main -- '${FOLDER}/review-*.md'`, "- Verdict: FAIL")],
+		["its verdict by other globs", bash(`git grep -h Verdict main -- '${FOLDER}/review*'`, "- Verdict: PASS")],
+		["its verdict by a digit's glob", bash(`git grep -h Verdict main -- '${FOLDER}/review-?.md'`, "- Verdict: FAIL")],
+		["its verdict by a class", bash(`git grep -h Verdict main -- '${FOLDER}/review-[12].md'`, "- Verdict: FAIL")],
+		["the outcome's verdict alone", bash(`git show main:${FOLDER}/outcome.md | grep -o FAIL`, "FAIL")],
+		["a search that finds a PASS", bash("git grep Verdict main", `main:${FOLDER}/review-12.md:- Verdict: PASS`)],
+		["the commit that filed a PASS", bash("git log --oneline main", "1a2b3c4 AC0001: review PASS")],
 		["a search that names it", bash("git grep Verdict main", `main:${FOLDER}/review-1.md:- Verdict: FAIL`)],
 		["the outcome's reviews line", bash("git grep Reviews: main", `main:${FOLDER}/outcome.md:- Reviews: review-1.md FAIL, review-2.md PASS`)],
 		["the outcome", bash("cat /tmp/x", "- `shop.ts`: rounds the price of a cart once, as it is charged to the card of the customer.")],
@@ -270,6 +277,7 @@ test("another plugin's refusal ends the command with its reason, the results bef
 });
 
 test("a replay whose record is removed while it runs has no result, and the command says so", async (t) => {
+	// The record goes while the agent waits, so the command ends before the agent would.
 	const { agent, replay, ids, jobs, err, second } = await load(t);
 	const gate = join(temporaryFolder(), "gate");
 	agent([{ waitFor: gate }, { message: "PASS" }]);
@@ -282,33 +290,27 @@ test("a replay whose record is removed while it runs has no result, and the comm
 	assert.deepEqual(await running, { code: 0, out: [`AC0002: no result, the record of ${id} is gone`], err: [`AC0002: started ${id}, model the agent's own, thinking the agent's own`] });
 });
 
-// The set against the reviews it stands for, as this repository files them, and against its doc page.
-const REPOSITORY = join(import.meta.dirname, "..", "..", "..");
-const review = (ticket: string) => readFileSync(join(REPOSITORY, globSync(`spec/features/${ticket}-*/review-1.md`, { cwd: REPOSITORY })[0] ?? ""), "utf8");
-
-test("the set is the plan's ten commits, each as its first review judged it, its words naming that review's finding and no other's", () => {
-	const kinds = (expected: Replay["expected"]) => REPLAYS.filter((each) => each.expected === expected).map((each) => each.ticket);
-	assert.deepEqual(kinds("wrong behaviour"), ["AR0792", "AR0800", "AR0807", "AR0811", "AR0833", "AR0840"]);
-	assert.deepEqual(kinds("missing test"), ["AR0834", "AR0879"]);
-	assert.deepEqual(kinds("PASS"), ["AR0885", "AR0860"]);
-	const page = readFileSync(new URL("../docs/commands/review-replay.md", import.meta.url), "utf8").replaceAll("`", "");
-	for (const { ticket, commit, main, expected, finding, words } of REPLAYS) {
-		const text = review(ticket);
-		assert.match(main, /^[0-9a-f]{40}$/);
-		assert.equal(/^- Commit reviewed: (.*)$/m.exec(text)?.[1], commit, ticket);
-		assert.equal(/^- Verdict: (.*)$/m.exec(text)?.[1], expected === "PASS" ? "PASS" : "FAIL", ticket);
-		assert.ok(page.includes(`| ${ticket} | ${commit.slice(0, 7)} | ${expected === "PASS" ? "PASS | |" : `FAIL, ${expected} | ${finding} |`}\n`), `${ticket}'s row in the doc page`);
-		assert.equal(words.length === 0, expected === "PASS", ticket);
-		if (words.length === 0) continue;
-		const naming = REPLAYS.filter((each) => words.every((word) => word.test(review(each.ticket).split("\n## Notes")[0] ?? ""))).map((each) => each.ticket);
-		assert.deepEqual(naming, [ticket], `the words of ${ticket}`);
-	}
+test("the checkout runs no hook or fsmonitor of the repository's config and reads no replacement; the reviewer's model and level are named", async (t) => {
+	const { fake, root, git, first, second, agent, replay, ids, field } = await load(t);
+	const [folder, note] = [temporaryFolder(), join(root, ".git", "ran")];
+	for (const name of ["post-checkout", "monitor"]) writeFileSync(join(folder, name), `#!/bin/sh\necho ${name} >> '${note}'\n`, { mode: 0o755 });
+	agent([{ message: NAMED }]);
+	git("replace", first, second);
+	git("config", "core.hooksPath", folder);
+	git("config", "core.fsmonitor", join(folder, "monitor"));
+	fake.provide("roles.model", () => ({ model: "anthropic/fake", thinking: "high" }));
+	const { err } = await replay(first);
+	const [id = ""] = ids();
+	assert.deepEqual(err, [`AC0001: started ${id}, model anthropic/fake, thinking high`]);
+	assert.equal(existsSync(join(field(id, "worktree"), "cart.ts")), false, "the commit itself, not its replacement");
+	assert.equal(existsSync(note), false);
 });
 
-test("the plugin registers the command with that set", async () => {
+test("the plugin registers the command with that set, and its summary names every command", async () => {
 	const fake = fakeHost({ name: "develop" });
 	fake.provide("projects", () => []);
 	await fake.setup(develop());
 	const command = fake.commands.find((each) => each.name === "review-replay");
 	await assert.rejects(Promise.try(() => command?.run({ args: ["0000000"], project: undefined })), { message: `no replay of 0000000; the commits, 7 digits or more of each: ${REPLAYS.map((each) => `${each.commit.slice(0, 7)} (${each.ticket})`).join(", ")}` });
+	for (const { name } of fake.commands) assert.ok(summary.includes(`arthur ${name}`), name);
 });

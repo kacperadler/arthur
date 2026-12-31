@@ -24,7 +24,6 @@ export function seenMarks(folder: string): Seen {
 		// Never back: a message the log took late must not unmark a later one, which a restart would then hear again. A write that
 		// fails is one line; the message still counts as heard in this process.
 		keep(bot, channel, id) {
-			taken.delete(id);
 			if (!after(id, last(channel))) return;
 			marks = { ...marks, [bot.name ?? ""]: { ...record(marks[bot.name ?? ""]), [channel]: id } };
 			try {

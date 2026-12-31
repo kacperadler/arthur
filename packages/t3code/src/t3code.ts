@@ -27,12 +27,10 @@ export function checkOptions(options: Options): OptionProblem[] {
 }
 
 // Whether an `arthur run` runs on the home that holds `file`, its run.pid: the pid there, then the boot it ran in.
-function running(file: string): boolean {
+function running(file: string): true | undefined {
 	try {
 		return process.kill(Number.parseInt(readFileSync(file, "utf8")), 0);
-	} catch {
-		return false;
-	}
+	} catch {}
 }
 
 export function t3code(options: { readonly enabled?: boolean } = {}): Plugin {

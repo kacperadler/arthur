@@ -61,7 +61,7 @@ export function removeEntry(folder: string): string {
 
 // The plugin's two `arthur doctor` lines. An entry the next start of `arthur run` writes is none missing: the check also runs at
 // that very start, before it. `running`: whether an `arthur run` runs, whose start should have written it.
-export function requirements(folder: string, running: () => boolean): Requirement[] {
+export function requirements(folder: string, running: () => true | undefined): Requirement[] {
 	const file = settingsFile();
 	const look = (): Settings | string => {
 		if (!existsSync(dirname(file))) return `T3 Code is not installed: no ${dirname(file)}`;

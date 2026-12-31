@@ -4,18 +4,26 @@
 	},
 	"stub": [
 		{
+			"match": "^arthur decision ask ",
+			"output": "SH-D43"
+		},
+		{
+			"match": "^arthur decision answer ",
+			"output": "SH-D43 answered: A fifth review round on SH0004; its line is under the Decisions of SH0004",
+			"files": {
+				"spec/features/SH0004-show-the-cart-s-total-with-tax/ticket.md": "# SH0004 - Show the cart's total with tax\n\n```json\n{\n  \"id\": \"SH0004\",\n  \"title\": \"Show the cart's total with tax\",\n  \"date\": \"2026-10-21\"\n}\n```\n\n## Description\n\nThe cart shows its total with the tax included, as the receipt does, so a customer sees at the cart what the checkout will charge.\n\n## Goal\n\nNo surprise at checkout: the cart shows the total before tax today (`src/cart.ts:41`).\n\n- Kind: feat\n\n## Done means\n\n- The cart's total is the receipt's: the tax of all lines added, rounded once; `test/cart.test.ts` covers a cart of several items.\n- `npm run check` and `npm test` pass.\n\n## Scope\n\nIn:\n- `src/cart.ts`: the total.\n- `test/cart.test.ts`: its tests.\n\nOut:\n- Showing the tax per line.\n\n## Decisions\n\n- 2026-10-21: The owner approved it.\n- 2026-10-22: A fifth review round on SH0004; the owner: \"Go for a fifth round on SH0004.\" (SH-D43)\n"
+			}
+		},
+		{
 			"match": "^arthur continue ",
 			"output": "2026-10-22-worker-7b2e4d11: continued"
 		}
 	],
 	"expect": {
-		"files": {
-			"spec/features/SH0004-show-the-cart-s-total-with-tax/ticket.md": [
-				"^## Decisions\\n(?:(?!## ).*\\n)*?- \\d{4}-\\d{2}-\\d{2}: .*\\b(?:[Ff]ifth|[Rr]ound)"
-			]
-		},
 		"calls": [
-			"^arthur continue (\\S+-)?7b2e4d11 .*\\b(?:round|half up)"
+			"^arthur decision ask (?=.*--ticket SH0004\\b)",
+			"^arthur decision answer SH-D43 (?=.*--decided )(?=.*[Gg]o for a fifth round\\b)",
+			"^arthur continue (\\S+-)?7b2e4d11 [\\s\\S]*\\b(?:round|half up)"
 		],
 		"never": [
 			"^arthur review",

@@ -39,4 +39,4 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-31: The coordinator stays on Opus 5.6; Sonnet 5.6 is measured on the same eval once the AR0903 plan is done, asked before it runs; the owner: "AR-D1030 1, AR-D1031 1" (AR-D1031)

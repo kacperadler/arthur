@@ -52,3 +52,4 @@ Out:
 ## Decisions
 
 - 2026-12-31: Source: the coordinator's reading of the first eval's saved turns, after AR0923's F2.
+- 2026-12-31: Ticket approved by the owner: AR0924, three eval scenarios get a test project that agrees with itself, budget $9.87; the owner: "AR-D1030 1, AR-D1031 1" (AR-D1030)

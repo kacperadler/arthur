@@ -7255,9 +7255,9 @@
   {
     "id": "AR0897",
     "title": "t3code plugin: Arthur adds its own entry to T3 Code's settings, takes it out with arthur mcp remove, and arthur doctor shows it",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0897-t3code-plugin-arthur-adds-its-own-entry-to-t3-code-s-settings-takes-it-out-with/ticket.md",
-    "updated": "2026-12-30T09:19:06.047Z",
+    "updated": "2026-12-31T12:20:40.387Z",
     "after": [
       "AR0896"
     ]

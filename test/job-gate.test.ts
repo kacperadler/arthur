@@ -70,6 +70,7 @@ test("inside a job every command that changes Arthur's state refuses with one li
 		["restart"],
 		["decision", "ask", "--kind", "question", "--question", "Why?"],
 		["eval", "develop"],
+		["review-replay"],
 		["init", "shop"],
 		["ci", "main", "--rerun"],
 		["run"],

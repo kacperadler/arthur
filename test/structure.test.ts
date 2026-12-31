@@ -20,7 +20,7 @@ const BUDGETS = {
 
 	delivery: 2666,
 
-	develop: 850,
+	develop: 1000,
 
 	discord: 1200,
 

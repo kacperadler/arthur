@@ -16,7 +16,7 @@ const BOT: Readonly<Record<string, ValueOption>> = {
 	tokenEnv: { about: "The variable holding the bot's token, from the Bot page of its application in Discord's developer portal", check: variable },
 	guildIdEnv: { about: "The variable holding the id of the one server the bot answers", check: variable },
 	userIdEnv: { about: "The variable holding the owner's user id, the one user the bot answers", check: variable },
-	channelIdEnv: { about: "The variable holding the id of the main channel, the coordinator's; every other text channel of the server is a project's", check: variable },
+	channelIdEnv: { about: "The variable holding the id of the bot's main channel: the coordinator's, or for an agent's own bot that agent's", check: variable },
 };
 
 const botList: Check = (value) => (Array.isArray(value) && value.length > 0 ? undefined : "a list of at least one bot");

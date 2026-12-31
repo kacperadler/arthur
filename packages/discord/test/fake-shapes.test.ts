@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { until } from "@arthur/core/testing";
-import { BOT, fakeDiscord, GUILD, MAIN, message, NOW, snowflake, TOKEN } from "./fake-discord.ts";
+import { BOT, fakeDiscord, GUILD, MAIN, message, NOW, PROJECT, snowflake, TOKEN } from "./fake-discord.ts";
 
 // The fields of each object a fake answer holds, recorded in discord-shapes.json from the field tables of Discord's documentation
 // (its `source`, read on its `recorded` day). The fake changes shape only through a reviewed change of that file.
@@ -30,6 +30,8 @@ const drift = (got: unknown, type: string, at: string): string[] => {
 test("every answer of the fake, REST and gateway, holds the fields Discord's documentation requires, and only fields it documents", async (t) => {
 	const api = await fakeDiscord(t);
 	api.history = [message(snowflake(NOW.getTime(), 1))];
+	// GUILD_CREATE gives a channel hidden from the bot too, and each call on it is a 403.
+	api.hide(TOKEN, PROJECT);
 	api.fail(`POST /channels/${MAIN}/messages`, 429, { message: "You are being rate limited.", retry_after: 1.5, global: false });
 	const problems: string[] = [];
 	// Each call: its path, its method and token, and the type its answer holds.
@@ -42,6 +44,7 @@ test("every answer of the fake, REST and gateway, holds the fields Discord's doc
 		[`/channels/${MAIN}/messages`, "POST", TOKEN, "message"],
 		[`/channels/${MAIN}`, "GET", TOKEN, "channel"],
 		["/channels/1300000000000000099/messages", "POST", TOKEN, "error"],
+		[`/channels/${PROJECT}`, "GET", TOKEN, "error"],
 		["/applications/@me", "GET", "wrong", "error"],
 	];
 	for (const [path, method, token, type] of calls) {

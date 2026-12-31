@@ -15,7 +15,10 @@ import { type DiscordOptions, discord } from "../src/discord.ts";
 // Built at run time, so no literal in the repository looks like a bot token to a secret scanner.
 export const TOKEN = ["MTQwMDAwMDAwMDAwMDAwMDAwNQ", "Gx1k9Q", "t".repeat(38)].join(".");
 export const SECOND = ["MTQwMDAwMDAwMDAwMDAwMDAwNg", "Gx2k9Q", "s".repeat(38)].join(".");
+export const THIRD = ["MTQwMDAwMDAwMDAwMDAwMDAwNw", "Gx3k9Q", "r".repeat(38)].join(".");
 export const [GUILD, OWNER, MAIN, PROJECT, BOT, STRANGER] = ["1100000000000000001", "1200000000000000002", "1300000000000000003", "1300000000000000004", "1400000000000000005", "1500000000000000009"];
+// Each bot's application, by its token: a token Discord refuses has none.
+export const APPS: Readonly<Record<string, string>> = { [TOKEN]: BOT, [SECOND]: "1400000000000000006", [THIRD]: "1400000000000000007" };
 export const THREAD = "1300000000000000077";
 export const NOW = new Date("2026-10-31T10:00:00Z");
 const EPOCH = 1420070400000n;
@@ -23,9 +26,14 @@ const EPOCH = 1420070400000n;
 export const snowflake = (ms: number, n = 0) => String(((BigInt(ms) - EPOCH) << 22n) | BigInt(n));
 
 export const user = (id: string, username: string, bot = false) => ({ id, username, discriminator: "0", global_name: bot ? null : username, avatar: null, ...(bot ? { bot: true } : {}) });
-const channel = (id: string, type: number, name: string, guild = GUILD) => ({ id, type, guild_id: guild, position: 0, permission_overwrites: [], name, nsfw: false, parent_id: null, flags: 0, ...(type === 0 ? { topic: null, last_message_id: null, rate_limit_per_user: 0 } : {}) });
+type Channel = Readonly<Record<string, unknown>> & { readonly id: string };
+const channel = (id: string, type: number, name: string, guild = GUILD): Channel => ({ id, type, guild_id: guild, position: 0, permission_overwrites: [], name, nsfw: false, parent_id: null, flags: 0, ...(type === 0 ? { topic: null, last_message_id: null, rate_limit_per_user: 0 } : {}) });
+// A channel the bot may not view, as the gateway gives it: CHANNEL_OBFUSCATED (1 << 17), the name hidden, one overwrite denying VIEW_CHANNEL (1024) to @everyone.
+const obfuscated = (each: Channel): Channel => ({ ...each, name: "", permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: "1024" }], flags: 1 << 17 });
 // A text channel of another server the bot is in, which `GET /channels/{id}` answers.
 export const FOREIGN = "1300000000000000088";
+// The server's voice channel.
+export const VOICE = "1300000000000000005";
 // A message as MESSAGE_CREATE gives one in the server's main channel, by the owner, every field the documentation does not mark optional.
 export const message = (id: string, fields: Readonly<Record<string, unknown>> = {}) => ({
 	id, channel_id: MAIN, guild_id: GUILD, author: user(OWNER, "alice"), content: `message ${id}`, timestamp: "2026-10-31T09:59:55.000000+00:00", edited_timestamp: null,
@@ -46,7 +54,7 @@ export type FakeMessage = { readonly id: string; readonly channel_id: string } &
 export type Call = { readonly method: string; readonly path: string; readonly headers: IncomingMessage["headers"]; readonly body: unknown; readonly at: number };
 // A file of a multipart message Discord took: its form field, its file name and its bytes as text.
 export type Upload = { readonly field: string; readonly filename: string; readonly text: string };
-type Connection = { readonly url: string; readonly got: Readonly<Record<string, unknown>>[]; closed?: number; send(payload: unknown): void; close(code: number): void };
+type Connection = { readonly url: string; readonly got: Readonly<Record<string, unknown>>[]; token?: string; closed?: number; send(payload: unknown): void; close(code: number): void };
 
 // The fake on a loopback port the OS picks. The gateway sends Hello, answers Identify with READY and GUILD_CREATE (a wrong token
 // with 4004), Resume with RESUMED and each heartbeat with its ACK but the next `unacked`; `dispatch` sends an event, `drop` closes
@@ -54,7 +62,9 @@ type Connection = { readonly url: string; readonly got: Readonly<Record<string, 
 // `GET /channels/{id}/messages` reads. `took` is every message Discord took, a multipart one (`payload_json`, `files[n]`) with
 // its `files`. The CDN, under `/attachments/`, asks no token and serves what `attach` put there, else 404. `commands` are the
 // server's guild commands, which a valid PUT replaces; `interaction` dispatches a picked command, whose one answer lands in
-// `callbacks` (a second, or one for no dispatched interaction, is refused) and whose follow-ups in `followups`.
+// `callbacks` (a second, or one for no dispatched interaction, is refused) and whose follow-ups in `followups`. Several bots may
+// connect, each of `APPS`: `hide` and `show` set whether one sees a channel, `outside` holds the tokens of those not on the server,
+// `late` of those whose GUILD_CREATE waits for `arrive`; `tell` dispatches to one bot, `write` to each that sees the channel.
 export async function fakeDiscord(t: TestContext) {
 	const calls: Call[] = [];
 	const took: { channel: string; body: Readonly<Record<string, unknown>>; files?: Upload[] }[] = [];
@@ -87,18 +97,27 @@ export async function fakeDiscord(t: TestContext) {
 			}
 			return bytes === undefined ? response.writeHead(404, { "Content-Type": "text/plain" }).end("This content is no longer available.") : response.writeHead(200, { "Content-Type": "application/octet-stream" }).end(bytes);
 		}
-		if (![TOKEN, SECOND].map((token) => `Bot ${token}`).includes(String(request.headers.authorization))) return json(response, 401, { message: "401: Unauthorized", code: 0 });
+		const asking = String(request.headers.authorization).replace(/^Bot /, "");
+		const app = APPS[asking];
+		if (app === undefined) return json(response, 401, { message: "401: Unauthorized", code: 0 });
 		const failure = failures.findIndex((each) => each.call === call);
 		if (failure >= 0) {
 			const [{ status, body: answer } = { status: 500, body: {} }] = failures.splice(failure, 1);
 			return json(response, status, answer);
 		}
 		if (call === "GET /gateway/bot") return json(response, 200, { url: api.gatewayUrl ?? `ws://127.0.0.1:${port}`, shards: 1, session_start_limit: { total: 1000, remaining: api.remaining, reset_after: api.resetAfter, max_concurrency: 1 } });
-		if (call === "GET /applications/@me") return json(response, 200, application(api.flags));
-		if (call === `GET /guilds/${GUILD}`) return json(response, 200, guild(api.members, api.mfa));
+		if (call === "GET /applications/@me") return json(response, 200, { ...application(api.flags), id: app });
+		if (call === `GET /guilds/${GUILD}`) {
+			if (api.outside.has(asking)) return json(response, 404, { message: "Unknown Guild", code: 10004 });
+			const { approximate_member_count, approximate_presence_count, ...rest } = guild(api.members, api.mfa);
+			return json(response, 200, url.searchParams.get("with_counts") === "true" ? { ...rest, approximate_member_count, approximate_presence_count } : rest);
+		}
+		// Discord answers 403 for a channel the bot may not view, whatever the call.
+		if (hidden.has(`${asking} ${/^\/channels\/(\d+)/.exec(url.pathname)?.[1]}`)) return json(response, 403, { message: "Missing Access", code: 50001 });
 		const lookup = request.method === "GET" ? /^\/channels\/(\d+)$/.exec(url.pathname)?.[1] : undefined;
 		if (lookup === FOREIGN) return json(response, 200, channel(FOREIGN, 0, "elsewhere", "1100000000000000999"));
-		if (lookup !== undefined) return [MAIN, PROJECT].includes(lookup) ? json(response, 200, channel(lookup, 0, "arthur")) : json(response, 404, { message: "Unknown Channel", code: 10003 });
+		if (lookup === VOICE) return json(response, 200, channel(VOICE, 2, "voice"));
+		if (lookup !== undefined) return [MAIN, PROJECT, ...api.extra].includes(lookup) ? json(response, 200, channel(lookup, 0, "arthur")) : json(response, 404, { message: "Unknown Channel", code: 10003 });
 		const id = /^\/channels\/(\d+)\/messages$/.exec(url.pathname)?.[1];
 		if (id !== undefined && ![MAIN, PROJECT, ...api.extra].includes(id)) return json(response, 404, { message: "Unknown Channel", code: 10003 });
 		// Discord refuses a message's content over 2000 characters, a channel's message and an interaction's follow-up alike.
@@ -120,10 +139,10 @@ export async function fakeDiscord(t: TestContext) {
 			const since = BigInt(url.searchParams.get("after") ?? "0");
 			return json(response, 200, api.history.filter((each) => each.channel_id === id && BigInt(each.id) > since).map(({ guild_id: _, ...each }) => each).toSorted((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1)).slice(0, Number(url.searchParams.get("limit") ?? 50)));
 		}
-		if (call === `GET /applications/${BOT}/guilds/${GUILD}/commands`) return json(response, 200, api.commands);
-		if (call === `PUT /applications/${BOT}/guilds/${GUILD}/commands`) {
+		if (call === `GET /applications/${app}/guilds/${GUILD}/commands`) return json(response, 200, api.commands);
+		if (call === `PUT /applications/${app}/guilds/${GUILD}/commands`) {
 			if (!valid(body)) return json(response, 400, { message: "Invalid Form Body", code: 50035, errors: { _errors: [{ code: "BASE_TYPE_BAD_LENGTH", message: "Must be between 1 and 100 in length." }] } });
-			api.commands = (body as Readonly<Record<string, unknown>>[]).map((each, at) => ({ id: snowflake(NOW.getTime(), at), application_id: BOT, version: snowflake(NOW.getTime(), 100 + at), default_member_permissions: null, type: 1, name: each.name, name_localizations: null, description: each.description, description_localizations: null, guild_id: GUILD, options: each.options ?? [], nsfw: false }));
+			api.commands = (body as Readonly<Record<string, unknown>>[]).map((each, at) => ({ id: snowflake(NOW.getTime(), at), application_id: app, version: snowflake(NOW.getTime(), 100 + at), default_member_permissions: null, type: 1, name: each.name, name_localizations: null, description: each.description, description_localizations: null, guild_id: GUILD, options: each.options ?? [], nsfw: false }));
 			return json(response, 200, api.commands);
 		}
 		const answer = /^\/interactions\/(\d+)\/([^/]+)\/callback$/.exec(url.pathname);
@@ -135,7 +154,7 @@ export async function fakeDiscord(t: TestContext) {
 			callbacks.push({ id, token, body });
 			return void response.writeHead(204).end();
 		}
-		const webhook = new RegExp(`^/webhooks/${BOT}/([^/]+)$`).exec(url.pathname)?.[1];
+		const webhook = new RegExp(`^/webhooks/(?:${Object.values(APPS).join("|")})/([^/]+)$`).exec(url.pathname)?.[1];
 		if (webhook !== undefined && request.method === "POST") {
 			if (![...open.values()].includes(webhook)) return json(response, 404, { message: "Unknown Webhook", code: 10015 });
 			if (long) return json(response, 400, tooLong);
@@ -188,12 +207,14 @@ export async function fakeDiscord(t: TestContext) {
 				connection.got.push(payload);
 				if (payload.op === 1 && api.unacked > 0) api.unacked--;
 				else if (payload.op === 1) connection.send({ op: 11, d: null, s: null, t: null });
-				if (payload.op === 2 && payload.d.token !== TOKEN && payload.d.token !== SECOND) connection.close(4004);
+				if (payload.op === 2 || payload.op === 6) connection.token = String(payload.d.token);
+				if (payload.op === 2 && APPS[connection.token ?? ""] === undefined) connection.close(4004);
 				else if (payload.op === 2 && api.refuse !== undefined) connection.close(api.refuse);
 				else if (payload.op === 2) {
+					const token = connection.token ?? "";
 					seq = 0;
-					dispatch("READY", { v: 10, user: user(BOT, "arthur", true), guilds: [{ id: GUILD, unavailable: true }], session_id: `session-${++session}`, resume_gateway_url: `ws://127.0.0.1:${port}/resume`, application: { id: BOT, flags: api.flags } });
-					dispatch("GUILD_CREATE", { ...guild(2, 1), joined_at: "2026-10-30T10:00:00.000000+00:00", large: false, member_count: 2, voice_states: [], members: [], channels: [channel(MAIN, 0, "arthur"), channel(PROJECT, 0, "shop"), channel("1300000000000000005", 2, "voice")], threads: [], presences: [], stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [] });
+					dispatch("READY", { v: 10, user: user(APPS[token] ?? "", "arthur", true), guilds: api.outside.has(token) ? [] : [{ id: GUILD, unavailable: true }], session_id: `session-${++session}`, resume_gateway_url: `ws://127.0.0.1:${port}/resume`, application: { id: APPS[token], flags: api.flags } });
+					if (!api.outside.has(token) && !api.late.has(token)) api.arrive(token);
 				} else if (payload.op === 6) dispatch("RESUMED", null);
 			}
 		});
@@ -209,6 +230,9 @@ export async function fakeDiscord(t: TestContext) {
 		server.close();
 	});
 	let id = 0;
+	// `<token> <channel>` for each channel a bot may not view.
+	const hidden = new Set<string>();
+	const seenBy = (token: string, each: Channel) => (hidden.has(`${token} ${each.id}`) ? obfuscated(each) : each);
 	const api = {
 		url: `http://127.0.0.1:${port}`,
 		calls,
@@ -218,7 +242,10 @@ export async function fakeDiscord(t: TestContext) {
 		followups,
 		commands: [] as Readonly<Record<string, unknown>>[],
 		history: [] as FakeMessage[],
+		// Text channels beside the main and the project's.
 		extra: [] as string[],
+		outside: new Set<string>(),
+		late: new Set<string>(),
 		// How many heartbeats from now on get no ACK.
 		unacked: 0,
 		// A dead network path: a close frame gets no answer and the TCP connection stays open.
@@ -236,6 +263,29 @@ export async function fakeDiscord(t: TestContext) {
 		dispatch: (t: string, d: unknown) => connections.at(-1)?.send({ op: 0, d, s: ++seq, t }),
 		send: (payload: unknown) => connections.at(-1)?.send(payload),
 		drop: (code: number) => connections.at(-1)?.close(code),
+		// Dispatches to the bot of `token`, on its open connection.
+		tell: (token: string, t: string, d: unknown) => connections.findLast((each) => each.token === token && each.closed === undefined)?.send({ op: 0, d, s: ++seq, t }),
+		// The bot's server, with the channels as it sees them: at once after READY unless it is `late`, or when an outage ends.
+		arrive(token: string) {
+			const channels = [channel(MAIN, 0, "arthur"), channel(PROJECT, 0, "shop"), ...api.extra.map((each) => channel(each, 0, "extra")), channel("1300000000000000005", 2, "voice")].map((each) => seenBy(token, each));
+			api.tell(token, "GUILD_CREATE", { ...guild(2, 1), joined_at: "2026-10-30T10:00:00.000000+00:00", large: false, member_count: 2, voice_states: [], members: [], channels, threads: [], presences: [], stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [] });
+		},
+		// Takes View Channel on `at` from a bot, or gives it back, as the owner does: a connected one gets the channel as it sees it now.
+		hide(token: string, at: string) {
+			hidden.add(`${token} ${at}`);
+			api.tell(token, "CHANNEL_UPDATE", seenBy(token, channel(at, 0, "shop")));
+		},
+		show(token: string, at: string) {
+			hidden.delete(`${token} ${at}`);
+			api.tell(token, "CHANNEL_UPDATE", channel(at, 0, "shop"));
+		},
+		// The owner's message `fields` change, as Discord delivers it: kept in the channel's history, and dispatched to each connected bot that sees the channel.
+		write(fields: Readonly<Record<string, unknown>> = {}) {
+			const sent = message(snowflake(NOW.getTime() - 5000, ++id), fields);
+			api.history.push(sent);
+			for (const token of Object.keys(APPS)) if (!hidden.has(`${token} ${sent.channel_id}`) && !api.outside.has(token)) api.tell(token, "MESSAGE_CREATE", sent);
+			return sent;
+		},
 		// The owner's message `fields` change, dispatched as MESSAGE_CREATE; its id is of 5 s before NOW, after every earlier one.
 		message(fields: Readonly<Record<string, unknown>> = {}) {
 			const sent = message(snowflake(NOW.getTime() - 5000, ++id), fields);
@@ -253,7 +303,8 @@ export async function fakeDiscord(t: TestContext) {
 			return { id, filename, size: Buffer.byteLength(bytes ?? ""), url: `${api.url}${path}${signed}`, proxy_url: `${api.url}${path.replace("attachments", "media")}${signed}`, ...fields };
 		},
 		// The owner picking `/name` with `text` as its option (none when undefined) in the main channel, dispatched as
-		// INTERACTION_CREATE in the documented shape; `fields` change it, as `member` or `channel_id`.
+		// INTERACTION_CREATE in the documented shape; `fields` change it, as `member` or `channel_id`; an `application_id` picks that
+		// bot's copy.
 		interaction(name: string, text?: string, fields: Readonly<Record<string, unknown>> = {}) {
 			const sent = {
 				id: snowflake(NOW.getTime(), 500 + ++id), application_id: BOT, type: 2, guild_id: GUILD, channel_id: MAIN, token: `aW50ZXJhY3Rpb246${id}${"Q".repeat(40)}`, version: 1,
@@ -262,7 +313,9 @@ export async function fakeDiscord(t: TestContext) {
 				app_permissions: "2251799813685247", locale: "en-US", guild_locale: "en-US", entitlements: [], authorizing_integration_owners: { "0": GUILD }, context: 0, attachment_size_limit: 10_485_760, ...fields,
 			};
 			open.set(sent.id, sent.token);
-			api.dispatch("INTERACTION_CREATE", sent);
+			const token = Object.keys(APPS).find((each) => APPS[each] === fields.application_id);
+			if (token === undefined) api.dispatch("INTERACTION_CREATE", sent);
+			else api.tell(token, "INTERACTION_CREATE", sent);
 			return sent;
 		},
 	};

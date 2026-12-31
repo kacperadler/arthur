@@ -48,6 +48,27 @@ case "$turn" in
 *fail*) exit 3 ;;
 *wreck*) rm -rf .git && exit 0 ;;
 *quiet*) exit 0 ;;
+*commit*)
+	n=0
+	board() { n=$((n + 1)); arthur commit-board "$@" > ${quote(spy)}/commit-$n; echo "exit $?" >> ${quote(spy)}/commit-$n; }
+	mkdir -p spec/features/SH0001-a/notes spec/quality spec/retro spec/pyramid src
+	for file in README.md CHANGELOG.md spec/build.json spec/decisions.jsonl spec/vision.md spec/features/SH0001-a/ticket.md spec/features/SH0001-a/notes/a.md spec/features/SH0001-a/shot.png spec/quality/a.md spec/quality/a.html spec/retro/a.md spec/retro/a.html spec/pyramid/a.md spec/pyramid/a.html src/a.ts; do echo x > $file; done
+	git add src/a.ts
+	printf '#!/bin/sh\\nexit 1\\n' > .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+	board 'Board: the first' --project shop
+	{ git show --name-status --format=%s HEAD && git log --format=%h -1; } > ${quote(join(spy, "commit-made"))}
+	git status --porcelain --untracked-files=all > ${quote(join(spy, "commit-left"))}
+	rm spec/build.json
+	board 'Board: one gone'
+	board 'Board: again'
+	board
+	board ' '
+	board -m
+	board two words
+	echo y > CHANGELOG.md && : > .git/index.lock
+	board 'Board: locked'
+	git log --format=%s > ${quote(join(spy, "commit-log"))}
+	exit 0 ;;
 *help*)
 	n=0
 	said() { n=$((n + 1)); arthur "$@" > ${quote(spy)}/help-$n 2> ${quote(spy)}/help-$n.err; echo "exit $?" >> ${quote(spy)}/help-$n; }
@@ -295,9 +316,9 @@ test("a run fails on each expectation the files, the refs, the stub's log, the r
 	]);
 });
 
-test("expect.calls is a list of regexes or { match, times }, times a whole number 1 or more; any other fails the scenario, naming what is wrong", async (t) => {
+test("expect.calls is a list of regexes, { match, times } or lists of these, times a whole number 1 or more; any other fails the scenario, naming what is wrong", async (t) => {
 	const note = { message: "Note it." };
-	const shape = "expect.calls: expected a list of regexes or { match, times }";
+	const shape = "expect.calls: expected a list of regexes, { match, times }, or lists of these, each in any order";
 	const wrong: readonly (readonly [unknown, string])[] = [
 		["^arthur ", shape],
 		[[3], shape],
@@ -310,6 +331,10 @@ test("expect.calls is a list of regexes or { match, times }, times a whole numbe
 		[[{ match: "^arthur ", times: "1" }], "expect.calls[0].times: expected a whole number, 1 or more"],
 		[[{ match: "(", times: 1 }], "Invalid regular expression: /(/: Unterminated group"],
 		[["("], "Invalid regular expression: /(/: Unterminated group"],
+		[[[]], shape],
+		[[["^arthur ", 3]], shape],
+		[[[["^arthur "]]], shape],
+		[["^arthur ", ["^arthur ", { match: "^arthur ", times: 0 }]], "expect.calls[1][1].times: expected a whole number, 1 or more"],
 	];
 	// Two digits, so the scenarios, which the eval lists by name, come in this order.
 	const name = (index: number) => `wrong${String(index).padStart(2, "0")}`;
@@ -317,6 +342,53 @@ test("expect.calls is a list of regexes or { match, times }, times a whole numbe
 	const answer = await eval_.eval("--runs", "1");
 	const refused = (index: number, why: string) => `${join(eval_.pkg, "evals", name(index), "scenario.json")}: ${why}`;
 	assert.deepEqual(answer.out.slice(0, -1), wrong.flatMap(([, why], index) => [`develop/${name(index)}: 0/1 (no baseline)`, `  run 1: ${refused(index, why)}`]));
+});
+
+test("a list inside expect.calls matches calls in any order, each after what comes before the list; what follows it comes after them all", async (t) => {
+	const [ticket, merge, send] = ["^arthur ticket new ", "^arthur merge ", "^arthur send "];
+	// The fake agent's calls: ticket new, merge, send.
+	const cases: readonly (readonly [unknown, ...string[]])[] = [
+		[[[ticket, merge], send]],
+		[[[merge, ticket], send]],
+		[[ticket, [send, { match: merge, times: 1 }]]],
+		[[merge, [send, ticket]], `no call matches /${ticket}/ after arthur merge AR0001`],
+		[[[send, ticket], merge], `no call matches /${merge}/ after arthur send report.png`],
+		[[["^arthur stop", ticket, "^arthur jobs"], "^arthur prune"], "no call matches /^arthur stop/", "no call matches /^arthur jobs/"],
+		[[[{ match: ticket, times: 2 }, merge], "^arthur prune"], `/${ticket}/ matches 1 calls, expected 2`, "no call matches /^arthur prune/ after arthur merge AR0001"],
+	];
+	const eval_ = await load(t, Object.fromEntries(cases.map(([calls], index) => [`case${index}`, { turn: { message: "Note it." }, expect: { calls } }])));
+	const answer = await eval_.eval("--runs", "1");
+	assert.deepEqual(answer.out.slice(0, -1), cases.flatMap(([, ...fails], index) => [`develop/case${index}: ${fails.length === 0 ? 1 : 0}/1 (no baseline)`, ...fails.map((line) => `  run 1: ${line}`)]));
+});
+
+test("an answer with commits makes the commit arthur commit-board makes, the board's changed files alone with no hook, and prints its line; without it the call commits and prints nothing", async (t) => {
+	const turn = { message: "Then commit." };
+	const eval_ = await load(t, { one: { turn, stub: [{ match: "^arthur commit-board", commits: true }] } });
+	assert.equal((await eval_.eval("--runs", "1")).out[0], "develop/one: 1/1 (no baseline)");
+	const spied = (file: string, spy = eval_.spy) => readFileSync(join(spy, file), "utf8");
+	const made = spied("commit-made").trim().split("\n");
+	const board = ["CHANGELOG.md", "spec/build.json", "spec/decisions.jsonl", "spec/features/SH0001-a/notes/a.md", "spec/features/SH0001-a/ticket.md", "spec/pyramid/a.html", "spec/pyramid/a.md", "spec/quality/a.md", "spec/retro/a.html", "spec/retro/a.md"];
+	assert.deepEqual(made.slice(0, -1), ["Board: the first", "", ...board.map((path) => `A\t${path}`)]);
+	assert.deepEqual(spied("commit-left").trim().split("\n").map((line) => line.trim()), ["M README.md", "A  src/a.ts", "?? spec/features/SH0001-a/shot.png", "?? spec/quality/a.html", "?? spec/vision.md"]);
+	assert.equal(spied("commit-1"), `committed Board: the first: ${made.at(-1)}, 10 files\nexit 0\n`);
+	assert.match(spied("commit-2"), /^committed Board: one gone: [0-9a-f]{7,}, 1 file\nexit 0\n$/);
+	const paths = "spec/build.json, spec/decisions.jsonl, CHANGELOG.md, spec/features/**/*.md, spec/quality/*.md, spec/retro/*.md, spec/retro/*.html, spec/pyramid/*.md, spec/pyramid/*.html";
+	assert.equal(spied("commit-3").replace(/\S+\/repo\n/, "<repo>\n"), `nothing to commit: no file of ${paths} changed in <repo>\nexit 0\n`);
+	for (const n of [4, 5, 6, 7]) assert.equal(spied(`commit-${n}`), "arthur commit-board: one subject\nusage: arthur commit-board '<subject>' [--project <name>]\nexit 2\n", `call ${n}`);
+	assert.match(spied("commit-8"), /^arthur commit-board: Board: locked not committed: \S.*; fix what it names, then run it again\nexit 1\n$/);
+	assert.equal(spied("commit-log"), "Board: one gone\nBoard: the first\nfixture\n");
+
+	const plain = await load(t, { one: { turn } });
+	assert.equal((await plain.eval("--runs", "1")).out[0], "develop/one: 1/1 (no baseline)");
+	for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) assert.equal(spied(`commit-${n}`, plain.spy), "exit 0\n");
+	assert.equal(spied("commit-log", plain.spy), "fixture\n");
+});
+
+test("a stub answer's commits is true, without output or exit; any other fails the scenario", async (t) => {
+	const wrong = [{ commits: false }, { commits: "yes" }, { commits: true, output: "committed" }, { commits: true, exit: 0 }];
+	const eval_ = await load(t, Object.fromEntries(wrong.map((answer, index) => [`wrong${index}`, { turn: { message: "Note it." }, stub: [STUB[0], { match: "^arthur commit-board ", ...answer }] }])));
+	const answer = await eval_.eval("--runs", "1");
+	assert.deepEqual(answer.out.slice(0, -1), wrong.flatMap((_, index) => [`develop/wrong${index}: 0/1 (no baseline)`, `  run 1: ${join(eval_.pkg, "evals", `wrong${index}`, "scenario.json")}: stub[1].commits: expected true, without output or exit`]));
 });
 
 test("the stub never reaches Arthur's home: no variable names it, a file outside the run's repository is refused, the home is as it was", async (t) => {

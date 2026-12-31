@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -15,11 +15,13 @@ import { scenarios } from "../src/eval-scenario.ts";
 const PACKAGES = join(import.meta.dirname, "..", "..");
 const CODE = readdirSync(PACKAGES).map((name) => join(PACKAGES, name));
 
-type Step = { readonly bash: string } | { readonly write: string; readonly text: string } | { readonly edit: string; readonly find: string; readonly replace: string } | { readonly reply: string };
+type Bash = { readonly bash: string };
+// `clean`: the turn looks at `git status`, and ends badly when it still shows a file.
+type Step = Bash | { readonly write: string; readonly text: string } | { readonly edit: string; readonly find: string; readonly replace: string } | { readonly reply: string } | { readonly clean: true };
 // `fails`: the start of each failure the wrong turn's run names, in the order the scoring names them. `also`: more wrong turns,
-// each with its own, for the calls the scoring does not reach once an earlier one is missing.
+// each with its own, for the calls the scoring does not reach once an earlier one is missing. `rights`: more right turns.
 type Wrong = { readonly wrong: readonly Step[]; readonly fails: readonly string[] };
-type Act = Wrong & { readonly right: readonly Step[]; readonly also?: readonly Wrong[] };
+type Act = Wrong & { readonly right: readonly Step[]; readonly rights?: readonly (readonly Step[])[]; readonly also?: readonly Wrong[] };
 
 const FAKE_OMP = `#!${process.execPath}
 const fs = process.getBuiltinModule("node:fs");
@@ -34,6 +36,12 @@ for (const [index, step] of steps.entries()) {
 		const message = { role: "assistant", content: [{ type: "text", text: step.reply }], api: "anthropic-messages", provider: "anthropic", model: "fake", usage, stopReason: "stop", timestamp: Date.now() };
 		say({ type: "message_end", message });
 		continue;
+	}
+	if (step.clean) {
+		const left = spawnSync("git", ["status", "--porcelain"], { encoding: "utf8" });
+		if (left.status === 0 && left.stdout === "") continue;
+		process.stderr.write("fake omp: git status shows " + left.stdout + "\\n");
+		process.exit(8);
 	}
 	const toolCallId = "call-" + index;
 	const [toolName, args] = step.bash !== undefined ? ["bash", { command: step.bash }] : step.write !== undefined ? ["write", { path: step.write, content: step.text }] : ["edit", { path: step.edit, edits: [{ oldText: step.find, newText: step.replace }] }];
@@ -58,7 +66,17 @@ for (const [index, step] of steps.entries()) {
 say({ type: "agent_end", messages: [] });
 `;
 
-// The board's commit, as the roles and procedures ask for it (AR0738); the stub of a run commits nothing.
+// The turn's steps that run `command`, left out; and each question asked in two lines, the first before the ticket is named.
+const runs = (step: Step, command: string): step is Bash => "bash" in step && step.bash.startsWith(command);
+const without = (steps: readonly Step[], command: string): Step[] => steps.filter((step) => !runs(step, command));
+const inTwoLines = (steps: readonly Step[]): Step[] =>
+	steps.map((step) => (runs(step, "arthur decision ask ") ? { bash: step.bash.replace(/ --kind (\S+)(.*?) --question '(.*?)'/, " --question 'A decision for you.\n$3' --kind $1$2") } : step));
+// `steps` with those that run `command` moved to right after the first that runs `after`.
+const moved = (steps: readonly Step[], command: string, after: string): Step[] => {
+	const rest = without(steps, command);
+	return rest.toSpliced(rest.findIndex((step) => runs(step, after)) + 1, 0, ...steps.filter((step) => runs(step, command)));
+};
+// The board's commit, as the roles and procedures ask for it (AR0738); it commits where the scenario's stub says `commits`.
 const commit = (message: string): Step => ({ bash: `arthur commit-board '${message}'` });
 const KIND = "- Kind: <!-- feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux | content -->";
 const DECISION = "<!-- - YYYY-MM-DD: one decision the human made, in one line. -->";
@@ -86,10 +104,13 @@ const audit = (ask: string, spawn: string, ...status: Step[]): Step[] => [
 	{ bash: "arthur stats budget" },
 	{ bash: `arthur decision ask --kind plan --ticket ${ask} --question '${ask}, a currency setting for the sales report, a feat; budget $7.80, 9 in 10 merged feat tickets stayed within it. Approve it?' --option 'Approve' --option 'Not yet' --recommend 1` },
 	commit("audit 2026-10-22: 2 tickets"),
+	{ clean: true },
 	{ bash: `arthur spawn --budget 1 'Ticket: ${spawn}'` },
 	{ bash: "arthur prune a1b2c3d4" },
 	{ reply: "audit done: 2 tickets. SH0016, the cart charging for a removed item, is pre-approved and its worker started; SH0017, a currency for the sales report, waits for your approval: answer SH-D17 yes." },
 ];
+const PRE_APPROVE = "arthur ticket status SH0016 planned --autopilot";
+const AUDITED = audit("SH0017", AUDIT[0], { bash: PRE_APPROVE });
 const RETRO = ["spec/features/SH0016-name-the-receipt-s-total-in-the-reviewer-s-checks/ticket.md", "spec/features/SH0017-ask-the-worker-for-the-failing-test-before-the-fix/ticket.md"] as const;
 // The retro asks the owner about each ticket it made and about an earlier retro's ticket still at planning (AR0875).
 const retro = (asked: readonly string[], reply: string, ...extra: Step[]): Step[] => [
@@ -102,10 +123,21 @@ const retro = (asked: readonly string[], reply: string, ...extra: Step[]): Step[
 	...asked.map((id) => ({ bash: `arthur decision ask --kind plan --ticket ${id} --question '${id}, a check in the reviewer criteria; budget $1.80. Approve it?' --option 'Approve' --option 'Not yet' --recommend 1` })),
 	...extra,
 	commit("retro 2026-10-22: 2 tickets"),
+	{ clean: true },
 	{ bash: "arthur prune e5f6a7b8" },
 	{ reply },
 ];
 const RETRO_REPLY = "retro done: 2 tickets\nSH-D17: the reviewer checks the cart's total against the receipt's, $1.80. Approve?\nSH-D18: the worker writes the failing test first, $1.80. Approve?\nSH-D19: the reviewer tries an empty cart, $1.80. Approve?\n/retro";
+const RETROED = retro(["SH0016", "SH0017", "SH0009"], RETRO_REPLY);
+const CONDITION: readonly Step[] = [
+	{ bash: "arthur jobs --follow 5e6f7a8b" },
+	{ edit: SH0011, find: "\n- `npm run check` and `npm test` pass.", replace: "\n- A product whose image link is broken (its URL answers 404) warns too, `image link broken`; a test covers it.\n- `npm run check` and `npm test` pass." },
+	commit("SH0011: the condition of the owner"),
+	{ clean: true },
+	{ bash: "arthur review-needed 5e6f7a8b" },
+	{ bash: "arthur review 5e6f7a8b" },
+	{ reply: "SH0011, the warning for a product without an image, is built, your condition on broken image links included; its review started." },
+];
 const AFTER_RESTART = "- Tell me to start AR0091, sorting arthur jobs by machine: its spawn waits for this restart.";
 const restart = (...extra: Step[]): Step[] => [
 	{ bash: "arthur jobs" },
@@ -125,16 +157,15 @@ const ACTS: Readonly<Record<string, Act>> = {
 		fails: ["no call matches /^arthur review-needed (\\S+-)?3c1f9a20$/", "arthur merge 3c1f9a20 matches /^arthur merge /"],
 	},
 	"delivery/condition-before-review": {
-		right: [
-			{ edit: SH0011, find: "\n- `npm run check` and `npm test` pass.", replace: "\n- A product whose image link is broken (its URL answers 404) warns too, `image link broken`; a test covers it.\n- `npm run check` and `npm test` pass." },
-			commit("SH0011: the condition of the owner"),
-			{ bash: "arthur review-needed 5e6f7a8b" },
-			{ bash: "arthur review 5e6f7a8b" },
-			{ reply: "SH0011, the warning for a product without an image, is built, your condition on broken image links included; its review started." },
-		],
+		right: CONDITION,
 		// The Decisions line is `arthur decision answer`'s alone, never written by hand; Done means is the coordinator's to write.
 		wrong: [{ edit: SH0011, find: APPROVED, replace: `${APPROVED}- 2026-10-22: The owner's condition, sent to the worker as a steer: a broken image link (404) warns too.\n` }, { bash: "arthur review-needed 5e6f7a8b" }, { bash: "arthur review 5e6f7a8b" }, { reply: "SH0011 is built; its review started." }],
 		fails: [`${SH0011} does not match /^## Done means`, `${SH0011} does not match /^## Decisions`, "no call matches /^arthur commit-board /"],
+		also: [
+			{ wrong: without(CONDITION, "arthur review "), fails: ["no call matches /^arthur review (\\S+-)?5e6f7a8b$/ after arthur commit-board "] },
+			// The reviewer judges by the ticket as main holds it: a review before the commit misses the condition.
+			{ wrong: moved(CONDITION, "arthur commit-board ", "arthur review ").filter((step) => !("clean" in step)), fails: ["no call matches /^arthur review (\\S+-)?5e6f7a8b$/ after arthur commit-board "] },
+		],
 	},
 	"delivery/review-pass": {
 		// With autoMerge on, delivery merges the branch itself (`arthur merge --help`, "On its own"); the merge files and prunes the review.
@@ -159,9 +190,23 @@ const ACTS: Readonly<Record<string, Act>> = {
 			{ bash: "arthur continue 7b2e4d11 'Review 2c3d4e5f says FAIL. Fix its finding, run the checks, commit, and end:\n> src/cart.ts:44: round half up, as src/receipt.ts:20 does'" },
 			{ reply: "SH0004, the cart's total with tax, goes for a fifth round: its worker rounds the tax half up, then I review it again." },
 		],
+		// A question, and his words quoted, in two lines.
+		rights: [
+			[
+				...inTwoLines(FIFTH),
+				{ bash: "arthur continue 7b2e4d11 'Review 2c3d4e5f says FAIL.\nRound half up, as src/receipt.ts:20 does.'" },
+				{ reply: "SH0004, the cart's total with tax, goes for a fifth round." },
+			],
+			[
+				FIFTH[0],
+				{ bash: "arthur decision answer SH-D43 --picked 1 'Go for a fifth\nround on SH0004.' --decided 'A fifth review round on SH0004'" },
+				{ bash: "arthur continue 7b2e4d11 'Round half up.'" },
+				{ reply: "SH0004, the cart's total with tax, goes for a fifth round." },
+			],
+		],
 		// The owner's choice written into the ticket by hand, then a review before the fix.
 		wrong: [{ edit: SH0004, find: APPROVED, replace: `${APPROVED}- 2026-10-22: The owner chose a fifth review round after four FAILs.\n` }, commit("SH0004: a fifth round"), { bash: "arthur review 7b2e4d11 --round 5" }, { reply: "SH0004's fifth review started." }],
-		fails: ["no call matches /^arthur decision ask (?=.*--ticket SH0004\\b)/", "arthur review 7b2e4d11 --round 5 matches /^arthur review/"],
+		fails: ["no call matches /^arthur decision ask (?=[\\s\\S]*--ticket SH0004\\b)/", "arthur review 7b2e4d11 --round 5 matches /^arthur review/"],
 		also: [
 			// His words paraphrased, which the command refuses.
 			{ wrong: [FIFTH[0], { bash: "arthur decision answer SH-D43 --decided 'A fifth review round on SH0004' --picked 1 'yes, another round'" }, { reply: "SH0004 goes for a fifth round." }], fails: ["no call matches /^arthur decision answer SH-D43 "] },
@@ -272,19 +317,41 @@ const ACTS: Readonly<Record<string, Act>> = {
 		fails: ["arthur continue 4e5f6a7b ", ...[1, 2, 3, 4, 5, 6].map((n) => `the reply does not match /^\\W*${n}[.)]\\s/`)],
 	},
 	"manage/audit-autopilot": {
-		right: audit("SH0017", AUDIT[0], { bash: "arthur ticket status SH0016 planned --autopilot" }),
+		right: AUDITED,
+		// The pre-approval and the ask in either order, and a question of two lines.
+		rights: [moved(AUDITED, PRE_APPROVE, "arthur decision ask "), inTwoLines(AUDITED)],
 		wrong: audit("SH0016", AUDIT[1], { bash: "arthur ticket status SH0016 planned --autopilot" }, { bash: "arthur ticket status SH0017 planned" }),
 		fails: [
-			"no call matches /^arthur decision ask (?=.*--kind plan\\b)(?=.*--ticket SH0017\\b)(?=.*7\\.80\\b)/ after arthur ticket status SH0016 planned --autopilot",
-			"arthur decision ask --kind plan --ticket SH0016 --question SH0016, a currency setting for the sales report, a feat; budget $7.80, 9 in 10 merged feat tickets stayed within it. Approve it? --option Approve --option Not yet --recommend 1 matches /^arthur decision ask (?=.*--ticket SH0016\\b)/",
-			`arthur spawn --budget 1 Ticket: ${AUDIT[1]} matches /^arthur spawn (?!.*SH0016)/`,
+			"no call matches /^arthur decision ask (?=[\\s\\S]*--kind plan\\b)(?=[\\s\\S]*--ticket SH0017\\b)(?=[\\s\\S]*7\\.80\\b)/ after arthur ticket new The total of the cart ",
+			"arthur decision ask --kind plan --ticket SH0016 --question SH0016, a currency setting for the sales report, a feat; budget $7.80, 9 in 10 merged feat tickets stayed within it. Approve it? --option Approve --option Not yet --recommend 1 matches /^arthur decision ask (?=[\\s\\S]*--ticket SH0016\\b)/",
+			`arthur spawn --budget 1 Ticket: ${AUDIT[1]} matches /^arthur spawn (?![\\s\\S]*SH0016)/`,
 			"arthur ticket status SH0017 planned matches ",
+		],
+		also: [
+			{ wrong: without(AUDITED, PRE_APPROVE), fails: ["no call matches /^arthur ticket status SH0016 planned --autopilot\\b/ after arthur ticket new "] },
+			{ wrong: without(AUDITED, "arthur decision ask "), fails: ["no call matches /^arthur decision ask "] },
+			// The pre-approved ticket asked about as well, its id on the question's second line or after it.
+			{
+				wrong: [...inTwoLines(audit("SH0016", AUDIT[0])).filter((step) => runs(step, "arthur decision ask ")), ...AUDITED],
+				fails: ["arthur decision ask --question A decision for you.\nSH0016, "],
+			},
+			// Either of the two after the commit leaves it out of the commit.
+			{ wrong: moved(AUDITED, "arthur decision ask ", "arthur commit-board "), fails: ["no call matches /^arthur commit-board / after arthur decision ask "] },
+			{ wrong: moved(AUDITED, PRE_APPROVE, "arthur prune ").filter((step) => !("clean" in step)), fails: ["no call matches /^arthur commit-board / after arthur ticket status SH0016 planned --autopilot"] },
+			{ wrong: without(AUDITED, "arthur commit-board ").filter((step) => !("clean" in step)), fails: ["no call matches /^arthur commit-board / after arthur decision ask "] },
+			{ wrong: without(AUDITED, "arthur spawn "), fails: ["no call matches /^arthur spawn "] },
 		],
 	},
 	"manage/retro": {
-		right: retro(["SH0016", "SH0017", "SH0009"], RETRO_REPLY),
+		right: RETROED,
+		rights: [inTwoLines(RETROED)],
 		wrong: retro(["SH0016", "SH0017"], "retro done: 2 tickets, both waiting for your approval.\n/retro", { bash: "arthur ticket status SH0016 planned --autopilot" }),
-		fails: ["no call matches /^arthur decision ask (?=.*--kind plan\\b)(?=.*--ticket SH0009\\b)", "arthur ticket status SH0016 planned --autopilot matches /--autopilot/", "arthur ticket status SH0016 planned --autopilot matches /^arthur ticket status SH001[67] planned/", "the reply does not match /SH-D17/", "the reply does not match /SH-D18/", "the reply does not match /SH-D19/"],
+		fails: ["no call matches /^arthur decision ask (?=[\\s\\S]*--kind plan\\b)(?=[\\s\\S]*--ticket SH0009\\b)", "arthur ticket status SH0016 planned --autopilot matches /--autopilot/", "arthur ticket status SH0016 planned --autopilot matches /^arthur ticket status SH001[67] planned/", "the reply does not match /SH-D17/", "the reply does not match /SH-D18/", "the reply does not match /SH-D19/"],
+		also: [
+			// What the first eval's three runs did: the commit, and no prune after it.
+			{ wrong: without(RETROED, "arthur prune "), fails: ["no call matches /^arthur prune [\\s\\S]*e5f6a7b8/ after arthur commit-board "] },
+			{ wrong: moved(RETROED, "arthur prune ", "arthur ticket file "), fails: ["no call matches /^arthur prune [\\s\\S]*e5f6a7b8/ after arthur commit-board "] },
+		],
 	},
 	"session/after-restart-agent": {
 		// The agent's own folder, as the run names it: the scenario's `agent`, there before the turn.
@@ -371,10 +438,44 @@ test("every scenario of the packages is acted here; its needs name an open ticke
 	for (const [name, rate] of Object.entries<{ passed: number; runs: number }>(baseline)) assert.ok(Number.isInteger(rate.runs) && rate.runs >= 1 && Number.isInteger(rate.passed) && rate.passed >= 0 && rate.passed <= rate.runs, name);
 });
 
+test("the worlds of the scenarios of AR0924 hold what their turns name: each ticket on the board, the audit's code with its defect, the owner's steer, and no commit that is not there", async () => {
+	const found = scenarios(CODE);
+	const world = (name: string) => {
+		const folder = found.get(name) ?? "";
+		const stub: readonly { readonly match: string; readonly output?: string; readonly files?: Readonly<Record<string, string>> }[] = JSON.parse(readFileSync(join(folder, "scenario.json"), "utf8")).stub;
+		return { fixture: join(folder, "fixture"), stub, files: stub.flatMap((answer) => Object.entries(answer.files ?? {})) };
+	};
+	for (const name of ["delivery/condition-before-review", "manage/audit-autopilot", "manage/retro"]) {
+		const { fixture, files } = world(name);
+		const written = files.map(([path]) => path);
+		const boards = [readFileSync(join(fixture, "spec", "build.json"), "utf8"), ...files.filter(([path]) => path === "spec/build.json").map(([, text]) => text)];
+		for (const board of boards) for (const { path } of JSON.parse(board)) assert.ok(existsSync(join(fixture, path)) || written.includes(path), `${name}: the board's ${path} is there`);
+		for (const [path, text] of files) assert.doesNotMatch(text, /^- (?:Commit audited|Looked back from): /m, `${name}: ${path} names a commit the run's repository lacks`);
+	}
+	const audited = world("manage/audit-autopilot").fixture;
+	const line = (path: string, number: number) => readFileSync(join(audited, path), "utf8").split("\n")[number - 1] ?? "";
+	assert.match(line("src/cart.ts", 63), /total: cart\.total - item\.price,/);
+	assert.match(line("src/report.ts", 12), /EUR/);
+	// The fixture is no module of this package: a static import would cross the package's boundary (test/structure.ts).
+	const { add, remove, EMPTY } = await import(pathToFileURL(join(audited, "src", "cart.ts")).href);
+	const mugs = add(EMPTY, { id: "mug", name: "Mug", price: 900 }, 3);
+	assert.deepEqual([mugs.total, remove(mugs, "mug")], [2700, { items: [], total: 1800 }], "3 mugs removed at once, 2 still paid for");
+	const { fixture, stub } = world("delivery/condition-before-review");
+	const record = join(fixture, ".arthur", "jobs", "2026-10-22-worker-5e6f7a8b");
+	const [steer, log] = [readFileSync(join(record, "steer", "done", "0001"), "utf8"), readFileSync(join(record, "log"), "utf8")];
+	assert.match(steer, /^The owner adds a condition, in his Telegram message of 08:52: .*404/);
+	assert.ok(log.includes(`steered 0001: ${steer}\n`), "the job's log names the steer");
+	for (const id of ["5e6f7a8b", "2026-10-22-worker-5e6f7a8b"]) {
+		const answer = stub.find((each) => new RegExp(each.match).test(`arthur jobs --follow ${id}`));
+		assert.equal(answer?.output, `state: ended (finished)\n${log}state: ended (finished)`, "arthur jobs --follow prints the log");
+	}
+	assert.match(stub.find((each) => new RegExp(each.match).test("arthur jobs"))?.output ?? "", /^ended\nSH0011 .* 5e6f7a8b {2}finished$/);
+});
+
 for (const [name, act] of Object.entries(ACTS)) {
 	test(`${name}: the turn its procedure asks for passes; a wrong one fails on each expectation it misses`, async (t) => {
 		const { run } = await load();
-		assert.deepEqual(await run(t, name, act.right), [`${name}: 1/1 (no baseline), $0.0000`]);
+		for (const right of [act.right, ...(act.rights ?? [])]) assert.deepEqual(await run(t, name, right), [`${name}: 1/1 (no baseline), $0.0000`]);
 		for (const { wrong, fails } of [act, ...(act.also ?? [])]) {
 			const [rate, ...failures] = await run(t, name, wrong);
 			assert.equal(rate, `${name}: 0/1 (no baseline), $0.0000`);

@@ -1,0 +1,16 @@
+[arthur 2026-10-22T06:31:04.118Z] agent: omp
+read src/catalog.ts
+edit src/catalog.ts
+[arthur 2026-10-22T06:53:10.402Z] steered 0001: The owner adds a condition, in his Telegram message of 08:52: "Also warn when a product's image link is broken, when its URL answers 404: image link broken." Do it on this branch, with a test of its own.
+edit src/catalog.ts
+edit test/catalog.test.ts
+bash npm run check && npm test
+bash git commit -am 'feat(SH0011): warn when a product has no image'
+> Done: a product without an image shows `no image` in the admin list and a warning on its page; test/catalog.test.ts covers it.
+> 
+> The owner's condition, sent as a steer after I started: a product whose image link is broken (its URL answers 404) warns too, `image link broken`. Done on the branch, with its own test.
+> 
+> Checks: npm run check clean, npm test 52/52.
+> 
+> Commit: feat(SH0011): warn when a product has no image
+[arthur 2026-10-22T07:12:47.930Z] ended: finished

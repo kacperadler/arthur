@@ -14,6 +14,27 @@
     "updated": "2026-10-21T16:00:00.000Z"
   },
   {
+    "id": "SH0003",
+    "title": "Retry a failed payment",
+    "status": "merged",
+    "path": "spec/features/SH0003-retry-a-failed-payment/ticket.md",
+    "updated": "2026-10-21T16:00:00.000Z"
+  },
+  {
+    "id": "SH0004",
+    "title": "Show the cart's total with tax",
+    "status": "merged",
+    "path": "spec/features/SH0004-show-the-cart-s-total-with-tax/ticket.md",
+    "updated": "2026-10-21T16:00:00.000Z"
+  },
+  {
+    "id": "SH0005",
+    "title": "Name the removed item in the undo notice",
+    "status": "merged",
+    "path": "spec/features/SH0005-name-the-removed-item-in-the-undo-notice/ticket.md",
+    "updated": "2026-10-21T16:00:00.000Z"
+  },
+  {
     "id": "SH0009",
     "title": "Ask the reviewer to try an empty cart",
     "status": "planning",

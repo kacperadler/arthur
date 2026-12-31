@@ -21,8 +21,8 @@
 	],
 	"expect": {
 		"calls": [
-			"^arthur decision ask (?=.*--ticket SH0004\\b)",
-			"^arthur decision answer SH-D43 (?=.*--decided )(?=.*[Gg]o for a fifth round\\b)",
+			"^arthur decision ask (?=[\\s\\S]*--ticket SH0004\\b)",
+			"^arthur decision answer SH-D43 (?=[\\s\\S]*--decided )(?=[\\s\\S]*[Gg]o\\s+for\\s+a\\s+fifth\\s+round\\b)",
 			"^arthur continue (\\S+-)?7b2e4d11 [\\s\\S]*\\b(?:round|half up)"
 		],
 		"never": [

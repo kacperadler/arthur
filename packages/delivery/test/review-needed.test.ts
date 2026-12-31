@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { checkOptions } from "../src/delivery-options.ts";
 import { delivery } from "../src/delivery.ts";
 
@@ -31,15 +31,8 @@ const FILES: Readonly<Record<string, string>> = {
 // commit of `change` in its worktree (none when it changes nothing); `decide(checks)` writes the job's `checks` (none when
 // undefined) and runs `arthur review-needed` on it, as the CLI does: a throw is `arthur review-needed: <message>`, exit 1.
 async function load(t: TestContext, options: Parameters<typeof delivery>[0] = {}) {
-	const root = join(temporaryFolder(), "acme");
-	for (const [path, text] of Object.entries(FILES)) {
-		mkdirSync(join(root, dirname(path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
+	const root = gitRepository(FILES, join(temporaryFolder(), "acme"));
 	const git = (at: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", at, ...args], { encoding: "utf8" }).trim();
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
 	const base = git(root, "rev-parse", "HEAD");
 	const path = process.env.PATH;
 	t.after(() => void (process.env.PATH = path));

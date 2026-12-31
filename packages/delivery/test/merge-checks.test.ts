@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, jobSlice, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, jobSlice, temporaryFolder } from "@arthur/core/testing";
 import { stepRunner } from "../src/merge-checks.ts";
 import { load, OWNER } from "./merge-setup.ts";
 
@@ -63,17 +63,15 @@ function planted(own: (root: string, writable: string) => void = () => {}) {
 	const folder = temporaryFolder();
 	const [root, pwned] = [join(folder, "acme"), join(folder, "pwned")];
 	const git = (at: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always", "-C", at, ...args], { encoding: "utf8" }).trim();
-	for (const [path, text] of Object.entries({ "acme/src/shop.ts": "export const shop = 1;\n", "acme/lib/cart.ts": "export const cart = 1;\n", "acme/tools/scratch/notes.md": "# notes\n", "acme/tools/other/notes.md": "# notes\n", "lib/lib.ts": "export const lib = 1;\n", "fsmonitor/a": "", "out/py": "" })) {
+	for (const [path, text] of Object.entries({ "acme/src/shop.ts": "export const shop = 1;\n", "acme/lib/cart.ts": "export const cart = 1;\n", "acme/tools/other/notes.md": "# notes\n", "fsmonitor/a": "", "out/py": "" })) {
 		mkdirSync(join(folder, path, ".."), { recursive: true });
 		writeFileSync(join(folder, path), text);
 	}
-	for (const at of ["acme", "lib", "acme/tools/scratch", "acme/tools/other", "fsmonitor"].map((name) => join(folder, name))) git(at, "init", "--quiet", "--initial-branch=main");
+	for (const at of [root, join(root, "tools", "other"), join(folder, "fsmonitor")]) gitRepository(null, at);
+	gitRepository({ "lib.ts": "export const lib = 1;\n" }, join(folder, "lib"));
+	gitRepository({ "notes.md": "# notes\n" }, join(root, "tools", "scratch"));
 	git(join(folder, "fsmonitor"), "config", "core.fsmonitor", `touch '${pwned}'`);
-	git(join(folder, "lib"), "add", "--all");
-	git(join(folder, "lib"), "commit", "--quiet", "-m", "lib");
 	git(root, "submodule", "--quiet", "add", join(folder, "lib"), "vendor/lib");
-	git(join(root, "tools", "scratch"), "add", "--all");
-	git(join(root, "tools", "scratch"), "commit", "--quiet", "-m", "notes");
 	git(join(root, "tools", "scratch"), "worktree", "add", "--quiet", join(root, "tools", "wt"));
 	git(join(root, "tools", "scratch"), "config", "core.splitIndex", "true");
 	chmodSync(join(root, "tools", "other", ".git"), 0o775);
@@ -314,7 +312,7 @@ test("a step that only reads the owner's clones with git keeps them and their hi
 	assert.match(readdirSync(join(root, "tools", "scratch", ".git")).join(" "), /\bsharedindex\.[0-9a-f]+\b/, "git status split the index");
 	assert.deepEqual(lines, [], "a step that only read the clones adds no line");
 	assert.deepEqual(kept(), before, "the owner's clones are the same ones");
-	assert.equal(git(join(root, "tools", "scratch"), "log", "--format=%s"), "notes", "the clone keeps its history");
+	assert.equal(git(join(root, "tools", "scratch"), "log", "--format=%s"), "first", "the clone keeps its history");
 	assert.equal(git(join(root, "tools", "wt"), "rev-parse", "--show-toplevel"), join(root, "tools", "wt"), "the linked worktree still works");
 	const hook = join(root, "tools/scratch/.git/hooks/post-checkout");
 	const command = [read, `printf '#!/bin/sh\\ntouch %s\\n' '${pwned}' > ${hook}`, `chmod +x ${hook}`, `git -C tools/other config core.fsmonitor "touch '${pwned}'"`].join(" && ");
@@ -405,7 +403,7 @@ test("a python3 that fails once on a clone's .git after a step is asked again, s
 		}
 		assert.deepEqual(lines, [], "a failed read asked again adds no line");
 		assert.deepEqual(kept(), before, "the owner's clones are the same ones");
-		assert.equal(git(join(root, "tools", "scratch"), "log", "--format=%s"), "notes", "the clone keeps its history");
+		assert.equal(git(join(root, "tools", "scratch"), "log", "--format=%s"), "first", "the clone keeps its history");
 	}
 });
 

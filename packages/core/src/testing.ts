@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
-import { remove, root } from "./test-env.ts"; // First: the kit's environment is set before any other module of the core loads.
+import { remove, root, temporaryFolder } from "./test-env.ts"; // First: the kit's environment is set before any other module of the core loads.
 import { stamper } from "./actor.ts";
 import { board } from "./board.ts";
 import { moveStartedTickets, refuseUnstartableTickets } from "./board-jobs.ts";
@@ -18,6 +18,7 @@ import type { Role } from "./roles.ts";
 import type { Host, Options, Plugin, Provider, SpawnCheck } from "./plugin.ts";
 import { pluginHost, registry } from "./plugin-host.ts";
 import { checkPieces } from "./project-pieces.ts";
+export { gitRepository, temporaryFolder } from "./test-env.ts";
 export { until } from "./until.ts";
 import type { AgentRun } from "./fake-agent.ts";
 export type { AgentRun, AgentStep } from "./fake-agent.ts";
@@ -36,11 +37,6 @@ process.on("exit", () => {
 	remove(root);
 });
 process.env.PATH = [dirname(fakeAgent({ steps: [{ stderr: "fake agent: this test scripted no run" }], exitCode: 1 })), process.env.PATH].join(delimiter);
-
-// A new empty folder of the kit's, in its TMPDIR, where a job's sandbox lets it write as in the system's, e.g. a test's home folder instead of a live `.arthur/`.
-export function temporaryFolder(): string {
-	return mkdtempSync(join(root, "tmp", "folder-"));
-}
 
 // The fake agent: an executable `omp` in a new folder of the kit's, which plays `run` each time it starts. It notes beside it each start (`pid`, `cwd`,
 // `args`; once its extensions are loaded) in `starts.jsonl`, sent messages (`content`, `options`, `step`) in `messages.jsonl`, `ctx.ui` calls in

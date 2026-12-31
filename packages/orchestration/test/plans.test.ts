@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { orchestration } from "../src/orchestration.ts";
 import { ownerSaid } from "./owner-said.ts";
 
@@ -20,21 +20,16 @@ const ticketText = (decisions = "") =>
 // The repository `acme` (prefix AC) with ticket AC0001 (`- Plan: yes`, planned) and AC0002 (no plan line), the plugin set up
 // on the fake host with its project list, and `omp` the fake agent that plays `run`.
 async function load(t: TestContext, run: AgentRun = { steps: [{ message: "## Approach\nSmall.\n" }] }, options = {}) {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(join(root, FOLDER), { recursive: true });
-	mkdirSync(join(root, "spec/features/AC0002-small"), { recursive: true });
-	writeFileSync(join(root, TICKET), ticketText());
-	writeFileSync(join(root, "spec/features/AC0002-small/ticket.md"), "# AC0002\n\n## Goal\n\n- Kind: bug\n");
+	const small = "spec/features/AC0002-small/ticket.md";
 	const entry = (id: string, path: string) => ({ id, title: id, status: "planned", path, updated: "2026-01-01T00:00:00Z" });
-	writeFileSync(join(root, "spec/build.json"), JSON.stringify([entry("AC0001", TICKET), entry("AC0002", "spec/features/AC0002-small/ticket.md")]));
+	const files = { [TICKET]: ticketText(), [small]: "# AC0002\n\n## Goal\n\n- Kind: bug\n", "spec/build.json": JSON.stringify([entry("AC0001", TICKET), entry("AC0002", small)]) };
+	const root = gitRepository(files, join(temporaryFolder(), "acme"));
 	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root, encoding: "utf8" }).trim();
 	const commit = (message: string) => {
 		git("add", "--all");
 		git("commit", "--quiet", "-m", message);
 		return git("rev-parse", "--short", "HEAD");
 	};
-	git("init", "--quiet", "--initial-branch=main");
-	commit("first");
 	process.env.PATH = `${dirname(fakeAgent(run))}${delimiter}${PATH}`;
 	t.after(() => {
 		process.env.PATH = PATH;

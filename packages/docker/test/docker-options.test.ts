@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository } from "@arthur/core/testing";
 import { docker } from "../src/docker.ts";
 import { checkOptions, checkPiece, table } from "../src/docker-options.ts";
 
 test("arthur config check refuses the options as written in arthur.config.ts, each named under docker", () => {
-	const folder = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", folder]);
+	const folder = gitRepository(null);
 	const plugin = JSON.stringify(fileURLToPath(new URL("../src/docker.ts", import.meta.url)));
 	writeFileSync(join(folder, "arthur.config.ts"), `import { docker } from ${plugin};\nexport default { plugins: [{ name: "orchestration", setup() {} }, docker({ leftoverHours: 0, buildCache: "10%", sweep: { at: "24:00" } })] };\n`);
 	const env = { PATH: process.env.PATH ?? "", HOME: folder, XDG_CONFIG_HOME: join(folder, ".config"), NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_JOB: "" };

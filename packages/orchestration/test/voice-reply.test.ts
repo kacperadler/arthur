@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { NOT_TRANSCRIBED } from "@arthur/core/parts";
-import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { inbox } from "../src/inbox.ts";
 import { voiceReplies } from "../src/voice-reply.ts";
 import { orchestration } from "../src/orchestration.ts";
@@ -22,8 +21,7 @@ const TEXT = { kind: "text", text: "And the budget?", mime: "text/plain" };
 const NONE = "\n\nJobs now: none";
 
 async function setup(speak: Speak, send: Send = () => async () => "sent 1 file in 1 message") {
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", root]);
+	const root = gitRepository(null);
 	const fake = fakeHost({ name: "orchestration", root });
 	const [spoken, sent, asks]: [string[], unknown[], unknown[][]] = [[], [], []];
 	if (speak !== null) fake.provide("speak.say", (text: string, ...ask: unknown[]) => (spoken.push(text), asks.push(ask), speak(text)));

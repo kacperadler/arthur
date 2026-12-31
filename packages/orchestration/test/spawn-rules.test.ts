@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, relative } from "node:path";
 import { type TestContext, test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type OrchestrationOptions, orchestration } from "../src/orchestration.ts";
 
 const PATH = process.env.PATH ?? "";
@@ -15,13 +14,7 @@ const LEVELS = "off, minimal, low, medium, high, xhigh, max, auto";
 // is restored when the test ends.
 async function load(t: TestContext, options: OrchestrationOptions, steps: AgentRun["steps"] = [], env: Readonly<Record<string, string>> = {}) {
 	// In a folder of its own, beside which the jobs' worktrees go.
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(root);
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
-	git("init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "# demo\n");
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
+	const root = gitRepository({}, join(temporaryFolder(), "acme"));
 	const gate = join(temporaryFolder(), "release");
 	const agent = fakeAgent({ steps: [...steps, { waitFor: gate }] });
 	process.env.PATH = `${dirname(agent)}${delimiter}${PATH}`;

@@ -5,7 +5,7 @@ import { userInfo } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { JOB_SCOPE } from "../src/inside-job.ts";
-import { temporaryFolder } from "../src/testing.ts";
+import { gitRepository, temporaryFolder } from "../src/testing.ts";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const CORE_LIST = "commands: config, continue, doctor, help, jobs, prune, remote-job, roles, run, send, setup, spawn, steer, stop, stopall, ticket, update, version\n";
@@ -221,7 +221,7 @@ test("a --project name Arthur does not know is refused before the command runs, 
 	const outside = arthur(unlisted, "echo", "--project", "acme");
 	assert.deepEqual([outside.status, outside.stdout, outside.stderr], [1, "", `arthur echo: unknown project acme; no plugin provides the project list and ${unlisted} is not in a Git repository\n`]);
 	assert.equal(arthur(unlisted, "echo").status, 3);
-	spawnSync("git", ["init", "-q", unlisted]);
+	gitRepository(null, unlisted);
 	const repository = basename(unlisted);
 	const other = arthur(unlisted, "echo", "--project", "acme");
 	assert.deepEqual([other.status, other.stdout, other.stderr], [1, "", `arthur echo: unknown project acme; the only project is ${repository}\n`]);

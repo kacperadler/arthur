@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { writeChangelog } from "../src/changelog.ts";
 import { delivery } from "../src/delivery.ts";
 import { plantAfterCheck } from "./merge-setup.ts";
@@ -26,11 +26,7 @@ async function setup(t: TestContext, owner = '[protocol "file"]\n\tallow = alway
 		value === undefined ? delete process.env[name] : (process.env[name] = value);
 		t.after(() => (was === undefined ? delete process.env[name] : (process.env[name] = was)));
 	}
-	mkdirSync(join(root, "spec"), { recursive: true });
-	writeFileSync(join(root, "spec/build.json"), "[]");
-	git(folder, "init", "--quiet", "--initial-branch=main", root);
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
+	gitRepository({ "spec/build.json": "[]" }, root);
 	git(folder, "init", "--quiet", "--bare", origin);
 	git(root, "push", "--quiet", origin, "main");
 	git(origin, "tag", "v0.1.0", "main");

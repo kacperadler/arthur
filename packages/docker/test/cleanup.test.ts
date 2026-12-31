@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import type { Host } from "@arthur/core/plugin";
-import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { docker } from "../src/docker.ts";
 import { type DockerOptions } from "../src/docker-options.ts";
 import { fakeDocker, row, type State } from "./fake-docker.ts";
@@ -56,9 +56,7 @@ const names = (kind: "ps" | "network-ls" | "volume-ls" | "image-ls") => (fake.no
 // `pieces`, as projects; `gpu` and `far` registered, reached through the fake ssh; `run` in place of the core's when given.
 // `hook(machine)` runs the cleanup hook it registered on job ID there.
 async function load(labels: Readonly<Record<string, unknown>>, options: DockerOptions = {}, pieces?: unknown, run?: Host["jobs"]["run"]) {
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const root = gitRepository();
 	const host = fakeHost({ name: "docker", root, options: options as Readonly<Record<string, unknown>> });
 	host.provide("machines.labels", (name: string) => labels[name]);
 	if (pieces !== undefined) host.provide("projects", () => [{ name: "shop", path: root, prefix: "SH", pieces }]);

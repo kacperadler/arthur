@@ -5,7 +5,8 @@ import { join } from "node:path";
 // is written into `bin`, to go first on the PATH the merge's steps get, and answers what a merge runs as npm does
 // (fake-npm.test.ts holds it against the real one): `npm test`, `npm run <script>`, `npm run --silent <script> -- <arguments>`.
 // It prints npm's two lines before the script unless --silent, then becomes `sh -c <script>` (exec), so the exit status, a death
-// by a signal and what a signal sent to npm does are the script's own. The answer reads the calls it noted, a line each.
+// by a signal and what a signal sent to npm does are the script's own. It reads the script with `sed`, not a `node` (AR0890), from a package.json as
+// JSON.stringify writes it, a value's `\"` and `\\` undone; without that script it fails. The answer reads the calls it noted, a line each.
 export function fakeNpm(bin: string): () => string {
 	const log = join(bin, "npm.log");
 	const lines = [
@@ -17,7 +18,8 @@ export function fakeNpm(bin: string): () => string {
 		"name=$1",
 		"shift",
 		'[ "$1" != -- ] || shift',
-		`script=$('${process.execPath}' -p 'require("./package.json").scripts[process.argv[1]]' "$name")`,
+		`script=$(tr -d '\\n' < package.json | sed -nE 's/.*"scripts": *\\{(.*,)? *"'"$name"'": *"(([^"\\\\]|\\\\.)*)".*/\\2/p' | sed 's/\\\\\\(.\\)/\\1/g')`,
+		'[ -n "$script" ] || { echo "fake npm: no script $name in package.json" >&2; exit 1; }',
 		`[ -n "$silent" ] || printf '\\n> %s\\n> %s\\n\\n' "$name" "$script"`,
 		'[ $# -eq 0 ] || script="$script \\"\\$@\\""',
 		'exec sh -c "$script" sh "$@"',

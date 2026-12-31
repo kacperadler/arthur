@@ -1,27 +1,23 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { clock } from "../src/clock.ts";
 import { eventBus } from "../src/events.ts";
 import { jobRunner, type Prepare } from "../src/jobs.ts";
-import { type AgentRun, fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { type AgentRun, fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
 // Roadmap entry 82 in the core: a spawn's model as one name or an ordered list, which the plugin that provides `models.pick`
 // picks from; a prepare's variables in the job's environment only. The models plugin's own tests cover its probes.
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
-const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 
 // A repository `acme` with one commit, a home folder beside it, and the agent: the fake agent playing `run`, its environment
 // written to `env` beside it at each start.
 function setup(run: AgentRun = { steps: [{ message: "Done." }] }) {
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first");
+	const root = gitRepository({}, join(folder, "acme"));
 	const omp = fakeAgent(run);
 	const agent = join(dirname(omp), "env-omp");
 	writeFileSync(agent, `#!/bin/sh\nenv > '${join(dirname(omp), "env")}'\nexec '${omp}' "$@"\n`, { mode: 0o755 });

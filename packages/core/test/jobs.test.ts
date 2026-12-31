@@ -10,23 +10,14 @@ import { readEvents } from "../src/event-log.ts";
 import { eventBus } from "../src/events.ts";
 import { EVERY_JOB } from "../src/roles.ts";
 import { type JobRunner, jobRunner } from "../src/jobs.ts";
-import { jobSlice, temporaryFolder } from "../src/testing.ts";
+import { gitRepository, jobSlice, temporaryFolder } from "../src/testing.ts";
 
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 
 // A repository `<folder>/acme` with one commit of `files`, and a home folder beside it.
 function repository(files: Readonly<Record<string, string>> = { "README.md": "acme\n" }): { readonly root: string; readonly home: string } {
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(root);
-	git(root, "init", "--quiet", "--initial-branch=main");
-	for (const [path, text] of Object.entries(files)) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
-	return { root, home: join(folder, "home") };
+	return { root: gitRepository(files, join(folder, "acme")), home: join(folder, "home") };
 }
 
 // A runner whose clock reads 2026-10-16 in Warsaw, 23:30 UTC the evening before.
@@ -282,9 +273,7 @@ test("a folder outside Git and a repository with no commit are refused", async (
 	await assert.rejects(runner(join(outside, "home"), outside).spawn({ task: "Go." }), {
 		message: `${outside} is not in a Git repository; a job starts from its HEAD`,
 	});
-	const empty = join(temporaryFolder(), "empty");
-	mkdirSync(empty);
-	git(empty, "init", "--quiet");
+	const empty = gitRepository(null, join(temporaryFolder(), "empty"));
 	await assert.rejects(runner(join(empty, ".arthur"), empty).spawn({ task: "Go." }), { message: `${empty} has no commit yet; a job starts from HEAD` });
 });
 

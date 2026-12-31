@@ -156,7 +156,7 @@ test("daylight saving days: 02:30 in the spring gap comes at 03:00, and in the a
 test("a request whose agent is gone, or a file that is not a request, is dropped", async (t) => {
 	const box = await load(t, { compactAt: ["13:00"], compactWaitSeconds: 600 }, "2026-10-18T12:00:00+02:00");
 	await box.start();
-	const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+	const gone = spawnSync("true").pid;
 	writeFileSync(box.file, JSON.stringify({ then: "compact", slot: "13:00", asked: Date.now(), waitSeconds: 600, pid: gone }));
 	await until("the request of a gone agent dropped", () => box.request() === undefined);
 	assert.deepEqual([box.out, box.err], [[], []]);

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { type TestContext, test } from "node:test";
-import { type AgentRun, fakeAgent, type FakeHost, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, type FakeHost, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import type { LoadedConfig } from "@arthur/core";
 import { supervise } from "../src/coordinator.ts";
 import { coordinatorOptions } from "../src/orchestration-options.ts";
@@ -226,7 +226,7 @@ test("arthur run's start sends the notice of a job's question that a crash left 
 	const event = { seq, time: new Date().toISOString(), plugin: "core", name: "job-state", data: { id, project: "demo", ticket: null, machine: "local", from: "working", to: "blocked", reason: "user: May I?" } };
 	appendFileSync(join(dirname(fake.host.folder), "events.jsonl"), `${JSON.stringify(event)}\n`);
 	mkdirSync(join(fake.host.folder, "asked"));
-	writeFileSync(join(fake.host.folder, "asked", `${seq}-${Date.parse(event.time)}.lock`), String(spawnSync(process.execPath, ["-e", ""]).pid));
+	writeFileSync(join(fake.host.folder, "asked", `${seq}-${Date.parse(event.time)}.lock`), String(spawnSync("true").pid));
 	await plugin.start?.();
 	await until("the coordinator's start", () => starts().length === 1);
 	assert.deepEqual(fake.emitted.filter((each) => each.name === "notice").map((each) => each.data), [{ text: `${id} asks: May I?`, blocked: id }], "no project list: no decision");
@@ -437,12 +437,7 @@ test("a model ending in ; starts the coordinator on a real tmux with that model 
 });
 
 test("arthur coordinator stop is refused while a job runs, naming it, and the coordinator goes on", { skip: NO_UNIX_SOCKET }, async (t) => {
-	const root = temporaryFolder();
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
-	git("init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "# demo\n");
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
+	const root = gitRepository();
 	const { agent, release } = waiting();
 	t.after(release);
 	const { fake, plugin, socket, out, err, starts } = await load(t, agent, {}, root);

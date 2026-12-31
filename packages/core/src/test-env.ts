@@ -1,7 +1,8 @@
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { enableCompileCache } from "node:module";
 import { constants, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 // The test kit's environment, set before the rest of the kit loads: every `ARTHUR_`, tmux session and `GIT_NO_REPLACE_OBJECTS` variable is cleared, and the kit's `root`, a new folder `arthur-test-<pid>-XXXXXX` in `tmpdir()`, holds tmux's default socket, `XDG_CONFIG_HOME` (the env file's default place), `HOME`, `TMPDIR` and
 // `GIT_CONFIG_GLOBAL`, a git identity of its own with `maintenance.auto` off (no `git maintenance` process after a commit, AR0725), so no test reads or writes the real ones. SIGTERM, SIGINT and SIGHUP end the process through its exit cleanup (code 128 + the signal's number) unless another handler takes the signal.
@@ -29,6 +30,32 @@ for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal
 // own (gitignored with `node_modules/`) or the one `NODE_COMPILE_CACHE` names, made absolute for a child in another folder; one Node cannot write turns it off.
 process.env.NODE_COMPILE_CACHE = resolve(process.env.NODE_COMPILE_CACHE || join(import.meta.dirname, "../../../node_modules/.cache/arthur-test-compile"));
 enableCompileCache(process.env.NODE_COMPILE_CACHE);
+
+// A new empty folder of the kit's, in its TMPDIR, where a job's sandbox lets it write as in the system's, e.g. a test's home folder instead of a live `.arthur/`.
+export function temporaryFolder(): string {
+	return mkdtempSync(join(root, "tmp", "folder-"));
+}
+
+// A test's own Git repository at `path`, made with its parents (a new folder unless given): branch `main`, its one commit "first" holding `files`, text by path; for null no commit, as `git init` leaves it;
+// then each Git call of `setup`. It is a copy, which starts no process, of a template this process makes once for each `files` and `setup` (AR0890): two copies of one hold the same commit, hash included.
+const templates = new Map<string, string>();
+export function gitRepository(files: Readonly<Record<string, string>> | null = {}, path = temporaryFolder(), setup: readonly (readonly string[])[] = []): string {
+	const key = JSON.stringify([files, setup]);
+	const template = templates.get(key) ?? temporaryFolder();
+	if (!templates.has(key)) {
+		const git = (...args: readonly string[]) => execFileSync("git", ["-C", template, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args]);
+		git("init", "--quiet", "--initial-branch=main");
+		for (const [file, text] of Object.entries(files ?? {})) {
+			mkdirSync(dirname(join(template, file)), { recursive: true });
+			writeFileSync(join(template, file), text);
+		}
+		if (files !== null) git("add", "--all"), git("commit", "--quiet", "--allow-empty", "-m", "first");
+		for (const args of setup) git(...args);
+		templates.set(key, template);
+	}
+	cpSync(template, path, { recursive: true });
+	return path;
+}
 
 // Whether process `pid` runs: another user's, which this one may not signal, does too.
 function alive(pid: number): boolean {

@@ -332,7 +332,7 @@ test("a second merge of the project while the first runs its checks is refused n
 		assert.deepEqual(merges(), [[]], text);
 	}
 	// A merge killed while it held the lock left it: its pid is dead, so the next merge takes it over.
-	writeFileSync(lock, `${spawnSync(process.execPath, ["-e", ""]).pid}`);
+	writeFileSync(lock, `${spawnSync("true").pid}`);
 	assert.deepEqual(merges(), [[]]);
 	const merged = await merge(second.id, "--decision", OWNER);
 	assert.equal(merged.code, undefined, merged.err);

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { type FakeHost, fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { manage } from "../src/manage.ts";
 import { releaseNotice } from "../src/release-notice.ts";
 
@@ -22,14 +22,9 @@ function release(origin: string, ...tags: string[]) {
 // Origin with the releases 0.1.0 and 0.2.0, and a clone at `v0.2.0`, detached, as docs/setup.md installs one.
 function arthur() {
 	const base = temporaryFolder();
-	const [origin, clone] = [join(base, "origin"), join(base, "arthur")];
-	mkdirSync(join(origin, "packages/core"), { recursive: true });
-	writeFileSync(join(origin, "packages/core/package.json"), "{}\n");
-	git(base, "init", "--quiet", "--initial-branch=main", origin);
-	git(origin, "add", "--all");
-	git(origin, "commit", "--quiet", "-m", "core");
-	git(origin, "tag", "v0.1.0");
-	release(origin, "v0.2.0");
+	const clone = join(base, "arthur");
+	const releases = [["tag", "v0.1.0"], ["commit", "--quiet", "--allow-empty", "-m", "v0.2.0"], ["tag", "v0.2.0"]];
+	const origin = gitRepository({ "packages/core/package.json": "{}\n" }, join(base, "origin"), releases);
 	git(base, "clone", "--quiet", origin, clone);
 	git(clone, "checkout", "--quiet", "v0.2.0");
 	return { origin, clone, core: join(clone, "packages/core") };

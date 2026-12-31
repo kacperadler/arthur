@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { github } from "../src/github.ts";
 import { again } from "../src/github-branch.ts";
 import { deleteOnOrigin } from "../src/github-git.ts";
@@ -39,7 +39,7 @@ async function world(t: TestContext) {
 		t.after(() => (was === undefined ? delete process.env[name] : (process.env[name] = was)));
 	}
 	// `path` in a folder of its own, its jobs' worktrees beside it, where a spawn puts them.
-	mkdirSync(path);
+	gitRepository({}, path);
 	git(origin, "init", "--quiet", "--bare", "--initial-branch=main");
 	writeFileSync(join(origin, "hooks", "post-receive"), `#!/bin/sh\ncat >> '${received}'\n`, { mode: 0o755 });
 	// `reject(reason)`: origin answers each push to an `arthur/*` branch `[remote rejected] (<reason>)`, as a proc-receive hook
@@ -50,17 +50,14 @@ async function world(t: TestContext) {
 		writeFileSync(join(origin, "hooks", "proc-receive"), `#!/bin/sh\n${pkt}\n${answer}\n`, { mode: 0o755 });
 		git(origin, "config", ...(reason === "" ? ["--unset", "receive.procReceiveRefs"] : ["receive.procReceiveRefs", "refs/heads/arthur/"]));
 	};
-	git(path, "init", "--quiet", "--initial-branch=main");
 	git(path, "remote", "add", "origin", origin);
-	git(path, "commit", "--quiet", "--allow-empty", "-m", "first");
 	git(path, "push", "--quiet", "origin", "main");
 	const [out, err] = [[] as string[], [] as string[]];
 	t.mock.method(console, "log", (text: string) => void out.push(text));
 	t.mock.method(console, "error", (text: string) => void err.push(text));
 	const options = { instances: [{ tokenEnv: "ARTHUR_GITHUB_TOKEN" }], poll: { everySeconds: 1 } };
 	const fake = fakeHost({ name: "github", options, env: { ARTHUR_GITHUB_TOKEN: TOKEN } });
-	const alone = temporaryFolder();
-	git(alone, "init", "--quiet", "--initial-branch=main");
+	const alone = gitRepository(null);
 	fake.provide("projects", () => [
 		{ name: "shop", path, prefix: "SH" },
 		{ name: "alone", path: alone, prefix: "AL" },

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
@@ -89,17 +88,6 @@ export async function load(t: TestContext, run: AgentRun, setup: { readonly root
 			return !existsSync(join(folder, "inbox", "received", this.file(seq)));
 		},
 	};
-}
-
-// A repository with one commit, for a real job.
-export function repository(): string {
-	const root = temporaryFolder();
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
-	git("init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "# demo\n");
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
-	return root;
 }
 
 // The data of the job-ended a job's wrapper emitted; it writes the job's state and result before that, so a job seen ended

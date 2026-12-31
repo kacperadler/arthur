@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { type TestContext, test } from "node:test";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, until } from "@arthur/core/testing";
 import { blockedNotice } from "../src/blocked-notice.ts";
 import { orchestration } from "../src/orchestration.ts";
 import { ownerSaid } from "./owner-said.ts";
@@ -16,22 +16,11 @@ import { ownerSaid } from "./owner-said.ts";
 const PATH = process.env.PATH ?? "";
 const ID = "2026-10-18-worker-0000abcd";
 
-// A Git repository with one commit.
-function repository(): string {
-	const root = temporaryFolder();
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
-	git("init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "# demo\n");
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
-	return root;
-}
-
 // The plugin, set up only (no coordinator), on a fake host in Warsaw with quiet hours across midnight, at `now`, with the
 // projects `demo` (the main one, holding the jobs' repository) and `shop`.
 // `env`, the env file's values: the host's `secrets`.
 async function setup(t: TestContext, now = "2026-10-18T10:00:00Z", env: Record<string, string> = {}) {
-	const [demo, shop] = [repository(), repository()];
+	const [demo, shop] = [gitRepository(), gitRepository()];
 	const fake = fakeHost({ name: "orchestration", root: demo, timeZone: "Europe/Warsaw", quietHours: { from: "22:00", to: "07:30" }, now: new Date(now), env });
 	fake.provide("projects", () => [
 		{ name: "demo", path: demo, prefix: "DM" },
@@ -215,7 +204,7 @@ test("a crash before the notice, its question waiting for the log's lock: the ne
 	const { fake, home, notices } = await setup(t, undefined, { ARTHUR_ORCHESTRATION_PASS: "correct-horse-battery" });
 	const asked = join(fake.host.folder, "asked");
 	mkdirSync(asked);
-	const dead = String(spawnSync(process.execPath, ["-e", ""]).pid);
+	const dead = String(spawnSync("true").pid);
 	const live = spawn("sleep", ["60"]);
 	t.after(() => live.kill());
 	// A job-state the crashed process got, as the event log holds it, and what it left: its lock of `holder`, its mark unless

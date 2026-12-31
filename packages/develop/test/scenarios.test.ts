@@ -1,10 +1,9 @@
-import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { develop } from "../src/develop.ts";
 import { scenarios } from "../src/eval-scenario.ts";
 
@@ -300,8 +299,7 @@ let loaded: Promise<{ readonly run: (t: TestContext, name: string, steps: readon
 // fake `omp` first on PATH; each eval runs one scenario once and answers its lines.
 function load() {
 	loaded ??= (async () => {
-		const [root, roles, bin, steps] = [temporaryFolder(), temporaryFolder(), temporaryFolder(), join(temporaryFolder(), "steps.json")];
-		execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
+		const [root, roles, bin, steps] = [gitRepository(null), temporaryFolder(), temporaryFolder(), join(temporaryFolder(), "steps.json")];
 		writeFileSync(join(roles, "coordinator.md"), "# The coordinator\n");
 		writeFileSync(join(bin, "omp"), FAKE_OMP, { mode: 0o755 });
 		const fake = fakeHost({ name: "develop", code: CODE });

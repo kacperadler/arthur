@@ -3,7 +3,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, lutimesSync, mkdirSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { cleanup } from "../src/cleanup.ts";
 import { type ManageOptions, manage } from "../src/manage.ts";
 
@@ -16,14 +16,6 @@ const UID = process.getuid?.() ?? -1;
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", cwd, ...args], { encoding: "utf8" });
 
-// A repository with one commit, `acme` in a folder of its own, its jobs' worktrees beside it.
-function repository(): string {
-	const root = join(temporaryFolder(), "acme");
-	git(dirname(root), "init", "--quiet", "--initial-branch=main", root);
-	git(root, "commit", "--quiet", "--allow-empty", "-m", "first");
-	return root;
-}
-
 // Manage set up with `options` at NOW; `entries` what it registered with the schedule, `printed` what its run printed. The
 // run sweeps `os.tmpdir()`, so `TMPDIR` points at `temp`, a folder of the test's own, until the test ends: a run never
 // touches the system's temporary folder, where other processes' `arthur-*` folders are. `root` is project acme's checkout, which a prune checks a record against.
@@ -35,7 +27,8 @@ async function load(t: TestContext, options: ManageOptions) {
 	const entries: Record<string, unknown>[] = [];
 	// The release notice's entry, which every load registers, is release-notice.test.ts's.
 	fake.provide("schedule.register", (plugin: unknown, list: Record<string, unknown>[]) => void entries.push(...list.flatMap((entry) => (entry.id === "release" ? [] : [{ plugin, ...entry }]))));
-	const root = repository();
+	// In a folder of its own, its jobs' worktrees beside it.
+	const root = gitRepository({}, join(temporaryFolder(), "acme"));
 	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);
 	await fake.setup(manage(options));
 	const printed: string[] = [];
@@ -176,7 +169,7 @@ test("a folder another user owns is kept with a line; a closed one is opened and
 test("a test kit's root whose process is gone goes at any age; a live one's stays, and so does a folder a running process uses, by its working folder, command line or environment, with a line", { skip: !existsSync("/proc") && "no /proc" }, async (t) => {
 	const { fake, printed } = await load(t, {});
 	const temp = temporaryFolder();
-	const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+	const gone = spawnSync("true").pid;
 	// Made now, by the host's clock: only the pid rule removes one, its name's end of each kind of letter. Pid 1 is another
 	// user's (root's), which this one may not signal.
 	const kits = { gone: folder(temp, `arthur-test-${gone}-aB9dEf`, NOW), live: folder(temp, `arthur-test-${process.pid}-abcdef`, NOW), init: folder(temp, "arthur-test-1-abcdef", NOW), short: folder(temp, `arthur-test-${gone}-abc`, NOW) };

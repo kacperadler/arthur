@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import type { Host, Job, Prepare } from "@arthur/core/plugin";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { docker } from "../src/docker.ts";
 import { labelled } from "../src/docker-label.ts";
 import { fakeDocker } from "./fake-docker.ts";
@@ -149,17 +149,10 @@ const bare = temporaryFolder();
 symlinkSync("/bin/sh", join(bare, "sh"));
 symlinkSync(join(bin, "ssh"), join(bare, "ssh"));
 
-function repository(): string {
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
-	return root;
-}
-
 // The plugin on the fake host, the test as the machines plugin answering `labels`, and as projects when `pieces` are given;
 // `prepare` runs the plugin's prepare as the core does at a spawn, on a job of `project` on `machine`.
 async function load(labels: Readonly<Record<string, unknown>>, pieces?: unknown, run?: Host["jobs"]["run"]) {
-	const root = repository();
+	const root = gitRepository();
 	const host = fakeHost({ name: "docker", root });
 	host.provide("machines.labels", (name: string) => labels[name]);
 	if (pieces !== undefined) host.provide("projects", () => [{ name: "shop", path: root, prefix: "SH", pieces }]);
@@ -198,7 +191,7 @@ test("nothing for a project with docker.project(false), a machine without the la
 		assert.equal(await prepare(), undefined, JSON.stringify(labels));
 		assert.equal(existsSync(join(home, "docker", "jobs")), false);
 	}
-	const root = repository();
+	const root = gitRepository();
 	const alone = fakeHost({ name: "docker", root });
 	await alone.setup(docker());
 	const job = await alone.host.jobs.spawn({ task: "Build it." });
@@ -266,7 +259,7 @@ test("the script's write is cut after 30 s on a machine that hangs, refusing the
 });
 
 test("a spawned job's agent gets the variables the prepare returned", async () => {
-	const root = repository();
+	const root = gitRepository();
 	const host = fakeHost({ name: "docker", root });
 	host.provide("machines.labels", () => ({ tools: ["docker"] }));
 	await host.setup(docker());

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { Plugin } from "@arthur/core/plugin";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, until } from "@arthur/core/testing";
 import { delivery } from "@arthur/delivery";
 import { projects } from "@arthur/projects";
 import { projectFolders } from "./project-folders.ts";
@@ -17,19 +17,13 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user
 
 // `shop` with its README, vision and styleguide in one commit, and `code` in a plain commit after it, as a squash merge leaves it.
 async function load(t: TestContext, code: Readonly<Record<string, string>> = {}) {
-	const shop = temporaryFolder();
-	git(shop, "init", "--quiet", "--initial-branch=main");
-	for (const [files, subject] of [[{ "README.md": "# Shop\n", "spec/vision.md": "# Vision\n", ".agents/arthur/criteria/styleguide.md": "# Styleguide\n" }, "first"], [code, "feat: the shop (#1)"]] as const) {
-		if (Object.keys(files).length === 0) continue;
-		for (const [path, text] of Object.entries(files)) {
-			mkdirSync(dirname(join(shop, path)), { recursive: true });
-			writeFileSync(join(shop, path), text);
-		}
-		git(shop, "add", "--all");
-		git(shop, "commit", "--quiet", "-m", subject);
+	const files = { "README.md": "# Shop\n", "spec/vision.md": "# Vision\n", ".agents/arthur/criteria/styleguide.md": "# Styleguide\n" };
+	const shop = gitRepository(files, undefined, [["config", "user.name", "t"], ["config", "user.email", "t@example.com"]]);
+	for (const [path, text] of Object.entries(code)) {
+		mkdirSync(dirname(join(shop, path)), { recursive: true });
+		writeFileSync(join(shop, path), text);
 	}
-	git(shop, "config", "user.name", "t");
-	git(shop, "config", "user.email", "t@example.com");
+	if (Object.keys(code).length > 0) git(shop, "add", "--all"), git(shop, "commit", "--quiet", "-m", "feat: the shop (#1)");
 	const list = [{ name: "shop", prefix: "SH", path: shop }];
 	const given = projectFolders(list);
 	const fake = fakeHost({ name: "projects" });

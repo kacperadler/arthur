@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { promisify } from "node:util";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { ATTACH } from "../src/herdr-cli.ts";
 import { checkOptions, herdr, summary, table, tools } from "../src/herdr.ts";
 import { fakeHerdr, type Mode, pathWithoutHerdr } from "./fake-herdr.ts";
@@ -16,25 +16,18 @@ const [A, B, C, D, E, F] = ["a", "b", "c", "d", "e", "f"].map((letter) => `2026-
 // A field of an event's data as text, "" when it has none.
 const text = (data: unknown, key: string): string => String((typeof data === "object" && data !== null ? Reflect.get(data, key) : undefined) ?? "");
 
-// A Git repository with one commit, holding the planned ticket AC0001 on its board, where the fake host's spawns start.
-function repository(): string {
-	const root = temporaryFolder();
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
-	git("init", "--quiet", "--initial-branch=main");
-	mkdirSync(join(root, "spec", "features", "AC0001-shop-cart"), { recursive: true });
-	writeFileSync(join(root, "spec", "features", "AC0001-shop-cart", "ticket.md"), "# AC0001 - Shop cart\n");
-	writeFileSync(join(root, "spec", "build.json"), JSON.stringify([{ id: "AC0001", title: "Shop cart", status: "planned", path: "spec/features/AC0001-shop-cart/ticket.md", updated: "2026-11-09T00:00:00Z" }]));
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
-	return root;
-}
+// What the Git repository holds where the fake host's spawns start: the planned ticket AC0001, on its board.
+const FILES = {
+	"spec/features/AC0001-shop-cart/ticket.md": "# AC0001 - Shop cart\n",
+	"spec/build.json": JSON.stringify([{ id: "AC0001", title: "Shop cart", status: "planned", path: "spec/features/AC0001-shop-cart/ticket.md", updated: "2026-11-09T00:00:00Z" }]),
+};
 
 // The plugin set up on a fake host, the fake herdr in `mode` on PATH (none: no herdr at all), the fake agent playing `run`.
 async function load(t: TestContext, mode: Mode | "absent" = "up", run: AgentRun = { steps: [{ message: "Done." }] }) {
 	const server = fakeHerdr(mode === "absent" ? "up" : mode);
 	process.env.PATH = [dirname(fakeAgent(run)), mode === "absent" ? pathWithoutHerdr() : server.path].join(delimiter);
 	t.after(() => void (process.env.PATH = PATH));
-	const root = repository();
+	const root = gitRepository(FILES);
 	const fake = fakeHost({ name: "herdr", root });
 	// The project list the board reads tickets from.
 	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC" }]);

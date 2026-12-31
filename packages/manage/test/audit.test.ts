@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { AUDIT_TASK } from "../src/audit.ts";
 import { type ManageOptions, manage } from "../src/manage.ts";
 
@@ -28,21 +28,17 @@ const findings = [
 
 // `stats`: whether the test answers `stats.tickets` as the stats plugin would, naming the project and window it was asked for.
 async function load(t: TestContext, options: ManageOptions = { audit: { at: "02:00" } }, run: AgentRun = { steps: [{ message: "## 1. A bug\nKind: bug\n\nNO PROPOSALS is not this." }] }, stats = true) {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(join(root, FOUND), { recursive: true });
-	writeFileSync(join(root, "spec/vision.md"), "# Vision\n");
-	writeFileSync(join(root, FOUND, "ticket.md"), "# AC0001 - One\n");
-	writeFileSync(join(root, FOUND, "findings.md"), findings);
-	// AC0002 merged before any audit, AC0003 after: a deferred finding each, and in AC0003 entries settled otherwise.
-	mkdirSync(join(root, "spec/features/AC0002-one"));
-	writeFileSync(join(root, "spec/features/AC0002-one/findings.md"), "# AC0002 - Findings\n\n## F1. Old risk\n\n- Kind: risk\n- Where: `src/old.ts:3`\n- Status: deferred (client summary)\n");
-	mkdirSync(join(root, "spec/features/AC0003-one"));
-	writeFileSync(
-		join(root, "spec/features/AC0003-one/findings.md"),
-		"# AC0003 - Findings\n\n## F1. Token in a log\n\n- Kind: security\n- Where: `src/log.ts:9`\n- Status: deferred (client summary)\n\n## F2. Ticketed\n\n- Kind: bug\n- Status: ticket AC0009\n\n## F3. No kind, no where\n\n- Status: deferred (client summary)\n",
-	);
 	const entry = (id: string, status: string, updated: string) => ({ id, title: `Ticket ${id}`, status, path: `spec/features/${id}-one/ticket.md`, updated });
-	writeFileSync(join(root, "spec/build.json"), JSON.stringify([entry("AC0001", "in-progress", "2026-01-01T00:00:00Z"), entry("AC0002", "merged", "2000-01-01T00:00:00Z"), entry("AC0003", "merged", "2999-01-01T00:00:00Z")]));
+	const files = {
+		"spec/vision.md": "# Vision\n",
+		[`${FOUND}/ticket.md`]: "# AC0001 - One\n",
+		[`${FOUND}/findings.md`]: findings,
+		// AC0002 merged before any audit, AC0003 after: a deferred finding each, and in AC0003 entries settled otherwise.
+		"spec/features/AC0002-one/findings.md": "# AC0002 - Findings\n\n## F1. Old risk\n\n- Kind: risk\n- Where: `src/old.ts:3`\n- Status: deferred (client summary)\n",
+		"spec/features/AC0003-one/findings.md": "# AC0003 - Findings\n\n## F1. Token in a log\n\n- Kind: security\n- Where: `src/log.ts:9`\n- Status: deferred (client summary)\n\n## F2. Ticketed\n\n- Kind: bug\n- Status: ticket AC0009\n\n## F3. No kind, no where\n\n- Status: deferred (client summary)\n",
+		"spec/build.json": JSON.stringify([entry("AC0001", "in-progress", "2026-01-01T00:00:00Z"), entry("AC0002", "merged", "2000-01-01T00:00:00Z"), entry("AC0003", "merged", "2999-01-01T00:00:00Z")]),
+	};
+	const root = gitRepository(files, join(temporaryFolder(), "acme"));
 	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root, encoding: "utf8" }).trim();
 	// A commit of a new file `file`, or, with `null`, of what the checkout holds.
 	const commit = (message: string, file: string | null = `${message}.txt`) => {
@@ -51,8 +47,6 @@ async function load(t: TestContext, options: ManageOptions = { audit: { at: "02:
 		git("commit", "--quiet", "-m", message);
 		return git("rev-parse", "HEAD");
 	};
-	git("init", "--quiet", "--initial-branch=main");
-	commit("first");
 	process.env.PATH = `${dirname(fakeAgent(run))}${delimiter}${PATH}`;
 	t.after(() => {
 		process.env.PATH = PATH;

@@ -5,7 +5,7 @@ import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Host } from "@arthur/core/plugin";
-import { type FakeHost, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { docker } from "../src/docker.ts";
 import { labelled } from "../src/docker-label.ts";
 import type { DockerOptions } from "../src/docker-options.ts";
@@ -96,9 +96,7 @@ const tagged = (id: string, repository: string, ...tags: string[]) => tags.map((
 // The plugin on the fake host on a repository of its own, the test as the machines plugin (`labels` by machine) and, unless
 // `schedule` is false, as the schedule plugin; `gpu` and `far` registered, reached through the fake ssh; `run` in place of the core's.
 async function load(labels: Readonly<Record<string, unknown>>, options: DockerOptions = {}, schedule = true, run?: Host["jobs"]["run"]) {
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const root = gitRepository();
 	const host = fakeHost({ name: "docker", root, options: options as Readonly<Record<string, unknown>> });
 	host.provide("machines.labels", (name: string) => labels[name]);
 	const entries: { readonly id: string; readonly at: string; readonly option: string; readonly run: () => Promise<void> }[] = [];
@@ -379,8 +377,7 @@ test("a labelled machine where command -v finds no docker is no failure: no noti
 });
 
 test("a config that lists the schedule plugin after docker loads: docker's setup runs after schedule's, so sweep.at finds it", () => {
-	const folder = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", folder]);
+	const folder = gitRepository(null);
 	const plugin = JSON.stringify(fileURLToPath(new URL("../src/docker.ts", import.meta.url)));
 	const schedule = `{ name: "schedule", setup(host) { host.provide("schedule.register", () => undefined); } }`;
 	writeFileSync(join(folder, "arthur.config.ts"), `import { docker } from ${plugin};\nexport default { plugins: [{ name: "orchestration", setup() {} }, docker({ sweep: { at: "04:00" } }), ${schedule}] };\n`);

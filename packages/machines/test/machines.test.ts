@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { arthurVersion, loadConfig } from "@arthur/core";
 import type { Plugin } from "@arthur/core/plugin";
-import { type FakeHost, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type MachinesOptions, machines } from "../src/machines.ts";
 
 // The fake `ssh` on PATH, for this file. `ssh -G <host>` prints its config as ssh does, `hostname` read from
@@ -409,9 +409,8 @@ test("arthur machines and /machines: local first with its detected labels, then 
 });
 
 test("arthur machines update runs arthur update <this core's HEAD commit> on each machine, or the one named; an offline one is named and skipped", async (t) => {
-	const core = temporaryFolder();
+	const core = gitRepository(null);
 	const git = (...args: string[]) => execFileSync("git", ["-C", core, ...args], { encoding: "utf8" }).trim();
-	git("init", "--quiet");
 	git("commit", "--quiet", "--allow-empty", "-m", "Release 0.2.0");
 	const commit = git("rev-parse", "HEAD");
 	git("commit", "--quiet", "--allow-empty", "-m", "Release 0.3.0");
@@ -548,12 +547,8 @@ async function placing(provided = true): Promise<Placing> {
 // The project `acme` as the projects plugin serves it, with its piece `requires` when given: a repository with one commit holding
 // ticket AC0001, whose `ticket.md` has `json` as its JSON block, none when undefined.
 function acme(requires?: unknown, json?: string): Readonly<Record<string, unknown>> {
-	const folder = join(temporaryFolder(), "acme");
-	mkdirSync(join(folder, "spec/features/AC0001-one"), { recursive: true });
-	writeFileSync(join(folder, "spec/features/AC0001-one/ticket.md"), `# AC0001 - One\n${json === undefined ? "" : `\n\`\`\`json\n${json}\n\`\`\`\n`}\n## Goal\n`);
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", folder]);
-	execFileSync("git", ["-C", folder, "add", "--all"]);
-	execFileSync("git", ["-C", folder, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first"]);
+	const ticket = `# AC0001 - One\n${json === undefined ? "" : `\n\`\`\`json\n${json}\n\`\`\`\n`}\n## Goal\n`;
+	const folder = gitRepository({ "spec/features/AC0001-one/ticket.md": ticket }, join(temporaryFolder(), "acme"));
 	return { name: "acme", path: folder, prefix: "AC", pieces: requires === undefined ? {} : { machines: requires } };
 }
 

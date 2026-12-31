@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { PhoneFrom, Started } from "@arthur/core/plugin";
-import { fakeAgent, fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { manage } from "../src/manage.ts";
 import { RETRO_TASK } from "../src/retro.ts";
 
@@ -55,7 +55,7 @@ const BOARD: [string, string, string, Record<string, string>][] = [
 ];
 
 async function load(t: TestContext, entries: readonly unknown[] | (() => never) = ENTRIES, more: readonly object[] = []) {
-	const root = join(temporaryFolder(), "acme");
+	const root = gitRepository({}, join(temporaryFolder(), "acme"));
 	for (const name of ["core", "web"]) mkdirSync(join(root, "packages", name), { recursive: true });
 	const board = BOARD.map(([id, status, text, files]) => {
 		const folder = `spec/features/${id}-t`;
@@ -65,8 +65,6 @@ async function load(t: TestContext, entries: readonly unknown[] | (() => never) 
 	});
 	writeFileSync(join(root, "spec/build.json"), JSON.stringify(board));
 	writeFileSync(join(root, "spec/vision.md"), "# Vision\n");
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: root });
-	execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"], { cwd: root });
 	process.env.PATH = `${dirname(fakeAgent({ steps: [{ message: "NO PROPOSALS" }] }))}${delimiter}${PATH}`;
 	t.after(() => {
 		process.env.PATH = PATH;
@@ -245,11 +243,7 @@ test("/repeats sends the digest as a page in the report style from manage's own 
 });
 
 test("/repeats and /repeats retro in shop's agent's chat: shop's digest, a retro on shop; in any other place, acme's", async (t) => {
-	const shop = join(temporaryFolder(), "shop");
-	mkdirSync(join(shop, "spec"), { recursive: true });
-	writeFileSync(join(shop, "spec/build.json"), "[]");
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: shop });
-	execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"], { cwd: shop });
+	const shop = gitRepository({ "spec/build.json": "[]" }, join(temporaryFolder(), "shop"));
 	const env = await load(t, ENTRIES, [{ name: "shop", path: shop, prefix: "SH" }]);
 	const chat = { channel: "test", instance: "shop", place: "4" };
 	// Orchestration's `chat.project` as it answers with shop's agent in that chat.

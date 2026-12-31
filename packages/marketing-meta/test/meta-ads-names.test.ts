@@ -26,10 +26,10 @@ async function load(t: TestContext, { outcomes = false } = {}) {
 	const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 	writeFileSync(join(checkout, "marketing", "ads", "a1.jpg"), jpeg);
 	writeFileSync(join(checkout, "constructor"), jpeg);
-	writeFileSync(join(checkout, "signups.cjs"), 'console.log(JSON.stringify({ a1: 3, a2: 2 }))');
+	writeFileSync(join(checkout, "signups.sh"), `echo '{ "a1": 3, "a2": 2 }'`);
 	const plugin = marketingMeta({ instances: [{ tokenEnv: "ARTHUR_MARKETING_META_TOKEN", adsTokenEnv: "ARTHUR_MARKETING_META_ADS_TOKEN" }], apiUrl: graph.url });
 	const fake = fakeHost({ name: "marketing-meta", options: plugin.options, env: ENV });
-	const ads = { account: ACCOUNT.id, capPerCampaign: 600, payor: "Acme sp. z o.o.", beneficiary: "Acme", ...(outcomes ? { outcomes: ["node", "signups.cjs"] } : {}) };
+	const ads = { account: ACCOUNT.id, capPerCampaign: 600, payor: "Acme sp. z o.o.", beneficiary: "Acme", ...(outcomes ? { outcomes: ["sh", "signups.sh"] } : {}) };
 	fake.provide("projects", () => [{ name: "shop", prefix: "SH", path: checkout, pieces: marketingMeta.project({ page: PAGE.id, ads }) }]);
 	fake.setNow(new Date("2026-12-22T12:00:00Z"));
 	await fake.setup(plugin);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,7 +8,7 @@ import { clock } from "../src/clock.ts";
 import { eventBus } from "../src/events.ts";
 import { jobRunner } from "../src/jobs.ts";
 import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
-import { CLI, calls, commit, endedThere, events, git, MAY_RUN, messages, read, setup, starts, UNREACHABLE } from "./fake-machine.ts";
+import { calls, commit, endedThere, events, git, MAY_RUN, messages, read, remoteJob, setup, starts, UNREACHABLE } from "./fake-machine.ts";
 
 // Jobs on another machine (fake-machine.ts): stop, steer, continue and prune of a job there, and the machine offline.
 
@@ -203,13 +203,13 @@ test("offline past the grace: failed once, the worktree there kept; its end and 
 	assert.equal(calls().length, copies, "its end arrived; it is not followed any more");
 });
 
-test("prune never deletes a worktree on a machine it cannot reach, nor one Git refuses there; stopall stops a job there", async () => {
+test("prune never deletes a worktree on a machine it cannot reach, nor one Git refuses there; stopall stops a job there", async (t) => {
 	const gate = join(temporaryFolder(), "go");
 	const { home, machine, there, jobs } = setup({ agent: fakeAgent({ steps: [{ waitFor: gate }, { message: "Done." }] }) });
 	const job = await jobs.spawn({ task: "Go.", machine: "gpu" });
 	const worktree = join(there, "repos/.arthur-worktrees", job.id);
-	const inRun = spawnSync(process.execPath, [CLI, "remote-job", "prune", there, job.id, ""], { cwd: there, encoding: "utf8" });
-	assert.deepEqual([inRun.status, inRun.stderr, existsSync(worktree)], [1, `arthur remote-job: ${job.id} is working there, in a run\n`, true]);
+	await assert.rejects(remoteJob(t, "prune", there, job.id, ""), { message: `${job.id} is working there, in a run` });
+	assert.equal(existsSync(worktree), true);
 	assert.equal(await jobs.stopAll(), `${job.id}: stopped`);
 	assert.equal(read(home, job.id, "state"), "ended");
 	writeFileSync(join(machine, "refuse"), "");

@@ -1,10 +1,9 @@
-import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { develop } from "../src/develop.ts";
 import { checkOptions } from "../src/develop-options.ts";
 
@@ -94,9 +93,7 @@ async function load(t: TestContext, list: Readonly<Record<string, Scenario>>, op
 			writeFileSync(join(pkg, "evals", name, "fixture", "README.md"), "# Shop\n");
 		}
 	}
-	const [root, spy, roles] = [temporaryFolder(), temporaryFolder(), temporaryFolder()];
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const [root, spy, roles] = [gitRepository(), temporaryFolder(), temporaryFolder()];
 	writeFileSync(join(roles, "coordinator.md"), "# The coordinator\n");
 	const fake = fakeHost({ name: "develop", options, code: [pkg] });
 	fake.provide("projects", () => [{ name: "shop", path: root, prefix: "SH" }]);

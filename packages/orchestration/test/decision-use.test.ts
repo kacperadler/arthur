@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { orchestration } from "../src/orchestration.ts";
 import { ownerSaid } from "./owner-said.ts";
 
@@ -21,16 +20,9 @@ const JOB = "2026-03-04-worker-0000abcd";
 async function setup(t: TestContext) {
 	const saved = process.env.ARTHUR_JOB;
 	delete process.env.ARTHUR_JOB;
-	const root = join(temporaryFolder(), "acme");
 	const entry = (id: string, path: string) => ({ id, title: id, status: "planned", path, updated: "2026-01-01T00:00:00Z" });
-	for (const [path, text] of [[ONE, "# AC0001 - One\n"], [TWO, "# AC0002 - Two\n"], ["spec/build.json", JSON.stringify([entry("AC0001", ONE), entry("AC0002", TWO)])]]) {
-		mkdirSync(dirname(join(root, path ?? "")), { recursive: true });
-		writeFileSync(join(root, path ?? ""), text ?? "");
-	}
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root, encoding: "utf8" });
-	git("init", "--quiet", "--initial-branch=main");
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
+	const board = JSON.stringify([entry("AC0001", ONE), entry("AC0002", TWO)]);
+	const root = gitRepository({ [ONE]: "# AC0001 - One\n", [TWO]: "# AC0002 - Two\n", "spec/build.json": board }, join(temporaryFolder(), "acme"));
 	process.env.PATH = `${dirname(fakeAgent({ steps: [{ message: "Done." }] }))}${delimiter}${PATH}`;
 	t.after(() => {
 		process.env.PATH = PATH;

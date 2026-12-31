@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import fs, { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { type AgentStep, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentStep, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { orchestration } from "../src/orchestration.ts";
 import { endCoordinator } from "./coordinator-end.ts";
 import { NO_UNIX_SOCKET } from "./unix-socket.ts";
@@ -29,8 +28,7 @@ const USAGE = "usage: arthur silent [on '<the work; its stop condition>' [--unti
 // as an earlier process left it; with `agent`, project shop has its agent, in the folder `shop`. `run` is `arthur silent
 // <args>`, its exit code and what it printed; `stop` sweeps the outbox.
 async function setup(t: TestContext, before?: string, agent = false) {
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", root]);
+	const root = gitRepository(null);
 	const fake = fakeHost({ name: "orchestration", root, timeZone: "Europe/Warsaw", now: NOW });
 	if (before !== undefined) writeFileSync(join(fake.host.folder, "silent.json"), before);
 	if (agent) fake.provide("projects", () => [{ name: "shop", path: temporaryFolder(), prefix: "SH", pieces: { orchestration: { chat: { plugin: "telegram", place: "4" } } } }]);
@@ -380,8 +378,7 @@ async function granting(t: TestContext) {
 	const saved = process.env.ARTHUR_JOB;
 	delete process.env.ARTHUR_JOB;
 	t.after(() => (saved === undefined ? delete process.env.ARTHUR_JOB : (process.env.ARTHUR_JOB = saved)));
-	const acme = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", acme]);
+	const acme = gitRepository(null);
 	const board = ["AC0001", "AC0002"].map((id) => ({ id, title: id, status: "planning", path: `spec/features/${id}-x/ticket.md`, updated: "2026-01-01T00:00:00Z" }));
 	for (const { id, path } of board) {
 		mkdirSync(dirname(join(acme, path)), { recursive: true });

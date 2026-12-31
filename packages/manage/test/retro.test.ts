@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { PhoneFrom } from "@arthur/core/plugin";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type ManageOptions, manage } from "../src/manage.ts";
 import { reportPage } from "../src/report-file.ts";
 import { RETRO_TASK } from "../src/retro.ts";
@@ -24,18 +24,13 @@ const TIMEOUT_RULE = "\n- Run each check (the project's tests, its type check) i
 const folder = (id: string) => `spec/features/${id}-t`;
 
 async function load(t: TestContext, options: ManageOptions = {}, run: AgentRun = { steps: [{ message: MESSAGE }] }, more: readonly object[] = []) {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(join(root, "spec"), { recursive: true });
-	writeFileSync(join(root, "spec/vision.md"), "# Vision\n");
-	writeFileSync(join(root, "spec/build.json"), "[]");
+	const root = gitRepository({ "spec/vision.md": "# Vision\n", "spec/build.json": "[]" }, join(temporaryFolder(), "acme"));
 	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root, encoding: "utf8" }).trim();
 	const commit = (message: string) => {
 		git("add", "--all");
 		git("commit", "--quiet", "--allow-empty", "-m", message);
 		return git("rev-parse", "HEAD");
 	};
-	git("init", "--quiet", "--initial-branch=main");
-	commit("first");
 	const board: { id: string; title: string; status: string; path: string; updated: string }[] = [];
 	// Ticket `id` merged as `arthur merge` merges it, with `fails` FAIL reviews (and a PASS after them) and `findings` findings.
 	const merge = (id: string, fails = 0, findings = 0) => {

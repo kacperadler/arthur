@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { arthurVersion } from "../src/job-machine.ts";
-import { temporaryFolder } from "../src/testing.ts";
+import { gitRepository, temporaryFolder } from "../src/testing.ts";
 import { update } from "../src/update.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -18,7 +18,7 @@ function repository() {
 	const folder = temporaryFolder();
 	const [origin, work] = [join(folder, "origin.git"), join(folder, "work")];
 	git(folder, "init", "--quiet", "--bare", origin);
-	git(folder, "init", "--quiet", "-b", "main", work);
+	gitRepository(null, work);
 	git(work, "remote", "add", "origin", origin);
 	const release = (version: string, fails = false) => {
 		mkdirSync(join(work, "packages/core/src"), { recursive: true });

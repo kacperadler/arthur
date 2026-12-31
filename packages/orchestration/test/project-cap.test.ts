@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { orchestration } from "../src/orchestration.ts";
 
 // AR0892: a project's own cap on its jobs in a run, `orchestration.project({ maxAgents })`, below the global `maxAgents`.
@@ -11,21 +10,12 @@ import { orchestration } from "../src/orchestration.ts";
 const PATH = process.env.PATH ?? "";
 const CHAT = { plugin: "telegram", place: "4" };
 
-// A Git repository of one commit, a project's checkout.
-function repository(): string {
-	const root = temporaryFolder();
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
-	git("init", "--quiet", "--initial-branch=main");
-	git("commit", "--quiet", "--allow-empty", "-m", "first");
-	return root;
-}
-
 // The plugin on a fake host with the global `maxAgents` and the projects `acme`, whose piece is `piece`, and `beta`, without
 // one. `start` spawns a job of a project that runs until its `end`, which resolves once the job has ended.
 async function load(t: TestContext, maxAgents: number, piece: unknown) {
 	const options = { maxAgents };
 	const fake = fakeHost({ name: "orchestration", options });
-	const projects = [{ name: "acme", path: repository(), prefix: "AC", pieces: { orchestration: piece } }, { name: "beta", path: repository(), prefix: "BE", pieces: {} }];
+	const projects = [{ name: "acme", path: gitRepository(), prefix: "AC", pieces: { orchestration: piece } }, { name: "beta", path: gitRepository(), prefix: "BE", pieces: {} }];
 	fake.provide("projects", () => projects);
 	await fake.setup(orchestration(options));
 	const { jobs } = fake.host;

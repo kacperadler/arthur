@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { delivery } from "@arthur/delivery";
 import { orchestration } from "@arthur/orchestration";
 
@@ -13,22 +13,10 @@ import { orchestration } from "@arthur/orchestration";
 const FOLDER = "spec/features/AC0001-shop";
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd, encoding: "utf8" }).trim();
 
-function repository(files: Readonly<Record<string, string>>): string {
-	const root = temporaryFolder();
-	for (const [path, text] of Object.entries(files)) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "--allow-empty", "-m", "first");
-	return root;
-}
-
 test("a hand-back refused at its project's cap stays through another project's end, and starts when a job of its project ends", async (t) => {
 	const board = [{ id: "AC0001", title: "Shop", status: "planned", path: `${FOLDER}/ticket.md`, updated: "2026-01-01T00:00:00Z" }];
-	const acme = repository({ [`${FOLDER}/ticket.md`]: "# AC0001 - Shop\n", "spec/build.json": JSON.stringify(board) });
-	const beta = repository({ "spec/build.json": "[]" });
+	const acme = gitRepository({ [`${FOLDER}/ticket.md`]: "# AC0001 - Shop\n", "spec/build.json": JSON.stringify(board) });
+	const beta = gitRepository({ "spec/build.json": "[]" });
 	const options = { maxAgents: 5 };
 	const fake = fakeHost({ name: "orchestration", options });
 	fake.provide("projects", () => [{ name: "acme", path: acme, prefix: "AC", pieces: orchestration.project({ maxAgents: 1 }) }, { name: "beta", path: beta, prefix: "BE", pieces: {} }]);

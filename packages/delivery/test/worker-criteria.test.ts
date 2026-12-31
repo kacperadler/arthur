@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { delivery } from "../src/delivery.ts";
 
 // AR0584: a worker's prompt holds the project's review criteria, what fails its branch, read as the core reads a criteria file.
@@ -14,12 +14,7 @@ const SECTION = `## The review criteria your branch is judged by (${PATH})\n\n# 
 
 // The repository `acme` with `files` committed, and delivery set up on the fake host, its project's `prompts` as given.
 async function load(files: Readonly<Record<string, string>>, prompts?: { readonly criteriaDir: string }) {
-	const root = join(temporaryFolder(), "acme");
-	for (const [path, text] of Object.entries({ "README.md": "acme\n", ...files })) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	for (const args of [["init", "--quiet", "--initial-branch=main"], ["add", "--all"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "first"]]) execFileSync("git", ["-C", root, ...args]);
+	const root = gitRepository({ "README.md": "acme\n", ...files }, join(temporaryFolder(), "acme"));
 	const fake = fakeHost({ name: "delivery", root });
 	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC", ...(prompts === undefined ? {} : { prompts }) }]);
 	await fake.setup(delivery());

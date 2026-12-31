@@ -3,16 +3,15 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { temporaryFolder } from "@arthur/core/testing";
+import { gitRepository } from "@arthur/core/testing";
 import { codeCommits } from "../src/strays.ts";
 
 // codeCommits on a real repository; the merge's own cases, through arthur merge, are merge-main.test.ts's.
 
 // A new repository; `commit(files)` commits them and returns the short hash; `code(at, range)` runs codeCommits with Git in the folder `at` of it.
 function repository() {
-	const root = temporaryFolder();
+	const root = gitRepository(null);
 	const git = (...words: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", root, ...words], { encoding: "utf8" }).trim();
-	git("init", "--quiet");
 	const commit = (files: Readonly<Record<string, string>>) => {
 		for (const [path, text] of Object.entries(files)) {
 			mkdirSync(dirname(join(root, path)), { recursive: true });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs, { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
@@ -7,7 +7,7 @@ import { userInfo } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository } from "@arthur/core/testing";
 import { startTime } from "../src/coordinator.ts";
 import { orchestration } from "../src/orchestration.ts";
 
@@ -22,7 +22,8 @@ type Box = { readonly folder: string; readonly session: (name?: string) => strin
 // The real core and orchestration, with the projects `shop` and `blog`, each with an agent in a chat of the channel `pager`,
 // whose send answers the message it got. `who` says whom the command runs for and logs an event; `hire` spawns for a project.
 function arthurFolder(): Box {
-	const folder = temporaryFolder();
+	// A project's jobs start from its repository's HEAD.
+	const folder = gitRepository({ "doc.md": "# arthur who\n" });
 	writeFileSync(
 		join(folder, "arthur.config.ts"),
 		`import { orchestration } from ${JSON.stringify(join(import.meta.dirname, "..", "src", "orchestration.ts"))};
@@ -39,9 +40,6 @@ const pager = { name: "pager", setup(host) { host.provide("channel.send", (messa
 export default { plugins: [orchestration({ coordinator: { tmux: { socket: import.meta.dirname + "/tmux" } } }), projects, pager] };
 `,
 	);
-	writeFileSync(join(folder, "doc.md"), "# arthur who\n");
-	// A project's jobs start from its repository's HEAD.
-	for (const args of [["init", "--quiet"], ["add", "doc.md"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "--message", "one"]]) execFileSync("git", args, { cwd: folder });
 	const home = join(folder, ".arthur");
 	const session = (name?: string) => (name === undefined ? join(home, "orchestration") : join(home, "orchestration", "agents", name));
 	for (const name of [undefined, "shop", "blog"]) mkdirSync(session(name), { recursive: true });

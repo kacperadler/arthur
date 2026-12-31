@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type Context, contextMessage } from "../src/context-message.ts";
 import { startTime } from "../src/coordinator.ts";
 import { orchestration } from "../src/orchestration.ts";
@@ -20,8 +20,7 @@ const BASE = "The fake agent's own system prompt.";
 
 // A Git repository holding `files`.
 function repository(files: Readonly<Record<string, string>>): string {
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", root]);
+	const root = gitRepository(null);
 	for (const [path, text] of Object.entries(files)) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
 		writeFileSync(join(root, path), text);

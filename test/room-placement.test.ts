@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
@@ -7,7 +6,7 @@ import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { arthurVersion } from "@arthur/core";
 import type { Plugin } from "@arthur/core/plugin";
-import { fakeAgent, fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { machines } from "@arthur/machines";
 import { orchestration } from "@arthur/orchestration";
 import { resources } from "@arthur/resources";
@@ -55,9 +54,7 @@ async function load(t: TestContext, maxAgents: number) {
 		t.mock.restoreAll();
 		syncBuiltinESMExports();
 	});
-	const root = temporaryFolder();
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "first"]);
+	const root = gitRepository();
 	const fake = fakeHost({ name: "resources", root, now: NOW });
 	const list = [{ name: "gpu", ssh: "gpu", home: "/home/arthur/.arthur", labels: { os: "linux", arch: "x64" } }];
 	const plugins: [Plugin, Readonly<Record<string, unknown>>][] = [[machines({ list }), { list }], [resources(OPTIONS), OPTIONS], [orchestration({ maxAgents }), { maxAgents }]];

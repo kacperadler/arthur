@@ -5,8 +5,8 @@ import { availableParallelism, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { secretNames } from "../src/secret-names.ts";
-import { fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
-import { CLI, calls, commit, endedThere, events, git, MAY_RUN, read, setup } from "./fake-machine.ts";
+import { fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { CLI, calls, commit, endedThere, events, git, MAY_RUN, read, remoteJob, setup } from "./fake-machine.ts";
 
 // Jobs on another machine (fake-machine.ts): a spawn there and what its job starts with.
 
@@ -269,14 +269,12 @@ test("a spawn's push to another machine and a prune there run no hook and no fsm
 	assert.match(readFileSync(ran, "utf8"), /^reference-transaction$[^]*^post-checkout$/m, "a plain git call there runs them");
 });
 
-test("a spawn is refused before any push while the repository there sets a key that may name a program, which a hookless push there runs and the fetch back does not", async () => {
-	const { root, home, machine, there, jobs } = setup({ agent: fakeAgent({ steps: [{ message: "Done." }] }) });
+test("a spawn is refused before any push while the repository there sets a key that may name a program, which a hookless push there runs and the fetch back does not", async (t) => {
+	const { root, home, there, jobs } = setup({ agent: fakeAgent({ steps: [{ message: "Done." }] }) });
 	const repository = join(there, "repos/acme.git");
-	assert.equal(spawnSync(process.execPath, [CLI, "remote-job", "repo", there, "acme", "HEAD"], { cwd: machine, encoding: "utf8" }).stdout, "missing\n");
+	assert.equal(await remoteJob(t, "repo", there, "acme", "HEAD"), "missing");
 	// As a job's program there may write it: a command for the refs of the alternates, which `git receive-pack` runs.
-	const [other, ran, script] = [temporaryFolder(), join(temporaryFolder(), "ran"), join(temporaryFolder(), "alternate-refs")];
-	git(other, "init", "--quiet");
-	commit(other, "other");
+	const [other, ran, script] = [gitRepository({ "other.md": "other\n" }), join(temporaryFolder(), "ran"), join(temporaryFolder(), "alternate-refs")];
 	writeFileSync(join(repository, "objects/info/alternates"), `${join(other, ".git/objects")}\n`);
 	writeFileSync(script, `#!/bin/sh\necho ran >> '${ran}'\n`, { mode: 0o755 });
 	git(repository, "config", "core.alternateRefsCommand", script);

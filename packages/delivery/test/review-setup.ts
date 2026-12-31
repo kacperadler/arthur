@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { delivery } from "../src/delivery.ts";
 
 // The arthur review test files' shared setup: two projects, a worker and a reviewer on the fake host, and a fake merge for arthur run.
@@ -22,24 +22,13 @@ export const TIMEOUT_RULE = "\n- Run each check (the project's tests, its type c
 // commits a file on its branch (`<job>.ts` by default), as a worker would; `review(message, ...args)` runs `arthur review` with
 // the fake agent playing a reviewer whose final message is `message`; `setAutoMerge` sets acme's piece, `delivery.project({ autoMerge })`.
 export async function load(t: TestContext, { start = false, options }: { start?: boolean; options?: { review?: { budgetUsdPer1000Lines?: number; budgetUsdCap?: number } } } = {}) {
-	const root = join(temporaryFolder(), "acme");
-	for (const [path, json] of [[TICKET, '{ "id": "AC0001", "requires": { "os": "macos" } }'], [OTHER, '{ "id": "AC0002" }']] as const) {
-		mkdirSync(join(root, dirname(path)), { recursive: true });
-		writeFileSync(join(root, path), `# ${dirname(path)}\n\n\`\`\`json\n${json}\n\`\`\`\n\n## Goal\n\nA change.\n`);
-	}
+	const ticket = (path: string, json: string) => `# ${dirname(path)}\n\n\`\`\`json\n${json}\n\`\`\`\n\n## Goal\n\nA change.\n`;
+	const first = ticket(TICKET, '{ "id": "AC0001", "requires": { "os": "macos" } }');
 	const entry = (id: string, path: string) => ({ id, title: id, status: "planned", path, updated: "2026-01-01T00:00:00Z" });
-	writeFileSync(join(root, "spec/build.json"), JSON.stringify([entry("AC0001", TICKET), entry("AC0002", OTHER)]));
+	const board = JSON.stringify([entry("AC0001", TICKET), entry("AC0002", OTHER)]);
+	const root = gitRepository({ [TICKET]: first, [OTHER]: ticket(OTHER, '{ "id": "AC0002" }'), "spec/build.json": board }, join(temporaryFolder(), "acme"));
 	const git = (at: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", at, ...args], { encoding: "utf8" }).trim();
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
-	const other = join(dirname(root), "beta");
-	mkdirSync(join(other, FOLDER), { recursive: true });
-	writeFileSync(join(other, TICKET), readFileSync(join(root, TICKET)));
-	writeFileSync(join(other, "spec/build.json"), "[]");
-	git(other, "init", "--quiet", "--initial-branch=main");
-	git(other, "add", "--all");
-	git(other, "commit", "--quiet", "-m", "first");
+	const other = gitRepository({ [TICKET]: first, "spec/build.json": "[]" }, join(dirname(root), "beta"));
 	t.after(() => {
 		process.env.PATH = PATH;
 	});

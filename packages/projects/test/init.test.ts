@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type TestContext, test } from "node:test";
-import { type FakeHost, fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { projects } from "../src/projects.ts";
 import { type Listed, projectFolders } from "./folders.ts";
 
@@ -18,15 +18,12 @@ const NEXT = `nothing committed: no plugin provides delivery.commit; commit thes
 
 // A repository with `files`, committed unless `commit` is false; with no files and no commit, an empty repository.
 function repository(files: Readonly<Record<string, string>>, commit = true): string {
-	const root = temporaryFolder();
-	git(root, "init", "--quiet", "--initial-branch=main");
+	if (commit) return gitRepository(files);
+	const root = gitRepository(null);
 	for (const [path, text] of Object.entries(files)) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
 		writeFileSync(join(root, path), text);
 	}
-	if (!commit) return root;
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
 	return root;
 }
 

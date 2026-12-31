@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { delivery } from "../src/delivery.ts";
 
 // Entry 132: a ticket of Kind content puts the content rubric, then the project's own content rules, into the reviewer's and
@@ -21,13 +20,8 @@ const ticketOf = (kind: string) => `# AC0007 - Launch posts\n\n## Goal\n\nThe la
 // providers answer for a job of acme, by default a local one on TICKET with the main checkout as its worktree. No review.md
 // is ever written here, so the one provider that answers is the content section's.
 async function load(files: Readonly<Record<string, string>>, others: readonly Readonly<Record<string, unknown>>[] = []) {
-	const root = join(temporaryFolder(), "acme");
 	const board = JSON.stringify([{ id: "AC0007", title: "Launch posts", status: "planned", path: TICKET, updated: "2026-01-01T00:00:00Z" }]);
-	for (const [path, text] of Object.entries({ "README.md": "acme\n", "spec/build.json": board, ...files })) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	for (const args of [["init", "--quiet", "--initial-branch=main"], ["add", "--all"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "first"]]) execFileSync("git", ["-C", root, ...args]);
+	const root = gitRepository({ "README.md": "acme\n", "spec/build.json": board, ...files }, join(temporaryFolder(), "acme"));
 	const fake = fakeHost({ name: "delivery", root });
 	fake.provide("projects", () => [...others, { name: "acme", path: root, prefix: "AC" }]);
 	await fake.setup(delivery());

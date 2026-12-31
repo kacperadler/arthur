@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,9 +7,8 @@ import { readEvents } from "../src/event-log.ts";
 import { eventBus } from "../src/events.ts";
 import { moveJob, quiet } from "../src/job-state.ts";
 import { type JobRunner, jobRunner } from "../src/jobs.ts";
-import { type AgentRun, fakeAgent, jobSlice, temporaryFolder, until } from "../src/testing.ts";
+import { type AgentRun, fakeAgent, gitRepository, jobSlice, temporaryFolder, until } from "../src/testing.ts";
 
-const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const TASK = "Go.\nTicket: spec/features/AR0007-tables/ticket.md";
 const NOW = new Date("2026-10-16T12:00:00Z");
 
@@ -18,12 +16,7 @@ const NOW = new Date("2026-10-16T12:00:00Z");
 // after `idleMinutes`; its clock is the real one, or stands at `now()`.
 function setup(agent: string, idleMinutes = 10, now?: () => Date): { readonly home: string; readonly jobs: JobRunner } {
 	const folder = temporaryFolder();
-	const root = join(folder, "acme");
-	mkdirSync(join(root, "spec", "features", "AR0007-tables"), { recursive: true });
-	git(root, "init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "spec", "features", "AR0007-tables", "ticket.md"), "# AR0007\n");
-	git(root, "add", "--all");
-	git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "first");
+	const root = gitRepository({ "spec/features/AR0007-tables/ticket.md": "# AR0007\n" }, join(folder, "acme"));
 	const home = join(folder, "home");
 	const jobs = jobRunner(home, root, join(root, "env"), { timeoutMinutes: 120, budgetUsd: 2, idleMinutes, offlineGraceMinutes: 30, unsandboxed: true, ...jobSlice }, agent, clock("UTC", undefined, now), eventBus(home), () => []);
 	return { home, jobs };

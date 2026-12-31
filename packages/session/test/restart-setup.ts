@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import type { PhoneFrom } from "@arthur/core/plugin";
-import { type AgentRun, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type SessionOptions, session } from "../src/session.ts";
 
 // The restart test files' shared setup: the session plugin on a fake host with a fake coordinator, Arthur's checkout and its service.
@@ -114,14 +114,9 @@ export const sessions = (agents: readonly string[]) =>
 // Arthur's checkout for the restart guard: the session package's code, committed; `code` for `load`; `merge` commits a change
 // to that code as `h merge` names it, which makes a restart due.
 export function checkout() {
-	const root = join(temporaryFolder(), "arthur");
+	const root = gitRepository({ "packages/session/src/session.ts": "one\n" }, join(temporaryFolder(), "arthur"));
 	const git = (...args: string[]) => execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", ...args]);
 	const file = join(root, "packages/session/src/session.ts");
-	mkdirSync(dirname(file), { recursive: true });
-	writeFileSync(file, "one\n");
-	execFileSync("git", ["init", "--quiet", "--initial-branch=main", root]);
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
 	return {
 		code: [join(root, "packages/session")],
 		merge(id: string) {

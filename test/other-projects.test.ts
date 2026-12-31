@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { temporaryFolder } from "@arthur/core/testing";
+import { gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { headMessages, namings, otherProjects } from "./other-projects.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -20,16 +20,8 @@ const PASS = "AR0001 AR-D1 AC0001 SH-D2 DM0003 BL-D4 WS015 XWS0150 WS0150a ws015
 
 // A main checkout with `projects/` beside its `.git`, git-ignored as Arthur's: `arthur`, the made-up `Web.Shop` (prefix WS), and a file.
 function checkout(files: Readonly<Record<string, string>>): string {
-	const root = join(temporaryFolder(), "main");
 	const projects = { "projects/arthur/project.config.ts": config("AR"), "projects/Web.Shop/project.config.ts": config("WS"), "projects/notes.md": "" };
-	for (const [path, text] of Object.entries({ ".gitignore": "/projects/\n", ...projects, ...files })) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	git(root, "init", "--quiet", "--initial-branch=main");
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
-	return root;
+	return gitRepository({ ".gitignore": "/projects/\n", ...projects, ...files }, join(temporaryFolder(), "main"));
 }
 
 // Such a checkout whose commits run Arthur's commit-msg hook: `commit` answers its exit code and what it printed.

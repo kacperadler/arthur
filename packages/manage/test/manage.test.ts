@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { type FakeHost, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type ManageOptions, manage } from "../src/manage.ts";
 
 // The manage plugin against the fake host: `arthur health`, `/health` and the rounds under `arthur run`, over the project
@@ -16,15 +15,8 @@ const TICKET = "spec/features/AC0001-shop/ticket.md";
 
 // The repository acme with its board, ticket AC0001 in `status` since 08:00, all committed.
 function repository(status = "done") {
-	const root = join(temporaryFolder(), "acme");
-	mkdirSync(join(root, "spec/features/AC0001-shop"), { recursive: true });
-	writeFileSync(join(root, TICKET), "# AC0001 - Shop\n");
-	writeFileSync(join(root, "spec/build.json"), JSON.stringify([{ id: "AC0001", title: "Shop", status, path: TICKET, updated: "2026-01-01T08:00:00Z" }]));
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", root, ...args]);
-	git("init", "--quiet", "--initial-branch=main");
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "board");
-	return root;
+	const board = JSON.stringify([{ id: "AC0001", title: "Shop", status, path: TICKET, updated: "2026-01-01T08:00:00Z" }]);
+	return gitRepository({ [TICKET]: "# AC0001 - Shop\n", "spec/build.json": board }, join(temporaryFolder(), "acme"));
 }
 
 // Manage set up on a fake host at START with `options`, acme its one project; stopped at the end. `run(...args)` runs

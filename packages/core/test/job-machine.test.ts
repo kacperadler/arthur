@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { arthurVersion, coreVersion, reach, ssh, sshAsync } from "../src/job-machine.ts";
 import { fakeAgent, fakeHost, temporaryFolder, until } from "../src/testing.ts";
-import { CLI, calls, commit, endedThere, git, namedAsUrl, plantAfterCheck, read, setup, UNREACHABLE } from "./fake-machine.ts";
+import { CLI, calls, commit, endedThere, git, namedAsUrl, plantAfterCheck, read, remoteJob, setup, UNREACHABLE } from "./fake-machine.ts";
 
 // Jobs on another machine (fake-machine.ts): the steps over SSH and their limits, the push and fetch, the version check, arthur remote-job's refusals.
 
@@ -231,15 +231,15 @@ test("arthur spawn --machine names the machine; arthur remote-job refuses an unk
 	assert.deepEqual(readdirSync(home), []);
 });
 
-test("arthur remote-job repo creates the project's repository bare once, then leaves its config as it is", () => {
+test("arthur remote-job repo creates the project's repository bare once, then leaves its config as it is", async (t) => {
 	const home = temporaryFolder();
-	const repo = (commitId: string) => spawnSync(process.execPath, [CLI, "remote-job", "repo", home, "acme", commitId], { cwd: home, encoding: "utf8" });
-	assert.deepEqual([repo("HEAD").stdout, git(join(home, "repos/acme.git"), "rev-parse", "--is-bare-repository")], ["missing\n", "true"]);
+	const repo = () => remoteJob(t, "repo", home, "acme", "HEAD");
+	assert.deepEqual([await repo(), git(join(home, "repos/acme.git"), "rev-parse", "--is-bare-repository")], ["missing", "true"]);
 	// As a `prepare` that turns on `extensions.worktreeConfig` leaves it: `core.bare` moved out of the shared config.
 	const config = join(home, "repos/acme.git/config");
 	git(join(home, "repos/acme.git"), "config", "--file", config, "--unset", "core.bare");
 	const before = readFileSync(config, "utf8");
-	assert.equal(repo("HEAD").stdout, "missing\n");
+	assert.equal(await repo(), "missing");
 	assert.equal(readFileSync(config, "utf8"), before, "no core.bare written back");
 });
 

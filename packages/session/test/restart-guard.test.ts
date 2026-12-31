@@ -3,22 +3,15 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type SessionOptions, session } from "../src/session.ts";
 
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, "-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { encoding: "utf8" }).trim();
 
 // A repository laid out as Arthur's checkout: the core, the session plugin and telegram, each with code, docs and tests.
 function checkout(name: string): string {
-	const root = join(temporaryFolder(), name);
-	for (const file of ["packages/core/src/host.ts", "packages/session/src/session.ts", "packages/session/docs/session.md", "packages/session/test/session.test.ts", "packages/telegram/src/telegram.ts", "README.md"]) {
-		mkdirSync(join(root, dirname(file)), { recursive: true });
-		writeFileSync(join(root, file), "one\n");
-	}
-	git(dirname(root), "init", "--quiet", "--initial-branch=main", root);
-	git(root, "add", "--all");
-	git(root, "commit", "--quiet", "-m", "first");
-	return root;
+	const files = ["packages/core/src/host.ts", "packages/session/src/session.ts", "packages/session/docs/session.md", "packages/session/test/session.test.ts", "packages/telegram/src/telegram.ts", "README.md"];
+	return gitRepository(Object.fromEntries(files.map((file) => [file, "one\n"])), join(temporaryFolder(), name));
 }
 
 // A ticket's branch that changes `files`, merged into main as `h merge` and `arthur merge` do; the merge's short hash.

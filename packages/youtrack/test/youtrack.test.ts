@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -11,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { JOB_SCOPE } from "@arthur/core/inside-job";
 import { everyOption, type OptionTable } from "@arthur/core/option-table";
 import type { SpawnRequest } from "@arthur/core/plugin";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { checkOptions, table } from "../src/youtrack-options.ts";
 import { TIMEOUT_SECONDS, type YoutrackOptions, youtrack } from "../src/youtrack.ts";
 import { ACME_TOKEN, ARTICLE, DAY, FILES, FULL_ISSUE, type Seen, server, TOKEN } from "./fake-youtrack.ts";
@@ -608,12 +607,7 @@ test("in a job's scope a write to YouTrack is refused with ARTHUR_JOB cleared on
 });
 
 test("every job of a project on YouTrack gets the rules for its issues in its prompt, in any role; a job of another project gets none", async () => {
-	const repository = () => {
-		const root = temporaryFolder();
-		for (const args of [["init", "--quiet", "--initial-branch=main"], ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "start"]]) execFileSync("git", args, { cwd: root });
-		return root;
-	};
-	const [shop, blog] = [repository(), repository()];
+	const [shop, blog] = [gitRepository(), gitRepository()];
 	const plugin = youtrack({ instances: INSTANCES });
 	const fake = fakeHost({ name: "youtrack", options: plugin.options, env: envFor("https://youtrack.example"), root: shop });
 	fake.provide("projects", () => [{ ...PROJECTS[0], path: shop }, { ...PROJECTS[2], path: blog }]);

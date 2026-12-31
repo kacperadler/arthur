@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { pane, supervise } from "../src/coordinator.ts";
 import { type OrchestrationOptions, orchestration } from "../src/orchestration.ts";
 import { fakeTmux, type Start } from "./fake-tmux.ts";
@@ -23,17 +23,6 @@ const PREFIXES = ["SH", "BL", "DC", "WB"];
 type Line = { readonly at: number; readonly text: string };
 const chat = (place: string, instance?: string) => ({ plugin: "telegram", place, ...(instance === undefined ? {} : { instance }) });
 
-// A Git repository of one commit, a project's checkout.
-function repository(): string {
-	const root = temporaryFolder();
-	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
-	git("init", "--quiet", "--initial-branch=main");
-	writeFileSync(join(root, "README.md"), "# demo\n");
-	git("add", "--all");
-	git("commit", "--quiet", "-m", "first");
-	return root;
-}
-
 // The plugin on a fake host whose projects are `pieces`' keys, each its own repository and its piece of orchestration (none
 // for undefined), the fake tmux and omp first on PATH; as project-agents.test.ts loads it, plus `by`, the starts of one
 // session's agent by its ARTHUR_ORCHESTRATION_SESSION.
@@ -45,7 +34,7 @@ async function load(t: TestContext, pieces: Readonly<Record<string, unknown>>, o
 	t.mock.method(console, "error", (text: string) => void err.push({ at: Date.now(), text }));
 	const all = { ...options, coordinator: { exitWaitSeconds: 1, restartDelaySeconds: 1, tmux: { session: "coord", socket: SOCKET }, ...options.coordinator } };
 	const fake = fakeHost({ name: "orchestration", options: all });
-	const projects = Object.entries(pieces).map(([name, piece], index) => ({ name, path: repository(), prefix: PREFIXES[index], pieces: piece === undefined ? {} : { orchestration: piece } }));
+	const projects = Object.entries(pieces).map(([name, piece], index) => ({ name, path: gitRepository(), prefix: PREFIXES[index], pieces: piece === undefined ? {} : { orchestration: piece } }));
 	fake.provide("projects", () => projects);
 	const plugin = orchestration(all);
 	t.after(async () => {

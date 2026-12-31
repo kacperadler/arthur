@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { JOB_SCOPE } from "@arthur/core/inside-job";
-import { fakeAgent, jobSlice, temporaryFolder } from "@arthur/core/testing";
+import { fakeAgent, gitRepository, jobSlice, temporaryFolder } from "@arthur/core/testing";
 import { leftProcesses } from "../src/processes-extension.ts";
 
 // Delivery's one extension, which answers the run's end (AR0675); the file a record written before it names beside it.
@@ -64,10 +64,8 @@ test("a process the agent left gives one reminder naming its pid and command, @ 
 });
 
 test("a worker with a process left and no checks passed gets both reminders in one continuation, the checks' first; its second end gives none", (t) => {
-	const [job, worktree] = [record(), temporaryFolder()];
+	const [job, worktree] = [record(), gitRepository({ "package.json": JSON.stringify({ scripts: { check: "tsc", test: "node --test" } }) })];
 	const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", worktree, ...args], { encoding: "utf8" }).trim();
-	writeFileSync(join(worktree, "package.json"), JSON.stringify({ scripts: { check: "tsc", test: "node --test" } }));
-	for (const args of [["init", "--quiet"], ["add", "--all"], ["commit", "--quiet", "-m", "first"]]) git(...args);
 	mkdirSync(job, { recursive: true });
 	for (const [name, value] of [["kind", "worker"], ["branch", `arthur/${basename(job)}`]] as const) writeFileSync(join(job, name), `${value}\n`);
 	const { messages, ends, pid } = play(t, { ARTHUR_JOB: job }, `exec ${NODE}`, { cwd: worktree });

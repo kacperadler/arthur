@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import { github } from "../src/github.ts";
 import { DOCS, type FakePull, fakeGithub } from "./fake-github.ts";
 import type { FakeIssue } from "./fake-github-issues.ts";
@@ -19,10 +18,7 @@ const FORBIDDEN = { status: 403, body: { message: "Resource not accessible by pe
 // is exit 1 and its message.
 async function setUp(t: TestContext) {
 	const api = await fakeGithub(t);
-	const path = temporaryFolder();
-	const git = (...args: readonly string[]) => execFileSync("git", ["-C", path, "-c", "user.name=test", "-c", "user.email=test@example.com", ...args]);
-	git("init", "--quiet", "--initial-branch=main");
-	git("remote", "add", "origin", "git@github.com:acme/shop.git");
+	const path = gitRepository(null, undefined, [["remote", "add", "origin", "git@github.com:acme/shop.git"]]);
 	const [out, err] = [[] as string[], [] as string[]];
 	t.mock.method(console, "log", (text: string) => void out.push(text));
 	t.mock.method(console, "error", (text: string) => void err.push(text));

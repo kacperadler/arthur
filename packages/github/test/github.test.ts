@@ -8,7 +8,7 @@ import { delimiter, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JOB_SCOPE } from "@arthur/core/inside-job";
-import { type FakeHost, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type FakeHost, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { type GithubOptions, github } from "../src/github.ts";
 import { deleteOnOrigin, originBranches, push } from "../src/github-git.ts";
 import { DOCS, type FakePull, type FakeRun, fakeGithub } from "./fake-github.ts";
@@ -24,10 +24,7 @@ const git = (path: string, ...args: readonly string[]) => execFileSync("git", ["
 // A repository on branch main with one commit and `origin` set; `commit(branch?)` adds an empty commit (on `branch`, made from
 // main when missing) and returns its sha.
 function repository(origin: string | null = "git@github.com:acme/shop.git") {
-	const path = temporaryFolder();
-	git(path, "init", "--quiet", "--initial-branch=main");
-	if (origin !== null) git(path, "remote", "add", "origin", origin);
-	git(path, "commit", "--quiet", "--allow-empty", "-m", "first");
+	const path = gitRepository({}, undefined, origin === null ? [] : [["remote", "add", "origin", origin]]);
 	const commit = (branch = "main") => {
 		git(path, "checkout", "--quiet", ...(git(path, "branch", "--list", branch) === "" ? ["-b", branch, "main"] : [branch]));
 		git(path, "commit", "--quiet", "--allow-empty", "-m", `on ${branch}`);

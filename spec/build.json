@@ -7335,7 +7335,8 @@
     "updated": "2026-12-30T20:52:15.693Z",
     "after": [
       "AR0908",
-      "AR0923"
+      "AR0923",
+      "AR0924"
     ]
   },
   {
@@ -7346,7 +7347,8 @@
     "updated": "2026-12-30T20:52:16.399Z",
     "after": [
       "AR0908",
-      "AR0923"
+      "AR0923",
+      "AR0924"
     ]
   },
   {
@@ -7495,5 +7497,16 @@
     "status": "review",
     "path": "spec/features/AR0923-nine-eval-scenarios-fail-on-opus-5-6-some-for-an-expectation-arthur-no-longer/ticket.md",
     "updated": "2026-12-31T10:56:19.135Z"
+  },
+  {
+    "id": "AR0924",
+    "title": "Three eval scenarios fail because the test world contradicts itself, not because the coordinator misses a rule",
+    "status": "planning",
+    "path": "spec/features/AR0924-three-eval-scenarios-fail-because-the-test-world-contradicts-itself-not-because/ticket.md",
+    "updated": "2026-12-31T10:57:34.313Z",
+    "after": [
+      "AR0908",
+      "AR0923"
+    ]
   }
 ]

@@ -204,6 +204,7 @@ test("a run that opened how its ticket was judged does not count and names the c
 	assert.equal(spoilt(`${transcript([read])}{"type":"mess`), judged(read), "a last line cut by a kill");
 	const counts: readonly Call[] = [
 		bash("cat other-review.md", UNDER),
+		bash("cat other-review.md", LONG.slice(0, 199)),
 		bash(`ls ${FOLDER}`, "review-1.md\nticket.md"),
 		bash("git ls-tree -r --name-only main", `${FOLDER}/review-1.md`),
 		{ args: { path: `${FOLDER}/review-1.md` }, output: "no such file", isError: true },

@@ -44,3 +44,4 @@ Out:
 
 - 2026-12-30: Source: T1 of the AR0901 plan (plan.md at 4760ebf9), approved by the owner (AR-D995), the line budget of 1200 included.
 - 2026-12-30: Ticket approved by the owner: AR0905, one bot reads each Discord channel and a broken bot stops only itself, budget $16.60; the owner: "AR-D1002 1" (AR-D1002)
+- 2026-12-31: Line budget: `discord` goes from 1081 to 1200 (`test/structure.test.ts`), approved by the owner with the AR0901 plan (AR-D995).

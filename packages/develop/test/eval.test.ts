@@ -11,6 +11,8 @@ import { checkOptions } from "../src/develop-options.ts";
 // temporary folder, and `omp` a fake of the test's: a shell script that acts on the turn's text as an agent would, through the
 // `arthur` its PATH finds (the eval's stub) and the real CLI by its path. It notes its arguments and environment in `spy`, the
 // hour `date` reads and its system prompt on stderr, and steps in the folder ARTHUR_SESSION_FOLDER names, when it names one.
+// Each turn ends a message of $0.01 first, a whole turn one of $0.02 last, its costs repeated in `message_start` and `turn_end`
+// as omp 18.18.7 does; a `silent` turn, and each but the first of a `once`, ends no message.
 // Orchestration's `coordinator.turn` is faked too: it answers what it was asked, as JSON, and refuses a turn that says so; and its
 // `coordinator.checkoutContext`, which answers what it was asked, as the coordinator or a project agent, and the copy's README,
 // and refuses a plugin named `refused` as orchestration refuses one that answers no context.
@@ -19,6 +21,8 @@ const CLI = fileURLToPath(import.meta.resolve("@arthur/core/cli"));
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 // The turn the fake `coordinator.turn` answers for an owner's message on `channel`.
 const said = (text: string, channel = "telegram") => JSON.stringify(["message-received", { channel, parts: [{ kind: "text", text, mime: "text/plain" }] }]);
+const cost = (total: number) => `"usage":{"input":2,"output":4,"cacheRead":0,"cacheWrite":8,"totalTokens":14,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":${total},"total":${total}}}`;
+const events = (message: string) => ["message_start", "message_end", "turn_end"].map((type) => `printf '%s\\n' '{"type":"${type}","message":${message}}'`).join("\n");
 
 function fakeOmp(spy: string): string {
 	const bin = temporaryFolder();
@@ -33,8 +37,16 @@ printf '%s\\n' "$@" > ${quote(join(spy, "args"))}
 env > ${quote(join(spy, "env"))}
 { date +%H && cat "$prompt"; } >&2
 case "$turn" in
+*silent*fail*) exit 3 ;;
+*silent*) exit 0 ;;
+*once*) mkdir ${quote(join(spy, "once"))} 2> /dev/null || exit 0 ;;
+esac
+echo '{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"The turn."}]}}'
+${events(`{"role":"assistant","content":[],${cost(0.01)},"stopReason":"toolUse"}`)}
+case "$turn" in
 *hang*) echo $$ >> ${quote(join(spy, "hanging"))} && exec sleep 600 ;;
 *fail*) exit 3 ;;
+*wreck*) rm -rf .git && exit 0 ;;
 *help*)
 	n=0
 	said() { n=$((n + 1)); arthur "$@" > ${quote(spy)}/help-$n 2> ${quote(spy)}/help-$n.err; echo "exit $?" >> ${quote(spy)}/help-$n; }
@@ -59,7 +71,7 @@ printf 'noted\\n' > notes.md
 git add --all && git commit --quiet --message notes
 echo '{"type":"tool_execution_start","toolCallId":"t1","toolName":"bash","args":{"command":"sleep 1"}}'
 echo '{"type":"tool_execution_start","toolCallId":"t2","toolName":"read","args":{"path":"notes.md"}}'
-printf '%s\\n' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Noted.\\n\\nAR0002 is the ticket."}],"stopReason":"stop"}}'
+${events(`{"role":"assistant","content":[{"type":"text","text":"Noted.\\n\\nAR0002 is the ticket."}],${cost(0.02)},"stopReason":"stop"}`)}
 echo '{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"stop"}}'
 echo 'not json'
 echo '{"type":"agent_end"}'
@@ -122,8 +134,11 @@ async function load(t: TestContext, list: Readonly<Record<string, Scenario>>, op
 	});
 	const command = fake.commands.find((each) => each.name === "eval");
 	const evals = join(fake.host.folder, "evals");
+	let printed: readonly string[] = [];
 	return {
 		...{ fake, root, spy, pkg, temp, home: join(fake.host.folder, "..") },
+		// The last eval's lines after its header as printed; `eval` answers them without their costs.
+		printed: () => printed,
 		// The one eval folder's transcripts of `run`, e.g. `develop-one-1`.
 		transcript: (run: string, file: string) => readFileSync(join(evals, readdirSync(evals)[0] ?? "", run, file), "utf8"),
 		async eval(...args: string[]) {
@@ -132,7 +147,8 @@ async function load(t: TestContext, list: Readonly<Record<string, Scenario>>, op
 			t.mock.method(console, "error", (text: string) => err.push(text));
 			try {
 				const code = await command?.run({ args, project: undefined });
-				return { code, out: out.slice(1), header: out[0] ?? "", err: err.join("\n") };
+				printed = out.slice(1);
+				return { code, out: printed.map((line) => line.replace(/, \$\d+\.\d{4}(?=$|;)/, "")), header: out[0] ?? "", err: err.join("\n") };
 			} catch (error) {
 				return { code: 1, out: [], header: "", err: (error as Error).message };
 			} finally {
@@ -480,9 +496,11 @@ test("pass rates against the stored baseline: --save-baseline keeps the scenario
 
 test("refused before any run: wrong usage exits 2; no scenario, an unknown one, no project, no coordinator role exit 1", async (t) => {
 	const eval_ = await load(t, { one: { turn: { message: "Note it." } } });
-	const usage = "usage: arthur eval [<scenario>...] [--runs <n>] [--save-baseline]";
+	const usage = "usage: arthur eval [<scenario>...] [--runs <n>] [--thinking <level>] [--save-baseline]";
 	for (const runs of ["0", "-1", "1.5", "x", ""]) assert.deepEqual(await eval_.eval(`--runs=${runs}`), { code: 2, out: [], header: "", err: `--runs "${runs}": a whole number of runs, 1 or more\n${usage}` }, runs);
-	for (const args of [["--nope"], ["--runs"], ["--save-baseline=yes"]]) assert.deepEqual([(await eval_.eval(...args)).code, (await eval_.eval(...args)).err.split("\n").at(-1)], [2, usage], args.join(" "));
+	const levels = "off, minimal, low, medium, high, xhigh, max, auto";
+	for (const level of ["hi", "HIGH", "low,high", ""]) assert.deepEqual(await eval_.eval(`--thinking=${level}`), { code: 2, out: [], header: "", err: `--thinking "${level}": one of ${levels}\n${usage}` }, level);
+	for (const args of [["--nope"], ["--runs"], ["--thinking"], ["--save-baseline=yes"]]) assert.deepEqual([(await eval_.eval(...args)).code, (await eval_.eval(...args)).err.split("\n").at(-1)], [2, usage], args.join(" "));
 	assert.deepEqual((await eval_.eval("develop/one", "one", "develop/two")).err, "unknown scenario one, develop/two; scenarios: develop/one");
 	assert.equal(existsSync(join(eval_.fake.host.folder, "evals")), false, "nothing ran");
 
@@ -497,6 +515,56 @@ test("refused before any run: wrong usage exits 2; no scenario, an unknown one, 
 	projectless.provide("projects", () => []);
 	await projectless.setup(develop());
 	await assert.rejects(Promise.try(() => projectless.commands.find((each) => each.name === "eval")?.run({ args: [], project: undefined })), /^Error: the project list is empty or not a list$/);
+});
+
+test("each scenario's line ends with what its runs cost, the passed line with the total: the sum of each stream.jsonl's message_end events, of a failed, stopped or unscored run too; a run whose stream names no cost says so", async (t) => {
+	const message = (text: string) => ({ turn: { message: text } });
+	const eval_ = await load(t, {
+		broken: { ...message("Note it."), timeoutSeconds: 0 },
+		failing: message("Then fail."),
+		hang: { ...message("Then hang."), timeoutSeconds: 1 },
+		mute: message("Be silent, then fail."),
+		one: message("Note it."),
+		silent: message("Be silent."),
+		wreck: message("Then wreck it."),
+	});
+	await eval_.eval("--runs", "2");
+	const both = (line: string) => [`  run 1: ${line}`, `  run 2: ${line}`];
+	const none = "no cost in its stream.jsonl";
+	assert.deepEqual(eval_.printed().map((line) => line.replace(/(the run failed: Command failed: git for-each-ref).*/, "$1")), [
+		"develop/broken: 0/2 (no baseline), $0.0000",
+		...both(`${join(eval_.pkg, "evals", "broken", "scenario.json")}: timeoutSeconds: expected a whole number of seconds, 1 or more`),
+		"develop/failing: 0/2 (no baseline), $0.0200",
+		...both("the agent ended with exit code 3"),
+		"develop/hang: 0/2 (no baseline), $0.0200",
+		...both("the turn ran past its timeout of 1 s and was stopped"),
+		"develop/mute: 0/2 (no baseline), $0.0000 (2 runs without a cost)",
+		...[1, 2].flatMap((run) => [`  run ${run}: the agent ended with exit code 3`, `  run ${run}: ${none}`]),
+		"develop/one: 2/2 (no baseline), $0.0600",
+		"develop/silent: 2/2 (no baseline), $0.0000 (2 runs without a cost)",
+		...both(none),
+		"develop/wreck: 0/2 (no baseline), $0.0200",
+		...both("the run failed: Command failed: git for-each-ref"),
+		"passed 4/14 runs, $0.1200 (4 runs without a cost); moved against the baseline: none",
+	]);
+	assert.match(eval_.transcript("develop-wreck-1", "stream.jsonl"), /"message_end".+"total":0\.01/, "a run that could not be scored keeps its stream");
+
+	const once = await load(t, { once: message("Do it once.") });
+	await once.eval("--runs", "2");
+	const [rate, line, last] = once.printed();
+	assert.deepEqual([rate, line?.replace(/run [12]/, "run <n>"), last], ["develop/once: 2/2 (no baseline), $0.0300 (1 run without a cost)", `  run <n>: ${none}`, "passed 2/2 runs, $0.0300 (1 run without a cost); moved against the baseline: none"]);
+});
+
+test("--thinking plays the turns at that level, in place of the coordinator's, and the first line names it; each of omp's levels is taken", async (t) => {
+	const eval_ = await load(t, { one: { turn: { message: "Note it." } } });
+	eval_.fake.provide("roles.model", () => ({ model: "anthropic/fake", thinking: "high" }));
+	const played = async (...args: string[]) => {
+		const { code, header } = await eval_.eval("--runs", "1", ...args);
+		const given = readFileSync(join(eval_.spy, "args"), "utf8").split("\n");
+		return [code, /^arthur eval: (.+), 1 run each; /.exec(header)?.[1], given.flatMap((arg, index) => (arg === "--thinking" ? [given[index + 1]] : []))];
+	};
+	assert.deepEqual(await played(), [0, "model anthropic/fake, thinking high", ["high"]], "the coordinator's level when none is given");
+	for (const level of ["off", "minimal", "low", "medium", "high", "xhigh", "max", "auto"]) assert.deepEqual(await played("--thinking", level), [0, `model anthropic/fake, thinking ${level}`, [level]]);
 });
 
 test("the options: evals.runs a whole number of 1 or more, evals.baseline a path inside the checkout; anything else refused", () => {

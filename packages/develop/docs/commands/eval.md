@@ -1,17 +1,26 @@
 # arthur eval
 
-Usage: `arthur eval [<scenario>...] [--runs <n>] [--save-baseline]`. Comes with the `develop` plugin (roadmap entry 67).
+Usage: `arthur eval [<scenario>...] [--runs <n>] [--thinking <level>] [--save-baseline]`. Comes with the `develop` plugin (roadmap entry 67).
 
-Measures the coordinator: replays one coordinator turn per run against each scenario of the loaded packages (or only those named), `--runs` times each (default `evals.runs`, 3), the runs of one scenario at once, the scenarios one after another; a scenario with `agent` replays a project agent's turn instead. A run costs what a coordinator turn costs: it runs the real agent.
+Measures the coordinator: replays one coordinator turn per run against each scenario of the loaded packages (or only those named), `--runs` times each (default `evals.runs`, 3), the runs of one scenario at once, the scenarios one after another; a scenario with `agent` replays a project agent's turn instead. `--thinking <level>` plays the turns at that thinking level, one of omp's (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `auto`), in place of the coordinator's; the first line names the level. A run costs what a coordinator turn costs: it runs the real agent.
 
 ```
-$ arthur eval delivery/review-pass delivery/worker-done
-arthur eval: model anthropic/claude-opus-5-5, thinking high, 3 runs each; transcripts in /home/arthur/arthur/.arthur/develop/evals/2026-10-22T08-00-00-000Z
-delivery/review-pass: 3/3 (baseline 2/3, up)
-delivery/worker-done: 1/3 (baseline 3/3, down)
+$ arthur eval delivery/review-pass delivery/worker-done --thinking medium
+arthur eval: model anthropic/claude-opus-5-5, thinking medium, 3 runs each; transcripts in /home/arthur/arthur/.arthur/develop/evals/2026-10-22T08-00-00-000Z
+delivery/review-pass: 3/3 (baseline 2/3, up), $0.8125
+delivery/worker-done: 1/3 (baseline 3/3, down), $0.5310 (1 run without a cost)
   run 1: no call matches /^arthur review (\S+-)?3c1f9a20$/
   run 3: the turn ran past its timeout of 900 s and was stopped
-passed 4/6 runs; moved against the baseline: delivery/review-pass (up, 2/3 to 3/3), delivery/worker-done (down, 3/3 to 1/3)
+  run 3: no cost in its stream.jsonl
+passed 4/6 runs, $1.3435 (1 run without a cost); moved against the baseline: delivery/review-pass (up, 2/3 to 3/3), delivery/worker-done (down, 3/3 to 1/3)
+```
+
+## The cost
+
+Each scenario's line ends with what its runs cost together, in USD to 4 decimals, and the `passed` line at the end holds the total of them all. A run's cost is the sum its `stream.jsonl` holds: `message.usage.cost.total` of the `message_end` event of each assistant message, as a job's cost is counted; a run that failed or was stopped counts with the messages it finished. A run whose `stream.jsonl` names no cost (no assistant message ended) says `no cost in its stream.jsonl` and adds nothing to the sums, which say how many such runs they hold. A run that never started its agent, such as one of a scenario that cannot be read, costs nothing. The sum of one run by hand, in its folder:
+
+```
+jq -s '[.[] | select(.type == "message_end" and .message.role == "assistant") | .message.usage.cost.total] | add' stream.jsonl
 ```
 
 ## Scenarios
@@ -53,7 +62,7 @@ A scenario is a folder `evals/<name>/` in a package the load runs (the core's, e
 
 - The scenario's `fixture/` copied into a new folder `arthur-eval-*` of the system's temporary folder, made a Git repository on `main` with one commit, and pushed to a bare `origin` beside it.
 - `arthur` replaced by the recording stub, first on the agent's `PATH`: it notes each call in its log and writes only in the run's repository; a file of an answer outside it, an absolute path or one through `..`, is refused (exit 1, noted in the log) and nothing of that answer is written. No `ARTHUR_` variable of Arthur's process reaches the turn, so nothing in it names Arthur's home; `ARTHUR_EVAL` names the stub, `ARTHUR_SESSION_FOLDER` the folder of a scenario's `agent` in the run's repository, and the real `arthur`, reached by its path, refuses every command there: `arthur: refused inside an eval session (ARTHUR_EVAL is set): arthur there is the eval's recording stub, <path>` (exit code 1).
-- The agent is `core.agent.command` run once, headless, in the repository: `<agent> -p --mode json --no-session --auto-approve -e <env guard> [--model <model>] [--thinking <level>] --append-system-prompt <the coordinator's context> @<the turn>`, the model and thinking level the coordinator's (orchestration's `coordinator` options, through `roles.model`), for a project agent's turn too. The context is orchestration's for the run's copy of the fixture at the scenario's `hour` (`coordinator.checkoutContext`, `arthur coordinator --help`): the role, the coordinator's or with `agent` the project agents' (`project`), and criteria of the main project (`arthur roles`), the copy's vision and board, the time, and the plugins' lines the scenario's `context` sets, none of the live plugins' (the session plugin's `Restart:` line among them); no jobs, open or answered decisions, slots or silent mode, which are the live Arthur's, so `arthur jobs` and the like answer through the `stub`.
+- The agent is `core.agent.command` run once, headless, in the repository: `<agent> -p --mode json --no-session --auto-approve -e <env guard> [--model <model>] [--thinking <level>] --append-system-prompt <the coordinator's context> @<the turn>`, the model and thinking level the coordinator's (orchestration's `coordinator` options, through `roles.model`), for a project agent's turn too, the level `--thinking`'s when given. The context is orchestration's for the run's copy of the fixture at the scenario's `hour` (`coordinator.checkoutContext`, `arthur coordinator --help`): the role, the coordinator's or with `agent` the project agents' (`project`), and criteria of the main project (`arthur roles`), the copy's vision and board, the time, and the plugins' lines the scenario's `context` sets, none of the live plugins' (the session plugin's `Restart:` line among them); no jobs, open or answered decisions, slots or silent mode, which are the live Arthur's, so `arthur jobs` and the like answer through the `stub`.
 - It is scored only by what it left behind: the files, the refs, the stub's log, and the agent's reply and tool calls from its output, against `expect`. A turn that ran past its timeout, or an agent that did not start or exited with another code than 0, fails the run.
 - Its folder is removed once scored; the turn, the agent's output (`stream.jsonl`, `stderr`), the stub's log (`arthur.log`) and the run's failures go to `<home>/develop/evals/<time>/<package>-<name>-<run>/`, and the output to that folder's `report`.
 
@@ -61,11 +70,11 @@ A scenario without its `fixture/` folder, or whose `scenario.json` is missing, d
 
 ## The baseline
 
-`evals.baseline` (default `evals/baseline.json`) in the main project's checkout holds a pass rate per scenario, `{ "<scenario>": { "passed": 2, "runs": 3 } }`. Each scenario's line compares its rate with the baseline's, `up`, `down` or `same`, or says `no baseline`; the last line names every scenario that moved. `--save-baseline` writes this eval's rates into it, whole; the scenarios left out keep theirs. The baseline is the checkout's: commit it.
+`evals.baseline` (default `evals/baseline.json`) in the main project's checkout holds a pass rate per scenario, `{ "<scenario>": { "passed": 2, "runs": 3 } }`, neither its thinking level nor its cost. Each scenario's line compares its rate with the baseline's, `up`, `down` or `same`, or says `no baseline`; the `passed` line names every scenario that moved. `--save-baseline` writes this eval's rates into it, whole; the scenarios left out keep theirs. The baseline is the checkout's: commit it.
 
 ## Refused
 
-- Wrong usage, an unknown flag or a `--runs` that is not a whole number of 1 or more: exit code 2, with the usage line.
+- Wrong usage, an unknown flag, a `--runs` that is not a whole number of 1 or more, or a `--thinking` omp does not know (`--thinking "hi": one of off, minimal, low, medium, high, xhigh, max, auto`): exit code 2, with the usage line, before any run.
 - No scenario in any loaded package; a scenario name no package has, naming the scenarios there are; no project in the project list; a baseline that does not parse or holds a rate that is not `{ passed, runs }` with `passed` 0 to `runs` (a hand edit), naming it; no coordinator role (orchestration not enabled): exit code 1, before any run.
 
 Exit code: 0 once every run was scored, whatever the rates.

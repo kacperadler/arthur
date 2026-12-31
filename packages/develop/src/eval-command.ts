@@ -4,15 +4,17 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { Command, Host } from "@arthur/core/plugin";
 import { BASELINE, type EvalOptions, RUNS } from "./develop-options.ts";
-import { type Agent, evalRun } from "./eval-run.ts";
+import { type Agent, evalRun, type Ran } from "./eval-run.ts";
 import { readScenario, type Scenario, scenarios } from "./eval-scenario.ts";
 
-// `arthur eval [<scenario>...] [--runs <n>] [--save-baseline]` (spec/roadmap.md, entry 67): each scenario of the loaded
-// packages run `runs` times at once, each run one coordinator turn (eval-run.ts) with orchestration's context for its copy of
-// the fixture at the scenario's hour, its pass rate against the baseline in the main project's checkout, and which scenarios
-// moved. docs/commands/eval.md.
+// `arthur eval [<scenario>...] [--runs <n>] [--thinking <level>] [--save-baseline]` (spec/roadmap.md, entry 67): each scenario of
+// the loaded packages run `runs` times at once, each run one coordinator turn (eval-run.ts) with orchestration's context for its
+// copy of the fixture at the scenario's hour, its pass rate against the baseline in the main project's checkout, what its runs
+// cost, and which scenarios moved. docs/commands/eval.md.
 
-const USAGE = "usage: arthur eval [<scenario>...] [--runs <n>] [--save-baseline]";
+const USAGE = "usage: arthur eval [<scenario>...] [--runs <n>] [--thinking <level>] [--save-baseline]";
+// omp's thinking levels (`omp --help`).
+const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max", "auto"];
 const ENV_GUARD = fileURLToPath(import.meta.resolve("@arthur/core/env-guard"));
 
 type Rate = { readonly passed: number; readonly runs: number };
@@ -35,10 +37,16 @@ function atHour(clock: Host["clock"], hour: number, now: Date): Date {
 	return new Date(at);
 }
 
+// What the runs cost together in USD, and how many of them named no cost.
+function spent(costs: readonly (number | undefined)[]): string {
+	const none = costs.filter((cost) => cost === undefined).length;
+	return `$${costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0).toFixed(4)}${none === 0 ? "" : ` (${none} run${none === 1 ? "" : "s"} without a cost)`}`;
+}
+
 async function evaluate(host: Host, args: readonly string[]): Promise<number> {
-	let parsed: { readonly positionals: string[]; readonly values: { readonly runs?: string; readonly "save-baseline"?: boolean } };
+	let parsed: { readonly positionals: string[]; readonly values: { readonly runs?: string; readonly thinking?: string; readonly "save-baseline"?: boolean } };
 	try {
-		parsed = parseArgs({ args: [...args], options: { runs: { type: "string" }, "save-baseline": { type: "boolean" } }, allowPositionals: true, strict: true });
+		parsed = parseArgs({ args: [...args], options: { runs: { type: "string" }, thinking: { type: "string" }, "save-baseline": { type: "boolean" } }, allowPositionals: true, strict: true });
 	} catch (error) {
 		console.error(`${(error as Error).message}\n${USAGE}`);
 		return 2;
@@ -46,6 +54,10 @@ async function evaluate(host: Host, args: readonly string[]): Promise<number> {
 	const { positionals: names, values } = parsed;
 	if (values.runs !== undefined && !/^[1-9]\d*$/.test(values.runs)) {
 		console.error(`--runs "${values.runs}": a whole number of runs, 1 or more\n${USAGE}`);
+		return 2;
+	}
+	if (values.thinking !== undefined && !THINKING.includes(values.thinking)) {
+		console.error(`--thinking "${values.thinking}": one of ${THINKING.join(", ")}\n${USAGE}`);
 		return 2;
 	}
 	const options = (host.options.evals ?? {}) as EvalOptions;
@@ -62,7 +74,7 @@ async function evaluate(host: Host, args: readonly string[]): Promise<number> {
 	// Orchestration's context for a run's copy of the fixture, at the scenario's hour, with the plugins' lines it sets; a project agent's with `agent`.
 	const context = (root: string, { hour, context, agent }: Scenario) => host.call<string>("coordinator.checkoutContext", { root, at: atHour(host.clock, hour, host.clock.now()), context, agent: agent !== undefined });
 	const [roles] = host.collect<{ readonly model?: unknown; readonly thinking?: unknown } | undefined>("roles.model", "coordinator");
-	const [model, thinking] = [roles?.model, roles?.thinking].map((value) => (typeof value === "string" && value !== "" ? value : undefined));
+	const [model, thinking] = [roles?.model, values.thinking ?? roles?.thinking].map((value) => (typeof value === "string" && value !== "" ? value : undefined));
 	const agent: Agent = {
 		command: host.agent,
 		args: ["-p", "--mode", "json", "--no-session", "--auto-approve", "-e", ENV_GUARD, ...(model ? ["--model", model] : []), ...(thinking ? ["--thinking", thinking] : [])],
@@ -75,19 +87,23 @@ async function evaluate(host: Host, args: readonly string[]): Promise<number> {
 	say(`arthur eval: model ${model ?? "the agent's default"}, thinking ${thinking ?? "the agent's default"}, ${runs} run${runs === 1 ? "" : "s"} each; transcripts in ${out}`);
 	const results: Record<string, Rate> = {};
 	const moved: string[] = [];
+	const costs: (number | undefined)[] = [];
 	for (const name of names.length > 0 ? [...new Set(names)] : [...known.keys()]) {
 		const scenario = await readScenario(host, name, known.get(name) ?? "");
-		const failures = typeof scenario === "string" ? Array.from({ length: runs }, () => [scenario]) : await Promise.all(Array.from({ length: runs }, (_, index) => evalRun(scenario, agent, context, pages, join(out, `${name.replace("/", "-")}-${index + 1}`))));
-		const passed = failures.filter((list) => list.length === 0).length;
+		// A scenario that cannot be read runs no agent, so it costs nothing.
+		const ran: readonly Ran[] = typeof scenario === "string" ? Array.from({ length: runs }, () => ({ failures: [scenario], cost: 0 })) : await Promise.all(Array.from({ length: runs }, (_, index) => evalRun(scenario, agent, context, pages, join(out, `${name.replace("/", "-")}-${index + 1}`))));
+		const passed = ran.filter(({ failures }) => failures.length === 0).length;
+		const cost = ran.map((run) => run.cost);
+		costs.push(...cost);
 		results[name] = { passed, runs };
 		const was = baseline[name];
 		const change = was === undefined ? "" : passed / runs > was.passed / was.runs ? "up" : passed / runs < was.passed / was.runs ? "down" : "same";
 		if (was !== undefined && change !== "same") moved.push(`${name} (${change}, ${was.passed}/${was.runs} to ${passed}/${runs})`);
-		say(`${name}: ${passed}/${runs} (${was === undefined ? "no baseline" : `baseline ${was.passed}/${was.runs}, ${change}`})`);
-		for (const [index, list] of failures.entries()) for (const failure of list) say(`  run ${index + 1}: ${failure}`);
+		say(`${name}: ${passed}/${runs} (${was === undefined ? "no baseline" : `baseline ${was.passed}/${was.runs}, ${change}`}), ${spent(cost)}`);
+		for (const [index, run] of ran.entries()) for (const line of [...run.failures, ...(run.cost === undefined ? ["no cost in its stream.jsonl"] : [])]) say(`  run ${index + 1}: ${line}`);
 	}
 	const total = Object.values(results).reduce((sum, rate) => sum + rate.passed, 0);
-	say(`passed ${total}/${Object.keys(results).length * runs} runs; moved against the baseline: ${moved.length === 0 ? "none" : moved.join(", ")}`);
+	say(`passed ${total}/${Object.keys(results).length * runs} runs, ${spent(costs)}; moved against the baseline: ${moved.length === 0 ? "none" : moved.join(", ")}`);
 	if (values["save-baseline"]) {
 		// The scenarios left out of this eval keep their rates.
 		const saved = { ...baseline, ...results };

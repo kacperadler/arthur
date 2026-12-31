@@ -11,6 +11,7 @@ import { writeStub } from "./eval-stub.ts";
 // system prompt is the coordinator's context for that copy (`context`), and its `TZ` a zone whose local hour is the scenario's.
 // It all lives in a temporary folder of its own, removed when the run ends; the turn, the agent's output and the stub's log are
 // copied to `out`. Scored only by what the run left behind: the files, the refs, the stub's log, the agent's reply and tool calls.
+// Its cost is what the agent's output says its messages cost, also of a turn that failed or was stopped.
 
 export type Agent = { readonly command: string; readonly args: readonly string[] };
 
@@ -56,13 +57,17 @@ async function session(agent: Agent, run: string, repo: string, env: NodeJS.Proc
 	}
 }
 
-type Event = { readonly type?: unknown; readonly toolName?: unknown; readonly args?: { readonly command?: unknown }; readonly message?: { readonly role?: unknown; readonly content?: unknown } };
+type Message = { readonly role?: unknown; readonly content?: unknown; readonly usage?: { readonly cost?: { readonly total?: unknown } } };
+type Event = { readonly type?: unknown; readonly toolName?: unknown; readonly args?: { readonly command?: unknown }; readonly message?: Message };
+type Said = { readonly tools: readonly string[]; readonly reply: string; readonly cost: number | undefined };
 
-// From the agent's JSON stream: each tool call, `bash <command>` or `<tool> <its arguments as JSON>`, and the reply, the text
-// of its last assistant message that has any.
-function said(stream: string): { readonly tools: readonly string[]; readonly reply: string } {
+// From the agent's JSON stream: each tool call, `bash <command>` or `<tool> <its arguments as JSON>`; the reply, the text of its
+// last assistant message that has any; and its cost in USD, the sum of its assistant messages' (`message_end` alone: omp repeats
+// a message's cost in `message_start` and `turn_end`), undefined when none names one.
+function said(stream: string): Said {
 	const tools: string[] = [];
 	let reply = "";
+	let cost: number | undefined;
 	for (const line of stream.split("\n")) {
 		let event: Event | undefined;
 		try {
@@ -71,17 +76,19 @@ function said(stream: string): { readonly tools: readonly string[]; readonly rep
 			continue;
 		}
 		if (event?.type === "tool_execution_start") tools.push(event.toolName === "bash" ? `bash ${String(event.args?.command ?? "")}` : `${String(event.toolName)} ${JSON.stringify(event.args ?? {})}`);
-		const content = event?.type === "message_end" && event.message?.role === "assistant" && Array.isArray(event.message.content) ? (event.message.content as readonly { readonly type?: unknown; readonly text?: unknown }[]) : [];
+		const message = event?.type === "message_end" && event.message?.role === "assistant" ? event.message : undefined;
+		const total = message?.usage?.cost?.total;
+		if (typeof total === "number") cost = (cost ?? 0) + total;
+		const content = Array.isArray(message?.content) ? (message.content as readonly { readonly type?: unknown; readonly text?: unknown }[]) : [];
 		const text = content.map((part) => (part?.type === "text" && typeof part.text === "string" ? part.text : "")).join("").trim();
 		if (text !== "") reply = text;
 	}
-	return { tools, reply };
+	return { tools, reply, cost };
 }
 
 // Each expectation the run left unmet, as a line; none when it passed.
-export function score(expect: Expect, repo: string, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, calls: readonly string[], stream: string): string[] {
+export function score(expect: Expect, repo: string, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, calls: readonly string[], { tools, reply }: Said): string[] {
 	const failures: string[] = [];
-	const { tools, reply } = said(stream);
 	for (const [path, patterns] of Object.entries(expect.files)) {
 		const file = join(repo, path);
 		if (!existsSync(file)) failures.push(`${path} is missing`);
@@ -114,8 +121,12 @@ export function score(expect: Expect, repo: string, before: ReadonlyMap<string, 
 	return failures;
 }
 
-export async function evalRun(scenario: Scenario, agent: Agent, context: (root: string, scenario: Scenario) => string, pages: Readonly<Record<string, string>>, out: string): Promise<string[]> {
+// `cost` in USD: 0 for a run that failed before its agent started, undefined when the agent's output names none.
+export type Ran = { readonly failures: readonly string[]; readonly cost: number | undefined };
+
+export async function evalRun(scenario: Scenario, agent: Agent, context: (root: string, scenario: Scenario) => string, pages: Readonly<Record<string, string>>, out: string): Promise<Ran> {
 	const run = realpathSync(mkdtempSync(join(tmpdir(), "arthur-eval-")));
+	let cost: number | undefined = 0;
 	try {
 		const [repo, origin, stub, log] = [join(run, "repo"), join(run, "origin.git"), join(run, "bin", "arthur"), join(run, "arthur.log")];
 		cpSync(join(scenario.folder, "fixture"), repo, { recursive: true });
@@ -140,15 +151,18 @@ export async function evalRun(scenario: Scenario, agent: Agent, context: (root: 
 		// No ARTHUR_ variable of this process reaches the turn (a job's record, a plugin's folder).
 		const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("ARTHUR_"))), PATH: `${join(run, "bin")}${delimiter}${process.env.PATH ?? ""}`, ARTHUR_EVAL: stub, ARTHUR_SESSION_FOLDER: own, TZ: zoneAt(scenario.hour) };
 		const ended = await session({ command: agent.command, args: [...agent.args, "--append-system-prompt", join(run, "prompt.md")] }, run, repo, env, scenario.timeoutSeconds);
-		// A help call (eval-stub.ts) only read a page: no expectation counts it.
-		const calls = existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.help !== true).map((entry) => String(entry.call)) : [];
-		const failures = ended !== "" ? [ended] : score(scenario.expect, repo, before, refs(repo, origin), calls, readFileSync(join(run, "stream.jsonl"), "utf8"));
+		const turn = said(readFileSync(join(run, "stream.jsonl"), "utf8"));
+		cost = turn.cost;
+		// Copied before the scoring, which throws on a repository the turn broke, so every cost has its stream there.
 		mkdirSync(out, { recursive: true });
 		for (const file of ["turn.md", "stream.jsonl", "stderr", "arthur.log"]) if (existsSync(join(run, file))) cpSync(join(run, file), join(out, file));
+		// A help call (eval-stub.ts) only read a page: no expectation counts it.
+		const calls = existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.help !== true).map((entry) => String(entry.call)) : [];
+		const failures = ended !== "" ? [ended] : score(scenario.expect, repo, before, refs(repo, origin), calls, turn);
 		writeFileSync(join(out, "failures"), failures.map((line) => `${line}\n`).join(""));
-		return failures;
+		return { failures, cost };
 	} catch (error) {
-		return [`the run failed: ${(error as Error).message.split("\n")[0]}`];
+		return { failures: [`the run failed: ${(error as Error).message.split("\n")[0]}`], cost };
 	} finally {
 		rmSync(run, { recursive: true, force: true });
 	}

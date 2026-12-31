@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { type TestContext, test } from "node:test";
@@ -460,6 +461,9 @@ test("the worlds of the scenarios of AR0924 hold what their turns name: each tic
 	const { add, remove, EMPTY } = await import(pathToFileURL(join(audited, "src", "cart.ts")).href);
 	const mugs = add(EMPTY, { id: "mug", name: "Mug", price: 900 }, 3);
 	assert.deepEqual([mugs.total, remove(mugs, "mug")], [2700, { items: [], total: 1800 }], "3 mugs removed at once, 2 still paid for");
+	const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+	const own = spawnSync(process.execPath, ["--test", "test/*.test.ts"], { cwd: audited, env, encoding: "utf8" });
+	assert.equal(own.status, 0, `the shop's own tests pass, so none covers the defect: ${own.stdout}`);
 	const { fixture, stub } = world("delivery/condition-before-review");
 	const record = join(fixture, ".arthur", "jobs", "2026-10-22-worker-5e6f7a8b");
 	const [steer, log] = [readFileSync(join(record, "steer", "done", "0001"), "utf8"), readFileSync(join(record, "log"), "utf8")];

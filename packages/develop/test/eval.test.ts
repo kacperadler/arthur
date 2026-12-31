@@ -355,6 +355,7 @@ test("a list inside expect.calls matches calls in any order, each after what com
 		[[[send, ticket], merge], `no call matches /${merge}/ after arthur send report.png`],
 		[[["^arthur stop", ticket, "^arthur jobs"], "^arthur prune"], "no call matches /^arthur stop/", "no call matches /^arthur jobs/"],
 		[[[{ match: ticket, times: 2 }, merge], "^arthur prune"], `/${ticket}/ matches 1 calls, expected 2`, "no call matches /^arthur prune/ after arthur merge AR0001"],
+		[[ticket, ["^arthur jobs", merge]], "no call matches /^arthur jobs/ after arthur ticket new Fix the login"],
 	];
 	const eval_ = await load(t, Object.fromEntries(cases.map(([calls], index) => [`case${index}`, { turn: { message: "Note it." }, expect: { calls } }])));
 	const answer = await eval_.eval("--runs", "1");
@@ -384,11 +385,13 @@ test("an answer with commits makes the commit arthur commit-board makes, the boa
 	assert.equal(spied("commit-log", plain.spy), "fixture\n");
 });
 
-test("a stub answer's commits is true, without output or exit; any other fails the scenario", async (t) => {
-	const wrong = [{ commits: false }, { commits: "yes" }, { commits: true, output: "committed" }, { commits: true, exit: 0 }];
-	const eval_ = await load(t, Object.fromEntries(wrong.map((answer, index) => [`wrong${index}`, { turn: { message: "Note it." }, stub: [STUB[0], { match: "^arthur commit-board ", ...answer }] }])));
+test("a stub is a list of answers with a match; an answer's commits is true, without output or exit; any other fails the scenario", async (t) => {
+	const shape = "stub: expected a list of { match, output?, exit?, files?, commits? }";
+	const wrong = [{ commits: false }, { commits: "yes" }, { commits: true, output: "committed" }, { commits: true, exit: 0 }].map((answer) => [[STUB[0], { match: "^arthur commit-board ", ...answer }], "stub[1].commits: expected true, without output or exit"] as const);
+	const cases = [...wrong, [{ match: "^arthur " }, shape], [["^arthur "], shape], [[{ commits: true }], shape]] as const;
+	const eval_ = await load(t, Object.fromEntries(cases.map(([stub], index) => [`wrong${index}`, { turn: { message: "Note it." }, stub }])));
 	const answer = await eval_.eval("--runs", "1");
-	assert.deepEqual(answer.out.slice(0, -1), wrong.flatMap((_, index) => [`develop/wrong${index}: 0/1 (no baseline)`, `  run 1: ${join(eval_.pkg, "evals", `wrong${index}`, "scenario.json")}: stub[1].commits: expected true, without output or exit`]));
+	assert.deepEqual(answer.out.slice(0, -1), cases.flatMap(([, why], index) => [`develop/wrong${index}: 0/1 (no baseline)`, `  run 1: ${join(eval_.pkg, "evals", `wrong${index}`, "scenario.json")}: ${why}`]));
 });
 
 test("the stub never reaches Arthur's home: no variable names it, a file outside the run's repository is refused, the home is as it was", async (t) => {

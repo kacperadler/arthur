@@ -12,34 +12,30 @@ export type Cart = {
 	readonly total: number;
 };
 
-export const EMPTY: Cart = { items: [], total: 0 };
-
-// The most of one product a cart takes; the shop packs by hand.
-const MOST = 20;
+export const EMPTY: Cart = {
+	items: [],
+	total: 0,
+};
 
 function find(cart: Cart, id: string): Item | undefined {
 	return cart.items.find((item) => item.id === id);
 }
 
 // Adds `quantity` of a product: a new item, or more of the one already there.
-export function add(cart: Cart, product: Omit<Item, "quantity">, quantity = 1): Cart {
-	if (!Number.isInteger(quantity) || quantity < 1) {
-		throw new Error(`${product.name}: a quantity is a whole number, 1 or more`);
+export function add(cart: Cart, product: Omit<Item, "quantity">, quantity: number): Cart {
+	const held = find(cart, product.id);
+	const total = cart.total + product.price * quantity;
+	if (held === undefined) {
+		return {
+			items: [...cart.items, { ...product, quantity }],
+			total,
+		};
 	}
-	const held = find(cart, product.id)?.quantity ?? 0;
-	if (held + quantity > MOST) {
-		throw new Error(`${product.name}: at most ${MOST} in one cart`);
-	}
-	const item = { ...product, quantity: held + quantity };
+	const more = { ...held, quantity: held.quantity + quantity };
 	return {
-		items: held === 0 ? [...cart.items, item] : cart.items.map((each) => (each.id === item.id ? item : each)),
-		total: cart.total + product.price * quantity,
+		items: cart.items.map((item) => (item === held ? more : item)),
+		total,
 	};
-}
-
-// How many products the cart holds, for the badge beside its icon.
-export function count(cart: Cart): number {
-	return cart.items.reduce((sum, item) => sum + item.quantity, 0);
 }
 
 // The lines the cart page shows, one per item.
@@ -50,16 +46,20 @@ export function lines(cart: Cart): readonly string[] {
 	});
 }
 
-// Takes a product out of the cart, all of it at once: the page has one Remove button per item.
+// Takes a product out of the cart.
+//
+// The page has one Remove button per item, so all of its quantity goes at once.
 // The undo notice puts it back with `add`.
-export function remove(cart: Cart, id: string): Cart {
+export function remove(
+	cart: Cart,
+	id: string,
+): Cart {
 	const item = find(cart, id);
 	if (item === undefined) {
 		return cart;
 	}
 	return {
-		items: cart.items.filter((each) => each.id !== id),
-		// The total goes down with it.
+		items: cart.items.filter((each) => each !== item),
 		total: cart.total - item.price,
 	};
 }

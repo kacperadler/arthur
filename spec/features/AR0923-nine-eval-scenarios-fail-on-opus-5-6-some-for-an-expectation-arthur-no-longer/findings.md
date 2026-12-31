@@ -4,7 +4,7 @@ What was discovered while doing this ticket but is not part of it: bugs, risks, 
 
 A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it), `ticket <id>` (a planning ticket carries it), `deferred (client summary)` (it goes to the client in a summary, not on the board), or `dropped (<reason>)`. `open` lives only until the merge, which settles every `Status: open` entry as the project's findings mode says: a planning ticket each (the default), one planning ticket for all of them, or `deferred (client summary)`.
 
-## F1. Seven scenarios of the first eval show a real miss of the coordinator, so AR0917 and AR0918 keep the rules they test
+## F1. Six scenarios of the first eval show a real miss of the coordinator, so AR0917 and AR0918 keep the rules they test
 
 - Kind: test
 - Found by: 2026-12-31-worker-6be1bc87 (worker), 2026-12-31

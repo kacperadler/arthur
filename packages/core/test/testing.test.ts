@@ -526,6 +526,19 @@ test("the fake agent notes its start only once its extensions are loaded and the
 	assert.equal(readFileSync(starts, "utf8").split("\n").length, 2, "one start, noted after");
 });
 
+test("the fake agent asks before_agent_start at the start of a -p run, as omp does, and keeps the message a handler returns; without -p it asks nothing", () => {
+	const agent = fakeAgent({ steps: [{ message: "Done." }] });
+	const [system, session, tells, silent] = ["system.jsonl", "session.jsonl", "tells.ts", "silent.ts"].map((name) => join(dirname(agent), name)) as [string, string, string, string];
+	writeFileSync(tells, 'export default (pi) => pi.on("before_agent_start", ({ prompt, systemPrompt }) => ({ message: { content: `${prompt}: ${systemPrompt}` } }));\n');
+	writeFileSync(silent, 'export default (pi) => pi.on("before_agent_start", () => undefined);\n');
+	assert.equal(spawnSync(agent, ["-e", tells, "Go."]).status, 0);
+	assert.equal(existsSync(system), false);
+	assert.equal(spawnSync(agent, ["-p", "-e", silent, "-e", tells, "Go."]).status, 0);
+	const content = "Go.: The fake agent's own system prompt.";
+	assert.deepEqual(JSON.parse(readFileSync(system, "utf8")), { messages: [{ content }], step: -1 });
+	assert.deepEqual(JSON.parse(readFileSync(session, "utf8").split("\n")[0] ?? ""), { type: "custom_message", content });
+});
+
 test("the fake agent runs a tool call with the input the last answering tool_call handler returns, as omp does", () => {
 	const agent = fakeAgent({ steps: [{ tool: "bash", args: { command: "npm test" } }, { tool: "bash", args: { command: "ls" } }, { tool: "bash", args: { command: "pwd" } }] });
 	const [seen, first, last, silent] = ["seen", "first.ts", "last.ts", "silent.ts"].map((name) => join(dirname(agent), name)) as [string, string, string, string];

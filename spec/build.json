@@ -7352,9 +7352,9 @@
   {
     "id": "AR0908",
     "title": "arthur eval prints what each scenario cost and takes a thinking level",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0908-arthur-eval-prints-what-each-scenario-cost-and-takes-a-thinking-level/ticket.md",
-    "updated": "2026-12-31T10:19:55.177Z"
+    "updated": "2026-12-31T10:31:01.804Z"
   },
   {
     "id": "AR0909",
@@ -7383,9 +7383,9 @@
   {
     "id": "AR0912",
     "title": "A worker sees its budget and commits before it runs out",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0912-a-worker-sees-its-budget-and-commits-before-it-runs-out/ticket.md",
-    "updated": "2026-12-31T10:19:57.924Z",
+    "updated": "2026-12-31T10:31:04.420Z",
     "after": [
       "AR0904"
     ]
@@ -7492,8 +7492,8 @@
   {
     "id": "AR0923",
     "title": "Nine eval scenarios fail on Opus 5.6, some for an expectation Arthur no longer follows",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0923-nine-eval-scenarios-fail-on-opus-5-6-some-for-an-expectation-arthur-no-longer/ticket.md",
-    "updated": "2026-12-31T10:20:04.101Z"
+    "updated": "2026-12-31T10:31:03.111Z"
   }
 ]

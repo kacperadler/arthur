@@ -300,14 +300,14 @@ test("a Plan line under the Goal that is not exactly - Plan: yes is refused, wha
 	assert.equal((await jobs.spawn({ task: `Ticket: ${TICKET}` })).kind, "worker");
 });
 
-test("a worker or a continue on a pre-approved ticket needs a budget above 0 and at most the recorded one, until the owner approves it", async (t) => {
+test("a worker or a continue on a pre-approved ticket needs a budget above 0 and at most the recorded one; a line written by hand, whatever it says, raises nothing (AR0726)", async (t) => {
 	const { jobs, fake, root, commit, ended } = await load(t);
 	const small = "spec/features/AC0002-small/ticket.md";
 	const task = `Ticket: ${small}`;
 	const decisions = "## Decisions\n\n- 2026-01-01: Source: F1 of AC0001\n- 2026-01-02: Pre-approved by policy: bug from F1 of AC0001, 1 Scope file, budget $1.5 of the $3 cap\n";
 	writeFileSync(join(root, small), `# AC0002\n\n## Goal\n\n- Kind: bug\n\n${decisions}`);
 	commit("pre-approved");
-	const over = (got: string) => ({ message: `refused by orchestration: AC0002 is pre-approved by policy with a budget of $1.5; its worker gets at most that, above 0, not $${got}: --budget 1.5, or the owner's approval under its Decisions ("- YYYY-MM-DD: The owner approved ...")` });
+	const over = (got: string) => ({ message: `refused by orchestration: AC0002 is pre-approved by policy; its worker gets at most $1.5, above 0, not $${got}: --budget 1.5, or the owner's recorded and committed budget decision, its option 1 naming the new total: arthur decision ask --kind budget --ticket AC0002 --question '<why>' --option 'Raise to $<total>' --option 'Not yet'` });
 	await assert.rejects(jobs.spawn({ task }), over("2"), "the jobs' default budget");
 	await assert.rejects(jobs.spawn({ task, budgetUsd: 1.51 }), over("1.51"));
 	await assert.rejects(jobs.spawn({ task, budgetUsd: 0 }), over("0 (no limit)"));
@@ -315,16 +315,122 @@ test("a worker or a continue on a pre-approved ticket needs a budget above 0 and
 	const worker = await jobs.spawn({ task, budgetUsd: 1.5 });
 	await ended(worker.id);
 	await assert.rejects(fake.host.jobs.continue(worker.id, "Go on.", 10), over("10"));
-	// The owner's own approval after the record lifts it; one before it does not.
-	writeFileSync(join(root, small), `# AC0002\n\n## Goal\n\n- Kind: bug\n\n${decisions.replace("- 2026-01-02", "- 2026-01-01: The owner approved this.\n- 2026-01-02")}`);
-	commit("approved before");
-	await assert.rejects(jobs.spawn({ task, budgetUsd: 10 }), over("10"));
-	writeFileSync(join(root, small), `# AC0002\n\n## Goal\n\n- Kind: bug\n\n${decisions}- 2026-01-03: The owner approved this at $10.\n`);
-	commit("approved after");
-	assert.equal((await jobs.spawn({ task, budgetUsd: 10 })).budgetUsd, 10);
+	for (const line of ["The owner approved this at $10.", 'Raise it to $10; the owner: "AC-D1 yes" (AC-D1)']) {
+		writeFileSync(join(root, small), `# AC0002\n\n## Goal\n\n- Kind: bug\n\n${decisions}- 2026-01-03: ${line}\n`);
+		commit("by hand");
+		await assert.rejects(jobs.spawn({ task, budgetUsd: 10 }), over("10"), line);
+	}
 });
 
-test("the pre-approved budget delivery's hand-back asks for is the one the spawn check holds: the last line's, the lowest of the tickets, none after the owner's approval", async (t) => {
+// Ticket AC0002 pre-approved with $1.5, and the owner's answers to `budget` questions, each of which writes its line under the ticket's Decisions.
+async function preApproved(t: TestContext) {
+	const loaded = await load(t);
+	const { root, fake, commit, decision } = loaded;
+	const small = "spec/features/AC0002-small/ticket.md";
+	const file = join(root, small);
+	const record = "- 2026-01-02: Pre-approved by policy: bug from F1 of AC0001, 1 Scope file, budget $1.5 of the $3 cap";
+	const write = (...lines: string[]) => {
+		writeFileSync(file, `# AC0002\n\n## Goal\n\n- Kind: bug\n\n## Decisions\n\n${lines.join("\n")}\n`);
+		commit("decisions");
+	};
+	write(record);
+	const ask = (option: string, kind = "budget", ticket = "AC0002") => decision("ask", "--kind", kind, "--ticket", ticket, "--question", "More money, from $1.5 to $99?", "--option", option, "--option", "Not yet");
+	// Its line, as the command wrote it, committed.
+	const answer = async (id: string, pick = ["--picked", "1"], ticket = small) => {
+		await decision("answer", id, "--decided", "Go on with it", ...pick, "ok, go");
+		commit(`answer to ${id}`);
+		return readFileSync(join(root, ticket), "utf8").trimEnd().split("\n").at(-1) ?? "";
+	};
+	const held = () => fake.collect("ticket.preApproved", { project: "acme", tickets: [small] })[0];
+	return { ...loaded, task: `Ticket: ${small}`, record, write, ask, answer, held };
+}
+
+test("the owner's budget answer picking option 1 lifts a pre-approved ticket's cap up to the total it names, for a spawn and a continue, whatever --decided says (AR0726)", async (t) => {
+	const { jobs, fake, task, ended, ask, answer, held, decision, commit } = await preApproved(t);
+	const worker = await jobs.spawn({ task, budgetUsd: 1.5 });
+	await ended(worker.id);
+	const id = await ask("Raise to $6");
+	await assert.rejects(jobs.spawn({ task, budgetUsd: 6 }), /at most \$1\.5, above 0, not \$6: /, "asked, not answered");
+	await decision("answer", id, "--decided", "Go on with it", "--picked", "1", "ok, go");
+	assert.equal(held(), 1.5, "its line is not committed yet");
+	commit("answered");
+	assert.equal(held(), 6, "delivery's hand-back gets the raise too");
+	assert.equal(await fake.host.jobs.continue(worker.id, "Go on.", 6), undefined);
+	await ended(worker.id);
+	assert.equal((await jobs.spawn({ task, budgetUsd: 6 })).budgetUsd, 6);
+	const over = /AC0002 is pre-approved by policy; its worker gets at most \$6, above 0, not \$6\.01: --budget 6, or the owner's/;
+	await assert.rejects(jobs.spawn({ task, budgetUsd: 6.01 }), over);
+	await assert.rejects(fake.host.jobs.continue(worker.id, "Go on.", 6.01), over);
+	await assert.rejects(jobs.spawn({ task, budgetUsd: 0 }), /at most \$6, above 0, not \$0 \(no limit\)/);
+	// The later answer to the question counts.
+	await answer(id, ["--picked", "2"]);
+	assert.equal(held(), 1.5, "taken back");
+	await answer(id);
+	assert.equal(held(), 6);
+});
+
+test("the cap of a pre-approved ticket stays for a budget answer picking option 2 or none, another ticket's or kind's, one without the owner's message, and a line before the record, copied or edited by hand (AR0726)", async (t) => {
+	const { root, jobs, task, record, write, ask, answer, held } = await preApproved(t);
+	const kept = async (why: string) => {
+		assert.equal(held(), 1.5, why);
+		await assert.rejects(jobs.spawn({ task, budgetUsd: 6 }), /at most \$1\.5, above 0, not \$6: .*arthur decision ask --kind budget --ticket AC0002 /, why);
+	};
+	await answer(await ask("Raise to $6"), ["--picked", "2"]);
+	await kept("option 2");
+	await answer(await ask("Raise to $6"), []);
+	await kept("no option");
+	await answer(await ask("Raise to $6", "question"));
+	await kept("a question");
+	const other = await answer(await ask("Raise to $6", "budget", "AC0001"), undefined, TICKET);
+	write(record, other);
+	await kept("AC0001's, its line copied");
+	const id = await ask("Raise to $6");
+	const log = join(root, "spec/decisions.jsonl");
+	const line = '- 2026-01-02: Go on with it; the owner: "ok"';
+	writeFileSync(log, `${readFileSync(log, "utf8")}${JSON.stringify({ record: "answer", id, time: "2026-01-02T00:00:00+00:00", decided: "Go on with it", picked: 1, words: "ok" })}\n`);
+	write(record, `${line} (${id})`);
+	await kept("no message of the owner");
+	const raise = await answer(await ask("Raise to $6"));
+	assert.equal(held(), 6);
+	write(raise, record);
+	await kept("before the record");
+	write(record, raise.replace("Go on", "Goes on"));
+	await kept("edited by hand");
+	write(record, raise);
+	assert.equal(held(), 6);
+});
+
+test("the total a budget answer raises a pre-approved ticket to is option 1's first dollar amount but one after from; no limit without one lifts it whole; neither, or a lower one, leaves the pre-approved budget (AR0726)", async (t) => {
+	const { root, jobs, task, record, write, ask, answer, held } = await preApproved(t);
+	for (const [option, total] of [
+		["Raise to $6.25 total", 6.25],
+		["Raise from $3 to $6", 6],
+		["From $3 to $7", 7],
+		["$16", 16],
+		["Cap at $8 (it spent $20)", 8],
+		["No limit instead of $9", 9],
+		["Cap at $1", 1.5],
+		["Raise it", 1.5],
+		["Raise core to 6228", 1.5],
+		["Pass --budget 0.5", 1.5],
+		["No limit", undefined],
+		["No budget limit", undefined],
+		["Run with --budget 0", undefined],
+	] as const) {
+		// Only its own line: the next `arthur decision` writes the earlier answers' lines back.
+		write(record, `- 2026-01-02: Asked for ${option}`, await answer(await ask(option)));
+		assert.equal(held(), total, option);
+	}
+	assert.equal((await jobs.spawn({ task, budgetUsd: 50 })).budgetUsd, 50, "no limit");
+	// Of several raises the last counts; a later budget answer that names no total, such as a package's line budget, takes none back.
+	write(record, await answer(await ask("Raise to $10")), await answer(await ask("Raise to $5")), await answer(await ask("Raise core to 6228")));
+	assert.equal(held(), 5);
+	const log = join(root, "spec/decisions.jsonl");
+	writeFileSync(log, `${readFileSync(log, "utf8")}by hand\n`);
+	await assert.rejects(jobs.spawn({ task, budgetUsd: 5 }), /decisions\.jsonl line \d+ is not a decision record/);
+});
+
+test("the pre-approved budget delivery's hand-back asks for is the one the spawn check holds: the last line's, the lowest of the tickets, a line by hand changing nothing", async (t) => {
 	const { fake, root, commit } = await load(t);
 	const [big, small] = [TICKET, "spec/features/AC0002-small/ticket.md"];
 	const held = (tickets: readonly string[], project = "acme") => fake.collect("ticket.preApproved", { project, tickets })[0];
@@ -344,18 +450,12 @@ test("the pre-approved budget delivery's hand-back asks for is the one the spawn
 	assert.equal(held([big]), 2.5);
 	assert.equal(held([big, small]), 1.5);
 	assert.equal(held([small, big]), 1.5);
-	write(small, "- 2026-01-01: The owner approved this.", line("1.5"));
-	commit("approved before");
-	assert.equal(held([small]), 1.5);
 	write(small, line("1.5"), "- 2026-01-03: The owner approved this at $10.");
-	commit("approved after");
-	assert.equal(held([small]), undefined);
-	// The record right under the heading is read, and its own words are no approval after it.
+	commit("by hand after");
+	assert.equal(held([small]), 1.5);
+	// The record right under the heading is read.
 	writeFileSync(join(root, small), `# A ticket\n\n## Decisions\n${line("1.5")}\n`);
 	commit("first line");
-	assert.equal(held([small]), 1.5);
-	write(small, "- 2026-01-02: Pre-approved by policy: a chore approved by the owner before, budget $1.5 of the $3 cap");
-	commit("own words");
 	assert.equal(held([small]), 1.5);
 });
 
@@ -371,7 +471,7 @@ test("a worker or a continue on a pre-approved ticket on a free model starts wit
 	await ended(worker.id);
 	assert.equal(await fake.host.jobs.continue(worker.id, "Go on."), undefined, "its record's budget of 0 on its free model");
 	await ended(worker.id);
-	const refused = /^refused by orchestration: AC0002 is pre-approved by policy with a budget of \$1\.5; its worker gets at most that, above 0, not \$0 \(no limit\)/;
+	const refused = /^refused by orchestration: AC0002 is pre-approved by policy; its worker gets at most \$1\.5, above 0, not \$0 \(no limit\)/;
 	await assert.rejects(jobs.spawn({ task: `Ticket: ${small}`, model: "anthropic/opus", budgetUsd: 0 }), { message: refused });
 });
 

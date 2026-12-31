@@ -151,7 +151,7 @@ export function handBack(host: Host, scale: BudgetScale): HandBack {
 }
 
 // The worker continued with the review's findings, or `instruction`, and a new budget: its budget again on top of what it spent, no
-// limit staying none. A ticket pre-approved by policy gets the pre-approved budget in all, never more (AR0881); the core refuses a spent one.
+// limit staying none. A ticket pre-approved by policy gets the budget orchestration holds for it in all, never more (AR0881); the core refuses a spent one.
 async function resume(host: Host, record: Pending, instruction = `Review ${record.review} of your branch arthur/${record.worker} says FAIL. Fix every finding below, run the project's checks, commit, and end: Arthur reviews the branch again when you end.\n\n## The review's final message\n\n${record.findings}`): Promise<string> {
 	const job = host.jobs.list().find((each) => each.id === record.worker);
 	const [cost, budget] = [Number(job?.cost) || 0, Number(job?.budget) || 0];

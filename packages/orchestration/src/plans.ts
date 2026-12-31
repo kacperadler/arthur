@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { Host, Project } from "@arthur/core/plugin";
-import { decisions, readLog } from "./decision-log.ts";
+import { decisionLine, decisions, readLog } from "./decision-log.ts";
 import { filePlan, filePlanReview } from "./plan-file.ts";
 
 // Planning of large tickets (spec/roadmap.md, entry 28): the kinds `plan` and `plan-review` with their roles and filing, the
@@ -20,9 +20,11 @@ const MARK = /^\s*(?:[-*+–]|\d+[.)])\s*\**plan\**\s*:/i;
 // at its end (a cut line's too); and that answer's decision as the log holds it.
 const APPROVED = /^- \d{4}-\d\d-\d\d: Plan approved by the owner: plan\.md at ([0-9a-f]{7,40})\b(?:.*\(([A-Z]+-D\d+)\b[^()]*\)\s*$)?/;
 const DECIDED = /^Plan approved by the owner: plan\.md at ([0-9a-f]{7,40})\b/;
-// Under its Decisions: autopilot's record (autopilot.ts) with the budget it checked, and an approval the owner gave after it.
+// Under its Decisions: autopilot's record (autopilot.ts) with the budget it checked.
 const PRE_APPROVED = /^- \d{4}-\d\d-\d\d: Pre-approved by policy: .*, budget \$(\d+(?:\.\d+)?) of the \$\S+ cap\s*$/;
-const OWNER = /^- \d{4}-\d\d-\d\d: .*\b(?:the owner approved|approved by the owner)\b/i;
+// In a budget question's option 1: the new total, its first dollar amount but one after `from`; or, with none, no limit.
+const TOTAL = /(?<!\bfrom )\$(\d+(?:\.\d+)?)/i;
+const NO_LIMIT = /\bno (?:budget )?limit\b|--budget 0(?![\d.])/i;
 
 export function plans(host: Host): void {
 	const budgetUsd = (host.options.plan as { readonly budgetUsd?: number } | undefined)?.budgetUsd ?? PLAN_BUDGET;
@@ -47,7 +49,7 @@ export function plans(host: Host): void {
 	// Asked by delivery's hand-back with its worker's project and tickets (AR0881): what `overBudget` lets the worker have in all, undefined when the policy holds none.
 	host.provide("ticket.preApproved", ({ project, tickets }: { readonly project?: string; readonly tickets: readonly string[] }) => {
 		const where = host.board.projects().find((each) => each.name === project);
-		const held = where === undefined ? [] : committed(where.path, tickets).flatMap(({ text }) => heldBudget(section(text, "Decisions")) ?? []);
+		const held = where === undefined ? [] : committed(where.path, tickets).flatMap(({ id, text }) => heldBudget(where, id, section(text, "Decisions")) ?? []);
 		return held.length > 0 ? Math.min(...held) : undefined;
 	});
 }
@@ -66,12 +68,12 @@ function planTicket(host: Host, kind: string, at: () => string, tickets: readonl
 }
 
 // A worker, or a continue, on a ticket with a Plan line under its Goal needs the plan the owner approved: committed at HEAD as at the
-// commit a Decisions line names, and on the task's `Plan:` line; one pre-approved by policy, its budget (overBudget) until the owner's ok.
+// commit a Decisions line names, and on the task's `Plan:` line; one pre-approved by policy, a budget within the one held (overBudget).
 function unapproved(where: Project | undefined, task: string, tickets: readonly string[], budgetUsd: number, free: boolean): string | undefined {
 	const planned = new Set(Array.from(task.matchAll(/\bPlan:\s*`?([^\s`]+)/g), (match) => (match[1] ?? "").replace(/[.,;:!?)]+$/, "")));
 	const refused = committed(where?.path ?? "", tickets).flatMap(({ folder, id, text }) => {
 		const decisions = section(text, "Decisions"), marks = section(text, "Goal").filter((line) => MARK.test(line));
-		return [marks.length > 0 && where !== undefined ? unplanned(where, folder, id, decisions, planned, marks) : undefined, overBudget(id, decisions, budgetUsd, free)].flatMap((reason) => reason ?? []);
+		return [marks.length > 0 && where !== undefined ? unplanned(where, folder, id, decisions, planned, marks) : undefined, overBudget(where, id, decisions, budgetUsd, free)].flatMap((reason) => reason ?? []);
 	});
 	return refused.length > 0 ? refused.join("; ") : undefined;
 }
@@ -107,18 +109,27 @@ function unplanned(where: Project, folder: string, id: string, lines: readonly s
 	return planned.has(plan) ? undefined : `${id}: the task needs the line Plan: ${plan}, so the worker follows the approved plan`;
 }
 
-// The last `Pre-approved by policy` line's budget, unless the owner approved after it.
-function heldBudget(decisions: readonly string[]): number | undefined {
-	const at = decisions.findLastIndex((line) => PRE_APPROVED.test(line));
-	if (at < 0 || decisions.slice(at + 1).some((line) => OWNER.test(line))) return undefined;
-	return Number(PRE_APPROVED.exec(decisions[at] ?? "")?.[1]);
+// The last `Pre-approved by policy` line's budget, or the higher total the owner raised it to after it (AR0726), undefined when he set no limit. A raise is the
+// line `arthur decision answer` wrote, word for word, for a budget question of this ticket whose later answer is the owner's own, naming his message, and picks
+// option 1, which names the total; the last such line counts, whatever its `--decided` says, and a line written by hand does not.
+function heldBudget(where: Project | undefined, id: string, lines: readonly string[]): number | undefined {
+	const at = lines.findLastIndex((line) => PRE_APPROVED.test(line));
+	if (at < 0) return undefined;
+	const raises = new Map(decisions(where === undefined ? [] : readLog(where)).flatMap(({ ask, answers }) => {
+		const [answer, option = ""] = [answers.at(-1), ask.options[0]];
+		if (ask.kind !== "budget" || ask.ticket !== id || answer?.message === undefined || answer.picked !== 1) return [];
+		const total = TOTAL.exec(option)?.[1] ?? (NO_LIMIT.test(option) ? Infinity : undefined);
+		return total === undefined ? [] : [[decisionLine(answer), Number(total)] as const];
+	}));
+	const raised = lines.slice(at + 1).flatMap((line) => raises.get(line) ?? []).at(-1) ?? 0;
+	return raised === Infinity ? undefined : Math.max(raised, Number(PRE_APPROVED.exec(lines[at] ?? "")?.[1]));
 }
 
 // A worker gets at most the held budget, above 0 (0 on a free model, which spends nothing).
-function overBudget(id: string, decisions: readonly string[], budgetUsd: number, free: boolean): string | undefined {
-	const held = heldBudget(decisions);
+function overBudget(where: Project | undefined, id: string, lines: readonly string[], budgetUsd: number, free: boolean): string | undefined {
+	const held = heldBudget(where, id, lines);
 	if (held === undefined || ((budgetUsd > 0 || free) && budgetUsd <= held)) return undefined;
-	return `${id} is pre-approved by policy with a budget of $${held}; its worker gets at most that, above 0, not $${budgetUsd}${budgetUsd === 0 ? " (no limit)" : ""}: --budget ${held}, or the owner's approval under its Decisions ("- YYYY-MM-DD: The owner approved ...")`;
+	return `${id} is pre-approved by policy; its worker gets at most $${held}, above 0, not $${budgetUsd}${budgetUsd === 0 ? " (no limit)" : ""}: --budget ${held}, or the owner's recorded and committed budget decision, its option 1 naming the new total: arthur decision ask --kind budget --ticket ${id} --question '<why>' --option 'Raise to $<total>' --option 'Not yet'`;
 }
 
 // The object id of `path` in `commit`, undefined when it has none there.

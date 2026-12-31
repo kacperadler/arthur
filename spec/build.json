@@ -7323,9 +7323,9 @@
   {
     "id": "AR0905",
     "title": "Discord: one bot reads each channel, and one bot with a wrong token never blocks the others",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0905-discord-one-bot-reads-each-channel-and-one-bot-with-a-wrong-token-never-blocks/ticket.md",
-    "updated": "2026-12-30T23:52:05.729Z"
+    "updated": "2026-12-31T06:25:57.426Z"
   },
   {
     "id": "AR0906",

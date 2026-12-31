@@ -10,7 +10,7 @@
 
 ## Description
 
-<!-- Two or three sentences: what changes, and for whom. -->
+When the owner raises the budget of a ticket the coordinator pre-approved, his recorded answer to the budget question is enough for Arthur to continue its worker up to that amount. Today the raise counts only when the recorded text holds the words "the owner approved".
 
 ## Goal
 

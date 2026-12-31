@@ -36,7 +36,7 @@ function running(file: string): boolean {
 }
 
 export function t3code(options: { readonly enabled?: boolean } = {}): Plugin {
-	let folder = "";
+	let folder: string | undefined;
 	return {
 		name: "t3code",
 		module: import.meta.url,
@@ -80,7 +80,7 @@ export function t3code(options: { readonly enabled?: boolean } = {}): Plugin {
 		// An entry that cannot be written costs T3 Code's threads the tools, not Arthur its start; `arthur doctor` says so too.
 		start() {
 			try {
-				writeEntry(folder);
+				if (folder !== undefined) writeEntry(folder);
 			} catch (error) {
 				console.error(`t3code: ${(error as Error).message}`);
 			}

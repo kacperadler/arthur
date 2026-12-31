@@ -7361,9 +7361,9 @@
   {
     "id": "AR0909",
     "title": "Review replays: a reviewer judges old commits again whose verdict is known",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0909-review-replays-a-reviewer-judges-old-commits-again-whose-verdict-is-known/ticket.md",
-    "updated": "2026-12-31T22:39:48.095Z"
+    "updated": "2026-12-31T23:18:33.599Z"
   },
   {
     "id": "AR0910",

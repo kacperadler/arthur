@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
+import { BOARD_VIEW } from "./board-view.ts";
 import type { Argument, Tool } from "./mcp-server.ts";
 
 // The five tools that read Arthur's state for a T3 Code thread: docs/commands/mcp.md, "Tools".
@@ -35,6 +36,7 @@ export function readTools(host: Host, from: string, given: string | undefined): 
 			name: "board",
 			description: "A project's ticket board, one line per ticket: id, status, kind, title. Every open ticket and the newest merged ones.",
 			takes: { project: PROJECT, all: { type: "boolean", description: "true: every ticket, the merged and dropped ones too" } },
+			view: BOARD_VIEW,
 			run: ({ project, all }) => (all === true ? host.board.full(projectOf(project)) : host.board.digest(projectOf(project))),
 		},
 		{

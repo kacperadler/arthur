@@ -7265,9 +7265,9 @@
   {
     "id": "AR0898",
     "title": "t3code plugin: the board as a view inside a Claude or Codex thread of T3 Code",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0898-t3code-plugin-the-board-as-a-view-inside-a-claude-or-codex-thread-of-t3-code/ticket.md",
-    "updated": "2026-12-31T19:43:40.513Z",
+    "updated": "2026-12-31T19:58:29.528Z",
     "after": [
       "AR0897"
     ]

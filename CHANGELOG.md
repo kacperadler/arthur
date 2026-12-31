@@ -8,6 +8,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Added
 
+- AR0896 t3code plugin: arthur mcp lets a T3 Code thread read the board, a ticket, the jobs, a job's last lines and the open decisions (9c9f9a78)
 - AR0905 Discord: one bot reads each channel, and one bot with a wrong token never blocks the others (0611e87c)
 
 #### Fixed

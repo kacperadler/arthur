@@ -12,7 +12,7 @@ import { checkOptions } from "../src/develop-options.ts";
 // `arthur` its PATH finds (the eval's stub) and the real CLI by its path. It notes its arguments and environment in `spy`, the
 // hour `date` reads and its system prompt on stderr, and steps in the folder ARTHUR_SESSION_FOLDER names, when it names one.
 // Each turn ends a message of $0.01 first, a whole turn one of $0.02 last, its costs repeated in `message_start` and `turn_end`
-// as omp 18.18.7 does; a `silent` turn, and each but the first of a `once`, ends no message.
+// as omp 18.18.7 does; a `silent` turn, and each but the first of a `once`, ends no message, and a `quiet` one gives no reply.
 // Orchestration's `coordinator.turn` is faked too: it answers what it was asked, as JSON, and refuses a turn that says so; and its
 // `coordinator.checkoutContext`, which answers what it was asked, as the coordinator or a project agent, and the copy's README,
 // and refuses a plugin named `refused` as orchestration refuses one that answers no context.
@@ -47,6 +47,7 @@ case "$turn" in
 *hang*) echo $$ >> ${quote(join(spy, "hanging"))} && exec sleep 600 ;;
 *fail*) exit 3 ;;
 *wreck*) rm -rf .git && exit 0 ;;
+*quiet*) exit 0 ;;
 *help*)
 	n=0
 	said() { n=$((n + 1)); arthur "$@" > ${quote(spy)}/help-$n 2> ${quote(spy)}/help-$n.err; echo "exit $?" >> ${quote(spy)}/help-$n; }
@@ -517,14 +518,16 @@ test("refused before any run: wrong usage exits 2; no scenario, an unknown one, 
 	await assert.rejects(Promise.try(() => projectless.commands.find((each) => each.name === "eval")?.run({ args: [], project: undefined })), /^Error: the project list is empty or not a list$/);
 });
 
-test("each scenario's line ends with what its runs cost, the passed line with the total: the sum of each stream.jsonl's message_end events, of a failed, stopped or unscored run too; a run whose stream names no cost says so", async (t) => {
+test("each scenario's line ends with what its runs cost, the passed line with the total: the sum of each stream.jsonl's message_end events, of a failed, stopped or unscored run too, nothing for one whose agent never started; a run whose stream names no cost says so; the turn's own text is no reply", async (t) => {
 	const message = (text: string) => ({ turn: { message: text } });
 	const eval_ = await load(t, {
 		broken: { ...message("Note it."), timeoutSeconds: 0 },
+		early: { ...message("Note it."), context: { refused: "x" } },
 		failing: message("Then fail."),
 		hang: { ...message("Then hang."), timeoutSeconds: 1 },
 		mute: message("Be silent, then fail."),
 		one: message("Note it."),
+		quiet: { ...message("Be quiet."), expect: { reply: { never: ["The turn"] } } },
 		silent: message("Be silent."),
 		wreck: message("Then wreck it."),
 	});
@@ -534,6 +537,8 @@ test("each scenario's line ends with what its runs cost, the passed line with th
 	assert.deepEqual(eval_.printed().map((line) => line.replace(/(the run failed: Command failed: git for-each-ref).*/, "$1")), [
 		"develop/broken: 0/2 (no baseline), $0.0000",
 		...both(`${join(eval_.pkg, "evals", "broken", "scenario.json")}: timeoutSeconds: expected a whole number of seconds, 1 or more`),
+		"develop/early: 0/2 (no baseline), $0.0000",
+		...both("the run failed: coordinator.checkoutContext: context names refused: refused by the fake"),
 		"develop/failing: 0/2 (no baseline), $0.0200",
 		...both("the agent ended with exit code 3"),
 		"develop/hang: 0/2 (no baseline), $0.0200",
@@ -541,11 +546,12 @@ test("each scenario's line ends with what its runs cost, the passed line with th
 		"develop/mute: 0/2 (no baseline), $0.0000 (2 runs without a cost)",
 		...[1, 2].flatMap((run) => [`  run ${run}: the agent ended with exit code 3`, `  run ${run}: ${none}`]),
 		"develop/one: 2/2 (no baseline), $0.0600",
+		"develop/quiet: 2/2 (no baseline), $0.0200",
 		"develop/silent: 2/2 (no baseline), $0.0000 (2 runs without a cost)",
 		...both(none),
 		"develop/wreck: 0/2 (no baseline), $0.0200",
 		...both("the run failed: Command failed: git for-each-ref"),
-		"passed 4/14 runs, $0.1200 (4 runs without a cost); moved against the baseline: none",
+		"passed 6/18 runs, $0.1400 (4 runs without a cost); moved against the baseline: none",
 	]);
 	assert.match(eval_.transcript("develop-wreck-1", "stream.jsonl"), /"message_end".+"total":0\.01/, "a run that could not be scored keeps its stream");
 

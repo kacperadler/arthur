@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { temporaryFolder } from "@arthur/core/testing";
+
+// AR0896: the t3code plugin beside the real plugins. In a T3 Code thread the real CLI runs what a job may run and refuses the
+// rest, a command's own refusals inside a job included; and no role's prompt says a word of T3 Code, with the plugin or without.
+
+const PACKAGES = join(import.meta.dirname, "..", "packages");
+const PLUGINS = ["orchestration", "projects", "delivery", "develop", "findings", "github", "machines", "manage", "models", "resources", "schedule", "session", "stats"];
+const config = (t3code: string) => `${[...PLUGINS, "t3code"].map((name) => `import { ${name} } from ${JSON.stringify(join(PACKAGES, name, "src", `${name}.ts`))};`).join("\n")}
+const prompts = { name: "prompts", setup(host) {
+	host.commands.register({ name: "prompts", doc: new URL("./doc.md", import.meta.url), inJob: true, run({ args }) { for (const role of args) console.log(host.jobs.prompt(role).prompt); } });
+} };
+export default { plugins: [orchestration({}), projects({ folders: ["projects/shop"] }), delivery({}), develop({}), findings({}), github({ instances: [{ tokenEnv: "ARTHUR_GITHUB_TOKEN" }] }),
+	machines({}), manage({}), models({}), resources({}), schedule({ file: ".arthur/schedule.json" }), session({}), stats(), prompts, ${t3code}].filter(Boolean) };
+`;
+
+function shop(t3code: string): string {
+	const folder = temporaryFolder();
+	const board = [{ id: "SH0001", title: "Shop", status: "planned", path: "spec/features/SH0001-shop/ticket.md", updated: "2026-10-21T08:00:00Z" }];
+	for (const [path, text] of Object.entries({ "arthur.config.ts": config(t3code), "doc.md": "# prompts\n", "projects/shop/project.config.ts": 'export default [{ projects: { prefix: "SH", path: "../.." } }];\n', "spec/features/SH0001-shop/ticket.md": "# SH0001 - Shop\n", "spec/build.json": JSON.stringify(board) })) {
+		mkdirSync(dirname(join(folder, path)), { recursive: true });
+		writeFileSync(join(folder, path), text);
+	}
+	execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: folder });
+	return folder;
+}
+
+function arthur(folder: string, ...args: string[]) {
+	const env = { PATH: process.env.PATH ?? "", HOME: folder, XDG_CONFIG_HOME: join(folder, ".config"), NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_GITHUB_TOKEN: "t", T3CODE_THREAD_ID: "8e37eafb" };
+	return spawnSync(process.execPath, [join(PACKAGES, "core", "src", "cli.ts"), ...args], { cwd: folder, encoding: "utf8", env });
+}
+
+test("in a T3 thread the commands that change Arthur's state are refused, whole or by their own refusal inside a job, and those that read run", () => {
+	const folder = shop("t3code()");
+	const whole = /^arthur [a-z-]+: refused in a process started from T3 Code: /;
+	const own = /refused inside a job t3code-thread: /;
+	const job = "2026-10-23-worker-00000001";
+	for (const [refusal, ...args] of [
+		[whole, "spawn", "Fix it."],
+		[whole, "merge", job],
+		[whole, "decision", "answer", "SH-D1", "--decided", "Yes", "yes"],
+		[whole, "ticket", "status", "SH0001", "dropped"],
+		[whole, "stop", job],
+		[whole, "restart"],
+		[own, "schedule", "add", "nightly", "03:00", "--task", "Audit."],
+		[own, "ci", "main", "--rerun"],
+		[own, "github", "issue", "close", "1"],
+		[own, "remote-job", "prune", join(folder, ".arthur"), job, ""],
+	] as const) {
+		const run = arthur(folder, ...args);
+		assert.deepEqual([run.status, run.stdout], [1, ""], args.join(" "));
+		assert.match(run.stderr, refusal, args.join(" "));
+	}
+	assert.match(arthur(folder, "board").stdout, /^SH0001 planned /);
+	assert.equal(arthur(folder, "jobs").stdout, "no jobs\n");
+	assert.equal(JSON.parse(readFileSync(join(folder, "spec", "build.json"), "utf8"))[0].status, "planned");
+});
+
+test("every role's prompt is the same with t3code, disabled and absent, and names no T3 Code", () => {
+	const [on, ...off] = ["t3code()", "t3code({ enabled: false })", "undefined"].map((t3code) => {
+		const folder = shop(t3code);
+		const roles = [...arthur(folder, "roles").stdout.matchAll(/^([a-z][a-z-]*): /gm)].map((match) => match[1] as string);
+		assert.ok(["worker", "reviewer", "planner", "coordinator"].every((role) => roles.includes(role)), roles.join(", "));
+		const run = arthur(folder, "prompts", ...roles);
+		assert.deepEqual([run.status, run.stderr], [0, ""]);
+		return run.stdout.replaceAll(folder, "<folder>");
+	});
+	for (const each of off) assert.equal(each, on);
+	assert.doesNotMatch(on ?? "", /t3/i);
+});

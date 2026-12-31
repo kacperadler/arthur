@@ -18,7 +18,7 @@ Refused at load, with the option's path: an unknown option (`activity.<key>: unk
 Each line is one JSON object: `{ seq, time, actor, on?, plugin, what, project?, ticket?, job?, kind?, text, cut? }`.
 
 - `seq`, `time`, `plugin`: the event's. Its whole data stays in `events.jsonl` under that number.
-- `actor` and `on`: the event's stamp (`user:<channel>[/<instance>]`, `user:terminal:<OS user>`, `coordinator`, `job:<id>`, `plugin:<name>`, `arthur`); an event logged before the stamp existed is `plugin:<its plugin>`.
+- `actor` and `on`: the event's stamp (`user:<channel>[/<instance>]`, `user:terminal:<OS user>`, `coordinator`, `t3code`, `job:<id>`, `plugin:<name>`, `arthur`); an event logged before the stamp existed is `plugin:<its plugin>`.
 - `what`: the event's name, `command <name>` for a `command-ran`.
 - `project`, `ticket`, `job`, `kind`: when the event names them. A job's id is that of a `job-*` event, or of a `job:<id>` actor; a line of a job whose `job-started` was seen since `arthur run` started also carries that job's kind and first ticket.
 - `text`: one line, every run of white space one space, cut to its first `textChars` characters (an emoji is one); `cut` is then its full length.

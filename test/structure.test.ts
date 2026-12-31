@@ -62,6 +62,8 @@ const BUDGETS = {
 
 	stats: 603,
 
+	t3code: 800,
+
 	telegram: 707,
 
 	umami: 650,

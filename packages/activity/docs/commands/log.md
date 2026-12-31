@@ -21,7 +21,7 @@ One day of the activity log, today in `core.timeZone` by default, the oldest lin
 
 - `--day`: `today`, `yesterday`, or a real `YYYY-MM-DD`, in `core.timeZone`. Today when left out.
 - `--user <u>`: the lines on that user's word: his own, whose actor is `user:<u>` (`telegram`, `telegram/<instance>`, `terminal:<OS user>`; a leading `user:` may be given too, and `telegram` takes in each of its instances), every line whose `on` names one of his messages, and every line of a job whose `job-started` did. His messages and those jobs are looked for on every day kept up to `--day`, so a job he asked for yesterday shows today too.
-- `--actor <a>`: the lines of that actor, or of its own: `coordinator`, `job:<id>`, `plugin:<name>`, `arthur`; `job` every job, `user` every user, `user:telegram` each of its instances.
+- `--actor <a>`: the lines of that actor, or of its own: `coordinator`, `t3code`, `job:<id>`, `plugin:<name>`, `arthur`; `job` every job, `user` every user, `user:telegram` each of its instances.
 - `--ticket <id>`: the lines that name that ticket, a job's later lines with the first ticket of its `job-started`.
 - `--job <id>`: the lines of that job, by its full id or the 8 hex digits that end it: its `job-*` events and what it did as `job:<id>`.
 - `--project <name>`: only the lines that name that project; for this command it narrows, where other commands switch to that project. A line that names none is left out.

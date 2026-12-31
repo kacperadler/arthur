@@ -57,13 +57,14 @@ One line per package; each links the pages with the detail. `arthur help` lists 
 - **activity**, built: one file per day of who did what, each logged event with its actor and the messages it acted on, kept 90 days; `arthur log` and `/log` read it by day, user, actor, ticket or job ([activity](packages/activity/docs/activity.md)).
 - **docker**, partly built: what a job creates with Docker labelled with its id, its own compose project, all of it removed with its worktree, Docker's data root counted for the disk floor, and a daily sweep of leftovers with `arthur docker`; a project's own Docker service (`docker.project({ service })`) is held out ([docker](packages/docker/docs/docker.md)).
 - **herdr**, built: each job a tab in [herdr](https://herdr.dev) on the server, streaming its run with `arthur jobs --follow`, its state in herdr's sidebar, and a tab for `arthur attach` ([herdr](packages/herdr/docs/herdr.md)).
+- **t3code**, partly built: `arthur mcp`, an MCP server over stdio that lets a [T3 Code](https://github.com/pingdotgg/t3code) thread on this server read the board, a ticket, the jobs, a job's last lines and the open decisions; a command that changes Arthur's state is refused in a process started from T3 Code ([t3code](packages/t3code/docs/t3code.md)).
 - Planned: signal, slack, whatsapp, a server, a web panel and mobile app over Tailscale, a knowledge base and a company edition ([roadmap](spec/roadmap.md)).
 
 What Arthur is built from: green is built, light green partly built, grey planned. The full picture is [the diagram](https://kacperadler.github.io/arthur/diagram/), drawn from [`arthur.mmd`](arthur.mmd).
 
 ```mermaid
 flowchart TD
-  owner([Owner]) -->|channel, terminal| core
+  owner([Owner]):::outside -->|channel, terminal| core
   subgraph CORE[Arthur core]
     core[config, plugin host, events, ticket board<br/>jobs, guards and sandbox, cleanup hooks]
   end
@@ -76,18 +77,17 @@ flowchart TD
     deliv[delivery and trackers<br/>delivery, github, youtrack, dokploy]
     self[Arthur itself<br/>manage, develop, stats]
   end
-  core <-->|events, commands| FIRST & market[marketing plugins<br/>reels-editor, umami; marketing-meta partly built]
+  core <-->|events, commands| FIRST & market[marketing plugins<br/>reels-editor, umami; marketing-meta partly built] & t3code[t3code, partly built<br/>arthur mcp for T3 Code threads]
   core <-.->|events, commands| later[later plugins<br/>signal, slack, whatsapp<br/>server, own apps, knowledge base, company edition]:::planned
-  core -->|a worktree and an omp agent per job| repos[(project repositories)]
-  market -->|marketing-meta| fb[(Meta)]
-  market -->|umami| um[(Umami)]
+  core -->|a worktree and an omp agent per job| repos[(project repositories)]:::outside
+  market -->|marketing-meta| fb[(Meta)]:::outside
+  market -->|umami| um[(Umami)]:::outside
   classDef built fill:#d8f5d8,stroke:#2d7a2d,stroke-width:2px,color:#000;
   classDef partial fill:#f0f9e0,stroke:#2d7a2d,stroke-width:2px,color:#000;
   classDef planned fill:#eee,stroke:#888,stroke-dasharray:5 4,color:#555;
   classDef outside fill:#e3edfa,stroke:#4a6fa5,color:#000;
   class coord,proj,self,media,chan,deliv built;
-  class core,res,market partial;
-  class owner,repos,fb,um outside;
+  class core,res,market,t3code partial;
 ```
 
 ## Try it

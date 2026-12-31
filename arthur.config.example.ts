@@ -50,6 +50,7 @@ import { signal } from "@arthur/signal"; // later, named
 import { slack } from "@arthur/slack"; // later, named
 import { speak } from "@arthur/speak"; // first, named
 import { stats } from "@arthur/stats"; // first, named
+import { t3code } from "@arthur/t3code"; // later, named
 import { telegram } from "@arthur/telegram"; // first, named
 import { uptime } from "@arthur/uptime"; // first, named
 import { umami } from "@arthur/umami"; // later, named
@@ -478,6 +479,12 @@ export default defineConfig({
 		// in herdr's sidebar, closed by its prune; a `coordinator` tab running `arthur attach`. Only arthur run acts; herdr missing
 		// or down costs only its `arthur doctor` line. No options but `enabled`. packages/herdr/docs/herdr.md.
 		herdr(),
+
+		// `arthur mcp`, an MCP server over stdio T3 Code starts for a thread on this server: it reads the board, a ticket, the jobs,
+		// a job's last lines and the open decisions, and changes nothing. In a process started from T3 Code, a thread's agent or its
+		// terminal, every `arthur` command a job may not run is refused, and the event log names the actor `t3code`. No options but
+		// `enabled`. packages/t3code/docs/t3code.md.
+		t3code(),
 
 		// Plugins for developing Arthur: `arthur plugin new` and `arthur eval`. The test kit (fake host, fake agent) is core's
 		// `@arthur/core/testing`, so a plugin tests against it without importing another plugin.

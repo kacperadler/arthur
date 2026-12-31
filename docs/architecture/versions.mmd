@@ -26,13 +26,15 @@ flowchart TD
     meta[marketing-meta, partly built]
     reels[reels-editor, built]
     umami[umami, built]
-    meta ~~~ reels ~~~ umami
+    t3code[t3code, partly built]
+    meta ~~~ reels ~~~ umami ~~~ t3code
   end
 
   today --> V1 --> switch2 --> V2
   core <-->|events, commands| BESIDE
   meta -.->|calls the Graph API| fb[(Meta)]
   umami -.->|reads| um[(Umami)]
+  t3[(T3 Code)] -.->|starts arthur mcp| t3code
 
   classDef first fill:#d8f5d8,stroke:#2d7a2d,color:#000;
   classDef later fill:#eee,stroke:#888,stroke-dasharray:4 3,color:#555;
@@ -41,4 +43,4 @@ flowchart TD
   class core,p1,p2,p3 first;
   class signal,slack,whatsapp,server,apps later;
   class agents,reels,umami built;
-  class meta partial;
+  class meta,t3code partial;

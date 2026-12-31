@@ -96,6 +96,8 @@ flowchart TD
       meta ~~~ reels ~~~ umami
     end
 
+    t3code[t3code<br/>arthur mcp: a T3 Code thread reads the board,<br/>a ticket, jobs, open decisions<br/>refuses the rest in a T3 thread]
+
     subgraph LATER[Later plugins]
       signal[signal<br/>a channel, signal-cli]
       slack[slack<br/>a channel, Socket Mode]
@@ -124,6 +126,7 @@ flowchart TD
     dk[(Dokploy servers)]
     fb[(Meta)]
     um[(Umami<br/>self-hosted)]
+    t3[(T3 Code<br/>its threads, on this server)]
   end
 
   subgraph LEGEND["Legend"]
@@ -140,6 +143,7 @@ flowchart TD
 
   host <-->|events, commands| FIRST
   host <-->|events, commands| MARKET
+  host <-->|events, commands| t3code
   host <-.->|events, commands| LATER
 
   runner -->|spawns| omp
@@ -158,6 +162,7 @@ flowchart TD
   dokploy -->|calls its API| dk
   meta -->|calls the Graph API| fb
   umami -->|reads| um
+  t3 -->|starts arthur mcp, over stdio| t3code
 
   classDef built fill:#d8f5d8,stroke:#2d7a2d,stroke-width:2px,color:#000;
   classDef partial fill:#f0f9e0,stroke:#2d7a2d,stroke-width:2px,color:#000;
@@ -285,6 +290,10 @@ flowchart TD
   class speak built;
 
   class stats partial;
+
+  class t3 outside;
+
+  class t3code partial;
 
   class telegram built;
 

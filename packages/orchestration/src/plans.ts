@@ -121,8 +121,9 @@ function heldBudget(where: Project | undefined, id: string, lines: readonly stri
 		const total = TOTAL.exec(option)?.[1] ?? (NO_LIMIT.test(option) ? Infinity : undefined);
 		return total === undefined ? [] : [[decisionLine(answer), Number(total)] as const];
 	}));
-	const raised = lines.slice(at + 1).flatMap((line) => raises.get(line) ?? []).at(-1) ?? 0;
-	return raised === Infinity ? undefined : Math.max(raised, Number(PRE_APPROVED.exec(lines[at] ?? "")?.[1]));
+	const raised = lines.slice(at).flatMap((line) => raises.get(line) ?? []);
+	const held = Math.max(Number(PRE_APPROVED.exec(lines[at] ?? "")?.[1]), ...raised.slice(-1));
+	return held === Infinity ? undefined : held;
 }
 
 // A worker gets at most the held budget, above 0 (0 on a free model, which spends nothing).

@@ -413,6 +413,7 @@ test("the total a budget answer raises a pre-approved ticket to is option 1's fi
 		["Raise it", 1.5],
 		["Raise core to 6228", 1.5],
 		["Pass --budget 0.5", 1.5],
+		["Pass --budget 05", 1.5],
 		["No limit", undefined],
 		["No budget limit", undefined],
 		["Run with --budget 0", undefined],
@@ -453,10 +454,32 @@ test("the pre-approved budget delivery's hand-back asks for is the one the spawn
 	write(small, line("1.5"), "- 2026-01-03: The owner approved this at $10.");
 	commit("by hand after");
 	assert.equal(held([small]), 1.5);
+	write(small, line("0.5"));
+	commit("under a dollar");
+	assert.equal(held([small]), 0.5);
 	// The record right under the heading is read.
 	writeFileSync(join(root, small), `# A ticket\n\n## Decisions\n${line("1.5")}\n`);
 	commit("first line");
 	assert.equal(held([small]), 1.5);
+});
+
+test("the cap of a pre-approved ticket holds for a continue on another machine whose project left the list, read in the folder arthur runs in; its Plan line is not checked", async (t) => {
+	const { root, jobs, home, commit, ended } = await load(t);
+	const text = ticketText("- 2026-01-02: Pre-approved by policy: bug from F1 of AC0002, 1 Scope file, budget $1.5 of the $3 cap\n");
+	writeFileSync(join(root, TICKET), text.replace("- Plan: yes\n", ""));
+	commit("no plan line");
+	const worker = await jobs.spawn({ task: `Ticket: ${TICKET}`, budgetUsd: 1 });
+	await ended(worker.id);
+	writeFileSync(join(root, TICKET), text);
+	commit("a plan line");
+	// The core refuses a job of an unknown project here by itself, one of another machine not; the check comes before any ssh.
+	jobs.registerMachine({ name: "mac", ssh: "mac-mini", home: "/Users/test/.arthur", labels: {} });
+	writeFileSync(join(home, "jobs", worker.id, "machine"), "mac");
+	writeFileSync(join(home, "jobs", worker.id, "project"), "gone");
+	const cwd = process.cwd();
+	process.chdir(root);
+	t.after(() => process.chdir(cwd));
+	await assert.rejects(jobs.continue(worker.id, "Go on.", 2), { message: /^refused by orchestration: AC0001 is pre-approved by policy; its worker gets at most \$1\.5, above 0, not \$2: / });
 });
 
 test("a worker or a continue on a pre-approved ticket on a free model starts with its budget of 0; a paid one with 0 stays refused", async (t) => {

@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/core/src/board-text.ts:27`
 - What: with merged or dropped tickets left out, the `board` tool's answer, and so the view, ends with `+ 1 dropped: the full board is /board all`. That is a channel's command; in a T3 Code thread the way to the full board is the tool's `all: true`. Seen by calling `board` through `arthur mcp` on a board with a dropped ticket.
 - Suggestion: the `board` tool replaces the end of that line with `ask for all: true`. Out: the line as channels and the coordinator get it.
-- Status: open
+- Status: deferred (client summary)

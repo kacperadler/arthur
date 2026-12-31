@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2026-12-31
+
+#### Fixed
+
+- AR0904 Arthur stops a worker as looping when it only repeats npm run mutate, as told, until every mutant ran (930f7a09)
+
 ### 2026-12-30
 
 #### Added

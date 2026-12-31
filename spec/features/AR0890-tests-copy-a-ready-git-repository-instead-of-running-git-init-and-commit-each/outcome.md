@@ -1,0 +1,144 @@
+# AR0890 - Outcome
+
+- Merged: 2026-12-31, `bf523719`
+- Branch: arthur/2026-12-30-worker-b6a7dbae
+- Reviews: review-1.md PASS
+- Cost: worker $20.81, reviews $2.06; review rounds 1
+
+## What went in
+
+- docs/plugin-api.md: lists and describes `gitRepository`, and records the addition
+- packages/commit-rules/test/commit-rules.test.ts: starts from a copied repository
+- packages/core/src/test-env.ts: holds `gitRepository` and `temporaryFolder`
+- packages/core/src/testing.ts: exports both from `test-env.ts`
+- packages/core/test/board.test.ts: uses `gitRepository`
+- packages/core/test/cli.test.ts: uses `gitRepository`
+- packages/core/test/doctor.test.ts: uses `gitRepository`
+- packages/core/test/fake-machine.ts: uses `gitRepository`; `remoteJob` calls the remote-job command in the test's process
+- packages/core/test/git.test.ts: uses `gitRepository`
+- packages/core/test/host.test.ts: uses `gitRepository`
+- packages/core/test/job-control.test.ts: uses `gitRepository`
+- packages/core/test/job-follow.test.ts: uses `gitRepository`
+- packages/core/test/job-machine.test.ts: calls `remote-job repo` in its process
+- packages/core/test/job-records.test.ts: uses `gitRepository`
+- packages/core/test/job-state.test.ts: uses `gitRepository`
+- packages/core/test/jobs.test.ts: uses `gitRepository`
+- packages/core/test/limits.test.ts: uses `gitRepository`
+- packages/core/test/lock.test.ts: takes a dead pid from `true`
+- packages/core/test/machine-control.test.ts: calls `remote-job prune` in its process
+- packages/core/test/machine-log.test.ts: calls `remote-job records` in its process
+- packages/core/test/machine-spawn.test.ts: uses `gitRepository` and calls `remote-job repo` in its process
+- packages/core/test/model.test.ts: uses `gitRepository`
+- packages/core/test/roles.test.ts: starts from a copied empty repository
+- packages/core/test/sandbox.test.ts: uses `gitRepository`, except for the separate Git folder test
+- packages/core/test/scope.test.ts: uses `gitRepository`
+- packages/core/test/secret-names.test.ts: uses `gitRepository`
+- packages/core/test/spawn.test.ts: uses `gitRepository`
+- packages/core/test/testing.test.ts: tests `gitRepository`; its own setups use it
+- packages/core/test/umask.test.ts: uses `gitRepository`
+- packages/core/test/update.test.ts: the working repository is a copy
+- packages/core/test/worktree-guard.test.ts: uses `gitRepository`
+- packages/core/test/wrapper.test.ts: uses `gitRepository`
+- packages/delivery/test/auto-merge.test.ts: copies a repository with its first merge ready; its check script is `true`
+- packages/delivery/test/changelog-fetch.test.ts: uses `gitRepository`
+- packages/delivery/test/changelog.test.ts: starts from a copied empty repository
+- packages/delivery/test/checks.test.ts: uses `gitRepository`
+- packages/delivery/test/commit-board.test.ts: uses `gitRepository`
+- packages/delivery/test/content-review.test.ts: uses `gitRepository`
+- packages/delivery/test/fake-npm.test.ts: also tests quoted scripts, an indented package.json and a missing script
+- packages/delivery/test/fake-npm.ts: reads the script with `sed` and fails on a missing one
+- packages/delivery/test/merge-checks.test.ts: the planted clones are copies
+- packages/delivery/test/merge-command.test.ts: copies a repository with its first merge ready
+- packages/delivery/test/merge-main.test.ts: takes a dead pid from `true`
+- packages/delivery/test/merge-setup.ts: exports `MERGED`, the setup calls of a merged project, and copies it; its check script is `true`
+- packages/delivery/test/merge-steps.test.ts: the nvm test commits its own package.json with a `node` check
+- packages/delivery/test/processes.test.ts: uses `gitRepository`
+- packages/delivery/test/review-needed.test.ts: uses `gitRepository`
+- packages/delivery/test/review-setup.ts: both projects are copies
+- packages/delivery/test/strays.test.ts: starts from a copied empty repository
+- packages/delivery/test/worker-criteria.test.ts: uses `gitRepository`
+- packages/develop/test/eval.test.ts: uses `gitRepository`
+- packages/develop/test/plugin-new.test.ts: starts from a copied empty repository
+- packages/develop/test/scenarios.test.ts: uses `gitRepository`
+- packages/docker/test/cleanup.test.ts: uses `gitRepository`
+- packages/docker/test/docker-options.test.ts: uses `gitRepository`
+- packages/docker/test/labels.test.ts: uses `gitRepository`
+- packages/docker/test/sweep.test.ts: uses `gitRepository`
+- packages/findings/test/findings-command.test.ts: starts from a copied empty repository
+- packages/github/test/github-branch.test.ts: the checkouts are copies, the bare origin its own
+- packages/github/test/github-issue.test.ts: copies a repository with its origin set
+- packages/github/test/github-pr.test.ts: copies a repository with its origin set
+- packages/github/test/github.test.ts: copies a repository with its origin set
+- packages/herdr/test/herdr.test.ts: uses `gitRepository`
+- packages/machines/test/machines.test.ts: uses `gitRepository`
+- packages/manage/test/audit.test.ts: uses `gitRepository`
+- packages/manage/test/cleanup.test.ts: uses `gitRepository` and takes a dead pid from `true`
+- packages/manage/test/health-checks.test.ts: starts from a copied empty repository
+- packages/manage/test/manage.test.ts: uses `gitRepository`
+- packages/manage/test/pyramid.test.ts: uses `gitRepository`
+- packages/manage/test/release-notice.test.ts: copies an origin with its two releases
+- packages/manage/test/repeats.test.ts: uses `gitRepository`
+- packages/manage/test/retro.test.ts: uses `gitRepository`
+- packages/marketing-meta/test/meta-ads-names.test.ts: the fake sign-ups command is a shell script
+- packages/marketing-meta/test/meta-ads-report.test.ts: uses `gitRepository`; the fake sign-ups command is a shell script
+- packages/models/test/models.test.ts: uses `gitRepository`
+- packages/nvm/test/nvm.test.ts: uses `gitRepository`
+- packages/orchestration/test/context.test.ts: starts from a copied empty repository
+- packages/orchestration/test/coordinator.test.ts: uses `gitRepository` and takes a dead pid from `true`
+- packages/orchestration/test/decision-use.test.ts: uses `gitRepository`
+- packages/orchestration/test/decisions.test.ts: uses `gitRepository`
+- packages/orchestration/test/inbox-setup.ts: no longer has a `repository` of its own
+- packages/orchestration/test/inbox.test.ts: uses `gitRepository`
+- packages/orchestration/test/job-owners.test.ts: its three projects are copies of one template
+- packages/orchestration/test/job-states.test.ts: uses `gitRepository` and takes a dead pid from `true`
+- packages/orchestration/test/paper-check.test.ts: uses `gitRepository`
+- packages/orchestration/test/plans.test.ts: uses `gitRepository`
+- packages/orchestration/test/process-session.test.ts: uses `gitRepository`
+- packages/orchestration/test/project-agents.test.ts: uses `gitRepository`
+- packages/orchestration/test/project-cap.test.ts: uses `gitRepository`
+- packages/orchestration/test/role-agents.test.ts: uses `gitRepository`
+- packages/orchestration/test/silent.test.ts: uses `gitRepository`
+- packages/orchestration/test/spawn-rules.test.ts: uses `gitRepository`
+- packages/orchestration/test/voice-reply.test.ts: uses `gitRepository`
+- packages/projects/test/init.test.ts: uses `gitRepository`
+- packages/projects/test/install.test.ts: uses `gitRepository`
+- packages/projects/test/onboarding.test.ts: uses `gitRepository`
+- packages/projects/test/projects.test.ts: uses `gitRepository`
+- packages/resources/test/disk.test.ts: uses `gitRepository`
+- packages/resources/test/feature-caps.test.ts: uses `gitRepository`
+- packages/resources/test/resources.test.ts: uses `gitRepository`
+- packages/resources/test/room.test.ts: uses `gitRepository`
+- packages/schedule/test/schedule.test.ts: uses `gitRepository`
+- packages/session/test/restart-guard.test.ts: uses `gitRepository`
+- packages/session/test/restart-setup.ts: uses `gitRepository`
+- packages/session/test/session.test.ts: takes a dead pid from `true`
+- packages/youtrack/test/youtrack.test.ts: uses `gitRepository`
+- spec/features/AR0890-tests-copy-a-ready-git-repository-instead-of-running-git-init-and-commit-each/findings.md: F1 and F2, both open
+- test/arthur-criteria.test.ts: uses `gitRepository`
+- test/ci-wait-wake.test.ts: uses `gitRepository`, its bare origin its own
+- test/findings-merge.test.ts: uses `gitRepository`
+- test/hand-back-cap.test.ts: uses `gitRepository`
+- test/hand-back-refusals.test.ts: uses `gitRepository`
+- test/init-commit.test.ts: uses `gitRepository`
+- test/job-gate.test.ts: uses `gitRepository`
+- test/job-home.test.ts: uses `gitRepository`
+- test/mutate.test.ts: the fixture's main commit is a copy
+- test/onboarding-merge.test.ts: uses `gitRepository`
+- test/other-projects.test.ts: uses `gitRepository`
+- test/outside-text.test.ts: uses `gitRepository`
+- test/piece-order.test.ts: uses `gitRepository`
+- test/release.test.ts: the working repository is a copy, its bare origin its own
+- test/room-placement.test.ts: uses `gitRepository`
+- test/structure.test.ts: the `core/testing` line budget is 550
+
+## Checks on main
+
+- `npm ci`: passed.
+- `npm run check`: passed.
+- `npm test`: 2594/2667 passed.
+
+## Left open
+
+- Deferred (client summary): F1. The fake docker starts a node process for each docker call, 840 in one npm test
+- Deferred (client summary): F2. Arthur asks Git for the same top folder and Git folder again and again within one command
+- Deferred (client summary): F3. The signing half of the `gitRepository` test proves nothing inside a job

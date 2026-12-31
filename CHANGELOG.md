@@ -14,6 +14,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0904 Arthur stops a worker as looping when it only repeats npm run mutate, as told, until every mutant ran (930f7a09)
 
+#### Changed
+
+- AR0890 Tests copy a ready Git repository instead of running git init and commit each time (bf523719)
+
 ### 2026-12-30
 
 #### Added

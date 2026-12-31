@@ -7190,9 +7190,9 @@
   {
     "id": "AR0890",
     "title": "Tests copy a ready Git repository instead of running git init and commit each time",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0890-tests-copy-a-ready-git-repository-instead-of-running-git-init-and-commit-each/ticket.md",
-    "updated": "2026-12-31T00:31:32.832Z",
+    "updated": "2026-12-31T10:25:29.287Z",
     "after": [
       "AR0830",
       "AR0883",

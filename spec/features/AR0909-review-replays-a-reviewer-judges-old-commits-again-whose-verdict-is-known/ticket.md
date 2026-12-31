@@ -40,3 +40,4 @@ Out:
 
 - 2026-12-30: Source: T2 of the AR0903 plan (plan.md at 8620a792), approved by the owner (AR-D1005).
 - 2026-12-31: Ticket approved by the owner: AR0909, review replays of ten old commits, budget $16.60; the owner: "AR-D1012 1" (AR-D1012)
+- 2026-12-31: Line budget of `develop` 769 to 950, past the plan's expected 900: the package already counted 800 lines by width, and the replay command, its set and the check that a run did not read the known answer need about 150 (worker's final message; the coordinator accepts it, the review judges it).

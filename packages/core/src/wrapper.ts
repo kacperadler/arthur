@@ -84,7 +84,7 @@ async function run(home: string, id: string, agent: string, place: Parameters<ty
 		...(existsSync(join(folder, "mcp")) ? ["--plugin-dir", join(folder, "mcp"), "--config", join(folder, "mcp.yml")] : []),
 		...["--session-dir", join(folder, "session"), "--append-system-prompt", join(folder, "prompt")],
 		// The core's extensions, then those the plugins registered (`extensions`, paths from this folder: job-record.ts).
-		...["env-guard.ts", "worktree-guard.ts", "steer.ts", ...extensions.split("\n").filter(Boolean)].flatMap((extension) => ["-e", resolve(import.meta.dirname, extension)]),
+		...["env-guard.ts", "worktree-guard.ts", "steer.ts", "budget.ts", ...extensions.split("\n").filter(Boolean)].flatMap((extension) => ["-e", resolve(import.meta.dirname, extension)]),
 		// A provider model goes under the name of omp's provider that the job's environment sets (`ARTHUR_AGENT_MODEL`, job-scope.ts).
 		...(model ? ["--model", process.env.ARTHUR_AGENT_MODEL || model] : []),
 		...(thinking ? ["--thinking", thinking] : []),

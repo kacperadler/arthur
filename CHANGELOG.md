@@ -6,6 +6,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ### 2026-12-31
 
+#### Added
+
+- AR0905 Discord: one bot reads each channel, and one bot with a wrong token never blocks the others (0611e87c)
+
 #### Fixed
 
 - AR0904 Arthur stops a worker as looping when it only repeats npm run mutate, as told, until every mutant ran (930f7a09)

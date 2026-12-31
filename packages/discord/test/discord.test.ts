@@ -313,6 +313,17 @@ test("a forward is marked with its author, cut of what could break the mark, els
 	assert.deepEqual(api.took, [], "a forward without text gets no line back");
 });
 
+test("a forward of a sticker beside text gets the sticker's line back, its text still going", async (t) => {
+	const api = await fakeDiscord(t);
+	const { plugin, received } = await load(t, { apiUrl: api.url });
+	await plugin.start?.();
+	await until("identified", () => api.sent(2).length === 1);
+	const snapshot = { type: 0, content: "Words.", embeds: [], attachments: [], timestamp: "2026-10-31T09:00:00.000000+00:00", edited_timestamp: null, flags: 0, mentions: [], mention_roles: [], sticker_items: [{ id: "1900000000000000001", name: "wave", format_type: 1 }] };
+	api.message({ content: "", flags: 16384, message_reference: { type: 1, channel_id: "1700000000000000001", message_id: "1700000000000000002" }, message_snapshots: [{ message: snapshot }] });
+	await until("the line", () => api.took.length === 1);
+	assert.deepEqual([api.took, received()], [[sent(MAIN, OTHER)], [{ channel: "discord", parts: said("[forwarded from a hidden sender] Words.") }]]);
+});
+
 test("what the owner wrote while Arthur was away, at most 10 minutes back, comes once at the start, before what follows; never twice across a restart", async (t) => {
 	const api = await fakeDiscord(t);
 	const at = (msAgo: number) => snowflake(NOW.getTime() - msAgo, 1);

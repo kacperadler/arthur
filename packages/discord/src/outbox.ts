@@ -119,7 +119,8 @@ export function outbox(host: Host, bot: Bot, mine: (name: string | null) => bool
 		const error = await attempt(slice);
 		if (error === undefined) {
 			rmSync(join(folder, name));
-			[said, told] = ["", false];
+			said = "";
+			told = false;
 		} else if (refused(error) && error.code !== 401) setAside(name, error.message, slice.text);
 		else {
 			if (said !== error.message && !signal.aborted) console.error(`${error.message}; the slice waits in ${folder} and goes first next time`);

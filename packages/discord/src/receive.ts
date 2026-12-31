@@ -43,7 +43,8 @@ const COMMAND = /^\/(\w{1,32})(?=\s|$)/;
 // `changed` is called when the channels the bot sees change. `seen` and `who` are shared by a process's bots; left out, for a bot alone.
 export function receiver(host: Host, bot: Bot, send: Send, changed: () => void, signal: AbortSignal, seen = seenMarks(host.folder), who = readers([bot], bot, () => [], () => undefined)): Ear {
 	// The server's text channels, each with whether the bot sees it; `gone` once it hears nothing.
-	let [channels, gone] = [undefined as Map<string, boolean> | undefined, false];
+	let channels: Map<string, boolean> | undefined;
+	let gone = false;
 	// The channels it reads whose backlog it read in this session; a message in any other comes with that backlog.
 	const caught = new Set<string>();
 	// Messages are handled one after another, a backlog before what came after it.
@@ -71,7 +72,7 @@ export function receiver(host: Host, bot: Bot, send: Send, changed: () => void, 
 		const author = record(message.author);
 		if ((live && message.guild_id !== bot.guild) || author.id !== bot.user || message.webhook_id !== undefined || ![0, 19].includes(Number(message.type))) return;
 		const elsewhere = channels?.has(channel) === false;
-		if ((!elsewhere && !(caught.has(channel) && mine(channel))) || !seen.take(channel, id)) return;
+		if ((!elsewhere && !caught.has(channel)) || !seen.take(channel, id)) return;
 		if (elsewhere) return send(bot, ELSEWHERE, undefined);
 		const forward = record(message.message_reference).type === 1;
 		const sources = [message, ...(forward ? list(message.message_snapshots).map((each) => record(record(each).message)) : [])];

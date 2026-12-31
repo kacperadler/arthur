@@ -1,7 +1,7 @@
 import type { Requirement } from "@arthur/core/plugin";
 import type { MenuCommand } from "./menu.ts";
 import type { Chat, Readers } from "./reader.ts";
-import { type ApiError, type Bot, rest } from "./rest.ts";
+import { type ApiError, type Bot, record as fields, rest } from "./rest.ts";
 
 // One bot's requirements for `arthur doctor` (spec/roadmap.md, entries 80, 89 and 90): the token works and the MESSAGE_CONTENT
 // intent is on (`GET /applications/@me`), the server requires 2FA for moderation and has no member but the owner and the bots
@@ -20,7 +20,7 @@ type Answer = Readonly<Record<string, unknown>> | ApiError;
 
 const ask = (bot: Bot, path: string) => {
 	let asked: Promise<Answer> | undefined;
-	return () => (asked ??= rest(bot, "GET", path, undefined, new AbortController().signal, CALL_MS).then((found): Answer => (typeof found === "object" && found !== null ? (found as Answer) : {}), (error: ApiError) => error));
+	return () => (asked ??= rest(bot, "GET", path, undefined, new AbortController().signal, CALL_MS).then(fields, (error: ApiError) => error));
 };
 // The check's line from an answer: `holds` a miss's reason or undefined; a 401, 403 or 404 a definite miss, any other failure not reached.
 const line = async (answer: () => Promise<Answer>, holds: (found: Readonly<Record<string, unknown>>) => string | undefined, refused: string) => {

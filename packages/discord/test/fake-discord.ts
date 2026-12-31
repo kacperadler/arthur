@@ -32,6 +32,8 @@ const channel = (id: string, type: number, name: string, guild = GUILD): Channel
 const obfuscated = (each: Channel): Channel => ({ ...each, name: "", permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: "1024" }], flags: 1 << 17 });
 // A text channel of another server the bot is in, which `GET /channels/{id}` answers.
 export const FOREIGN = "1300000000000000088";
+// The server's voice channel.
+export const VOICE = "1300000000000000005";
 // A message as MESSAGE_CREATE gives one in the server's main channel, by the owner, every field the documentation does not mark optional.
 export const message = (id: string, fields: Readonly<Record<string, unknown>> = {}) => ({
 	id, channel_id: MAIN, guild_id: GUILD, author: user(OWNER, "alice"), content: `message ${id}`, timestamp: "2026-10-31T09:59:55.000000+00:00", edited_timestamp: null,
@@ -110,6 +112,7 @@ export async function fakeDiscord(t: TestContext) {
 		if (hidden.has(`${asking} ${/^\/channels\/(\d+)/.exec(url.pathname)?.[1]}`)) return json(response, 403, { message: "Missing Access", code: 50001 });
 		const lookup = request.method === "GET" ? /^\/channels\/(\d+)$/.exec(url.pathname)?.[1] : undefined;
 		if (lookup === FOREIGN) return json(response, 200, channel(FOREIGN, 0, "elsewhere", "1100000000000000999"));
+		if (lookup === VOICE) return json(response, 200, channel(VOICE, 2, "voice"));
 		if (lookup !== undefined) return [MAIN, PROJECT, ...api.extra].includes(lookup) ? json(response, 200, channel(lookup, 0, "arthur")) : json(response, 404, { message: "Unknown Channel", code: 10003 });
 		const id = /^\/channels\/(\d+)\/messages$/.exec(url.pathname)?.[1];
 		if (id !== undefined && ![MAIN, PROJECT, ...api.extra].includes(id)) return json(response, 404, { message: "Unknown Channel", code: 10003 });

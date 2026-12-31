@@ -121,7 +121,7 @@ export function discord(options: DiscordOptions, closeMs?: number): Plugin {
 			host.provide("messages.stuck", ({ retry }: { readonly retry?: unknown } = {}) => {
 				const unsaved = [...ears.values()].flatMap((each) => each.stuck(retry === true));
 				const unsent = boxes.flatMap((each) => each.stuck());
-				if (unsent.length > 0 && retry === true && ready) flush();
+				if (retry === true && ready) flush();
 				return [...unsaved, ...unsent];
 			});
 			host.provide("channel.send", (message: unknown) => outgoing(named(record(message).instance), () => host.clock.isQuiet(), message));

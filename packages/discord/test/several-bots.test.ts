@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import type { Requirement } from "@arthur/core/plugin";
 import { temporaryFolder, until } from "@arthur/core/testing";
 import { ELSEWHERE } from "../src/receive.ts";
-import { APPS, type Call, fakeDiscord, FOREIGN, GUILD, load, MAIN, message, NOW, OWNER, PROJECT, SECOND, said, snowflake, THIRD, THREAD, TOKEN } from "./fake-discord.ts";
+import { APPS, type Call, fakeDiscord, FOREIGN, GUILD, load, MAIN, message, NOW, OWNER, PROJECT, SECOND, said, snowflake, THIRD, THREAD, TOKEN, VOICE } from "./fake-discord.ts";
 
 // Several bots on one server (AR0905): the unnamed bot is the coordinator's, `lead` an agent's whose chat is the project's channel.
 
@@ -135,6 +135,43 @@ test("until an agent's bot has listed its channels its channel stays its own: it
 	}
 });
 
+test("what came before a bot took a channel over is read before what waits behind its download, in order, none lost", async (t) => {
+	const api = await fakeDiscord(t);
+	api.late.add(SECOND);
+	api.hide(SECOND, PROJECT);
+	const { plugin, received } = await both(t, api, { channel: MAIN });
+	await plugin.start?.();
+	await until("both identified, the first caught up", () => api.sent(2).length === 2 && reads(api, TOKEN, MAIN) === 1);
+	api.write({ content: "One.", channel_id: PROJECT });
+	api.write({ content: "Busy.", attachments: [api.attach("1800000000000000002", "b.txt", null, { content_type: "text/plain" })] });
+	await until("the download under way", () => api.calls.some((call) => call.path.startsWith("/attachments/")));
+	api.write({ content: "Two.", channel_id: PROJECT });
+	api.arrive(SECOND);
+	// Its line on a thread, which it can only tell from a channel once it has listed them.
+	api.tell(SECOND, "MESSAGE_CREATE", message(snowflake(NOW.getTime()), { channel_id: THREAD }));
+	await until("lead's bot listed its channels", () => api.took.length === 1);
+	api.attach("1800000000000000002", "b.txt", "whole");
+	await until("all three", () => received().length === 3);
+	await plugin.stop?.();
+	assert.deepEqual(received().slice(1), [ofCoordinator("One.", PROJECT), ofCoordinator("Two.", PROJECT)]);
+});
+
+test("a channel of no agent hidden from the coordinator's bot is asked nothing, and read once it is shown", async (t) => {
+	const api = await fakeDiscord(t);
+	api.extra = [FREE];
+	const { plugin, received, errors } = await started(t, api);
+	await until("the free channel read", () => reads(api, TOKEN, FREE) === 1);
+	api.hide(TOKEN, FREE);
+	api.write({ content: "Unseen.", channel_id: FREE });
+	api.write({ content: "A mark." });
+	await until("the mark", () => received().length === 1);
+	assert.equal(reads(api, TOKEN, FREE), 1);
+	api.show(TOKEN, FREE);
+	await until("the one it missed", () => received().length === 2);
+	await plugin.stop?.();
+	assert.deepEqual([received(), errors], [[ofCoordinator("A mark."), ofCoordinator("Unseen.", FREE)], []]);
+});
+
 test("an agent's bot that is not on the server, or is removed from it, leaves its channel to the coordinator's bot; an outage of Discord's does not", async (t) => {
 	const api = await fakeDiscord(t);
 	api.outside.add(SECOND);
@@ -149,6 +186,7 @@ test("an agent's bot that is not on the server, or is removed from it, leaves it
 	const { plugin, received } = await started(t, there);
 	there.tell(SECOND, "GUILD_DELETE", { id: "1100000000000000999" });
 	there.tell(SECOND, "GUILD_DELETE", { id: GUILD, unavailable: true });
+	there.tell(SECOND, "GUILD_UPDATE", { id: GUILD, name: "Arthur, renamed" });
 	there.write({ content: "In an outage.", channel_id: PROJECT });
 	await until("the lead's", () => received().length === 1);
 	there.tell(SECOND, "GUILD_DELETE", { id: GUILD });
@@ -269,7 +307,7 @@ test("a bot whose token Discord refuses stops only itself: the others' messages 
 
 test("a bot Discord holds for 10 minutes (429) holds only its own messages; each bot's stuck ones are a line of their own", async (t) => {
 	const api = await fakeDiscord(t);
-	const { fake, plugin, queued, folder } = await started(t, api);
+	const { fake, plugin, queued, folder, errors } = await started(t, api);
 	api.fail(`POST /channels/${PROJECT}/messages`, 429, { message: "You are being rate limited.", retry_after: 600, global: false });
 	fake.emit("notice", { text: "Held.", channel: "discord", instance: "lead", place: PROJECT });
 	await until("the 429", () => api.calls.some((call) => call.method === "POST"));
@@ -279,7 +317,7 @@ test("a bot Discord holds for 10 minutes (429) holds only its own messages; each
 	}
 	await until("only the held one waits, under its bot's own lock", () => queued().length === 1 && readdirSync(folder).filter((name) => name.endsWith(".lock")).join() === "outbox-lead.lock");
 	await plugin.stop?.();
-	assert.deepEqual(api.took, [sent(MAIN, "One."), sent(MAIN, "Two.")]);
+	assert.deepEqual([api.took, errors], [[sent(MAIN, "One."), sent(MAIN, "Two.")], []], "a wait the stop cut short is no failure");
 	// Both bots' slices waiting over 5 minutes, and one of a bot no longer configured, which the main bot sends.
 	const idle = await both(t, api);
 	mkdirSync(join(idle.folder, "outbox"), { recursive: true });
@@ -322,6 +360,7 @@ test("doctor: a line per chat names its bot and its channel, missing when the bo
 	assert.deepEqual(await lines({ ...LEAD, place: MAIN }), [[name(MAIN), `missing: bot (unnamed) reads channel ${MAIN}, not bot lead`, false]]);
 	assert.deepEqual(await lines({ project: "shop", plugin: "discord", place: PROJECT }, LEAD), [[name(PROJECT, "(unnamed)"), "ok", false], [name(PROJECT), `missing: bot (unnamed) reads channel ${PROJECT}, not bot lead`, false]], "one channel, two agents: the first is heard");
 	assert.deepEqual(await lines({ ...LEAD, place: FOREIGN }), [[name(FOREIGN), `missing: ${FOREIGN} is no text channel of its server`, false]]);
+	assert.deepEqual(await lines({ ...LEAD, place: VOICE }), [[name(VOICE), `missing: ${VOICE} is no text channel of its server`, false]]);
 	assert.deepEqual(await lines({ ...LEAD, place: "../x" }), [[name("../x"), "missing: bot lead cannot see channel ../x (discord bot lead: GET /channels/..%2Fx: 404: 404: Not Found)", false]]);
 	api.hide(SECOND, PROJECT);
 	assert.deepEqual(await lines(LEAD), [[name(PROJECT), `missing: bot lead cannot see channel ${PROJECT} (discord bot lead: GET /channels/${PROJECT}: 403: Missing Access)`, false]]);

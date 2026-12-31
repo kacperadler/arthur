@@ -86,6 +86,13 @@ test("roles.model without a ticket gives the worker's own level and its levels b
 	assert.deepEqual(await worker(), { model: undefined, thinking: undefined, quick: undefined, thinkingByKind: { security: "high" } });
 	const { fake } = await load(t, { thinking: "medium" }, []);
 	assert.deepEqual(fake.collect("roles.model", "reviewer"), [{ model: undefined, thinking: undefined, quick: undefined }]);
+	const unset = { docs: "low", feat: undefined };
+	assert.deepEqual(await worker({ thinkingByKind: unset }), { model: undefined, thinking: undefined, quick: undefined, thinkingByKind: { docs: "low", security: "high" } }, "a kind set to undefined is one left out");
+	// The project list is asked only for a ticket, so a list that cannot be read stops no spawn without one.
+	fake.provide("projects", () => {
+		throw new Error("no list");
+	});
+	assert.equal(fake.collect<{ readonly thinking?: string }>("roles.model", "worker", { project: "acme", tickets: [] })[0]?.thinking, "medium");
 });
 
 test("a line under the Goal that opens with Effort and is not exactly - Effort: high refuses the worker, whatever its spelling; prose and a quote do not", async (t) => {

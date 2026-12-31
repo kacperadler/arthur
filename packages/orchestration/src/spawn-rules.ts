@@ -35,14 +35,16 @@ const highest = (levels: readonly (string | undefined)[]) => {
 	return levels.filter((level) => level !== undefined).toSorted((a, b) => rank(b) - rank(a))[0];
 };
 
+// What a spawn names when it asks for its role's model: the job's project and the `Ticket:` files its task names.
+type Asked = { readonly project: string; readonly tickets: readonly string[] };
 // A worker's level on the tickets its task names, each as HEAD holds it: `thinkingByKind` by the ticket's kind, else `thinking`; at least
 // high for `security`, `- Plan: yes` and `- Effort: high`; the highest of several tickets. Without a ticket, `thinking`. And the levels by kind.
-function workerLevels(host: Host, asked: { readonly project: string; readonly tickets: readonly string[] } | undefined): { readonly thinking?: string; readonly thinkingByKind: Readonly<Record<string, string>> } {
+function workerLevels(host: Host, { project, tickets }: Asked = { project: "", tickets: [] }): { readonly thinking?: string; readonly thinkingByKind: Readonly<Record<string, string>> } {
 	const { thinking, thinkingByKind: given = {} } = roleOptions(host.options, "worker");
 	const kinds = new Map(Object.entries({ ...given, security: given.security ?? highest([thinking, "high"]) }).flatMap(([kind, level]) => (level === undefined ? [] : [[kind, level] as const])));
 	// Only once a task names a ticket: the board needs the project list.
-	const where = asked === undefined || asked.tickets.length === 0 ? undefined : host.board.projects().find((each) => each.name === asked.project);
-	const levels = where === undefined ? [] : committed(where.path, asked?.tickets ?? []).map(({ text }) => {
+	const where = tickets.length === 0 ? undefined : host.board.projects().find((each) => each.name === project);
+	const levels = where === undefined ? [] : committed(where.path, tickets).map(({ text }) => {
 		const own = kinds.get(goalKind(text) ?? "") ?? thinking;
 		return section(text, "Goal").some((line) => ["- Plan: yes", "- Effort: high"].includes(line.trimEnd())) ? highest([own, "high"]) : own;
 	});
@@ -52,7 +54,7 @@ function workerLevels(host: Host, asked: { readonly project: string; readonly ti
 export function spawnRules(host: Host, coordinator: Coordinator, sessions: readonly Session[]): void {
 	const max = (host.options.maxAgents as number | undefined) ?? MAX_AGENTS;
 	const quick = roleOptions(host.options, QUICK).model as string | undefined;
-	host.provide("roles.model", (role: string, asked?: { readonly project: string; readonly tickets: readonly string[] }) => {
+	host.provide("roles.model", (role: string, asked?: Asked) => {
 		const { model, thinking } = role === QUICK ? {} : role === "coordinator" ? coordinator : roleOptions(host.options, role);
 		const mcp = role === QUICK || role === "coordinator" ? undefined : mcpServers(host.options, host.env, role);
 		return { model, thinking, quick, ...(role === "worker" && workerLevels(host, asked)), ...(mcp && { mcp }) };

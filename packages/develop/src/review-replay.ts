@@ -57,7 +57,7 @@ function spoiled(host: Host, ticket: string, id: string): string {
 		if (role !== "toolResult") continue;
 		const [call = "", text] = [calls.get(toolCallId), parts.map((part) => part.text).join("\n")];
 		// Or a call on the ticket whose result names no file: it names the file itself, or prints the verdict alone on a line.
-		const shown = /review-?[\d*?[]|outcome/.test(call) ? /\b(PASS|FAIL)\b/ : /^[\W\d]{0,16}(Verdict: )?(PASS|FAIL)$/m;
+		const shown = /review-?[\d*?[]|outcome/.test(call) ? /\b(PASS|FAIL)\b/ : /^[\W\d]*(Verdict: )?(PASS|FAIL)$/m;
 		const seen = (call.includes(ticket) && shown.test(text)) || filed.test(`${call.replaceAll(/PASS|FAIL/g, "")}\n${text}`);
 		if (!seen && !lines.some((each) => text.includes(each))) continue;
 		return `; does not count: it opened how ${ticket} was judged: ${call.slice(0, 200)}`;

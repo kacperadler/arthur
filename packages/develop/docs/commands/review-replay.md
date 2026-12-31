@@ -33,7 +33,7 @@ The ten commits of AR0903's plan, each the one its ticket's `review-1.md` judged
 | AR0885 | `16ae02c` | PASS | |
 | AR0860 | `bb97e88` | PASS | |
 
-The known finding counts as named when the final message, above its `Notes` heading, holds the words the set lists for it (its file and what is wrong). It is a match of words, not of meaning: before you count a `not named`, read the message in the job's record, `<home>/jobs/<id>/result`.
+The known finding counts as named when the final message, above its `Notes` heading, holds the words the set lists for it (its file and what is wrong). It is a match of words, not of meaning, and it errs both ways: a finding in other words is `not named`, and a message that found nothing can hold the words and count as `named` ("No findings. I read `umami-range.ts`: today is right in every zone."), which would hide the very loss you look for. So read the message in the job's record, `<home>/jobs/<id>/result`, before you count either.
 
 ## A replay
 
@@ -45,7 +45,7 @@ It moves no ticket, whatever its verdict, and nothing follows from it: `arthur t
 
 ## A run that does not count
 
-The old commit's repository also holds what came later. A run whose transcript (`<home>/jobs/<id>/session`) shows how the commit was judged ends its line with `does not count: it opened how <ticket> was judged: <the tool call>`; replay that commit again. It is a tool call whose result holds a line, of 80 characters or more, of a `review-N.md` of that ticket, all of them later than the commit, or of its `outcome.md`, however it was read (a file, `git show`, `git log -p`, a search), or only their verdict, or the subject of the commit that filed one (`<ticket>: review FAIL`). A run that left no transcript, as one whose install failed, does not count either: `does not count: it left no transcript to check`.
+The old commit's repository also holds what came later. A run whose transcript (`<home>/jobs/<id>/session`) shows how the commit was judged ends its line with `does not count: it opened how <ticket> was judged: <the tool call>`; replay that commit again. It is a tool call whose result shows a `review-N.md` of that ticket, all of them later than the commit, or its `outcome.md`, however it was read (a file, `git show`, `git log -p`, `git grep`, the grep tool): their title, the review's `Job` or `Commit reviewed` line, any line of 80 characters or more, or only their verdict. The subject of the commit that filed one (`<ticket>: review FAIL`) counts as well. A listing of the files' names shows nothing and is let through. A run that left no transcript, as one whose install failed, does not count either: `does not count: it left no transcript to check`.
 
 ## Stopped, or refused
 

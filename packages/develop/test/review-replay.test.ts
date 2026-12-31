@@ -55,7 +55,7 @@ async function load(t: TestContext) {
 	const main = commit("AC0001: line budget recorded", { [`${FOLDER}/ticket.md`]: "# AC0001\n\n- Decided before the review.\n" });
 	git("merge", "--quiet", "--no-edit", second);
 	commit("AC0001: review FAIL", {
-		[`${FOLDER}/review-1.md`]: `# AC0001 - Review 1\n\n- Verdict: FAIL\n\n## Final message\n\n${[LATER, SHORTEST, UNDER, LONG].join("\n")}\n\nFAIL`,
+		[`${FOLDER}/review-1.md`]: `# AC0001 - Review 1\n\n- Job: 2026-01-01-review-0a1b2c3d\n- Commit reviewed: ${first}\n- Verdict: FAIL\n\n## Final message\n\n${[LATER, SHORTEST, UNDER, LONG].join("\n")}\n\nFAIL`,
 		[`${FOLDER}/outcome.md`]: "# AC0001 - Outcome\n\n- Reviews: review-1.md FAIL, review-2.md PASS\n- `shop.ts`: rounds the price of a cart once, as it is charged to the card of the customer.\n",
 		".agents/arthur/criteria/review.md": "# Review\n\nToday's criteria.\n",
 	});
@@ -96,6 +96,8 @@ async function load(t: TestContext) {
 
 test("a commit is judged by today's reviewer in a checkout of it, on a task that names only it and the ticket as main held it then", async (t) => {
 	const { fake, agent, replay, ids, field, git, base, first, main } = await load(t);
+	// As the machines plugin places a job that names no machine.
+	fake.provide("jobs.place", ({ machine }: { readonly machine?: string }) => machine ?? "other");
 	agent([{ message: NAMED, cost: 0.4 }]);
 	const { code, out, err } = await replay(first.slice(0, 7), "--thinking", "medium");
 	const [id = ""] = ids();
@@ -166,6 +168,7 @@ test("a run that opened how its ticket was judged does not count and names the c
 	const { fake, jobs, agent, replay, ids, first, second } = await load(t);
 	const why = (line: unknown) => /; does not count: (.*?)(\. File nothing, .*)?$/.exec(String(line))?.[1];
 	const bash = (command: string, output: string, isError = false): Call => ({ args: { command }, output, isError });
+	const grep = (path: string, output: string): Call => ({ args: { pattern: "PASS|FAIL", path }, output });
 	const show = `git show main:${FOLDER}/review-1.md`;
 	const opened: readonly (readonly [string, Call])[] = [
 		["the read tool", { args: { path: `${FOLDER}/review-1.md` }, output: `1:# AC0001 - Review 1\n7:${LATER}` }],
@@ -186,6 +189,15 @@ test("a run that opened how its ticket was judged does not count and names the c
 		["the outcome's reviews line", bash("git grep Reviews: main", `main:${FOLDER}/outcome.md:- Reviews: review-1.md FAIL, review-2.md PASS`)],
 		["the outcome", bash("cat /tmp/x", "- `shop.ts`: rounds the price of a cart once, as it is charged to the card of the customer.")],
 		["the commit that filed it", bash("git log --oneline main", "1a2b3c4 AC0001: review FAIL")],
+		["the grep tool on the ticket's folder", grep(FOLDER, `# ${FOLDER}/\n## review-1.md#5B89\n*5:- Verdict: FAIL\n 6:\n 7:## Final message`)],
+		["the grep tool on the main checkout's features", grep("/srv/acme/spec/features", "# /srv/acme/spec/features/\n\n## AC0002-cart/\n### ticket.md#0A1B\n*1:PASS\n\n## AC0001-shop/\n### outcome.md#3E2F\n*3:- Reviews: review-1.md FAIL")],
+		["the grep tool on some of its folders", grep("spec/features/AC0001*", "*5:- Verdict: PASS")],
+		["the grep tool on a review's last line", grep(FOLDER, "*55:FAIL")],
+		["a search inside the folder", bash(`cd ${FOLDER} && git grep Reviews main -- .`, "main:outcome.md:- Reviews: review-1.md FAIL")],
+		["a search that names no file", bash("grep -rh Verdict /srv/acme/spec/features/AC0001*", "- Verdict: FAIL")],
+		["the review's title", bash("git show main:./review-1.md | sed -n 1p", "# AC0001 - Review 1")],
+		["the review's job", bash("git grep -h Job: main", "- Job: 2026-01-01-review-0a1b2c3d")],
+		["the review's commit", bash("git grep -h reviewed main", `- Commit reviewed: ${first}`)],
 	];
 	const judged = (call: Call) => `it opened how AC0001 was judged: ${JSON.stringify(call.args).slice(0, 200)}`;
 	const read = bash(show, LATER);
@@ -212,6 +224,13 @@ test("a run that opened how its ticket was judged does not count and names the c
 		bash("cat .agents/arthur/criteria/review.md", "PASS when all hold"),
 		bash(`git show main:${OTHER}/review-1.md`, "- Verdict: FAIL"),
 		bash("git log --oneline main", "1a2b3c4 AC0002: review PASS\n5d6e7f8 AC0001: in review"),
+		grep(FOLDER, "No matches found"),
+		bash(`cd ${FOLDER} && ls review-1.md && grep -c FAIL ticket.md`, "review-1.md\n0"),
+		grep("spec/features", "# spec/features/\n\n## AC0001-shop/\n### ticket.md#0A1B\n*3:- Decided on review-1.md\n\n## AC0002-cart/\n### review-1.md#5B89\n*6:- Verdict: FAIL"),
+		grep("spec/features", "# spec/features/AC0002-cart/\n## review-1.md#5B89\n*6:- Verdict: FAIL"),
+		bash("git log --stat", " spec/features/AC0001-shop/ticket.md | 2 +\n\n .../review-1.md | 40 ++++\n\n    AC0002: review FAIL"),
+		bash("git grep FAIL", "spec/features/AC0001-shop/plan-review-1.md:The check can FAIL."),
+		bash(`cat ${FOLDER}/ticket.md`, "- The check prints: PASS\nIt never says FAIL"),
 	];
 	for (const call of counts) assert.equal(spoilt(transcript([call])), undefined, JSON.stringify(call));
 	assert.equal(spoilt("null\n"), undefined, "an entry that is no object");

@@ -8,7 +8,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 
 - Kind: test
 - Found by: 2026-12-31-worker-0e0781a0 (worker), 2026-12-31
-- Where: `packages/develop/src/review-replay.ts:41`
-- What: a replay's checkout shares its Git objects with main, as every job's does. The leak check sees the ticket's later reviews, its outcome and the commits that filed them. It does not see the other places main names the same findings: AR0903's plan ("The last 34 FAILs"), `packages/develop/src/replay-set.ts` and its doc page. A reviewer that runs `git grep AR0792 main` and prints one of those lines still counts. No run has done so; the old checkout itself holds none of these files.
+- Where: `packages/develop/src/review-replay.ts:39`
+- What: a replay's checkout shares its Git objects with main, as every job's does. The leak check sees the ticket's later reviews, its outcome and the commits that filed them. It does not see the other places main names the same findings: AR0903's plan ("The last 34 FAILs"), `packages/develop/src/replay-set.ts` and its doc page. A reviewer that runs `git grep AR0792 main` and prints one of those lines still counts. So does one that an earlier call moved into the ticket's folder and that then prints only a verdict, neither the call nor its result naming the ticket (`git grep Verdict main -- .`: `main:review-1.md:- Verdict: FAIL`). No run has done so; the old checkout itself holds none of these files.
 - Suggestion: give a replay a repository that ends at its commit and the main of that day (a clone with those two refs alone), so nothing later can be read. The leak check then only confirms it. The job runner's worktree is one of the project's repository, so this needs a step of the core's; out: any change of real reviews.
 - Status: open

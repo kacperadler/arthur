@@ -18,7 +18,6 @@ type Entry = { readonly message?: { readonly role?: string; readonly toolCallId?
 const SAFE = ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
 const git = (cwd: string, ...args: string[]) => execFileSync("git", [...SAFE, "-C", cwd, ...args], { encoding: "utf8", stdio: "pipe" }).trim();
 
-// The project of `ticket`, its main checkout and the ticket's folder there.
 function placeOf(host: Host, ticket: string): { readonly project: string; readonly root: string; readonly folder: string } {
 	const found = host.board.get(ticket);
 	if (found === undefined) throw new Error(`${ticket} is not on the board; the replays are of Arthur's own repository`);
@@ -36,16 +35,17 @@ function taskOf(host: Host, { ticket, commit, main }: Replay): string {
 	].join("\n\n");
 }
 
-// "" for a run that counts, else why it does not: its transcript, omp's session in the job's record, holds a result that shows how `ticket`
-// was judged, a line of its reviews (each later than the commit, as every replay is of a first review) or its outcome, or their verdict alone.
+// "" for a run that counts, else why it does not: a result in its transcript, omp's session in the job's record, shows how `ticket` was judged.
 function spoiled(host: Host, ticket: string, id: string): string {
 	const read = (cwd: string, pattern: string) => globSync(pattern, { cwd }).map((name) => readFileSync(join(cwd, name), "utf8"));
 	const sessions = read(join(dirname(host.folder), "jobs", id, "session"), "*.jsonl");
 	if (sessions.length === 0) return "; does not count: it left no transcript to check";
 	const { root, folder } = placeOf(host, ticket);
-	// A long line's start is enough, as a tool cuts it; a line under 80 characters (a check's, a verdict's) stands in other tickets' reviews too.
-	const lines = read(join(root, folder), "{review-*,outcome}.md").flatMap((text) => text.match(/^.{80,200}/gm) ?? []);
-	const filed = new RegExp(`${ticket}(: review|-\\S*/(review-\\d+|outcome)\\.md:.*) ?\\b(PASS|FAIL)\\b`);
+	// Every replay is of a first review, so each is a later one. What no other ticket's file holds: the title, the job and commit, a long line's start.
+	const lines = read(join(root, folder), "{review-*,outcome}.md").flatMap((text) => text.match(/^(.{80,200}|# .+|- (Job|Commit .+): .+)/gm) ?? []);
+	// The verdict in a commit's subject, or after the ticket's folder and the file's name (no `git log --stat`'s `.../`), before another ticket's folder.
+	const same = "((?!\\b[A-Z]+\\d{4,}-)[^])*?";
+	const filed = new RegExp(`${ticket}(: review |-${same}(?<![-\\w]|\\.{3}/)(review-\\d+|outcome)\\.md${same}\\b)(PASS|FAIL)\\b`);
 	const calls = new Map<string | undefined, string>();
 	for (const line of sessions.flatMap((text) => text.split("\n"))) {
 		let entry: Entry = null;
@@ -56,8 +56,10 @@ function spoiled(host: Host, ticket: string, id: string): string {
 		for (const part of parts) if (part.type === "toolCall") calls.set(part.id, JSON.stringify(part.arguments));
 		if (role !== "toolResult") continue;
 		const [call = "", text] = [calls.get(toolCallId), parts.map((part) => part.text).join("\n")];
-		const named = call.includes(ticket) && /review-?[\d*?[]|outcome/.test(call) && /\b(PASS|FAIL)\b/.test(text);
-		if (!named && !filed.test(text) && !lines.some((each) => text.includes(each))) continue;
+		// Or a call on the ticket whose result names no file: it names the file itself, or prints the verdict alone on a line.
+		const shown = /review-?[\d*?[]|outcome/.test(call) ? /\b(PASS|FAIL)\b/ : /^[\W\d]{0,16}(Verdict: )?(PASS|FAIL)$/m;
+		const seen = (call.includes(ticket) && shown.test(text)) || filed.test(`${call.replaceAll(/PASS|FAIL/g, "")}\n${text}`);
+		if (!seen && !lines.some((each) => text.includes(each))) continue;
 		return `; does not count: it opened how ${ticket} was judged: ${call.slice(0, 200)}`;
 	}
 	return "";
@@ -73,13 +75,11 @@ export function reviewReplay(host: Host, replays: readonly Replay[] = REPLAYS): 
 		if (job === undefined || replay === undefined) return undefined;
 		const { ticket, commit, expected, finding, words } = replay;
 		const message = host.jobs.result(job.id).trimEnd();
-		// A run of this kind that finished ends on its verdict.
 		const given = job.reason === "finished" ? message.split("\n").at(-1)?.trim() : `no verdict (${job.state}: ${job.reason})`;
 		// A finding among the notes blocks no merge, so it is not named there.
 		const named = words.every((word) => word.test(message.split(/^\W*Notes\W*$/m)[0]!));
 		const [known, found] = finding === undefined ? [expected, ""] : [`FAIL (${expected})`, `; known finding ${named ? "named" : "not named"}: ${finding}`];
-		const spent = `$${Number(job.cost).toFixed(4)}; ${job.id}`;
-		return `${ticket} ${commit.slice(0, 7)}: expected ${known}, got ${given}${found}; ${spent}${spoiled(host, ticket, job.id)}`;
+		return `${ticket} ${commit.slice(0, 7)}: expected ${known}, got ${given}${found}; $${Number(job.cost).toFixed(4)}; ${job.id}${spoiled(host, ticket, job.id)}`;
 	}
 
 	async function run(args: readonly string[]): Promise<number> {

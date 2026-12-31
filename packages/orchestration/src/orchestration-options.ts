@@ -20,7 +20,7 @@ export const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "ma
 const text: Check = (value) => (typeof value === "string" && value !== "" ? undefined : "a non-empty string");
 const whole = (min: number): Check => (value) => (Number.isInteger(value) && (value as number) >= min ? undefined : `a whole number of at least ${min}`);
 const usd: Check = (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? undefined : "an amount in USD, 0 or more");
-const oneOf = (levels: readonly string[]): Check => (value) => (typeof value === "string" && levels.includes(value) ? undefined : `one of ${levels.join(", ")}`);
+const oneOf = (levels: readonly unknown[]): Check => (value) => (levels.includes(value) ? undefined : `one of ${levels.join(", ")}`);
 const thinking = oneOf(THINKING);
 const models: Check = (value) =>
 	text(value) === undefined || (Array.isArray(value) && value.length > 0 && value.every((each) => text(each) === undefined)) ? undefined : "a model name, or a non-empty list of them";

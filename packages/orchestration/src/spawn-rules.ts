@@ -31,7 +31,7 @@ const full = (of: string, max: number, running: readonly string[]) =>
 
 // The highest of `levels`, omp's order; `auto`, omp's own choice, ranks lowest, so it never stands in for high.
 const highest = (levels: readonly (string | undefined)[]) => {
-	const rank = (level: string) => (level === "auto" ? -1 : THINKING.indexOf(level));
+	const rank = (level: string) => ["auto", ...THINKING].indexOf(level);
 	return levels.filter((level) => level !== undefined).toSorted((a, b) => rank(b) - rank(a))[0];
 };
 

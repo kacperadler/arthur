@@ -73,9 +73,10 @@ function planTicket(host: Host, kind: string, at: () => string, tickets: readonl
 function unapproved(where: Project | undefined, task: string, tickets: readonly string[], budgetUsd: number, free: boolean): string | undefined {
 	const planned = new Set(Array.from(task.matchAll(/\bPlan:\s*`?([^\s`]+)/g), (match) => (match[1] ?? "").replace(/[.,;:!?)]+$/, "")));
 	const refused = committed(where?.path ?? "", tickets).flatMap(({ folder, id, text }) => {
-		const [decisions, goal] = [section(text, "Decisions"), section(text, "Goal")], marks = goal.filter((line) => MARK.test(line));
-		const efforts = goal.filter((line) => EFFORT.test(line) && line.trimEnd() !== "- Effort: high").map((line) => `${id}: its Goal line "${line.trim()}" is not "- Effort: high", the one accepted form`);
-		return [...efforts, marks.length > 0 && where !== undefined ? unplanned(where, folder, id, decisions, planned, marks) : undefined, overBudget(id, decisions, budgetUsd, free)].flatMap((reason) => reason ?? []);
+		const effort = section(text, "Goal").find((line) => EFFORT.test(line) && line.trimEnd() !== "- Effort: high");
+		if (effort !== undefined) return [`${id}: its Goal line "${effort.trim()}" is not "- Effort: high", the one accepted form`];
+		const decisions = section(text, "Decisions"), marks = section(text, "Goal").filter((line) => MARK.test(line));
+		return [marks.length > 0 && where !== undefined ? unplanned(where, folder, id, decisions, planned, marks) : undefined, overBudget(id, decisions, budgetUsd, free)].flatMap((reason) => reason ?? []);
 	});
 	return refused.length > 0 ? refused.join("; ") : undefined;
 }

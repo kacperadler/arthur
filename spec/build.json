@@ -7245,9 +7245,9 @@
   {
     "id": "AR0896",
     "title": "t3code plugin: arthur mcp lets a T3 Code thread read the board, a ticket, the jobs, a job's last lines and the open decisions",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0896-t3code-plugin-arthur-mcp-lets-a-t3-code-thread-read-the-board-a-ticket-the-jobs/ticket.md",
-    "updated": "2026-12-30T22:09:37.314Z",
+    "updated": "2026-12-31T03:53:05.847Z",
     "after": [
       "AR0895"
     ]

@@ -106,7 +106,9 @@ export default defineConfig({
 			roles: {
 				// `--model` and `--thinking` on a spawn win over the role's; a role left out, or without a model, uses the agent's default
 				// `model` is one name or an ordered list: the first available at the job's start is used (the models plugin below)
-				worker: { model: ["mac/qwen3-coder", "anthropic/claude-haiku-5-5"], thinking: undefined },
+				// `thinkingByKind`, the worker's alone: its level by its ticket's `- Kind:`; a kind left out gets `thinking`. A security ticket,
+				// one with `- Plan: yes` and one with `- Effort: high` under its Goal get at least high
+				worker: { model: ["mac/qwen3-coder", "anthropic/claude-haiku-5-5"], thinking: undefined, thinkingByKind: { docs: "low", feat: "medium" } },
 				reviewer: { model: "anthropic/claude-sonnet-5", thinking: "medium" },
 				planner: { model: undefined, thinking: undefined }, // undefined = the agent's own default
 				"plan-reviewer": { model: "anthropic/claude-sonnet-5", thinking: "medium" }, // `arthur spawn --kind plan-review`
@@ -236,7 +238,7 @@ export default defineConfig({
 		// The tokens, cost at list price and time of every job run (`.arthur/stats/runs.jsonl`, one line per `job-ended`, what
 		// the run added to its record) and of every coordinator turn (`.arthur/stats/sessions/coordinator.jsonl`, through an
 		// extension the coordinator loads); at its first start one line per job record whose run is over. `arthur stats` and
-		// `/stats`, the spend by role, project, model, day and ticket; `arthur stats tickets`, how a project's merged tickets
+		// `/stats`, the spend by role, project, model, thinking level, day and ticket; `arthur stats tickets`, how a project's merged tickets
 		// went, and the `### Stats` section of manage's audit and retro prompts; `arthur stats windows`, each usage window the
 		// models plugin reads beside that spend, by role. No options but `enabled`. packages/stats/docs/stats.md.
 		stats(),

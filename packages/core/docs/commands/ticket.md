@@ -33,6 +33,8 @@ The board as text, for `/board` (the orchestration plugin's, see `arthur board -
 
 The template's Kind line lists the kinds a ticket may have: `feat`, `fix`, `security`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `ux`, `content`, Conventional Commits types and three of Arthur's own, `security`, `ux` and `content`.
 
+A ticket that touches money, data isolation between customers, or messages sent to customers also gets the line `- Effort: high` under its `## Goal`, as the template's guidance there says: its worker runs at thinking level high or above whatever the kind (the orchestration plugin's, `arthur coordinator --help`, "maxAgents and the models of each role").
+
 Refused, one line each, with exit code 1:
 
 - A move the table does not allow: `<id>: <from> cannot move to <to>; from <from>: <allowed>`, so a merged or dropped ticket never moves again.

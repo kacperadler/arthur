@@ -10,7 +10,7 @@
 
 ## Goal
 
-<!-- What we are after, what it moves in spec/vision.md, and the evidence (file:line, a command and its output). -->
+<!-- What we are after, what it moves in spec/vision.md, and the evidence (file:line, a command and its output). A ticket that touches money, data isolation between customers, or messages sent to customers also gets the line `- Effort: high` under Kind. -->
 
 - Kind: <!-- feat | fix | security | perf | refactor | test | docs | build | ci | chore | ux | content -->
 

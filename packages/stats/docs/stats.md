@@ -2,7 +2,7 @@
 
 Roadmap entry 109: Arthur keeps the tokens, cost and time of every job run and of every coordinator turn, in two append-only files of its own folder, `<home>/stats/`. It calls no model. Every cost is omp's at list price, what the tokens would cost on the API, not money paid on a subscription.
 
-Roadmap entry 111: the views of these files. `arthur stats` prints the spend of a span, the last 7 days by default, by role, project, model, day and ticket, with filters; `/stats` answers its total, by role and top 3 tickets on a channel; the morning report's Spend section is the first two lines of `arthur stats --since 1d` (`arthur stats --help`).
+Roadmap entry 111: the views of these files. `arthur stats` prints the spend of a span, the last 7 days by default, by role, project, model, thinking level, day and ticket, with filters; `/stats` answers its total, by role and top 3 tickets on a channel; the morning report's Spend section is the first two lines of `arthur stats --since 1d` (`arthur stats --help`).
 
 Roadmap entry 110: the merged tickets' report, which came with manage (61), is this plugin's: `arthur stats tickets` prints it (`arthur stats tickets --help`), and the provided name `stats.tickets`, `(project, since?)` to the same report of the tickets merged at `since` or later, gives manage's audit and retro prompts their `### Stats` section (`packages/manage/docs/manage.md`).
 
@@ -21,10 +21,10 @@ It has no options but `enabled`; any other is refused at load (`stats.<key>: unk
 One line per `job-ended`, what that run added to the job's record (`arthur jobs --help`, the record's `cost`, `usage` and `ran`):
 
 ```json
-{"seq":812,"time":"2026-11-06T10:42:07.120Z","job":"2026-11-06-worker-0a1b2c3d","kind":"worker","project":"acme","tickets":["AC0012"],"machine":"local","state":"ended","reason":"finished","seconds":1260.5,"cost":3.4215,"usage":{"anthropic/claude-opus-5-5":{"messages":41,"input":120,"output":18200,"cacheRead":2100000,"cacheWrite":95000,"cost":3.4215}}}
+{"seq":812,"time":"2026-11-06T10:42:07.120Z","job":"2026-11-06-worker-0a1b2c3d","kind":"worker","project":"acme","tickets":["AC0012"],"machine":"local","thinking":"high","state":"ended","reason":"finished","seconds":1260.5,"cost":3.4215,"usage":{"anthropic/claude-opus-5-5":{"messages":41,"input":120,"output":18200,"cacheRead":2100000,"cacheWrite":95000,"cost":3.4215}}}
 ```
 
-- `seq` and `time` are the event's; `tickets` the ids of the tickets its task names on `Ticket:`; `seconds` the time in the run, `cost` USD, `usage` per `<provider>/<model>` its messages, tokens and USD. A local model's tokens come with a cost of 0.
+- `seq` and `time` are the event's; `tickets` the ids of the tickets its task names on `Ticket:`; `thinking` the job's thinking level, `""` for the agent's default (AR0911; a line from before it has none), kept here since the job's record goes with its prune; `seconds` the time in the run, `cost` USD, `usage` per `<provider>/<model>` its messages, tokens and USD. A local model's tokens come with a cost of 0.
 - Each number is the record's total now less the job's earlier lines: a continued job's second run counts what it added, on the day it ran, and a second end of the same run (blocked, then stopped) adds 0.
 - Only `arthur run` writes, once its plugins started. An end heard before (the replay of the event log at the start) waits for the start; a command's process (`arthur stop`) hears its own `job-ended` and writes nothing. An end whose `seq` is not above the highest one written is skipped, so a replay after a crash writes nothing twice.
 - A job whose record is already gone when its end is read (pruned while `arthur run` was down) gets a line with `"missing": true`, its numbers 0: unknown, not free.

@@ -25,6 +25,11 @@ By model:
 - anthropic/claude-opus-5-5: $16.00 (94%), 162 in, 2.6K out, 1.2M cache read, 50K cache write
 - not recorded: $1.00 (6%), 0 in, 0 out, 0 cache read, 0 cache write
 - ollama/qwen: $0.00 (0%), free, 40 in, 4 out, 0 cache read, 0 cache write
+By thinking level:
+- high: $6.00 (35%), 1 run (0 failed or stopped)
+- not recorded: $5.50 (32%), 2 runs (1 failed or stopped), 1 turn
+- medium: $5.00 (29%), 2 runs (1 failed or stopped)
+- the agent's default: $0.50 (3%), 1 run (0 failed or stopped)
 By day:
 - 2026-11-10: $1.00 (6%), 1 run (1 failed or stopped)
 - 2026-11-11: $3.00 (18%), 1 run (1 failed or stopped)
@@ -45,7 +50,8 @@ Unknown: 1 run whose record was gone, 2 lines not read
 - The first two lines are the total: cost, the job runs and how many of them failed or were stopped, the coordinator's turns, the time, then the tokens. The morning report's Spend section is these two lines of `arthur stats --since 1d`.
 - A run is one line of `runs.jsonl`: what one run of a job added to its record. A turn is one line of a session's file; a subagent's turn (`sub`) adds its cost and tokens to its session's but is no turn of its own, and its time is inside its session's.
 - A run's role is its job's kind (`worker`, `review`, `plan`, `audit`, ...), a turn's its session's name (`coordinator`). A run failed or was stopped when its reason starts with `failed`, `stopped` or `limit:` (`arthur spawn --help`).
-- By role, project and model, the most expensive first, each with its share of the total; by day in order, the day in `core.timeZone`. A turn has no project (`no project`). A model whose cost is 0 is marked `free`, its tokens still counted (a local model); `not recorded` is the cost of runs whose record had no `usage` (a backfill line of a record older than roadmap entry 108).
+- By role, project, model and thinking level, the most expensive first, each with its share of the total; by day in order, the day in `core.timeZone`. A turn has no project (`no project`). A model whose cost is 0 is marked `free`, its tokens still counted (a local model); `not recorded` is the cost of runs whose record had no `usage` (a backfill line of a record older than roadmap entry 108).
+- A run's thinking level is the one its job started with (`arthur roles --help`), `the agent's default` when none was given; `not recorded` holds the turns, the runs whose record was gone and those from before AR0911. `--role worker` compares the workers' levels alone, and `--ticket <id>` names the level of each run of one ticket.
 - Most expensive tickets: the 5 with the highest cost, each split by role, with its board status, `status unknown` when no board of the project list holds it or its board cannot be read. A run that names several tickets gives each an equal share.
 - Whether it pays: the spend on the tickets the board shows merged with their last move in the span, and per such ticket; on tickets the board shows dropped; on the runs that failed or were stopped; on the runs and turns that name no ticket.
 - Unknown: the runs whose record was gone when they ended (`"missing": true`, numbers unknown, never counted as free), and the lines that are no JSON object or have no time it can read (cut by a crash, edited by hand), which nothing else counts.
@@ -62,7 +68,7 @@ With nothing in the span, one line: `No job run or coordinator turn since <when>
 
 ```
 Runs of AC0013 since 2026-11-06 11:00 (7 days), every project: $1.50 at list price, 1 run
-- 2026-11-11 09:00 worker, anthropic/claude-opus-5-5+ollama/qwen, ended: failed: no verdict, $1.50 (its share of $3.00, 2 tickets), 50 in, 104 out, 0 cache read, 0 cache write, 0h10m
+- 2026-11-11 09:00 worker, anthropic/claude-opus-5-5+ollama/qwen, thinking medium, ended: failed: no verdict, $1.50 (its share of $3.00, 2 tickets), 50 in, 104 out, 0 cache read, 0 cache write, 0h10m
 ```
 
 The filters combine; each narrows every section, the total too.

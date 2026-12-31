@@ -7,8 +7,8 @@ import { addUsage, readLines, type Usage } from "./stats-lines.ts";
 // session name holds a `/`, roadmap 116) in the span `--since` names, narrowed by the filters; a line with no time counts as unread. docs/commands/stats.md.
 
 type Clock = Host["clock"];
-// One job run or coordinator turn. A run's role is its job's kind, a turn's its session's name; `sub` a subagent's turn.
-export type Spent = { readonly [key in "role" | "project" | "state" | "reason"]: string } & { readonly [key in "time" | "seconds" | "cost"]: number } &
+// One job run or coordinator turn. A run's role is its job's kind, a turn's its session's name; `thinking` a run's level, `not recorded` for a turn and a line from before AR0911; `sub` a subagent's turn.
+export type Spent = { readonly [key in "role" | "project" | "thinking" | "state" | "reason"]: string } & { readonly [key in "time" | "seconds" | "cost"]: number } &
 	{ readonly [key in "turn" | "sub" | "missing"]: boolean } & { readonly tickets: readonly string[]; readonly usage: Usage };
 // From the start of the local day `date`, or from the instant `at`; `label` says which.
 export type Since = { readonly date?: string; readonly at?: number; readonly label: string };
@@ -47,7 +47,8 @@ export function readSpend(folder: string, clock: Clock, filter: Filter): { reado
 			const tickets = Array.isArray(line.tickets) ? line.tickets.filter((id): id is string => typeof id === "string") : [];
 			const [role = "", project = "", state = "", reason = ""] = [turn ? line.session : line.kind, line.project, line.state, line.reason].map(text);
 			const [seconds, cost] = [Number(line.seconds) || 0, Number(line.cost) || 0];
-			return [{ time, role, project, state, reason, tickets, turn, sub: line.sub === true, missing: line.missing === true, seconds, cost, usage: addUsage({}, line.usage) }];
+			const thinking = line.thinking === "" ? "the agent's default" : text(line.thinking) || "not recorded";
+			return [{ time, role, project, thinking, state, reason, tickets, turn, sub: line.sub === true, missing: line.missing === true, seconds, cost, usage: addUsage({}, line.usage) }];
 		});
 	const all = [...read(join(folder, "runs.jsonl"), false), ...names.flatMap((name) => read(join(sessions, name), true))];
 	const kept = all.flatMap((one) => {

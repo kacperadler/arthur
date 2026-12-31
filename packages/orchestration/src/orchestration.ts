@@ -51,8 +51,8 @@ export type OrchestrationOptions = {
 		readonly exitWaitSeconds?: number;
 		readonly restartDelaySeconds?: number;
 	};
-	// A role's `model` and `thinking`; `quick` takes only a `model`, omp's quick model (`--smol`) for every job and the coordinator.
-	readonly roles?: Readonly<Record<string, { readonly model?: string | readonly string[]; readonly thinking?: string }>>;
+	// A role's `model` and `thinking`, the worker's `thinkingByKind` too; `quick` takes only a `model`, omp's quick model (`--smol`) for every job and the coordinator.
+	readonly roles?: Readonly<Record<string, { readonly model?: string | readonly string[]; readonly thinking?: string; readonly thinkingByKind?: Readonly<Record<string, string | undefined>> }>>;
 	// MCP servers by name, and which go to every role and which to a given role (mcp.ts).
 	readonly mcp?: McpOptions;
 	readonly plan?: { readonly budgetUsd?: number };

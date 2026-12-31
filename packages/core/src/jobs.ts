@@ -24,7 +24,7 @@ import { fileJob } from "./ticket-file.ts";
 
 // The job runner's spawn and the job record (spec/roadmap.md, entries 9 and 11). A worker gets its own branch and worktree from HEAD, a read-only kind a detached checkout of HEAD; both live in `.arthur-worktrees/<id>` beside the repository, outside the main checkout and the home folder. The record is `<home>/jobs/<id>/`, one file per key, appearing whole; then the wrapper starts.
 
-// `kind` defaults to `worker`, `project` to the main one; left undefined, `model` and `thinking` are the role's, a limit the kind's; `decision`: the owner's decision id `arthur spawn --budget 0 --decision <id>` names, "" for none, which orchestration's check holds a paid job with no limit to (AR0355).
+// `kind` defaults to `worker`, `project` to the main one; left undefined, `model` and `thinking` are the role's (a worker's `thinking` by its ticket too, AR0911), a limit the kind's; `decision`: the owner's decision id `arthur spawn --budget 0 --decision <id>` names, "" for none, which orchestration's check holds a paid job with no limit to (AR0355).
 export type SpawnRequest = {
 	readonly task: string;
 	readonly kind?: string;
@@ -130,7 +130,7 @@ export function jobRunner(home: string, folder: string, envFile: string, limits:
 			const tickets = taskTickets(request.task);
 			const missing = tickets.filter((path) => !fileAt(root, commit, path));
 			if (missing.length > 0) throw new Error(`Ticket: ${missing.join(", ")}: no such file at HEAD (${commit.slice(0, 7)}); commit it first`);
-			const preset = await roleModel(collect, role.name);
+			const preset = await roleModel(collect, role.name, { project, tickets });
 			const { task, model: wanted = preset.model, thinking = preset.thinking } = request;
 			const { timeoutMinutes, budgetUsd } = spawnLimits(request, kind, limits);
 			const asked = { task, kind: name, project, thinking, quick: preset.quick, timeoutMinutes, budgetUsd, tickets };

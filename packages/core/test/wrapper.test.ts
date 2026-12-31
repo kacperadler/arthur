@@ -15,7 +15,7 @@ import { type AgentRun, fakeAgent, gitRepository, jobSlice, temporaryFolder, unt
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const commit = (root: string, message: string) => git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", message);
 const RECORD = ["state", "reason", "pid", "log", "result", "cost", "tool-calls", "activity", "commits"];
-const EXTENSIONS = ["env-guard.ts", "worktree-guard.ts", "steer.ts"].flatMap((file) => ["-e", join(import.meta.dirname, "..", "src", file)]);
+const EXTENSIONS = ["env-guard.ts", "worktree-guard.ts", "steer.ts", "budget.ts"].flatMap((file) => ["-e", join(import.meta.dirname, "..", "src", file)]);
 const SETTINGS = ["--config", join(import.meta.dirname, "..", "src", "job-omp.yml")];
 
 // A repository `acme`, a home folder beside it, and a runner whose agent is `agent` and whose plugins provide `collect`; the

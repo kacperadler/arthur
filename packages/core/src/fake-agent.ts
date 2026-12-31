@@ -11,17 +11,19 @@ import { pathToFileURL } from "node:url";
 // turn and the messages `before_agent_start` returned for it in `system.jsonl`, what their `context` handlers make of the conversation before each
 // `message` step in `context.jsonl`, and each `agent_end` in `ends.jsonl`, and exits with the run's code. It keeps the conversation as omp's session
 // entries in `session.jsonl`, which `--continue` goes on from and a start without it begins anew. A handler's `ctx` has a UI (`hasUI`) unless omp runs
-// with `--mode`; `ui` calls are noted in `ui.jsonl`; it is idle outside a turn (`prompt` to `end`).
+// with `--mode`; `ui` calls are noted in `ui.jsonl`; it is idle outside a turn (`prompt` to `end`). A `-p` run's start asks `before_agent_start` too.
 
-// A scripted run of the fake agent: its `steps`, played in order, then its `exitCode` (default 0); its extensions' first `failSends` messages throw, the next `dropSends` sent while idle
-// are lost with no turn (omp's prompt failing after it returned), and `ctx.compact` throws `compactError`; with `clock`, a file, `Date.now()` in the agent and its extensions answers the
-// time in ms it holds while it exists, so a test moves time. A step: `tool`, a tool call, omp's start and end events of it, `output` the tool's text and `failed` its error flag.
-// `message`: an assistant message that ends a turn, with its `cost` in USD, its `usage` in tokens and its `model` (default `fake`, provider `anthropic`); `stopReason` `stop` (the default) ends the run, `toolUse` comes before a tool call, `error` or `aborted` a
-// failed one, with omp's `error` text. `prompt`: a turn starts (`agent_start`) once an extension sent a message while idle, busy `compactMs` by `Date.now()` first (omp's compaction before it), after its
-// `before_agent_start` handlers; `cancelled`: omp prepares the turn and drops it, its handlers' answers lost and its messages waiting for the next `prompt`;
-// `compacts`: omp's compaction after those handlers, before the turn's messages. `compaction`: a compaction, noted in the conversation; with `clear`, omp's `/clear`.
-// `end`: it ends (`agent_end`) unless a `session_stop` handler continues it (8 in a row at most) or, with `continues`, says it goes on and starts none
-// (omp's compaction after it). `stdout`/`stderr`: one line. `waitFor`: until the file exists. `signal`: kills itself with it.
+// A scripted run of the fake agent: its `steps`, played in order, then its `exitCode` (default 0); its extensions' first `failSends` messages throw,
+// the next `dropSends` sent while idle are lost with no turn (omp's prompt failing after it returned), and `ctx.compact` throws `compactError`; with
+// `clock`, a file, `Date.now()` in the agent and its extensions answers the time in ms it holds while it exists, so a test moves time. A step: `tool`,
+// a tool call, omp's start and end events of it, `output` the tool's text and `failed` its error flag. `message`: an assistant message that ends a
+// turn, with its `cost` in USD, its `usage` in tokens and its `model` (default `fake`, provider `anthropic`); `stopReason` `stop` (the default) ends the
+// run, `toolUse` comes before a tool call, `error` or `aborted` a failed one, with omp's `error` text. `prompt`: a turn starts (`agent_start`) once an
+// extension sent a message while idle, busy `compactMs` by `Date.now()` first (omp's compaction before it), after its `before_agent_start` handlers;
+// `cancelled`: omp prepares the turn and drops it, its handlers' answers lost and its messages waiting for the next `prompt`; `compacts`: omp's compaction
+// after those handlers, before the turn's messages. `compaction`: a compaction, noted in the conversation; with `clear`, omp's `/clear`. `end`: it ends
+// (`agent_end`) unless a `session_stop` handler continues it (8 in a row at most) or, with `continues`, says it goes on and starts none (omp's
+// compaction after it). `stdout`/`stderr`: one line. `waitFor`: until the file exists. `signal`: kills itself with it.
 export type AgentStep =
 	| { readonly tool: string; readonly args?: Readonly<Record<string, unknown>>; readonly output?: string; readonly failed?: boolean }
 	| { readonly message: string; readonly cost?: number; readonly usage?: { readonly [key in "input" | "output" | "cacheRead" | "cacheWrite"]?: number }; readonly model?: string; readonly stopReason?: "stop" | "toolUse" | "error" | "aborted"; readonly error?: string }
@@ -114,6 +116,10 @@ for (const [index, arg] of args.entries()) {
 	extension.default(pi);
 }
 await ask("session_start", {});
+for (const answer of args.includes("-p") ? await ask("before_agent_start", { prompt: args.at(-1), systemPrompt: [BASE] }) : []) {
+	const { message } = (answer ?? {}) as { readonly message?: object };
+	if (message !== undefined) (note("system.jsonl", { messages: [message], step: at }), keep({ type: "custom_message", ...message }));
+}
 note("starts.jsonl", { pid: process.pid, cwd: process.cwd(), args });
 
 // Resolves once the line is handed to the pipe, so a signal that follows never cuts it.

@@ -39,3 +39,4 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: T2 of the AR0903 plan (plan.md at 8620a792), approved by the owner (AR-D1005).
+- 2026-12-31: Ticket approved by the owner: AR0909, review replays of ten old commits, budget $16.60; the owner: "AR-D1012 1" (AR-D1012)

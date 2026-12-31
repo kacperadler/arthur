@@ -45,3 +45,4 @@ Out:
 - 2026-12-29: Source: a review of the server's load that the owner asked for.
 - 2026-12-29: Ticket approved by the owner: AR0890, tests copy a ready Git repository instead of building one each time, budget $42.38; the owner: "AR-D975 AR-D976 AR-D977 yes" (AR-D975)
 - 2026-12-30: Line budget: the test kit (`core/testing`) goes from 500 to 550 (`test/structure.test.ts`): it stood at 500 and has 526 lines with the helper.
+- 2026-12-31: Merge AR0890 (tests copy a ready Git repository) into main; the owner: "AR-D1027 1" (AR-D1027)

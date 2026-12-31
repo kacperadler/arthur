@@ -37,4 +37,4 @@ Out:
 
 ## Decisions
 
-<!-- - YYYY-MM-DD: one decision the human made, in one line. -->
+- 2026-12-31: Ticket approved by the owner: AR0726, a recorded budget answer lifts the cap of a pre-approved ticket, budget $9.87; the owner: "AR-D1017 1" (AR-D1017)

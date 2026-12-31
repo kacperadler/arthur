@@ -36,3 +36,4 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: T7 of the AR0903 plan (plan.md at 8620a792), approved by the owner (AR-D1005).
+- 2026-12-31: Ticket approved by the owner: AR0913, an agent cannot start a worker without a ticket, budget $8.64; the owner: "AR-D1016 1" (AR-D1016)

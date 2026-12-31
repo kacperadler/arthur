@@ -38,3 +38,4 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: T10 of the AR0903 plan (plan.md at 8620a792), approved by the owner (AR-D1005).
+- 2026-12-31: Ticket approved by the owner: AR0916, the coordinator loads the core of each vision, budget $5.01; the owner: "AR-D1020 1" (AR-D1020)

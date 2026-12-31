@@ -43,3 +43,5 @@ Out:
 - 2026-12-30: Source: T3 of the AR0903 plan (plan.md at 8620a792), approved by the owner (AR-D1005).
 - 2026-12-30: The owner (AR-D1010): "A short check is not allowed when the fix changes AGENTS.md, CLAUDE.md or a .md file that is published to users, or when it removes or loosens an existing test. Those get a full round."
 - 2026-12-30: A missing test for a security or money rule, where the code itself is right, gets the short check too, which must see the new test fail (AR-D1006).
+- 2026-12-31: Ticket approved by the owner: AR0910, a short check of a fix that only a test or a text was missing, budget $16.60; the owner: "AR-D1013 1" (AR-D1013)
+- 2026-12-31: Published .md files of Arthur: README.md and docs/; a fix in a command help page may get the short check; the owner: "AR-D1024 1" (AR-D1024)

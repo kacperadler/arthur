@@ -41,3 +41,5 @@ Out:
 ## Decisions
 
 - 2026-12-30: Source: the first eval of AR0903 (AR-D998), and its approved plan.
+- 2026-12-31: Ticket approved by the owner: AR0923, nine eval scenarios read and their outdated expectations corrected, budget $4.53; the owner: "AR-D1025 1" (AR-D1025)
+- 2026-12-31: AR0923 merges before the next eval (M1); the scenarios it corrects are run again at the present effort level (high) first, so M0 and M1 are measured against the same expectations; the owner: "Merge AR0923 before the next eval, and rerun the scenarios it corrects at today's effort level first. Otherwise the two results are measured against different expectations." (AR-D1029)

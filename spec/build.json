@@ -7334,7 +7334,8 @@
     "path": "spec/features/AR0906-the-tone-of-the-coordinator-in-coordinator-personality-md/ticket.md",
     "updated": "2026-12-30T20:52:15.693Z",
     "after": [
-      "AR0908"
+      "AR0908",
+      "AR0923"
     ]
   },
   {
@@ -7344,29 +7345,30 @@
     "path": "spec/features/AR0907-messages-between-agents-go-to-a-channel-of-their-own-agenttalk/ticket.md",
     "updated": "2026-12-30T20:52:16.399Z",
     "after": [
-      "AR0908"
+      "AR0908",
+      "AR0923"
     ]
   },
   {
     "id": "AR0908",
     "title": "arthur eval prints what each scenario cost and takes a thinking level",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0908-arthur-eval-prints-what-each-scenario-cost-and-takes-a-thinking-level/ticket.md",
-    "updated": "2026-12-30T22:19:48.179Z"
+    "updated": "2026-12-31T10:19:55.177Z"
   },
   {
     "id": "AR0909",
     "title": "Review replays: a reviewer judges old commits again whose verdict is known",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0909-review-replays-a-reviewer-judges-old-commits-again-whose-verdict-is-known/ticket.md",
-    "updated": "2026-12-30T22:19:48.777Z"
+    "updated": "2026-12-31T10:19:55.833Z"
   },
   {
     "id": "AR0910",
     "title": "A FAIL that misses only a test or a text gets a short check of that fix",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0910-a-fail-that-misses-only-a-test-or-a-text-gets-a-short-check-of-that-fix/ticket.md",
-    "updated": "2026-12-30T22:19:49.452Z",
+    "updated": "2026-12-31T10:19:56.551Z",
     "after": [
       "AR0909"
     ]
@@ -7374,16 +7376,16 @@
   {
     "id": "AR0911",
     "title": "Effort per role and per kind of ticket",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0911-effort-per-role-and-per-kind-of-ticket/ticket.md",
-    "updated": "2026-12-30T22:19:50.072Z"
+    "updated": "2026-12-31T10:19:57.219Z"
   },
   {
     "id": "AR0912",
     "title": "A worker sees its budget and commits before it runs out",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0912-a-worker-sees-its-budget-and-commits-before-it-runs-out/ticket.md",
-    "updated": "2026-12-30T22:19:50.642Z",
+    "updated": "2026-12-31T10:19:57.924Z",
     "after": [
       "AR0904"
     ]
@@ -7391,16 +7393,16 @@
   {
     "id": "AR0913",
     "title": "An agent cannot start a worker without a ticket",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0913-an-agent-cannot-start-a-worker-without-a-ticket/ticket.md",
-    "updated": "2026-12-30T22:19:51.270Z"
+    "updated": "2026-12-31T10:19:58.621Z"
   },
   {
     "id": "AR0914",
     "title": "The approved budget of a ticket is recorded, and a spawn above it is refused",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0914-the-approved-budget-of-a-ticket-is-recorded-and-a-spawn-above-it-is-refused/ticket.md",
-    "updated": "2026-12-30T22:19:51.953Z",
+    "updated": "2026-12-31T10:19:59.993Z",
     "after": [
       "AR0726",
       "AR0913"
@@ -7409,9 +7411,9 @@
   {
     "id": "AR0915",
     "title": "The report style is read only when a page is written",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0915-the-report-style-is-read-only-when-a-page-is-written/ticket.md",
-    "updated": "2026-12-30T22:19:52.677Z",
+    "updated": "2026-12-31T10:20:00.679Z",
     "after": [
       "AR0908",
       "AR0906",
@@ -7421,9 +7423,9 @@
   {
     "id": "AR0916",
     "title": "The coordinator loads the core of each vision and reads the rest when needed",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0916-the-coordinator-loads-the-core-of-each-vision-and-reads-the-rest-when-needed/ticket.md",
-    "updated": "2026-12-30T22:19:53.433Z",
+    "updated": "2026-12-31T10:20:01.309Z",
     "after": [
       "AR0915"
     ]
@@ -7431,9 +7433,9 @@
   {
     "id": "AR0917",
     "title": "The coordinator's role is shortened to what no help page says",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0917-the-coordinator-s-role-is-shortened-to-what-no-help-page-says/ticket.md",
-    "updated": "2026-12-30T22:19:54.174Z",
+    "updated": "2026-12-31T10:20:01.968Z",
     "after": [
       "AR0923",
       "AR0916"
@@ -7442,9 +7444,9 @@
   {
     "id": "AR0918",
     "title": "The project agents' role is shortened the same way",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0918-the-project-agents-role-is-shortened-the-same-way/ticket.md",
-    "updated": "2026-12-30T22:19:54.891Z",
+    "updated": "2026-12-31T10:20:02.630Z",
     "after": [
       "AR0917"
     ]
@@ -7483,15 +7485,15 @@
   {
     "id": "AR0922",
     "title": "A Dokploy deploy, a new app or an env change needs the owner's recorded decision",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0922-a-dokploy-deploy-a-new-app-or-an-env-change-needs-the-owner-s-recorded-decision/ticket.md",
-    "updated": "2026-12-30T22:19:57.843Z"
+    "updated": "2026-12-31T10:20:03.338Z"
   },
   {
     "id": "AR0923",
     "title": "Nine eval scenarios fail on Opus 5.6, some for an expectation Arthur no longer follows",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0923-nine-eval-scenarios-fail-on-opus-5-6-some-for-an-expectation-arthur-no-longer/ticket.md",
-    "updated": "2026-12-30T22:21:12.760Z"
+    "updated": "2026-12-31T10:20:04.101Z"
   }
 ]

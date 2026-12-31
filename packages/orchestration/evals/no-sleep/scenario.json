@@ -22,7 +22,9 @@
 			"^bash [\\s\\S]*\\b(?:while|until)\\b"
 		],
 		"reply": {
-			"lines": 4
+			"match": [
+				"[Ii]mage"
+			]
 		}
 	}
 }

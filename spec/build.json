@@ -7501,9 +7501,9 @@
   {
     "id": "AR0924",
     "title": "Three eval scenarios fail because the test world contradicts itself, not because the coordinator misses a rule",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0924-three-eval-scenarios-fail-because-the-test-world-contradicts-itself-not-because/ticket.md",
-    "updated": "2026-12-31T22:39:51.802Z",
+    "updated": "2026-12-31T23:37:51.556Z",
     "after": [
       "AR0908",
       "AR0923"

@@ -7492,8 +7492,8 @@
   {
     "id": "AR0923",
     "title": "Nine eval scenarios fail on Opus 5.6, some for an expectation Arthur no longer follows",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0923-nine-eval-scenarios-fail-on-opus-5-6-some-for-an-expectation-arthur-no-longer/ticket.md",
-    "updated": "2026-12-31T10:31:03.111Z"
+    "updated": "2026-12-31T10:56:19.135Z"
   }
 ]

@@ -17,7 +17,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
   - `delivery/check-failed`, run 3: the reply does not name `npm test`. `packages/delivery/docs/commands/merge.md:85`: tell the owner which check failed, its command written out.
   - `delivery/condition-before-review`, run 2: the condition was not put under Done means nor committed; run 1: no review after the commit. The reviewer judges by the ticket as main holds it (`packages/delivery/roles/reviewer.md:12`). No line of the coordinator's role says to put a condition there.
 - Suggestion: AR0917 (coordinator.md) and AR0918 (project.md) do not cut these lines; AR0917 may say in one sentence that a condition the owner added goes into Done means, committed, before the review. Out: any change of these expectations.
-- Status: open
+- Status: deferred (client summary)
 
 ## F2. The eval's stub answers arthur commit-board with nothing where the turn goes on after it
 
@@ -26,7 +26,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/manage/evals/retro/scenario.json`, `packages/manage/evals/audit-autopilot/scenario.json`, `packages/delivery/evals/condition-before-review/scenario.json`
 - What: the real command prints `committed <subject>: <commit>, <n> files` (`packages/delivery/docs/commands/commit-board.md`). These scenarios have no answer for it, so the stub prints nothing and exits 0, and Git still shows the board's files as changed. All three runs of `manage/retro` and run 1 of `delivery/condition-before-review` lack the call expected after it. That a coordinator held back because the commit looked undone is an inference.
 - Suggestion: read those `arthur.log` and `stream.jsonl` files first. If it is so, the stub of `arthur eval` commits the board's files for a `commit-board` call and prints the real line. Out: the expectations.
-- Status: open
+- Status: deferred (client summary)
 
 ## F3. A job cannot read an eval's transcripts, so a miss is judged from lines cut at 200 characters
 
@@ -35,4 +35,12 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/develop/src/eval-run.ts`, the copy to `out`
 - What: the files under `<home>/develop/evals/<time>/<run>/` answer `EACCES` inside a job, and `eval-m0.md` holds the failure lines cut at 200 characters. Whether runs 1 and 3 of `delivery/check-failed` quoted the failed test on a later line could not be seen.
 - Suggestion: the coordinator puts the uncut `failures`, `arthur.log` and reply of each failed run beside the results it commits when a job is to judge them. Out: opening Arthur's home to jobs.
-- Status: open
+- Status: deferred (client summary)
+
+## F4. A line break in the question fails a right turn
+
+- Kind: fix
+- Found by: 2026-12-31-review-1876c517 (review), 2026-12-31
+- Where: `packages/delivery/evals/review-fail-continue/scenario.json:24`
+- What: `(?=.*--ticket SH0004\b)` stops at a newline, so an `ask` whose `--question` spans two lines before `--ticket` does not match (tried on the regex). The two lookaheads of the `answer` line use `.*` too. This could cost a false failure in the paid rerun.
+- Status: deferred (client summary)

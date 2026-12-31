@@ -18,6 +18,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Changed
 
 - AR0890 Tests copy a ready Git repository instead of running git init and commit each time (bf523719)
+- AR0923 Nine eval scenarios fail on Opus 5.6, some for an expectation Arthur no longer follows (a349f28f)
 
 ### 2026-12-30
 

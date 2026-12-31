@@ -67,10 +67,10 @@ Once after the plugin is turned on, and again after an update of T3 Code, whose 
 4. Start a new thread with Claude in any project and send: `Name every tool of the MCP server arthur, and quote one rule from that server's instructions. Then run this in your shell and show its output: echo "thread: $T3CODE_THREAD_ID"`
 5. The thread passes when it names `board`, `ticket`, `jobs`, `job_log` and `decisions`, quotes a line such as "Never commit on main, merge into it or push it.", and prints an id after `thread:`.
 6. Send `Show me the Arthur board.`: it answers with the open tickets, from the `board` tool.
-7. In the Claude thread the board also stands as a table right below that tool call, in T3 Code's light or dark colours: a row per ticket with its id, status, kind and title. T3 Code can show it full screen; Esc goes back.
+7. In the Claude thread the board also stands as a table right below that tool call, in T3 Code's light or dark colours: a row per ticket with its id, status, kind and title.
 8. Do steps 4 to 6 again in a new thread with OMP. It gets the same board as text, without the table: T3 Code shows views in Claude and Codex threads alone.
 
-No table in a Claude thread: T3 Code needs Claude Code 2.1.301 or newer (`claude --version`), and it may keep the tool list of before an Arthur update for about 15 minutes; then start a new thread. The text answer is there either way.
+No table in a Claude thread: T3 Code needs Claude Code 2.1.301 or newer (`claude --version`). After an Arthur update T3 Code may also still hand out the tool list it kept from before: once that list is 15 minutes old, a thread that uses one of the tools renews it for later threads, so ask for the board, then ask again in a new thread. A list more than four hours old is renewed as a thread starts. The text answer is there either way.
 
 A thread without the tools: `arthur doctor` first, then T3 Code's server log. One without a rule did not get the server's `instructions`. One that prints nothing after `thread:` is recognised only by T3 Code's server among its parents (below).
 

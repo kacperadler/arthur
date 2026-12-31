@@ -65,7 +65,7 @@ addEventListener("message", ({ source, data }) => {
 	if (method === "ui/notifications/tool-cancelled") show("The call was cancelled");
 	if (method === "ping" || method === "ui/resource-teardown") post({ id, result: {} });
 });
-const hello = { protocolVersion: "2026-01-26", appInfo: { name: "arthur-board", version: "1.0.0" }, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] } };
+const hello = { protocolVersion: "2026-01-26", appInfo: { name: "arthur-board", version: "1.0.0" }, appCapabilities: { availableDisplayModes: ["inline"] } };
 post({ id: "hello", method: "ui/initialize", params: hello });
 </script>
 </body>

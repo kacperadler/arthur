@@ -47,7 +47,7 @@ function page() {
 
 test("the page greets its host, takes its theme, then says it is ready and how large it is", () => {
 	const { sent, style, say, resize } = page();
-	assert.deepEqual(sent.splice(0), [{ jsonrpc: "2.0", id: "hello", method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "arthur-board", version: "1.0.0" }, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] } } }]);
+	assert.deepEqual(sent.splice(0), [{ jsonrpc: "2.0", id: "hello", method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "arthur-board", version: "1.0.0" }, appCapabilities: { availableDisplayModes: ["inline"] } } }]);
 	resize();
 	say({ id: "other", result: {} });
 	say({ id: "hello", error: { code: -32000, message: "no" } });
@@ -59,7 +59,7 @@ test("the page greets its host, takes its theme, then says it is ready and how l
 	resize();
 	assert.deepEqual(sent.splice(0), [{ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { width: 501, height: 91 } }]);
 	say({ method: "ui/notifications/host-context-changed", params: { theme: "light" } });
-	say({ method: "ui/notifications/host-context-changed", params: { displayMode: "fullscreen" } });
+	say({ method: "ui/notifications/host-context-changed", params: { locale: "en-US" } });
 	assert.deepEqual([style.colorScheme, style["--font-sans"]], ["light", "Inter"], "a change names only what changed");
 	const bare = page();
 	bare.say({ id: "hello", result: {} });

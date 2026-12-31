@@ -1,13 +1,16 @@
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { holds } from "@arthur/core/lock";
 import type { OptionTable, Tool } from "@arthur/core/option-table";
 import type { OptionProblem, Options, Plugin } from "@arthur/core/plugin";
 import { serve } from "./mcp-server.ts";
 import { readTools } from "./read-tools.ts";
+import { removeEntry, requirements, writeEntry } from "./t3-settings.ts";
 import { inT3Thread } from "./t3-thread.ts";
 
-// The t3code plugin (spec/roadmap.md, entry 137): `arthur mcp`, the MCP server a T3 Code thread reads Arthur's state from; the
-// actor `t3code`; and, in a process started from T3 Code, the refusal of every command a job may not run. docs/t3code.md.
+// The t3code plugin (spec/roadmap.md, entries 137 and 138): `arthur mcp`, the MCP server a T3 Code thread reads Arthur's state
+// from; its entry in T3 Code's settings (t3-settings.ts), written at `arthur run`'s start; the actor `t3code`; and, in a process
+// started from T3 Code, the refusal of every command a job may not run. docs/t3code.md.
 
 // Its options file too (`./options`), which `arthur setup` reads: what it is in one line, the tools it runs, its options.
 export const summary = "t3code: arthur mcp, an MCP server over stdio that lets a T3 Code thread read the board, tickets, jobs and open decisions";
@@ -16,20 +19,32 @@ export const tools: readonly Tool[] = [];
 
 export const table: OptionTable = {};
 
-const USAGE = "usage: arthur mcp [--from <folder>] [--project <name>]";
+const USAGE = "usage: arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove";
 const REFUSAL = "refused in a process started from T3 Code: it runs only the commands a job may run, and arthur mcp; run it in a terminal outside T3 Code, or ask the coordinator";
 
 export function checkOptions(options: Options): OptionProblem[] {
 	return Object.keys(options).map((key) => ({ path: key, problem: "unknown option; t3code has no options but enabled" }));
 }
 
+// Whether an `arthur run` runs on the home that holds `file`, its run.pid: the pid there, then the boot it ran in.
+function running(file: string): boolean {
+	try {
+		return process.kill(Number.parseInt(readFileSync(file, "utf8")), 0);
+	} catch {
+		return false;
+	}
+}
+
 export function t3code(options: { readonly enabled?: boolean } = {}): Plugin {
+	let folder = "";
 	return {
 		name: "t3code",
 		module: import.meta.url,
 		options,
 		check: checkOptions,
+		doctor: (_, { home }) => requirements(join(home, "t3code"), () => running(join(home, "run.pid"))),
 		setup(host) {
+			folder = host.folder;
 			let serving = false;
 			// Looked for once: a process's parents that count do not change.
 			let found: boolean | undefined;
@@ -47,6 +62,10 @@ export function t3code(options: { readonly enabled?: boolean } = {}): Plugin {
 				doc: new URL("../docs/commands/mcp.md", import.meta.url),
 				async run({ args, project }) {
 					const [flag, folder = process.cwd()] = args;
+					if (flag === "remove" && args.length === 1) {
+						console.log(`arthur mcp remove: ${removeEntry(host.folder)}`);
+						return;
+					}
 					if (args.length > 0 && (args.length !== 2 || flag !== "--from" || folder === "")) {
 						console.error(USAGE);
 						return 2;
@@ -57,6 +76,14 @@ export function t3code(options: { readonly enabled?: boolean } = {}): Plugin {
 					await serve(process.stdin, process.stdout, readTools(host, resolve(folder), project), host.secrets);
 				},
 			});
+		},
+		// An entry that cannot be written costs T3 Code's threads the tools, not Arthur its start; `arthur doctor` says so too.
+		start() {
+			try {
+				writeEntry(folder);
+			} catch (error) {
+				console.error(`t3code: ${(error as Error).message}`);
+			}
 		},
 	};
 }

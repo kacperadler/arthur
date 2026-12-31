@@ -83,7 +83,7 @@ flowchart TD
 
   subgraph REACH[For clients]
     server[server<br/>private network only]
-    t3code[t3code, partly built<br/>arthur mcp over stdio, for T3 Code threads<br/>reads the board, jobs, open decisions]
+    t3code[t3code, partly built<br/>arthur mcp over stdio, for T3 Code threads<br/>reads the board, jobs, open decisions<br/>writes its entry in T3 Code's settings]
     server ~~~ t3code
   end
 

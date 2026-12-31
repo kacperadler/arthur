@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2027-01-01
+
+#### Added
+
+- AR0909 Review replays: a reviewer judges old commits again whose verdict is known (f9fa2a28)
+
 ### 2026-12-31
 
 #### Added

@@ -51,7 +51,7 @@ function reply() {
 		fs.mkdirSync(path.dirname(file), { recursive: true });
 		fs.writeFileSync(file, text);
 	}
-	const [output, exit] = answer.commits ? commitBoard(rest) : [answer.output ?? "", answer.exit ?? 0];
+	const [output, exit = 0] = answer.commits ? commitBoard(rest) : [answer.output ?? "", answer.exit];
 	if (output !== "") process.stdout.write(output.endsWith("\\n") ? output : output + "\\n");
 	process.exitCode = exit;
 }
@@ -60,11 +60,11 @@ function commitBoard([subject = "", ...more]) {
 	const git = (...args) => spawnSync("git", ["-c", "core.hooksPath=/dev/null", "-C", repo, ...args], { encoding: "utf8" });
 	const status = git("status", "--porcelain", "--no-renames", "-z", "--untracked-files=all", "--", ...board).stdout;
 	const changed = status.split("\\0").filter(Boolean).map((entry) => entry.slice(3));
-	if (changed.length === 0) return ["nothing to commit: no file of " + board.map((each) => each.replace(":(glob)", "")).join(", ") + " changed in " + repo, 0];
+	if (changed.length === 0) return ["nothing to commit: no file of " + board.map((each) => each.replace(":(glob)", "")).join(", ") + " changed in " + repo];
 	git("update-index", "--add", "--remove", "--", ...changed);
 	const done = git("commit", "--quiet", "-m", subject, "--", ...changed);
 	if (done.status !== 0) return ["arthur commit-board: " + subject + " not committed: " + done.stderr.trim().split("\\n").at(-1) + "; fix what it names, then run it again", 1];
-	return ["committed " + subject + ": " + git("rev-parse", "--short", "HEAD").stdout.trim() + ", " + changed.length + (changed.length === 1 ? " file" : " files"), 0];
+	return ["committed " + subject + ": " + git("rev-parse", "--short", "HEAD").stdout.trim() + ", " + changed.length + (changed.length === 1 ? " file" : " files")];
 }
 `;
 	writeFileSync(stub, script);

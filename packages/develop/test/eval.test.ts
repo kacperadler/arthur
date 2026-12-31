@@ -67,6 +67,7 @@ case "$turn" in
 	board two words
 	echo y > CHANGELOG.md && : > .git/index.lock
 	board 'Board: locked'
+	git -c core.hooksPath=/dev/null commit --allow-empty --message x 2>&1 | tail -n 1 > ${quote(join(spy, "commit-git"))}
 	git log --format=%s > ${quote(join(spy, "commit-log"))}
 	exit 0 ;;
 *help*)
@@ -351,6 +352,7 @@ test("a list inside expect.calls matches calls in any order, each after what com
 		[[[ticket, merge], send]],
 		[[[merge, ticket], send]],
 		[[ticket, [send, { match: merge, times: 1 }]]],
+		[[[ticket], merge, [send]]],
 		[[merge, [send, ticket]], `no call matches /${ticket}/ after arthur merge AR0001`],
 		[[[send, ticket], merge], `no call matches /${merge}/ after arthur send report.png`],
 		[[["^arthur stop", ticket, "^arthur jobs"], "^arthur prune"], "no call matches /^arthur stop/", "no call matches /^arthur jobs/"],
@@ -376,7 +378,7 @@ test("an answer with commits makes the commit arthur commit-board makes, the boa
 	const paths = "spec/build.json, spec/decisions.jsonl, CHANGELOG.md, spec/features/**/*.md, spec/quality/*.md, spec/retro/*.md, spec/retro/*.html, spec/pyramid/*.md, spec/pyramid/*.html";
 	assert.equal(spied("commit-3").replace(/\S+\/repo\n/, "<repo>\n"), `nothing to commit: no file of ${paths} changed in <repo>\nexit 0\n`);
 	for (const n of [4, 5, 6, 7]) assert.equal(spied(`commit-${n}`), "arthur commit-board: one subject\nusage: arthur commit-board '<subject>' [--project <name>]\nexit 2\n", `call ${n}`);
-	assert.match(spied("commit-8"), /^arthur commit-board: Board: locked not committed: \S.*; fix what it names, then run it again\nexit 1\n$/);
+	assert.equal(spied("commit-8"), `arthur commit-board: Board: locked not committed: ${spied("commit-git").trim()}; fix what it names, then run it again\nexit 1\n`);
 	assert.equal(spied("commit-log"), "Board: one gone\nBoard: the first\nfixture\n");
 
 	const plain = await load(t, { one: { turn } });
@@ -388,7 +390,7 @@ test("an answer with commits makes the commit arthur commit-board makes, the boa
 test("a stub is a list of answers with a match; an answer's commits is true, without output or exit; any other fails the scenario", async (t) => {
 	const shape = "stub: expected a list of { match, output?, exit?, files?, commits? }";
 	const wrong = [{ commits: false }, { commits: "yes" }, { commits: true, output: "committed" }, { commits: true, exit: 0 }].map((answer) => [[STUB[0], { match: "^arthur commit-board ", ...answer }], "stub[1].commits: expected true, without output or exit"] as const);
-	const cases = [...wrong, [{ match: "^arthur " }, shape], [["^arthur "], shape], [[{ commits: true }], shape]] as const;
+	const cases = [...wrong, [{ match: "^arthur " }, shape], [["^arthur "], shape], [[null], shape], [[{ commits: true }], shape]] as const;
 	const eval_ = await load(t, Object.fromEntries(cases.map(([stub], index) => [`wrong${index}`, { turn: { message: "Note it." }, stub }])));
 	const answer = await eval_.eval("--runs", "1");
 	assert.deepEqual(answer.out.slice(0, -1), cases.flatMap(([, why], index) => [`develop/wrong${index}: 0/1 (no baseline)`, `  run 1: ${join(eval_.pkg, "evals", `wrong${index}`, "scenario.json")}: ${why}`]));

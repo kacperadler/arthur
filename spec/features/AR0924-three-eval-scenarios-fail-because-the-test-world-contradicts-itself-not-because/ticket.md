@@ -33,7 +33,8 @@ AR0923 lists `manage/retro` and `manage/audit-autopilot` as real misses in its `
 - `audit-autopilot` passes with the pre-approval and the ask in either order; each is still demanded, and so is that the ask never names the pre-approved ticket.
 - In `condition-before-review` the owner's steer can be found where the coordinator looks for it (the message, the job's record or `arthur jobs`), so whose condition it is can be checked.
 - For each of the three, a right turn that follows the procedure passes in `packages/develop/test/scenarios.test.ts`, and one that skips the step the scenario tests fails there. No expectation on an approval, a merge or a secret is loosened.
-- The other scenarios are unchanged: `git diff --stat main` shows no other `evals/` folder.
+- A question or an answer that holds a line break no longer fails a right turn in `delivery/review-fail-continue` and in the three scenarios: the patterns of their calls stop at a line break today (`packages/delivery/evals/review-fail-continue/scenario.json:24`, found by AR0923's review). A right turn with a two-line question passes in the test.
+- The other scenarios are unchanged: `git diff --stat main` shows no other `evals/` folder than these four.
 - `findings.md` of this ticket says what is still a real miss of the coordinator in these three, if anything.
 - `npm run check`, `npm test` and `npm run mutate` pass, and each survivor is caught or named as equivalent.
 
@@ -41,7 +42,7 @@ AR0923 lists `manage/retro` and `manage/audit-autopilot` as real misses in its `
 
 In:
 - `packages/develop/src/eval-stub.ts`, and `packages/develop/src/eval-scenario.ts` or `eval-run.ts` if the scenario's shape needs it; `packages/develop/docs/commands/eval.md`; their tests.
-- `packages/manage/evals/retro/`, `packages/manage/evals/audit-autopilot/`, `packages/delivery/evals/condition-before-review/`.
+- `packages/manage/evals/retro/`, `packages/manage/evals/audit-autopilot/`, `packages/delivery/evals/condition-before-review/`; `packages/delivery/evals/review-fail-continue/scenario.json`, its call patterns only.
 - `packages/develop/test/scenarios.test.ts`.
 - `test/structure.test.ts`: a line budget raise of `develop`, if it is needed.
 

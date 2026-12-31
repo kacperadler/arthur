@@ -7265,9 +7265,9 @@
   {
     "id": "AR0898",
     "title": "t3code plugin: the board as a view inside a Claude or Codex thread of T3 Code",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0898-t3code-plugin-the-board-as-a-view-inside-a-claude-or-codex-thread-of-t3-code/ticket.md",
-    "updated": "2026-12-30T09:19:07.879Z",
+    "updated": "2026-12-31T15:27:52.364Z",
     "after": [
       "AR0897"
     ]
@@ -7361,9 +7361,9 @@
   {
     "id": "AR0909",
     "title": "Review replays: a reviewer judges old commits again whose verdict is known",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0909-review-replays-a-reviewer-judges-old-commits-again-whose-verdict-is-known/ticket.md",
-    "updated": "2026-12-31T10:19:55.833Z"
+    "updated": "2026-12-31T15:27:51.006Z"
   },
   {
     "id": "AR0910",
@@ -7378,9 +7378,9 @@
   {
     "id": "AR0911",
     "title": "Effort per role and per kind of ticket",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0911-effort-per-role-and-per-kind-of-ticket/ticket.md",
-    "updated": "2026-12-31T10:19:57.219Z"
+    "updated": "2026-12-31T15:27:49.650Z"
   },
   {
     "id": "AR0912",

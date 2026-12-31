@@ -7275,9 +7275,9 @@
   {
     "id": "AR0899",
     "title": "t3code plugin: ticket_new hands Arthur a new ticket from a T3 Code thread, always in planning",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0899-t3code-plugin-ticket-new-hands-arthur-a-new-ticket-from-a-t3-code-thread-always/ticket.md",
-    "updated": "2026-12-30T09:19:09.632Z",
+    "updated": "2026-12-31T23:56:48.093Z",
     "after": [
       "AR0898"
     ]
@@ -7378,9 +7378,9 @@
   {
     "id": "AR0911",
     "title": "Effort per role and per kind of ticket",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0911-effort-per-role-and-per-kind-of-ticket/ticket.md",
-    "updated": "2026-12-31T23:55:57.513Z"
+    "updated": "2026-12-31T23:56:46.562Z"
   },
   {
     "id": "AR0912",
@@ -7501,9 +7501,9 @@
   {
     "id": "AR0924",
     "title": "Three eval scenarios fail because the test world contradicts itself, not because the coordinator misses a rule",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0924-three-eval-scenarios-fail-because-the-test-world-contradicts-itself-not-because/ticket.md",
-    "updated": "2026-12-31T23:37:51.556Z",
+    "updated": "2026-12-31T23:56:45.480Z",
     "after": [
       "AR0908",
       "AR0923"

@@ -75,6 +75,13 @@ test("the line of maxAgents in the option table says a project's file may cap it
 	assert.match(table.maxAgents?.about ?? "", /across every project .*; a project's file may cap its own jobs below it$/);
 });
 
+// AR0911: the table is where a person finds that the worker alone has levels by ticket kind, and roles.quick no role's keys.
+test("the option table holds the keys of roles.worker, a level for each ticket kind in them, and of roles.quick", () => {
+	const own = everyOption(table).flatMap(({ path }) => (/^roles\.(?:worker|quick)\./.test(path) ? [path] : []));
+	const kinds = ticketKinds.map((kind) => `roles.worker.thinkingByKind.${kind}`);
+	assert.deepEqual(own, ["roles.worker.model", "roles.worker.thinking", "roles.worker.thinkingByKind", ...kinds, "roles.quick.model"]);
+});
+
 test("each wrong option is refused, naming its path", () => {
 	assert.deepEqual(
 		paths({

@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `test/structure.test.ts:65`
 - What: after this ticket `packages/t3code/src` counts 587 lines, against 500 in the AR0894 plan's estimate for the same parts (server 110, read tools 150, thread detection 50, settings 110, plugin and command 80). The plan estimates 80 more for the board view and 200 for the hand-over, about 867 in all (an inference from those estimates). The settings part took 227 lines, not 110: the file is changed in place, so a key like `"1"` keeps its order and a long number its digits.
 - Suggestion: AR0898 to AR0900 raise the budget to 900 when they need it, the reason in the ticket's Decisions. Out: a change now, while the package is within 800.
-- Status: open
+- Status: deferred (client summary)

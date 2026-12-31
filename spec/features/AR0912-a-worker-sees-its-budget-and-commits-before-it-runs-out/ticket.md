@@ -40,3 +40,4 @@ Out:
 
 - 2026-12-30: Source: T6 of the AR0903 plan (plan.md at 8620a792), approved by the owner (AR-D1005).
 - 2026-12-31: Ticket approved by the owner: AR0912, a worker sees its budget and commits before it runs out, budget $16.60; the owner: "AR-D1015 1" (AR-D1015)
+- 2026-12-31: The core's line budget goes from 7850 to 7900, for the new extension budget.ts; the plan expected 7850, which AR0895 already used.

@@ -7385,9 +7385,9 @@
   {
     "id": "AR0912",
     "title": "A worker sees its budget and commits before it runs out",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0912-a-worker-sees-its-budget-and-commits-before-it-runs-out/ticket.md",
-    "updated": "2026-12-31T10:31:04.420Z",
+    "updated": "2026-12-31T14:27:13.184Z",
     "after": [
       "AR0904"
     ]

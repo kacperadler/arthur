@@ -7361,9 +7361,9 @@
   {
     "id": "AR0909",
     "title": "Review replays: a reviewer judges old commits again whose verdict is known",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0909-review-replays-a-reviewer-judges-old-commits-again-whose-verdict-is-known/ticket.md",
-    "updated": "2026-12-31T20:01:38.547Z"
+    "updated": "2026-12-31T22:39:48.095Z"
   },
   {
     "id": "AR0910",
@@ -7378,9 +7378,9 @@
   {
     "id": "AR0911",
     "title": "Effort per role and per kind of ticket",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0911-effort-per-role-and-per-kind-of-ticket/ticket.md",
-    "updated": "2026-12-31T15:27:49.650Z"
+    "updated": "2026-12-31T22:39:53.326Z"
   },
   {
     "id": "AR0912",
@@ -7501,9 +7501,9 @@
   {
     "id": "AR0924",
     "title": "Three eval scenarios fail because the test world contradicts itself, not because the coordinator misses a rule",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0924-three-eval-scenarios-fail-because-the-test-world-contradicts-itself-not-because/ticket.md",
-    "updated": "2026-12-31T19:24:19.277Z",
+    "updated": "2026-12-31T22:39:51.802Z",
     "after": [
       "AR0908",
       "AR0923"

@@ -162,6 +162,12 @@ test("an entry the plugin wrote is renewed once Node or Arthur moved; enabled, e
 	assert.equal((await lines(true)).entry, "ok (switched off in T3 Code)");
 	// The next move finds what this start wrote.
 	assert.equal(readFileSync(join(folder, "entry.json"), "utf8"), JSON.stringify(["stdio", "/bin/sh", ARGS]));
+	for (const at of [3, 4, 5]) {
+		const args = ARGS.with(at, "/gone");
+		writeFileSync(join(folder, "entry.json"), JSON.stringify([old.type, old.command, args]));
+		writeFileSync(file, settings({ enabled: true, transport: { ...old, args } }));
+		assert.equal((await lines(true)).entry, `missing: the entry arthur of ${file} names /gone, which is gone`, String(at));
+	}
 	writeFileSync(join(folder, "entry.json"), JSON.stringify([old.type, old.command, old.args]));
 	writeFileSync(file, stale);
 	await remove();

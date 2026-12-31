@@ -132,7 +132,7 @@ test("SIGTERM ends arthur mcp as its stdin's end does, its command logged", asyn
 	assert.deepEqual(ran(folder), [["t3code", "command-ran", "mcp", 0]]);
 });
 
-test("arthur run puts the entry in T3 Code's settings, whose command answers for the thread's folder; doctor shows it and mcp remove takes it out", async () => {
+test("arthur run puts the entry in T3 Code's settings, whose command answers for the thread's folder; doctor shows it and mcp remove takes it out", async (t) => {
 	const folder = arthurFolder("t3code()");
 	const T3CODE_HOME = temporaryFolder();
 	const file = join(T3CODE_HOME, "userdata", "settings.json");
@@ -148,6 +148,8 @@ test("arthur run puts the entry in T3 Code's settings, whose command answers for
 	assert.deepEqual(doctor(), next);
 	assert.equal(readFileSync(file, "utf8"), '{ "theme": "dark" }\n', "only arthur run writes it");
 	const daemon = spawn(process.execPath, [CLI, "run"], { cwd: folder, env: environment({ T3CODE_HOME }), stdio: ["ignore", "pipe", "inherit"] });
+	// A failed assertion ends the test, not this process, which node would wait for.
+	t.after(() => daemon.kill("SIGKILL"));
 	let said = "";
 	daemon.stdout.setEncoding("utf8").on("data", (chunk) => (said += chunk));
 	await until("arthur run started", () => said.includes("arthur run: pid "));

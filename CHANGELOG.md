@@ -12,6 +12,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0897 t3code plugin: Arthur adds its own entry to T3 Code's settings, takes it out with arthur mcp remove, and arthur doctor shows it (427e9b71)
 - AR0905 Discord: one bot reads each channel, and one bot with a wrong token never blocks the others (0611e87c)
 - AR0908 arthur eval prints what each scenario cost and takes a thinking level (acb65cc2)
+- AR0912 A worker sees its budget and commits before it runs out (b7331f19)
 
 #### Fixed
 

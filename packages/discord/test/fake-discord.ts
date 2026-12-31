@@ -107,7 +107,11 @@ export async function fakeDiscord(t: TestContext) {
 		}
 		if (call === "GET /gateway/bot") return json(response, 200, { url: api.gatewayUrl ?? `ws://127.0.0.1:${port}`, shards: 1, session_start_limit: { total: 1000, remaining: api.remaining, reset_after: api.resetAfter, max_concurrency: 1 } });
 		if (call === "GET /applications/@me") return json(response, 200, { ...application(api.flags), id: app });
-		if (call === `GET /guilds/${GUILD}`) return api.outside.has(asking) ? json(response, 404, { message: "Unknown Guild", code: 10004 }) : json(response, 200, guild(api.members, api.mfa));
+		if (call === `GET /guilds/${GUILD}`) {
+			if (api.outside.has(asking)) return json(response, 404, { message: "Unknown Guild", code: 10004 });
+			const { approximate_member_count, approximate_presence_count, ...rest } = guild(api.members, api.mfa);
+			return json(response, 200, url.searchParams.get("with_counts") === "true" ? { ...rest, approximate_member_count, approximate_presence_count } : rest);
+		}
 		// Discord answers 403 for a channel the bot may not view, whatever the call.
 		if (hidden.has(`${asking} ${/^\/channels\/(\d+)/.exec(url.pathname)?.[1]}`)) return json(response, 403, { message: "Missing Access", code: 50001 });
 		const lookup = request.method === "GET" ? /^\/channels\/(\d+)$/.exec(url.pathname)?.[1] : undefined;

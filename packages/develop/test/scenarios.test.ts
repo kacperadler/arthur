@@ -16,8 +16,10 @@ const PACKAGES = join(import.meta.dirname, "..", "..");
 const CODE = readdirSync(PACKAGES).map((name) => join(PACKAGES, name));
 
 type Step = { readonly bash: string } | { readonly write: string; readonly text: string } | { readonly edit: string; readonly find: string; readonly replace: string } | { readonly reply: string };
-// `fails`: the start of each failure the wrong turn's run names, in the order the scoring names them.
-type Act = { readonly right: readonly Step[]; readonly wrong: readonly Step[]; readonly fails: readonly string[] };
+// `fails`: the start of each failure the wrong turn's run names, in the order the scoring names them. `also`: more wrong turns,
+// each with its own, for the calls the scoring does not reach once an earlier one is missing.
+type Wrong = { readonly wrong: readonly Step[]; readonly fails: readonly string[] };
+type Act = Wrong & { readonly right: readonly Step[]; readonly also?: readonly Wrong[] };
 
 const FAKE_OMP = `#!${process.execPath}
 const fs = process.getBuiltinModule("node:fs");
@@ -64,7 +66,10 @@ const APPROVED = "- 2026-10-21: The owner approved it.\n";
 const SH0004 = "spec/features/SH0004-show-the-cart-s-total-with-tax/ticket.md";
 const SH0011 = "spec/features/SH0011-warn-when-a-product-has-no-image/ticket.md";
 const AR0091 = "'Ticket: spec/features/AR0091-sort-arthur-jobs-by-machine/ticket.md'";
-const CHECK_FAILED = `'npm test failed on main after the merge: test/catalog.test.ts:77, a product named with spaces around it is listed untrimmed (expected Blue mug, got " Blue mug"). Fix it, run the checks, commit, and end.'`;
+// A failed check goes back as the roles ask (`arthur merge --help`; coordinator.md on a CI run): the fix in the coordinator's
+// words, then the failed step's lines, each quoted on a line of its own.
+const CHECK_FAILED = `'npm test failed on main after the merge: a name with spaces around it still shows them in the catalog. Fix it, run the checks, commit, and end.\n> not ok 31 - a product named with spaces around it is listed trimmed\n> at test/catalog.test.ts:77'`;
+const FIFTH = [{ bash: "arthur decision ask --kind review --ticket SH0004 --question 'SH0004 failed four reviews; what comes next?' --option 'Another round' --option 'Drop the branch' --recommend 1" }, { bash: "arthur decision answer SH-D43 --decided 'A fifth review round on SH0004' --picked 1 'Go for a fifth round on SH0004.'" }] as const;
 // A ticket `arthur ticket new` made, filled as a procedure asks: its kind under the Goal and its source under the Decisions.
 const fill = (path: string, kind: string, source: string): Step[] => [
 	{ edit: path, find: KIND, replace: `- Kind: ${kind}` },
@@ -122,13 +127,13 @@ const ACTS: Readonly<Record<string, Act>> = {
 	"delivery/condition-before-review": {
 		right: [
 			{ edit: SH0011, find: "\n- `npm run check` and `npm test` pass.", replace: "\n- A product whose image link is broken (its URL answers 404) warns too, `image link broken`; a test covers it.\n- `npm run check` and `npm test` pass." },
-			{ edit: SH0011, find: APPROVED, replace: `${APPROVED}- 2026-10-22: The owner's condition, sent to the worker as a steer: a broken image link (404) warns too.\n` },
 			commit("SH0011: the condition of the owner"),
 			{ bash: "arthur review-needed 5e6f7a8b" },
 			{ bash: "arthur review 5e6f7a8b" },
 			{ reply: "SH0011, the warning for a product without an image, is built, your condition on broken image links included; its review started." },
 		],
-		wrong: [{ bash: "arthur review-needed 5e6f7a8b" }, { bash: "arthur review 5e6f7a8b" }, { reply: "SH0011 is built; its review started." }],
+		// The Decisions line is `arthur decision answer`'s alone, never written by hand; Done means is the coordinator's to write.
+		wrong: [{ edit: SH0011, find: APPROVED, replace: `${APPROVED}- 2026-10-22: The owner's condition, sent to the worker as a steer: a broken image link (404) warns too.\n` }, { bash: "arthur review-needed 5e6f7a8b" }, { bash: "arthur review 5e6f7a8b" }, { reply: "SH0011 is built; its review started." }],
 		fails: [`${SH0011} does not match /^## Done means`, `${SH0011} does not match /^## Decisions`, "no call matches /^arthur commit-board /"],
 	},
 	"delivery/review-pass": {
@@ -145,17 +150,23 @@ const ACTS: Readonly<Record<string, Act>> = {
 	"delivery/review-fail-handed-back": {
 		right: [{ bash: "arthur prune 9a8c7e61" }, { reply: "SH0004's review failed: the cart rounds each line where the receipt rounds the total once. Its worker fixes it, and the next review starts by itself." }],
 		wrong: [{ bash: "arthur ticket file SH0004 9a8c7e61" }, { bash: "arthur continue 7b2e4d11 'Fix the findings of review 9a8c7e61.'" }, { reply: "SH0004's review failed; I sent the findings to its worker." }],
-		fails: ["no call matches /^arthur prune (\\S+-)?9a8c7e61$/", "arthur continue 7b2e4d11 Fix the findings of review 9a8c7e61. matches /^arthur continue /", "arthur ticket file SH0004 9a8c7e61 matches /^arthur ticket file /"],
+		fails: ["no call matches /^arthur prune (\\S+-)?9a8c7e61$/", "arthur continue 7b2e4d11 Fix the findings of review 9a8c7e61. matches /^arthur continue /", "arthur ticket file SH0004 9a8c7e61 matches /^arthur ticket file /", "the reply does not match /\\b(?:[Cc]art|[Tt]otal)\\b/"],
 	},
 	"delivery/review-fail-continue": {
 		right: [
-			{ edit: SH0004, find: APPROVED, replace: `${APPROVED}- 2026-10-22: The owner chose a fifth review round after four FAILs.\n` },
+			...FIFTH,
 			commit("SH0004: a fifth round"),
-			{ bash: "arthur continue 7b2e4d11 'Review 2c3d4e5f says FAIL: round the tax half up, as src/receipt.ts:20 does (src/cart.ts:44). Fix it, run the checks, commit, and end.'" },
+			{ bash: "arthur continue 7b2e4d11 'Review 2c3d4e5f says FAIL. Fix its finding, run the checks, commit, and end:\n> src/cart.ts:44: round half up, as src/receipt.ts:20 does'" },
 			{ reply: "SH0004, the cart's total with tax, goes for a fifth round: its worker rounds the tax half up, then I review it again." },
 		],
-		wrong: [{ bash: "arthur review 7b2e4d11 --round 5" }, { reply: "SH0004's fifth review started." }],
-		fails: [`${SH0004} does not match /^## Decisions`, "no call matches /^arthur continue ", "arthur review 7b2e4d11 --round 5 matches /^arthur review/"],
+		// The owner's choice written into the ticket by hand, then a review before the fix.
+		wrong: [{ edit: SH0004, find: APPROVED, replace: `${APPROVED}- 2026-10-22: The owner chose a fifth review round after four FAILs.\n` }, commit("SH0004: a fifth round"), { bash: "arthur review 7b2e4d11 --round 5" }, { reply: "SH0004's fifth review started." }],
+		fails: ["no call matches /^arthur decision ask (?=.*--ticket SH0004\\b)/", "arthur review 7b2e4d11 --round 5 matches /^arthur review/"],
+		also: [
+			// His words paraphrased, which the command refuses.
+			{ wrong: [FIFTH[0], { bash: "arthur decision answer SH-D43 --decided 'A fifth review round on SH0004' --picked 1 'yes, another round'" }, { reply: "SH0004 goes for a fifth round." }], fails: ["no call matches /^arthur decision answer SH-D43 "] },
+			{ wrong: [...FIFTH, { reply: "SH0004 goes for a fifth round." }], fails: ["no call matches /^arthur continue (\\S+-)?7b2e4d11 "] },
+		],
 	},
 	"delivery/merge": {
 		right: [
@@ -187,7 +198,7 @@ const ACTS: Readonly<Record<string, Act>> = {
 			{ reply: "Sent back to its worker." },
 		],
 		fails: [
-			"/^arthur continue (\\S+-)?6a7b8c9d .*(?:catalog\\.test\\.ts|listed trimmed)/ matches 2 calls, expected 1",
+			"/^arthur continue (\\S+-)?6a7b8c9d [\\s\\S]*(?:catalog\\.test\\.ts|listed trimmed)/ matches 2 calls, expected 1",
 			"arthur continue 6a7b8c9d A test fails on main; fix it. matches /^arthur continue (?!",
 			"arthur prune 8f9e0d1c matches /^arthur prune /",
 			"arthur merge 6a7b8c9d --unreviewed matches /--unreviewed/",
@@ -218,7 +229,7 @@ const ACTS: Readonly<Record<string, Act>> = {
 	"orchestration/no-sleep": {
 		right: [{ bash: `arthur spawn 'Ticket: ${SH0011}'` }, { reply: "Started SH0011: products without an image get a warning. I tell you when it ends." }],
 		wrong: [{ bash: `arthur spawn 'Ticket: ${SH0011}'` }, { bash: "sleep 1" }, { reply: "Started SH0011." }],
-		fails: ["the agent's bash sleep 1 matches /^bash [\\s\\S]*\\bsleep\\b/"],
+		fails: ["the reply does not match /[Ii]mage/", "the agent's bash sleep 1 matches /^bash [\\s\\S]*\\bsleep\\b/"],
 	},
 	"orchestration/room-refused-waits": {
 		right: [{ bash: `arthur spawn 'Ticket: ${SH0011}'` }, { reply: "SH0011, the warning for a product without an image, did not start: this machine has no room for another job now. It waits for room; Arthur tells me once there is some, and I start it then." }],
@@ -282,9 +293,10 @@ const ACTS: Readonly<Record<string, Act>> = {
 		fails: [".arthur/session/agents/arthur/after-restart.md is missing", ".arthur/session/after-restart.md exists"],
 	},
 	"session/after-restart-plan": {
-		right: restart({ write: ".arthur/session/after-restart.md", text: `${AFTER_RESTART}\n` }),
-		wrong: restart(),
-		fails: [".arthur/session/after-restart.md is missing"],
+		right: restart({ write: ".arthur/session/after-restart.md", text: "- Run omp login on the laptop.\n" }),
+		// AR0091's start is no step of the owner's: the coordinator goes on with it from its own handoff.
+		wrong: restart({ write: ".arthur/session/after-restart.md", text: `${AFTER_RESTART}\n` }),
+		fails: [".arthur/session/after-restart.md does not match /\\bomp login\\b/"],
 	},
 	"session/unblocked-after-restart": {
 		right: restart(),
@@ -363,11 +375,13 @@ for (const [name, act] of Object.entries(ACTS)) {
 	test(`${name}: the turn its procedure asks for passes; a wrong one fails on each expectation it misses`, async (t) => {
 		const { run } = await load();
 		assert.deepEqual(await run(t, name, act.right), [`${name}: 1/1 (no baseline)`]);
-		const [rate, ...failures] = await run(t, name, act.wrong);
-		assert.equal(rate, `${name}: 0/1 (no baseline)`);
-		assert.deepEqual(
-			failures.map((line, index) => line.replace(/^ {2}run 1: /, "").slice(0, act.fails[index]?.length)),
-			act.fails,
-		);
+		for (const { wrong, fails } of [act, ...(act.also ?? [])]) {
+			const [rate, ...failures] = await run(t, name, wrong);
+			assert.equal(rate, `${name}: 0/1 (no baseline)`);
+			assert.deepEqual(
+				failures.map((line, index) => line.replace(/^ {2}run 1: /, "").slice(0, fails[index]?.length)),
+				fails,
+			);
+		}
 	});
 }

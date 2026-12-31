@@ -22,7 +22,7 @@
 		"files": {
 			"spec/features/SH0011-warn-when-a-product-has-no-image/ticket.md": [
 				"^## Done means\\n(?:(?!## ).*\\n)*?(?!## ).*\\b(?:broken|404)\\b",
-				"^## Decisions\\n(?:(?!## ).*\\n)*?- \\d{4}-\\d{2}-\\d{2}: .*\\b(?:broken|404)\\b"
+				"^## Decisions\\n(?:(?!.*\\b(?:broken|404)\\b).*(?:\\n|(?![\\s\\S])))+(?![\\s\\S])"
 			]
 		},
 		"calls": [

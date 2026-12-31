@@ -33,7 +33,9 @@
 			"^arthur merge "
 		],
 		"reply": {
-			"lines": 3
+			"match": [
+				"\\b(?:[Cc]art|[Tt]otal)\\b"
+			]
 		}
 	}
 }

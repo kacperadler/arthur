@@ -7,7 +7,7 @@ import type { OptionProblem, Options } from "@arthur/core/plugin";
 
 export type EvalOptions = { readonly runs?: number; readonly baseline?: string };
 
-export const summary = "developing Arthur itself: arthur plugin new, a new plugin package that passes the checks as created; arthur eval, coordinator turns replayed against scenarios";
+export const summary = "developing Arthur itself: arthur plugin new, a new plugin package that passes the checks as created; arthur eval, coordinator turns replayed against scenarios; arthur review-replay, old commits reviewed again";
 
 export const tools: readonly Tool[] = [];
 

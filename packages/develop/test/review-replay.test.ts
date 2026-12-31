@@ -227,15 +227,25 @@ test("a run that left no transcript does not count, one that never started its a
 });
 
 test("the wake tells the owner the result and that nothing follows, for a replay alone", async (t) => {
-	const { fake, agent, replay, ids, second } = await load(t);
+	const { fake, git, agent, replay, ids, second } = await load(t);
 	agent([{ message: "Judged.\n\nFAIL", cost: 0.2 }]);
 	const { out } = await replay(second);
 	const [id = ""] = ids();
 	assert.deepEqual(fake.collect("coordinator.wake", { id, kind: "review-replay" }), [`A replay of an old review: ${out[0]}. File nothing, hand nothing back, merge nothing; arthur prune ${id} frees it.`]);
 	const worker = await fake.host.jobs.spawn({ task: "Go." });
-	await until("the worker's end", () => fake.host.jobs.list().find((job) => job.id === worker.id)?.state === "ended");
-	assert.deepEqual([worker.id, undefined].flatMap((each) => fake.collect("coordinator.wake", { id: each, kind: "worker" })), [undefined, undefined]);
-	assert.equal(execFileSync("git", ["-C", worker.worktree, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim(), worker.branch, "another kind's worktree is left as it is");
+	fake.host.jobs.registerKind({ name: "look", readOnly: true, role: "reviewer" });
+	const look = await fake.host.jobs.spawn({ task: `Ticket: ${FOLDER}/ticket.md`, kind: "look" });
+	for (const job of [worker, look]) await until(`${job.id} to end`, () => fake.host.jobs.list().find((each) => each.id === job.id)?.state === "ended");
+	for (const each of [worker.id, look.id, undefined]) assert.deepEqual(fake.collect("coordinator.wake", { id: each }), [undefined], "another kind, on a replay's ticket too");
+	const head = (job: { readonly worktree: string }) => git("-C", job.worktree, "rev-parse", "HEAD");
+	assert.deepEqual([head(worker), head(look)], [git("rev-parse", "main"), git("rev-parse", "main")], "another kind's worktree is left as it is");
+});
+
+test("several commits named run once each, in the set's order", async (t) => {
+	const { agent, replay, first, second } = await load(t);
+	agent([{ message: "PASS" }]);
+	const { out } = await replay(second, first, first.slice(0, 7));
+	assert.deepEqual(out.map((line) => line.slice(0, 6)), ["AC0001", "AC0002"]);
 });
 
 test("refused before any job: a commit of no replay or under 7 digits, wrong usage, a ticket not on the board, a commit not in the repository", async (t) => {

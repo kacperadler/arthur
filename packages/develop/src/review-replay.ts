@@ -64,7 +64,7 @@ function spoiled(host: Host, ticket: string, id: string): string {
 }
 
 export function reviewReplay(host: Host, replays: readonly Replay[] = REPLAYS): void {
-	const replayOf = (tickets: readonly string[]) => replays.find(({ ticket }) => tickets.some((path) => path.includes(`/${ticket}-`)));
+	const replayOf = (tickets: readonly string[]) => replays.find(({ ticket }) => tickets[0]?.includes(`/${ticket}-`));
 
 	// The line of the ended replay `id`; undefined when `id` is no replay.
 	function score(id: unknown): string | undefined {

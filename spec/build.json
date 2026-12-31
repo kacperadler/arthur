@@ -5874,9 +5874,9 @@
   {
     "id": "AR0726",
     "title": "An owner's budget decision on a pre-approved ticket does not lift its autopilot cap unless its words say 'the owner approved'",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0726-an-owner-s-budget-decision-on-a-pre-approved-ticket-does-not-lift-its-autopilot/ticket.md",
-    "updated": "2026-12-31T11:15:47.425Z"
+    "updated": "2026-12-31T14:36:01.231Z"
   },
   {
     "id": "AR0727",
@@ -7354,9 +7354,9 @@
   {
     "id": "AR0908",
     "title": "arthur eval prints what each scenario cost and takes a thinking level",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0908-arthur-eval-prints-what-each-scenario-cost-and-takes-a-thinking-level/ticket.md",
-    "updated": "2026-12-31T13:45:59.887Z"
+    "updated": "2026-12-31T14:35:51.256Z"
   },
   {
     "id": "AR0909",

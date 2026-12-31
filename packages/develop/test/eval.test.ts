@@ -571,6 +571,10 @@ test("--thinking plays the turns at that level, in place of the coordinator's, a
 	};
 	assert.deepEqual(await played(), [0, "model anthropic/fake, thinking high", ["high"]], "the coordinator's level when none is given");
 	for (const level of ["off", "minimal", "low", "medium", "high", "xhigh", "max", "auto"]) assert.deepEqual(await played("--thinking", level), [0, `model anthropic/fake, thinking ${level}`, [level]]);
+
+	const unset = await load(t, { one: { turn: { message: "Note it." } } });
+	unset.fake.provide("roles.model", () => ({ model: "", thinking: "" }));
+	assert.match((await unset.eval("--runs", "1")).header, /^arthur eval: model the agent's default, thinking the agent's default, 1 run each; /, "an empty model or level is none");
 });
 
 test("the options: evals.runs a whole number of 1 or more, evals.baseline a path inside the checkout; anything else refused", () => {

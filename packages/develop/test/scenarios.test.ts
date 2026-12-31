@@ -338,7 +338,7 @@ function load() {
 					process.env.PATH = PATH;
 					delete process.env.EVAL_FAKE_STEPS;
 				}
-				assert.equal(out.at(-1), `passed ${out[1]?.includes(": 1/1 ") ? 1 : 0}/1 runs; moved against the baseline: none`);
+				assert.equal(out.at(-1), `passed ${out[1]?.includes(": 1/1 ") ? 1 : 0}/1 runs, $0.0000; moved against the baseline: none`);
 				return out.slice(1, -1);
 			},
 		};
@@ -374,10 +374,10 @@ test("every scenario of the packages is acted here; its needs name an open ticke
 for (const [name, act] of Object.entries(ACTS)) {
 	test(`${name}: the turn its procedure asks for passes; a wrong one fails on each expectation it misses`, async (t) => {
 		const { run } = await load();
-		assert.deepEqual(await run(t, name, act.right), [`${name}: 1/1 (no baseline)`]);
+		assert.deepEqual(await run(t, name, act.right), [`${name}: 1/1 (no baseline), $0.0000`]);
 		for (const { wrong, fails } of [act, ...(act.also ?? [])]) {
 			const [rate, ...failures] = await run(t, name, wrong);
-			assert.equal(rate, `${name}: 0/1 (no baseline)`);
+			assert.equal(rate, `${name}: 0/1 (no baseline), $0.0000`);
 			assert.deepEqual(
 				failures.map((line, index) => line.replace(/^ {2}run 1: /, "").slice(0, fails[index]?.length)),
 				fails,

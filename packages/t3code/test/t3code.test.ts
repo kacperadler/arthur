@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { openSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { takeLock } from "@arthur/core/lock";
-import { fakeHost, temporaryFolder } from "@arthur/core/testing";
+import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
 import { checkOptions, summary, t3code, table, tools } from "../src/t3code.ts";
 import { request } from "./client.ts";
 
@@ -111,7 +111,7 @@ test("arthur mcp answers over stdio, each stdout line JSON-RPC, and ends with it
 	assert.deepEqual([fromFile.status, fromFile.stdout, fromFile.stderr], [0, stdout, ""], "a file as its stdin");
 });
 
-test("arthur mcp takes the thread's folder from --from, else its own; any other argument is wrong usage", () => {
+test("arthur mcp takes the thread's folder from --from, else its own; any other argument but remove alone is wrong usage", () => {
 	const folder = arthurFolder("t3code()");
 	const board = request(1, "tools/call", { name: "board", arguments: {} });
 	const said = (...args: string[]) => JSON.parse(arthur(folder, {}, board, "mcp", ...args)[1]).result.content[0].text;
@@ -119,7 +119,7 @@ test("arthur mcp takes the thread's folder from --from, else its own; any other 
 	assert.equal(said(), refusal(folder));
 	assert.equal(said("--from", "/nonexistent/x"), refusal("/nonexistent/x"));
 	assert.equal(said("--from", "sub"), refusal(join(folder, "sub")));
-	for (const args of [["--from"], ["--from", ""], ["--from", "/a", "b"], ["remove"], ["remove", "/a"]]) assert.deepEqual(arthur(folder, {}, board, "mcp", ...args), [2, "", "usage: arthur mcp [--from <folder>] [--project <name>]\n"], args.join(" "));
+	for (const args of [["--from"], ["--from", ""], ["--from", "/a", "b"], ["remove", "/a"], ["/a", "remove"], ["removed"]]) assert.deepEqual(arthur(folder, {}, board, "mcp", ...args), [2, "", "usage: arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove\n"], args.join(" "));
 });
 
 test("SIGTERM ends arthur mcp as its stdin's end does, its command logged", async () => {
@@ -130,6 +130,60 @@ test("SIGTERM ends arthur mcp as its stdin's end does, its command logged", asyn
 	server.kill("SIGTERM");
 	assert.deepEqual(await once(server, "exit"), [0, null]);
 	assert.deepEqual(ran(folder), [["t3code", "command-ran", "mcp", 0]]);
+});
+
+test("arthur run puts the entry in T3 Code's settings, whose command answers for the thread's folder; doctor shows it and mcp remove takes it out", async (t) => {
+	const folder = arthurFolder("t3code()");
+	const T3CODE_HOME = temporaryFolder();
+	const file = join(T3CODE_HOME, "userdata", "settings.json");
+	const doctor = () => arthur(folder, { T3CODE_HOME }, "", "doctor")[1].split("\n").filter((line) => line.startsWith("t3code "));
+	const costs = "without it: no T3 Code thread gets Arthur's tools; fix: ";
+	assert.deepEqual(doctor(), [
+		`t3code settings: missing: T3 Code is not installed: no ${dirname(file)}; ${costs}start T3 Code once so it makes its folder, or mend the file, then restart arthur run; without T3 Code on this server, take t3code out of arthur.config.ts`,
+		"t3code entry: ok (not checked: see t3code settings)",
+	]);
+	mkdirSync(dirname(file));
+	writeFileSync(file, '{ "theme": "dark" }\n');
+	const next = ["t3code settings: ok", `t3code entry: ok (${file} has no entry arthur; arthur run writes it at its next start)`];
+	assert.deepEqual(doctor(), next);
+	assert.equal(readFileSync(file, "utf8"), '{ "theme": "dark" }\n', "only arthur run writes it");
+	const daemon = spawn(process.execPath, [CLI, "run"], { cwd: folder, env: environment({ T3CODE_HOME }), stdio: ["ignore", "pipe", "inherit"] });
+	// A failed assertion ends the test, not this process, which node would wait for.
+	t.after(() => daemon.kill("SIGKILL"));
+	let said = "";
+	daemon.stdout.setEncoding("utf8").on("data", (chunk) => (said += chunk));
+	await until("arthur run started", () => said.includes("arthur run: pid "));
+	assert.doesNotMatch(said, /t3code (settings|entry)/, "no missing line at the start that writes it");
+	const { theme, mcpServers: { arthur: { transport } } } = JSON.parse(readFileSync(file, "utf8"));
+	assert.equal(theme, "dark");
+	assert.deepEqual(doctor(), ["t3code settings: ok", "t3code entry: ok"]);
+	// As T3 Code starts it: in the thread's folder, with the thread's variable.
+	const at = temporaryFolder();
+	const server = spawnSync(transport.command, transport.args, { cwd: at, encoding: "utf8", input: request(1, "tools/call", { name: "board", arguments: {} }), env: environment(THREAD) });
+	assert.deepEqual([server.status, server.stderr, JSON.parse(server.stdout).result.content[0].text], [0, "", `${at} belongs to the repository of no project: give project, one of acme, shop`]);
+	assert.deepEqual(arthur(folder, { T3CODE_HOME }, "", "mcp", "remove"), [0, `arthur mcp remove: took the entry arthur out of ${file}; now disable t3code in arthur.config.ts and restart arthur run, or its next start writes it again\n`, ""]);
+	assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { theme: "dark", mcpServers: {} });
+	assert.deepEqual(doctor(), ["t3code settings: ok", `t3code entry: missing: ${file} has no entry arthur; ${costs}restart arthur run`]);
+	daemon.kill("SIGTERM");
+	assert.deepEqual(await once(daemon, "exit"), [0, null]);
+	// A run.pid a crash left, its process gone.
+	writeFileSync(join(folder, ".arthur", "run.pid"), `${daemon.pid} some-boot`);
+	assert.deepEqual(doctor(), next);
+	assert.deepEqual(ran(folder).filter(([, , command]) => command === "mcp"), [["t3code", "command-ran", "mcp", 0], [TERMINAL, "command-ran", "mcp", 0]]);
+});
+
+test("arthur mcp remove says why it left an entry; disabled, nothing is written and doctor has no line", () => {
+	const T3CODE_HOME = temporaryFolder();
+	const file = join(T3CODE_HOME, "userdata", "settings.json");
+	mkdirSync(dirname(file));
+	const mine = '{ "mcpServers": { "arthur": { "command": "mine" } } }';
+	writeFileSync(file, mine);
+	const folder = arthurFolder("t3code()");
+	assert.deepEqual(arthur(folder, { T3CODE_HOME }, "", "mcp", "remove"), [1, "", `arthur mcp: the entry arthur of ${file} is not the plugin's, so it stays; take it out in T3 Code, Settings, Tools\n`]);
+	assert.equal(readFileSync(file, "utf8"), mine);
+	const off = arthurFolder("t3code({ enabled: false })");
+	assert.doesNotMatch(arthur(off, { T3CODE_HOME }, "", "doctor")[1], /t3code/);
+	assert.equal(existsSync(join(off, ".arthur", "t3code")), false);
 });
 
 test("in a T3 thread the CLI runs what a job may run, as in a job, and refuses the rest, spawn, ticket, run and a plugin's own; each is t3code's", () => {

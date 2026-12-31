@@ -5,10 +5,13 @@ import { join } from "node:path";
 
 // Whether this process was started from T3 Code: a thread's agent, or its terminal. docs/t3code.md, "In a T3 thread".
 
+// T3 Code's own folder for what it keeps: there once T3 Code ran.
+export const userdata = (env: NodeJS.ProcessEnv = process.env): string => join(env.T3CODE_HOME || join(homedir(), ".t3"), "userdata");
+
 // By the variable T3 Code gives a thread's agent, else by T3 Code's server among this process's parents.
 export function inT3Thread(env: NodeJS.ProcessEnv = process.env): boolean {
 	if (env.T3CODE_THREAD_ID) return true;
-	const server = runningServer(join(env.T3CODE_HOME || join(homedir(), ".t3"), "userdata", "server-runtime.json"));
+	const server = runningServer(join(userdata(env), "server-runtime.json"));
 	// The file outlives a crash or a reboot, after which its pid may be anyone's, systemd's own too: only a process that already
 	// ran when the server wrote the file is the server.
 	return server !== undefined && parents().some(({ pid, since }) => pid === server.pid && since <= server.startedAt);

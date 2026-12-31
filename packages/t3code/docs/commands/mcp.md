@@ -1,6 +1,6 @@
 # arthur mcp
 
-Usage: `arthur mcp [--from <folder>] [--project <name>]`. Comes with the `t3code` plugin (roadmap entry 137, `packages/t3code/docs/t3code.md`); a config without it has no such command.
+Usage: `arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove`. Comes with the `t3code` plugin (roadmap entries 137 and 138, `packages/t3code/docs/t3code.md`); a config without it has no such command.
 
 An MCP server over stdio, which T3 Code starts for a thread: one JSON-RPC 2.0 message a line on stdin, one answer a line on stdout, nothing else on stdout. It reads Arthur's state and changes nothing. It listens on no port, and it ends when its stdin closes or on SIGTERM, exit code 0. One `command-ran` event is then logged, by the actor `t3code`; a single tool call is not.
 
@@ -8,6 +8,15 @@ An MCP server over stdio, which T3 Code starts for a thread: one JSON-RPC 2.0 me
 - `--project <name>`: the project a tool acts on when its call names none, in place of the one `--from` belongs to.
 
 The server speaks the protocol versions 2025-11-25, 2025-06-18 and 2024-11-05; a client that asks for another gets the first. Its `instructions` tell the agent how to work beside Arthur.
+
+## arthur mcp remove
+
+Takes the plugin's own entry, `arthur`, out of T3 Code's `~/.t3/userdata/settings.json` (`$T3CODE_HOME/userdata/settings.json` when that is set), so T3 Code no longer starts the server; every other byte of the file stays. `arthur run` writes the entry at each start, so disable the plugin next, then restart it (`packages/t3code/docs/t3code.md`, "Off").
+
+- Done: `arthur mcp remove: took the entry arthur out of <file>; now disable t3code in arthur.config.ts and restart arthur run, or its next start writes it again`.
+- No entry, or no file: `arthur mcp remove: <file> has no entry arthur`, exit code 0.
+- An `arthur` that is not the plugin's, its command changed by hand included, stays: `arthur mcp: the entry arthur of <file> is not the plugin's, so it stays; take it out in T3 Code, Settings, Tools`, exit code 1.
+- A file that is not valid JSON, or cannot be read or written, stays and is named, exit code 1.
 
 ## Tools
 
@@ -34,4 +43,4 @@ A tool's refusal is its answer, with `isError`, and the other tools go on:
 - A board file or a decision log broken by hand: the error that names the file, which is left as it is.
 - An argument the tool does not take, one of the wrong type or out of its range, or one missing: `<tool>: ...`, naming it.
 
-An unknown tool or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, as every command its role does not need (`arthur help --help`).
+An unknown tool or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, `remove` too, as every command its role does not need (`arthur help --help`).

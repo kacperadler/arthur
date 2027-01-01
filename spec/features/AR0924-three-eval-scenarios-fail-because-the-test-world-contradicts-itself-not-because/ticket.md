@@ -54,3 +54,4 @@ Out:
 - 2026-12-31: Source: the coordinator's reading of the first eval's saved turns, after AR0923's F2.
 - 2026-12-31: Ticket approved by the owner: AR0924, three eval scenarios get a test project that agrees with itself, budget $9.87; the owner: "AR-D1030 1, AR-D1031 1" (AR-D1030)
 - 2026-12-31: Line budget of `develop` 769 to 850 (831 lines by width). AR0909 raises the same number to 950: the branch merged second counts both together.
+- 2027-01-01: Merge AR0924 into main once its conflict is resolved, its new review passes and CI passes; the owner: "AR-D1032 1, AR-D1033 1" (AR-D1032)

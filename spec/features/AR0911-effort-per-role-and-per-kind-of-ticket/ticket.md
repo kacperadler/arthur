@@ -43,3 +43,4 @@ Out:
 - 2026-12-31: Ticket approved by the owner: AR0911, effort per role and per kind of ticket, budget $16.60; the owner: "AR-D1014 1" (AR-D1014)
 - 2026-12-31: Line budget of `orchestration` 3900 to 3950, as the plan expected; no file moved into yellow or red.
 - 2026-12-31: Line budget of `core` 7900 to 7950: AR0912 had raised it to 7900, and the two branches together need 7906 lines.
+- 2027-01-01: AR0911 gets up to $6 more, with a fresh worker that takes over the branch; the owner: "AR-D1032 1, AR-D1033 1" (AR-D1033)

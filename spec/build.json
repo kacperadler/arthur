@@ -7396,9 +7396,9 @@
   {
     "id": "AR0913",
     "title": "An agent cannot start a worker without a ticket",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0913-an-agent-cannot-start-a-worker-without-a-ticket/ticket.md",
-    "updated": "2027-01-01T05:22:36.513Z"
+    "updated": "2027-01-01T14:10:08.721Z"
   },
   {
     "id": "AR0914",

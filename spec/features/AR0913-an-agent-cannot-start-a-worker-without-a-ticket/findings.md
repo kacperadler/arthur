@@ -11,4 +11,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 - Where: `packages/schedule/src/schedule-command.ts:104`, `packages/schedule/src/sweep.ts:92`
 - What: `arthur schedule add fix 2027-01-02T09:00 --task 'Fix the cart.'` run in an agent's session writes an entry whose kind is `worker` by default. `add` checks neither its kind nor its ticket, and the entry does not hold who added it. `arthur run`'s sweep then spawns it, in a process of no agent's session, so AR0913's refusal does not see it. Read in the code, not run.
 - Suggestion: `arthur schedule add` refuses a job entry of kind `worker` on no ticket when the plugins answer `actor` with a session, in the words of orchestration's refusal. The config's entries and the owner's own terminal stay as they are. The file an agent edits by hand stays out: that is a way around, not a slip.
-- Status: open
+- Status: deferred (client summary)

@@ -11,6 +11,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0899 t3code plugin: ticket_new hands Arthur a new ticket from a T3 Code thread, always in planning (5f033158)
 - AR0907 Messages between agents go to a channel of their own (agentTalk) (a3568de1)
 - AR0909 Review replays: a reviewer judges old commits again whose verdict is known (f9fa2a28)
+- AR0910 A FAIL that misses only a test or a text gets a short check of that fix (f2c490a1)
 - AR0911 Effort per role and per kind of ticket (73a48863)
 
 #### Fixed

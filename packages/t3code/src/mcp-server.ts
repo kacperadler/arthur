@@ -9,8 +9,8 @@ type Values = Readonly<Record<string, unknown>>;
 export type Argument = { readonly type: "string" | "boolean" | "integer"; readonly description: string; readonly enum?: readonly string[]; readonly minimum?: number; readonly maximum?: number };
 // A page a host that shows MCP Apps draws a tool's answer in; `uri` starts with `ui://`, `text` is the whole HTML document.
 export type View = { readonly uri: string; readonly name: string; readonly description: string; readonly text: string };
-// `run` gets arguments its `takes` and `needs` let through; what it throws is the tool's error, which the agent reads.
-export type Tool = { readonly name: string; readonly description: string; readonly takes: Readonly<Record<string, Argument>>; readonly needs?: readonly string[]; readonly view?: View; run(values: Values): string };
+// `run` gets arguments its `takes` and `needs` let through; what it throws is the tool's error, which the agent reads. `writes`: it adds something.
+export type Tool = { readonly name: string; readonly description: string; readonly takes: Readonly<Record<string, Argument>>; readonly needs?: readonly string[]; readonly view?: View; readonly writes?: true; run(values: Values): string };
 
 // The approved text of the AR0894 plan, "The `instructions` text".
 export const INSTRUCTIONS = `Arthur runs this owner's projects: tickets, agent jobs, review and merge. These tools show its state and hand work to it.
@@ -65,7 +65,7 @@ function reply(line: string, tools: readonly Tool[], secrets: readonly string[])
 	if (method === "ping") return { id, result: {} };
 	if (method === "tools/list") {
 		// Named to every client, its capabilities not asked: one that shows no views ignores `_meta`.
-		const listed = ({ name, description, takes, needs = [], view }: Tool) => ({ name, description, inputSchema: { type: "object", properties: takes, required: needs, additionalProperties: false }, annotations: { readOnlyHint: true }, _meta: view && { ui: { resourceUri: view.uri } } });
+		const listed = ({ name, description, takes, needs = [], view, writes }: Tool) => ({ name, description, inputSchema: { type: "object", properties: takes, required: needs, additionalProperties: false }, annotations: writes ? { readOnlyHint: false, destructiveHint: false } : { readOnlyHint: true }, _meta: view && { ui: { resourceUri: view.uri } } });
 		return { id, result: { tools: tools.map(listed) } };
 	}
 	const views = tools.flatMap(({ view }) => view ?? []);
@@ -104,10 +104,12 @@ function checked({ name, takes, needs = [] }: Tool, values: unknown): Values {
 	return values;
 }
 
-// A text as an answer holds it: each secret value, also as JSON writes it, hidden before the cut, so no part of one stays.
+// Each secret value as a text may hold it: as it is, and as JSON writes it; the longest first, as one may hold another.
+export const secretForms = (secrets: readonly string[]): string[] => secrets.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]).sort((a, b) => b.length - a.length);
+
+// A text as an answer holds it: each secret value hidden before the cut, so no part of one stays.
 function shown(text: string, secrets: readonly string[]): string {
-	const forms = secrets.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]).sort((a, b) => b.length - a.length);
-	const said = forms.reduce((left, form) => left.replaceAll(form, "[hidden]"), text);
+	const said = secretForms(secrets).reduce((left, form) => left.replaceAll(form, "[hidden]"), text);
 	if (said.length <= MOST) return said;
 	// Never between the two halves of one character.
 	const end = /[\uD800-\uDBFF]/.test(said[MOST - 1] ?? "") ? MOST - 1 : MOST;

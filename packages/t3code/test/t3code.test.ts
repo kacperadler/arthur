@@ -103,12 +103,21 @@ test("arthur mcp answers over stdio, each stdout line JSON-RPC, and ends with it
 	const answers = stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
 	assert.ok(stdout.endsWith("\n") && answers.every((each) => each.jsonrpc === "2.0" && ("result" in each) !== ("error" in each)));
 	assert.deepEqual(answers.map((each) => each.id), [1, 2, null, 3, 4, 5, 6, 7]);
-	assert.deepEqual(answers[1].result.tools.map((each: { name: string }) => each.name), ["board", "ticket", "jobs", "job_log", "decisions"]);
+	assert.deepEqual(answers[1].result.tools.map((each: { name: string }) => each.name), ["board", "ticket", "jobs", "job_log", "decisions", "ticket_new"]);
 	assert.equal(answers[5].result.content[0].text, "no jobs of project shop", "--project's");
 	assert.deepEqual(ran(folder), [["t3code", "command-ran", "mcp", 0]], "outside a thread too, and no single call");
 	writeFileSync(join(folder, "in"), input.join(""));
 	const fromFile = spawnSync(process.execPath, [CLI, "mcp", "--project", "shop"], { cwd: folder, encoding: "utf8", stdio: [openSync(join(folder, "in"), "r"), "pipe", "pipe"], env: environment() });
 	assert.deepEqual([fromFile.status, fromFile.stdout, fromFile.stderr], [0, stdout, ""], "a file as its stdin");
+});
+
+test("a ticket handed over through arthur mcp waits in planning on --project's board, its event and its message to the coordinator logged by t3code", () => {
+	const folder = arthurFolder("t3code()");
+	const values = { title: "Mend the till", kind: "fix", description: "d", goal: "g", done_means: "m", scope_in: "s" };
+	const [status, stdout, stderr] = arthur(folder, THREAD, request(1, "tools/call", { name: "ticket_new", arguments: values }), "mcp", "--project", "shop");
+	assert.deepEqual([status, stderr, JSON.parse(stdout).result], [0, "", { content: [{ type: "text", text: "SH0001 planning spec/features/SH0001-mend-the-till/ticket.md" }] }]);
+	assert.deepEqual(JSON.parse(readFileSync(join(folder, "spec", "build.json"), "utf8")).map((each: { id: string; status: string }) => [each.id, each.status]), [["SH0001", "planning"]]);
+	assert.deepEqual(ran(folder).map(([actor, name]) => [actor, name]), [["t3code", "ticket-created"], ["t3code", "coordinator-message"], ["t3code", "command-ran"]]);
 });
 
 test("arthur mcp takes the thread's folder from --from, else its own; any other argument but remove alone is wrong usage", () => {

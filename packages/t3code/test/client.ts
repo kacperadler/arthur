@@ -5,7 +5,7 @@ import { serve, type Tool } from "../src/mcp-server.ts";
 
 // A result's fields as the methods asked here fill them: `initialize` the version, `tools/list` and `resources/read` their
 // lists, `tools/call` the rest.
-type Listed = { readonly tools?: readonly { readonly _meta?: unknown }[]; readonly contents?: readonly { readonly mimeType: string; readonly text: string }[] };
+type Listed = { readonly tools?: readonly { readonly _meta?: unknown; readonly annotations?: unknown }[]; readonly contents?: readonly { readonly mimeType: string; readonly text: string }[] };
 export type Result = Listed & { readonly protocolVersion?: string; readonly content: readonly [{ readonly type: string; readonly text: string }]; readonly isError?: boolean };
 export type Answer = { readonly jsonrpc: string; readonly id: unknown; readonly result?: Result; readonly error?: { readonly code: number; readonly message: string } };
 

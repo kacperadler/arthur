@@ -7275,9 +7275,9 @@
   {
     "id": "AR0899",
     "title": "t3code plugin: ticket_new hands Arthur a new ticket from a T3 Code thread, always in planning",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0899-t3code-plugin-ticket-new-hands-arthur-a-new-ticket-from-a-t3-code-thread-always/ticket.md",
-    "updated": "2027-01-01T01:51:35.116Z",
+    "updated": "2027-01-01T03:43:19.246Z",
     "after": [
       "AR0898"
     ]
@@ -7330,9 +7330,9 @@
   {
     "id": "AR0906",
     "title": "The tone of the coordinator, in coordinator.personality.md",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0906-the-tone-of-the-coordinator-in-coordinator-personality-md/ticket.md",
-    "updated": "2026-12-30T20:52:15.693Z",
+    "updated": "2027-01-01T03:43:16.498Z",
     "after": [
       "AR0908",
       "AR0923",
@@ -7342,9 +7342,9 @@
   {
     "id": "AR0907",
     "title": "Messages between agents go to a channel of their own (agentTalk)",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0907-messages-between-agents-go-to-a-channel-of-their-own-agenttalk/ticket.md",
-    "updated": "2026-12-30T20:52:16.399Z",
+    "updated": "2027-01-01T03:43:17.834Z",
     "after": [
       "AR0908",
       "AR0923",

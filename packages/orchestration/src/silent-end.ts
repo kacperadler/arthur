@@ -67,8 +67,9 @@ export function silentEnd(host: Host, sessions: readonly Pick<Session, "folder">
 }
 
 // The notice of a job blocked on the owner (blocked-notice.ts) carries `blocked`, the one of an answer he must see recorded
-// (decision-writes.ts) `decision`, a tell in the agents' own channel (agent-command.ts) `agentTalk`; while silent is on, every other is held.
-const PASSES = ["blocked", "decision", "agentTalk"];
+// (decision-writes.ts) `decision`, a tell in the agents' own channel (agent-command.ts) `agentTalk`, the one of a site down or back
+// (the uptime plugin, AR0929) `site`; while silent is on, every other is held.
+const PASSES = ["blocked", "decision", "agentTalk", "site"];
 export const holds = (notice: unknown) => !PASSES.some((key) => typeof (notice as Readonly<Record<string, unknown>> | undefined)?.[key] === "string");
 
 // The replies the mode held since `since`, in every session's `outbox/held/`, by the time each one's name starts with.

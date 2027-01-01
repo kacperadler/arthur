@@ -8,7 +8,8 @@ import { readState, writeState } from "./uptime-state.ts";
 
 // The uptime plugin (spec/roadmap.md, entry 98): each project's sites checked over plain HTTP while `arthur run` runs, no model
 // called. A site is down after 2 failed checks in a row: one `notice` with its URL, the reason and since when, and the event
-// `uptime-down`; once it answers again, one notice with how long it was down, and `uptime-up`. When no site answers at all,
+// `uptime-down`; once it answers again, one notice with how long it was down, and `uptime-up`. Both notices go to the chat of the
+// project's own agent when it has one, and hold `site`, by which the silent mode lets them through (AR0929). When no site answers at all,
 // nor any probe outside the projects, this machine is taken as offline (AR0623): no notice, no site checked, only the probes
 // asked until one answers, a log line each way. What is down, and offline, survives a restart (uptime-state.ts). Each down and
 // up also wakes the coordinator with the runbook it works through: the project's own, or the boilerplate (AR0607). docs/uptime.md.
@@ -23,6 +24,8 @@ const LIMIT_SECONDS = 10;
 const FAILS = 2;
 
 type Site = { readonly project: string; readonly folder: string; readonly runbook?: string; readonly url: string; readonly expect?: number | string; readonly every: number; next: number; fails: number; first?: Date; reason: string; down?: Date };
+// A session as orchestration lists it: a project's lead has no `agent`, a role agent its name.
+type Session = { readonly project?: string; readonly agent?: string; readonly chat?: { readonly plugin: string; readonly instance?: string; readonly place: string } };
 
 const failed = (check: Check) => (check.ok ? undefined : check);
 // The runbook named to the coordinator: the project's own while it is a regular file inside its folder, reached through no
@@ -56,7 +59,11 @@ export function uptime(options: UptimeOptions = {}, second = 1000): Plugin {
 			const key = (site: Site) => `${site.project} ${site.url}`;
 			const probes = options.probes ?? PROBES;
 			let offline: Date | undefined;
-			const notice = (text: string) => host.events.emit("notice", { text: `uptime: ${text}` });
+			// To the chat of the project's lead, never a role agent's, asked at each notice, since orchestration may set up after this plugin; else the main place.
+			const notice = ({ project, url }: Site, text: string) => {
+				const chat = host.collect<readonly Session[]>("orchestration.sessions").flat().find((each) => each.project === project && each.agent === undefined)?.chat;
+				host.events.emit("notice", { text: `uptime: ${url} (project ${project}) ${text}`, site: url, ...(chat && { channel: chat.plugin, instance: chat.instance, place: chat.place }) });
+			};
 			const when = (at: Date) => { const { date, time, day } = host.clock.local(at); return `${time} on ${day} ${date} (${host.clock.timeZone})`; };
 			const lasted = (from: Date, to: Date) => {
 				const seconds = Math.max(0, Math.round((to.getTime() - from.getTime()) / 1000));
@@ -87,7 +94,7 @@ export function uptime(options: UptimeOptions = {}, second = 1000): Plugin {
 					const check = checks[index] as Check;
 					if (check.ok) {
 						if (site.down !== undefined) {
-							notice(`${site.url} (project ${site.project}) answers again, after ${lasted(site.down, at)} down since ${when(site.down)}`);
+							notice(site, `answers again, after ${lasted(site.down, at)} down since ${when(site.down)}`);
 							host.events.emit("uptime-up", { project: site.project, url: site.url, since: site.down.toISOString(), downSeconds: Math.round((at.getTime() - site.down.getTime()) / 1000) });
 							host.events.emit("coordinator-message", { text: `Site ${site.url} of project ${site.project} answers again, after ${lasted(site.down, at)} down since ${when(site.down)}. Finish ${runbook(site)} with its last step: tell the owner how it ended.`, project: site.project });
 						}
@@ -97,7 +104,7 @@ export function uptime(options: UptimeOptions = {}, second = 1000): Plugin {
 					[site.fails, site.first] = [site.fails + 1, site.first ?? at];
 					if (site.down !== undefined || site.fails < FAILS) return;
 					[site.down, site.reason] = [site.first, check.reason];
-					notice(`${site.url} (project ${site.project}) is down since ${when(site.down)}: ${check.reason}`);
+					notice(site, `is down since ${when(site.down)}: ${check.reason}`);
 					host.events.emit("uptime-down", { project: site.project, url: site.url, reason: check.reason, since: site.down.toISOString() });
 					host.events.emit("coordinator-message", { text: `Site ${site.url} of project ${site.project} is down since ${when(site.down)}: ${check.reason}. Work through ${runbook(site)}, step by step, and report to the owner.`, project: site.project });
 				});

@@ -5874,9 +5874,9 @@
   {
     "id": "AR0726",
     "title": "An owner's budget decision on a pre-approved ticket does not lift its autopilot cap unless its words say 'the owner approved'",
-    "status": "done",
+    "status": "review",
     "path": "spec/features/AR0726-an-owner-s-budget-decision-on-a-pre-approved-ticket-does-not-lift-its-autopilot/ticket.md",
-    "updated": "2026-12-31T15:05:15.233Z"
+    "updated": "2027-01-01T21:09:49.198Z"
   },
   {
     "id": "AR0727",
@@ -7523,9 +7523,9 @@
   {
     "id": "AR0926",
     "title": "A project or role agent whose spawn was refused with restart due is not woken after the restart, so its approved tickets wait for the owner",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0926-a-project-or-role-agent-whose-spawn-was-refused-with-restart-due-is-not-woken/ticket.md",
-    "updated": "2027-01-01T19:09:18.150Z"
+    "updated": "2027-01-01T21:16:16.953Z"
   },
   {
     "id": "AR0927",
@@ -7550,9 +7550,9 @@
   {
     "id": "AR0929",
     "title": "A site that is down is told in the chat of its project, also while the silent mode is on",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0929-a-site-that-is-down-is-told-in-the-chat-of-its-project-also-while-the-silent/ticket.md",
-    "updated": "2027-01-01T19:09:19.610Z",
+    "updated": "2027-01-01T20:42:14.799Z",
     "after": [
       "AR0907"
     ]

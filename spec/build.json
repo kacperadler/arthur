@@ -7343,9 +7343,9 @@
   {
     "id": "AR0907",
     "title": "Messages between agents go to a channel of their own (agentTalk)",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0907-messages-between-agents-go-to-a-channel-of-their-own-agenttalk/ticket.md",
-    "updated": "2027-01-01T07:59:31.163Z",
+    "updated": "2027-01-01T09:08:13.857Z",
     "after": [
       "AR0908",
       "AR0923",

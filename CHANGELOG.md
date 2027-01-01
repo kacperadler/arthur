@@ -9,6 +9,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0899 t3code plugin: ticket_new hands Arthur a new ticket from a T3 Code thread, always in planning (5f033158)
+- AR0900 t3code plugin: ticket_from_branch hands Arthur a branch made in a T3 Code thread, which a worker takes over as one commit (cea2f51a)
 - AR0907 Messages between agents go to a channel of their own (agentTalk) (a3568de1)
 - AR0909 Review replays: a reviewer judges old commits again whose verdict is known (f9fa2a28)
 - AR0910 A FAIL that misses only a test or a text gets a short check of that fix (f2c490a1)

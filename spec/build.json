@@ -7285,9 +7285,9 @@
   {
     "id": "AR0900",
     "title": "t3code plugin: ticket_from_branch hands Arthur a branch made in a T3 Code thread, which a worker takes over as one commit",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0900-t3code-plugin-ticket-from-branch-hands-arthur-a-branch-made-in-a-t3-code-thread/ticket.md",
-    "updated": "2027-01-01T19:09:16.786Z",
+    "updated": "2027-01-01T20:16:48.463Z",
     "after": [
       "AR0899",
       "AR0928"

@@ -36,11 +36,12 @@ function box() {
 	return { fake, acme, shop, ask, refused };
 }
 
-test("ticket_new is the one tool that hands over, with exactly the plan's arguments and none for a status, a budget or a decision", () => {
+test("ticket_new and ticket_from_branch are the tools that hand over, with exactly the plan's arguments and none for a status, a budget or a decision", () => {
 	const { fake, acme } = box();
 	const tools = handOverTools(fake.host, acme, undefined);
 	assert.deepEqual(tools.map(({ name, takes, needs, writes }) => [name, Object.keys(takes), needs, writes]), [
 		["ticket_new", ["title", "kind", "description", "goal", "done_means", "scope_in", "scope_out", "project"], ["title", "kind", "description", "goal", "done_means", "scope_in"], true],
+		["ticket_from_branch", ["title", "kind", "description", "goal", "done_means", "scope_in", "scope_out", "project", "branch"], ["title", "kind", "description", "goal", "done_means", "scope_in", "branch"], true],
 	]);
 	for (const { description, takes } of tools) for (const text of [description, ...Object.values(takes).map((each) => each.description)]) assert.match(text, /^\S.*\S$/);
 	assert.match(tools[0]?.description ?? "", /20000 characters.*"## ".*name of a ticket's section.*code fence is closed.*no HTML, link or table outside code/, "the agent knows the rules before it writes");

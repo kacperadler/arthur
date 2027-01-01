@@ -26,7 +26,7 @@ flowchart TD
     meta[marketing-meta, partly built]
     reels[reels-editor, built]
     umami[umami, built]
-    t3code[t3code, partly built]
+    t3code[t3code, built]
     meta ~~~ reels ~~~ umami ~~~ t3code
   end
 
@@ -42,5 +42,5 @@ flowchart TD
   classDef partial fill:#f0f9e0,stroke:#2d7a2d,stroke-width:2px,stroke-dasharray:4 3,color:#000;
   class core,p1,p2,p3 first;
   class signal,slack,whatsapp,server,apps later;
-  class agents,reels,umami built;
-  class meta,t3code partial;
+  class agents,reels,umami,t3code built;
+  class meta partial;

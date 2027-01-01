@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { takeLock } from "@arthur/core/lock";
-import { fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { checkOptions, summary, t3code, table, tools } from "../src/t3code.ts";
 import { request } from "./client.ts";
 
@@ -28,7 +28,7 @@ function thread(t: TestContext, id: string | undefined): void {
 test("t3code refuses an option it does not know; its options file names no option, no tool and what it is in one line", () => {
 	assert.deepEqual(checkOptions({ nope: 1 }), [{ path: "nope", problem: "unknown option; t3code has no options but enabled" }]);
 	assert.deepEqual([checkOptions({}), table, tools], [[], {}, []]);
-	assert.match(summary, /^\S.* read the board, tickets, jobs and open decisions, and hand over a new ticket$/);
+	assert.match(summary, /^\S.* read the board, tickets, jobs and open decisions, and hand over a new ticket or a branch$/);
 	const { check, module } = t3code();
 	assert.deepEqual([check, module], [checkOptions, new URL("../src/t3code.ts", import.meta.url).href], "the host asks its check and watches its package");
 });
@@ -103,7 +103,7 @@ test("arthur mcp answers over stdio, each stdout line JSON-RPC, and ends with it
 	const answers = stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
 	assert.ok(stdout.endsWith("\n") && answers.every((each) => each.jsonrpc === "2.0" && ("result" in each) !== ("error" in each)));
 	assert.deepEqual(answers.map((each) => each.id), [1, 2, null, 3, 4, 5, 6, 7]);
-	assert.deepEqual(answers[1].result.tools.map((each: { name: string }) => each.name), ["board", "ticket", "jobs", "job_log", "decisions", "ticket_new"]);
+	assert.deepEqual(answers[1].result.tools.map((each: { name: string }) => each.name), ["board", "ticket", "jobs", "job_log", "decisions", "ticket_new", "ticket_from_branch"]);
 	assert.equal(answers[5].result.content[0].text, "no jobs of project shop", "--project's");
 	assert.deepEqual(ran(folder), [["t3code", "command-ran", "mcp", 0]], "outside a thread too, and no single call");
 	writeFileSync(join(folder, "in"), input.join(""));
@@ -118,6 +118,26 @@ test("a ticket handed over through arthur mcp waits in planning on --project's b
 	assert.deepEqual([status, stderr, JSON.parse(stdout).result], [0, "", { content: [{ type: "text", text: "SH0001 planning spec/features/SH0001-mend-the-till/ticket.md" }] }]);
 	assert.deepEqual(JSON.parse(readFileSync(join(folder, "spec", "build.json"), "utf8")).map((each: { id: string; status: string }) => [each.id, each.status]), [["SH0001", "planning"]]);
 	assert.deepEqual(ran(folder).map(([actor, name]) => [actor, name]), [["t3code", "ticket-created"], ["t3code", "coordinator-message"], ["t3code", "command-ran"]]);
+});
+
+test("of hand-overs of one branch at once one is taken; its commit goes with the command that drops its ticket, no arthur run needed", async () => {
+	const folder = arthurFolder("t3code()");
+	gitRepository({ a: "1\n" }, folder, [["branch", "t3/x"], ["commit", "--quiet", "--allow-empty", "-m", "second"], ["checkout", "--quiet", "t3/x"], ["rm", "--quiet", "a"], ["commit", "--quiet", "-m", "gone"], ["checkout", "--quiet", "main"]]);
+	const values = { title: "Mend the till", kind: "fix", description: "d", goal: "g", done_means: "m", scope_in: "s", branch: "t3/x" };
+	const said = await Promise.all([1, 2, 3, 4].map(async () => {
+		const server = spawn(process.execPath, [CLI, "mcp", "--project", "shop"], { cwd: folder, env: environment(THREAD), stdio: ["pipe", "pipe", "inherit"] });
+		let out = "";
+		server.stdout.setEncoding("utf8").on("data", (chunk) => (out += chunk));
+		server.stdin.end(request(1, "tools/call", { name: "ticket_from_branch", arguments: values }));
+		await once(server, "close");
+		return JSON.parse(out).result.content[0].text as string;
+	}));
+	const kept = () => spawnSync("git", ["-C", folder, "for-each-ref", "--format=%(refname)", "refs/arthur"], { encoding: "utf8" }).stdout;
+	assert.deepEqual(said.filter((each) => each.startsWith("SH0001 planning, from t3/x at ")).length, 1, said.join("\n"));
+	assert.equal(said.filter((each) => each.startsWith("ticket_from_branch: branch: t3/x is handed over already, as SH0001, ")).length, 3, said.join("\n"));
+	assert.equal(kept(), "refs/arthur/handover/SH0001\n");
+	assert.deepEqual(arthur(folder, {}, "", "ticket", "status", "SH0001", "dropped").slice(0, 1), [0]);
+	assert.equal(kept(), "");
 });
 
 test("arthur mcp takes the thread's folder from --from, else its own; any other argument but remove alone is wrong usage", () => {

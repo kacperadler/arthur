@@ -16,6 +16,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0913 An agent cannot start a worker without a ticket (9c8e4a32)
 - AR0924 Three eval scenarios fail because the test world contradicts itself, not because the coordinator misses a rule (c9ede4d7)
+- AR0928 A ticket handed over from a T3 Code thread can hide words from the owner who approves it (548a3672)
 
 #### Changed
 

@@ -15,6 +15,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0924 Three eval scenarios fail because the test world contradicts itself, not because the coordinator misses a rule (c9ede4d7)
 
+#### Changed
+
+- AR0906 The tone of the coordinator, in coordinator.personality.md (b68d292c)
+
 ### 2026-12-31
 
 #### Added

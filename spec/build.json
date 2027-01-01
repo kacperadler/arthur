@@ -7330,9 +7330,9 @@
   {
     "id": "AR0906",
     "title": "The tone of the coordinator, in coordinator.personality.md",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0906-the-tone-of-the-coordinator-in-coordinator-personality-md/ticket.md",
-    "updated": "2027-01-01T04:12:45.839Z",
+    "updated": "2027-01-01T04:23:59.405Z",
     "after": [
       "AR0908",
       "AR0923",

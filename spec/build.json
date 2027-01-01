@@ -7518,5 +7518,12 @@
     "after": [
       "AR0918"
     ]
+  },
+  {
+    "id": "AR0926",
+    "title": "A project or role agent whose spawn was refused with restart due is not woken after the restart, so its approved tickets wait for the owner",
+    "status": "planning",
+    "path": "spec/features/AR0926-a-project-or-role-agent-whose-spawn-was-refused-with-restart-due-is-not-woken/ticket.md",
+    "updated": "2027-01-01T00:29:05.751Z"
   }
 ]

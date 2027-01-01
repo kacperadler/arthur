@@ -7330,9 +7330,9 @@
   {
     "id": "AR0906",
     "title": "The tone of the coordinator, in coordinator.personality.md",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0906-the-tone-of-the-coordinator-in-coordinator-personality-md/ticket.md",
-    "updated": "2027-01-01T03:58:40.656Z",
+    "updated": "2027-01-01T04:12:45.839Z",
     "after": [
       "AR0908",
       "AR0923",
@@ -7395,9 +7395,9 @@
   {
     "id": "AR0913",
     "title": "An agent cannot start a worker without a ticket",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0913-an-agent-cannot-start-a-worker-without-a-ticket/ticket.md",
-    "updated": "2026-12-31T10:19:58.621Z"
+    "updated": "2027-01-01T04:12:54.859Z"
   },
   {
     "id": "AR0914",

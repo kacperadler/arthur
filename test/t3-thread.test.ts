@@ -7,7 +7,7 @@ import { temporaryFolder } from "@arthur/core/testing";
 
 // AR0896: the t3code plugin beside the real plugins. In a T3 Code thread the real CLI runs what a job may run and refuses the
 // rest, a command's own refusals inside a job included; a ticket it hands over (AR0899) is never pre-approved; and no role's prompt
-// says a word of T3 Code, with the plugin or without.
+// says a word of T3 Code, with the plugin or without. AR0928: the Effort lines it refuses in a goal are those orchestration refuses.
 
 const PACKAGES = join(import.meta.dirname, "..", "packages");
 const PLUGINS = ["orchestration", "projects", "delivery", "develop", "findings", "github", "machines", "manage", "models", "resources", "schedule", "session", "stats"];
@@ -80,6 +80,30 @@ test("a ticket handed over from a T3 thread is not pre-approved, though it meets
 	const passed = preApproved();
 	assert.deepEqual([passed.status, passed.stderr], [0, ""]);
 	assert.match(passed.stdout, /^SH0002 planned: Pre-approved by policy: fix from F1 of SH0001, /);
+});
+
+test("each Effort line that orchestration refuses at a worker's spawn is refused by ticket_new, and no other but - Effort: high", () => {
+	const folder = shop("t3code()");
+	const marks = ["", "- ", "* ", "+ ", "• ", "– ", "— ", "1. ", "2) ", "  - ", "-\t", "-", "*", "- [ ] ", "- [x] ", "- **", "- _", "`- ", "> - ", "- > ", "_", "**", "- We judged the ", "No "];
+	const words = ["Effort: high", "effort: medium", "EFFORT = low", "Effort high", "Effort** high", "Effort_: high", "Effort level: high", "Effort (money): high", "Effort is small", "Effort", "Effort:", "Efforts: none", "Éffort: high"];
+	const lines = marks.flatMap((mark) => words.map((word) => `${mark}${word}`));
+	// Orchestration names every ticket it refuses in one refusal of one spawn.
+	const at = (index: number) => `spec/features/SH${1000 + index}-e/ticket.md`;
+	for (const [index, line] of lines.entries()) {
+		mkdirSync(dirname(join(folder, at(index))));
+		writeFileSync(join(folder, at(index)), `# SH${1000 + index} - E\n\n## Goal\n\nIt pays.\n\n${line}\n\n- Kind: feat\n\n## Decisions\n`);
+	}
+	execFileSync("git", ["add", "spec"], { cwd: folder });
+	execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "tickets"], { cwd: folder });
+	const { stderr } = started(folder, {}, "", "spawn", lines.map((_, index) => `Ticket: ${at(index)}`).join("\n"));
+	const spawn = lines.filter((_, index) => stderr.includes(`SH${1000 + index}: its Goal line "`));
+	assert.ok(spawn.length > 100 && spawn.length < lines.length - 50, stderr);
+	const values = { title: "Mend it", kind: "fix", description: "d", done_means: "- A test proves it.", scope_in: "- `src/a.ts`: the fix." };
+	const calls = lines.map((line, id) => `${JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "ticket_new", arguments: { ...values, goal: `It pays.\n\n${line}` } } })}\n`);
+	const answers = started(folder, THREAD, calls.join(""), "mcp").stdout.trim().split("\n").map((each) => JSON.parse(each).result.content[0].text as string);
+	assert.equal(answers.length, lines.length);
+	for (const answer of answers) assert.match(answer, /^SH\d+ planning |^ticket_new: goal: .* a line opens with Effort, /);
+	assert.deepEqual(lines.filter((_, index) => answers[index]?.startsWith("ticket_new: ")), lines.filter((line) => spawn.includes(line) || line === "- Effort: high"));
 });
 
 test("every role's prompt is the same with t3code, disabled and absent, and names no T3 Code", () => {

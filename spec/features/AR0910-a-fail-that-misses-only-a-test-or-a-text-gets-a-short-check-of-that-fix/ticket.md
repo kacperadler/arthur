@@ -46,3 +46,4 @@ Out:
 - 2026-12-31: Ticket approved by the owner: AR0910, a short check of a fix that only a test or a text was missing, budget $16.60; the owner: "AR-D1013 1" (AR-D1013)
 - 2026-12-31: Published .md files of Arthur: README.md and docs/; a fix in a command help page may get the short check; the owner: "AR-D1024 1" (AR-D1024)
 - 2027-01-01: Delivery's line budget goes from 2666 to 2800, not the plan's 2750: the branch counts 2788 lines; the plan had marked 2750 as an estimate to measure (coordinator).
+- 2027-01-01: Merge AR0910 (a short check of a small fix after a failed review) into main; right after it set published: README.md and docs/** for Arthur, CHANGELOG.md and marketing/posts/** for the other project he named; the owner: "AR-D1045 1 Right after the merge, set `published` in the config, so my condition from AR0903 holds" (AR-D1045)

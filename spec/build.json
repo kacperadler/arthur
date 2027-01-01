@@ -7285,9 +7285,9 @@
   {
     "id": "AR0900",
     "title": "t3code plugin: ticket_from_branch hands Arthur a branch made in a T3 Code thread, which a worker takes over as one commit",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0900-t3code-plugin-ticket-from-branch-hands-arthur-a-branch-made-in-a-t3-code-thread/ticket.md",
-    "updated": "2027-01-01T17:38:03.394Z",
+    "updated": "2027-01-01T19:09:16.786Z",
     "after": [
       "AR0899",
       "AR0928"
@@ -7523,9 +7523,9 @@
   {
     "id": "AR0926",
     "title": "A project or role agent whose spawn was refused with restart due is not woken after the restart, so its approved tickets wait for the owner",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0926-a-project-or-role-agent-whose-spawn-was-refused-with-restart-due-is-not-woken/ticket.md",
-    "updated": "2027-01-01T17:43:28.445Z"
+    "updated": "2027-01-01T19:09:18.150Z"
   },
   {
     "id": "AR0927",
@@ -7550,9 +7550,9 @@
   {
     "id": "AR0929",
     "title": "A site that is down is told in the chat of its project, also while the silent mode is on",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0929-a-site-that-is-down-is-told-in-the-chat-of-its-project-also-while-the-silent/ticket.md",
-    "updated": "2027-01-01T18:05:57.854Z",
+    "updated": "2027-01-01T19:09:19.610Z",
     "after": [
       "AR0907"
     ]

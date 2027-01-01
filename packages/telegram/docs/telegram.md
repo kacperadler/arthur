@@ -36,7 +36,7 @@ A failed call is said once until a call answers again, and polling goes on after
 A reply goes by the bot each message it answers came through (its `answers`, the numbers of their `message-received` events, read in the event log; each bot once), to that bot's chat; a reply that answers no message of a bot, and every notice, goes by the bot its `instance` names (a project agent's, `arthur coordinator --help`, "Project agents"), else by the unnamed bot, else the first in the list:
 
 - `coordinator-replied` whose `channels` hold `telegram`, and a reply with no `channels` (from a turn of only messages from Arthur, `[Arthur]` or `[Arthur: <plugin>]`), as a notice is; a reply only for another channel is not sent.
-- `notice`, unless `call("coordinator.silent", notice)` answers `true`: the silent mode holds every notice but the one of a job blocked on the owner (`arthur silent --help`).
+- `notice`, unless `call("coordinator.silent", notice)` answers `true`: the silent mode holds every notice but the few `arthur silent --help` names under "What it holds", a blocked job's and a site's that is down among them.
 - A `place` that is a topic's number goes as `message_thread_id`; without one, or with any other, the message goes to the chat itself. A notice whose `channel` is another plugin's (a project agent's chat on Discord) goes by the unnamed bot, else the first, to its chat itself: its `place` and `instance` are that channel's.
 - A text longer than one message goes in slices of at most 4096 UTF-16 units, each cut at its last line break; a line longer than a slice is cut inside it, never through a character of two units. A blank text sends nothing.
 - In quiet hours (`core.quietHours`, across midnight when `from` is the later time) every send goes with `disable_notification`, as the clock says when it goes.
@@ -69,7 +69,7 @@ A text message that starts with `/name` (1 to 32 letters, digits and underscores
 
 At every start of `arthur run`, each bot's menu is set to the phone commands the enabled plugins registered, sorted by name, each with its `about` line (`setMyCommands`; `deleteMyCommands` when there is none), but only when they differ from what `.arthur/telegram/menu.json` records as set for that bot: a start with the same commands calls nothing. The record is keyed by the bot's id, the part of its token before the colon, never the token. A refused or failed call is one line on stderr, `telegram bot <name>: setMyCommands: <code>: <description>; the command menu is set again at the next start`, and the record stays as it was, so the next start tries again; a record that does not parse records nothing. Delete the file to set every menu again.
 
-The session's start notice (`coordinator up on <host>`, or `no LLM access on <host>: ...`, after the lines `arthur doctor` found missing) is a `notice`, sent as it comes, as one text, unless the silent mode holds it, as it holds every notice but a blocked job's.
+The session's start notice (`coordinator up on <host>`, or `no LLM access on <host>: ...`, after the lines `arthur doctor` found missing) is a `notice`, sent as it comes, as one text, unless the silent mode holds it, as it holds most notices (`arthur silent --help`, "What it holds").
 
 ## Project chats
 

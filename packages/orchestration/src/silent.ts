@@ -131,7 +131,7 @@ export function silentMode(host: Host, sessions: readonly Session[]): void {
 			return said === undefined ? 2 : 0;
 		},
 		phone: {
-			about: "Silent mode on or off: while on, only the end of delegated work, a decision and your answers reach you",
+			about: "Silent mode on or off: while on, only work's end, a decision, a site down and your answers reach you",
 			reply: (text) => {
 				const [, verb = "", work = ""] = /^(\S*)\s*([\s\S]*)$/.exec(text.trim()) ?? [];
 				const on = verb === "on" ? onArgs(work.split(/\s+/).filter(Boolean)) : undefined;

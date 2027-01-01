@@ -294,7 +294,8 @@ export default defineConfig({
 		// Each project's sites, its `uptime.project([...], { runbook? })`, checked over plain HTTP while `arthur run` runs (no
 		// model, so no usage). A site is down after 2 failed checks in a row (no answer in time, refused, a TLS error, a wrong
 		// status, the text missing): one notice with its URL, the reason and since when, and `uptime-down`; one more with how long
-		// when it answers, and `uptime-up`. Each also wakes the coordinator with a runbook to work through, the project's own
+		// when it answers, and `uptime-up`. Both notices go to the chat of the project's own agent when it has one, in silent mode
+		// too. Each also wakes the coordinator with a runbook to work through, the project's own
 		// (`runbook`, a path from its project folder) or the boilerplate: reads first, a redeploy only on the owner's word. When
 		// no site answers, nor any of `probes` (https URLs outside the projects, each a public host; default https://1.1.1.1/ and
 		// https://dns.google/, [] for none), this machine looks offline: no notice, no site checked, only the probes until one

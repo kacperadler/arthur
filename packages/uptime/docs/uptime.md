@@ -1,6 +1,6 @@
 # The uptime plugin
 
-Roadmap entry 98: Arthur checks each project's sites over plain HTTP while `arthur run` runs, and tells the owner when one is down and when it is back, before a client calls. A check is a `GET` in the plugin itself: no model is called, so it costs no usage. It has no command; what it says goes out as notices, through every channel (telegram), and as events on the event stream. Each down and each up also wakes the coordinator with a runbook, the checks and steps it works through in order (AR0607, "The coordinator's runbook").
+Roadmap entry 98: Arthur checks each project's sites over plain HTTP while `arthur run` runs, and tells the owner when one is down and when it is back, before a client calls. A check is a `GET` in the plugin itself: no model is called, so it costs no usage. It has no command; what it says goes out as notices, to the chat of the project's own agent when it has one ("Where the notices go"), and as events on the event stream. Each down and each up also wakes the coordinator with a runbook, the checks and steps it works through in order (AR0607, "The coordinator's runbook").
 
 ```ts
 // arthur.config.ts
@@ -54,7 +54,14 @@ with the time of its first failed check in the row, and the event `uptime-down`,
 
 `uptime: <url> (project <project>) answers again, after <how long> down since <HH:MM> on <day> <date> (<time zone>)`
 
-and `uptime-up`, `{ project, url, since, downSeconds }`. Nothing repeats while the state holds: a down site that keeps failing, for another reason too, says nothing more. The notices go out as every notice does: without a sound in the core's `quietHours`, and held while the coordinator's silent mode holds notices.
+and `uptime-up`, `{ project, url, since, downSeconds }`. Nothing repeats while the state holds: a down site that keeps failing, for another reason too, says nothing more.
+
+### Where the notices go
+
+- A project with its own agent (a `chat` in its `orchestration.project(...)`, `arthur coordinator --help`, "Project agents"): both notices go to the chat of that agent, the project's lead, by the bot the chat names, else the channel's main one; never to a role agent's chat. They carry the chat as `channel`, `instance?` and `place`. With a second channel plugin on, that one sends them too, to its own main place, as it sends each notice of an agent's chat.
+- A project without one: to the main place of every channel.
+- Both are sent while the silent mode is on: they carry `site`, the site's URL, by which it lets them through (`arthur silent --help`, "What it holds").
+- In the core's `quietHours` they go out without a sound, as every notice does.
 
 ## The coordinator's runbook
 

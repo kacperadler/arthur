@@ -465,6 +465,31 @@ test("in quiet hours the notice goes out as every notice does, for the channel t
 	assert.deepEqual(notices(), [`uptime: ${url} (project acme) is down since 23:00 on thu 2026-01-01 (UTC): answered 500, expected a 2xx status`]);
 });
 
+// AR0929: the sessions as orchestration lists them, a role agent's before its lead's too, provided after the plugin's setup.
+test("both notices of a site go to the chat of its project's lead alone, by its bot when the chat names one, never a role agent's; without an agent to the main place", async (t) => {
+	const site = await server(t);
+	const names = ["acme", "beta", "gamma", "delta"];
+	for (const name of names) site.answers[`/${name}`] = broken;
+	const url = (name: string) => site.url(`/${name}`);
+	const { fake } = await started(t, Object.fromEntries(names.map((name) => [name, [{ url: url(name), everySeconds: 1 }]])));
+	fake.provide("orchestration.sessions", () => [
+		{ name: "coordinator", project: undefined, agent: undefined, chat: undefined, folder: "/home/arthur/.arthur/orchestration" },
+		...([["acme", "ads", "1", "ads-bot"], ["acme", undefined, "2", "acme-bot"], ["beta", undefined, "3", undefined], ["delta", "ads", "4", undefined]] as const).map(([project, agent, place, instance]) => ({
+			name: `agent:${project}${agent === undefined ? "" : `/${agent}`}`, project, agent, chat: { plugin: "telegram", place, ...(instance === undefined ? {} : { instance }) }, folder: `/home/arthur/.arthur/orchestration/agents/${project}`,
+		})),
+	]);
+	const told = (name: string) => fake.emitted.filter((event) => event.name === "notice" && (event.data as { site?: string }).site === url(name)).map((event) => event.data);
+	await until("each down notice", () => names.every((name) => told(name).length === 1));
+	for (const name of names) site.answers[`/${name}`] = ok;
+	await until("each up notice", () => names.every((name) => told(name).length === 2));
+	const chats = { acme: { channel: "telegram", instance: "acme-bot", place: "2" }, beta: { channel: "telegram", place: "3" }, gamma: {}, delta: {} };
+	for (const [name, chat] of Object.entries(chats))
+		assert.deepEqual(told(name), [
+			{ text: `uptime: ${url(name)} (project ${name}) is down since ${SINCE}: answered 500, expected a 2xx status`, site: url(name), ...chat },
+			{ text: `uptime: ${url(name)} (project ${name}) answers again, after 0 s down since ${SINCE}`, site: url(name), ...chat },
+		]);
+});
+
 test("a restart while a site is down sends no second down notice; the up notice counts from before the restart", async (t) => {
 	const site = await server(t);
 	site.answers["/"] = broken;

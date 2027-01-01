@@ -62,7 +62,7 @@ A tool's refusal is its answer, with `isError`, and the other tools go on:
   - more than 20,000 characters in all its texts: `ticket_new: <n> characters in all, at most 20000`;
   - an empty text, `scope_out` aside: `ticket_new: <argument> is empty`; a title the board does not take: `a title ...`;
   - a line that starts with `## `, also after up to three spaces, so no text forges a section such as Decisions: `ticket_new: <argument>: a line starts with "## ", ...`; `### ` passes;
-  - a list item of `goal` that starts with `Kind:` or `Plan:`, which Arthur reads as its own (`- Plan: yes` starts a plan job without asking the owner first): `ticket_new: goal: a list item starts with Kind: or Plan:, ...`;
+  - a list item of `goal` that starts with `Kind:`, `Plan:` or `Effort:`, which Arthur reads as its own (`- Plan: yes` starts a plan job without asking the owner first, and an `Effort:` line other than `- Effort: high` refuses the ticket's worker): `ticket_new: goal: a list item starts with Kind:, Plan: or Effort:, ...`;
   - a known secret value, one that an answer hides: `ticket_new: <argument> holds a secret value Arthur knows; name its variable instead`.
 
 An unknown tool, resource or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, `remove` too, as every command its role does not need (`arthur help --help`).

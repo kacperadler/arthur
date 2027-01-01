@@ -127,14 +127,15 @@ test("a text with a line that starts a section is refused in every argument, as 
 	assert.match(await ask({ ...TEXTS, goal: "Use `## ` here, ##this and\n### Why\n#### More\n    ## in a code block" }), /^AC0001 planning /);
 });
 
-test("a goal that gives its own Kind or Plan line is refused, in any spelling; the words elsewhere pass", async () => {
+test("a goal that gives its own Kind, Plan or Effort line is refused, in any spelling; the words elsewhere pass", async () => {
 	const { refused, ask } = box();
-	const why = "ticket_new: goal: a list item starts with Kind: or Plan:, which Arthur reads as its own; give kind as the argument, and word the item another way";
-	for (const line of ["- Plan: yes", "- Kind: fix", "  * plan : yes", "+ Plan: yes", "1. **Plan**: yes", "2) kind: fix", "– PLAN: tak"]) {
+	const why = "ticket_new: goal: a list item starts with Kind:, Plan: or Effort:, which Arthur reads as its own; give kind as the argument, and word the item another way";
+	const efforts = ["- Effort: high", "- effort: medium", "* EFFORT : high", "1. **Effort**: high", "– **Effort:** high"];
+	for (const line of ["- Plan: yes", "- Kind: fix", "  * plan : yes", "+ Plan: yes", "1. **Plan**: yes", "2) kind: fix", "– PLAN: tak", ...efforts]) {
 		await refused({ goal: `A buyer pays.\n\n${line}` }, why);
 		await refused({ goal: line }, why);
 	}
-	assert.match(await ask({ ...TEXTS, goal: "Plan: none.\n- The plan: later\n- Kinds: two", description: "- Plan: yes" }), /^AC0001 planning /);
+	assert.match(await ask({ ...TEXTS, goal: "Plan: none.\n- The plan: later\n- Kinds: two\n- The effort: small\n- Efforts: two", description: "- Plan: yes\n- Effort: high" }), /^AC0001 planning /);
 });
 
 test("a kind that is none of the template's is refused", async () => {

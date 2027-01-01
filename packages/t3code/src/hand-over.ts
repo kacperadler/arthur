@@ -55,8 +55,8 @@ function check(texts: Readonly<Record<string, string>>, secrets: readonly string
 		// As Markdown reads a heading, so no text forges a section of the ticket, its Decisions above all.
 		if (/^ {0,3}##[ \t]/m.test(text)) throw new Error(`ticket_new: ${key}: a line starts with "## ", which starts a section of the ticket; use "### " or a list`);
 		if (secretForms(secrets).some((form) => text.includes(form))) throw new Error(`ticket_new: ${key} holds a secret value Arthur knows; name its variable instead`);
-		// Lines of the Goal that Arthur reads: the kind is an argument, and `- Plan: yes` would start a plan job without the owner's word.
-		if (key === "goal" && /^\s*(?:[-*+–]|\d+[.)])\s*\**(?:kind|plan)\**\s*:/im.test(text)) throw new Error("ticket_new: goal: a list item starts with Kind: or Plan:, which Arthur reads as its own; give kind as the argument, and word the item another way");
+		// Lines of the Goal that Arthur reads: the kind is an argument, `- Plan: yes` would start a plan job without the owner's word, and a misspelt `- Effort: high` refuses the worker.
+		if (key === "goal" && /^\s*(?:[-*+–]|\d+[.)])\s*\**(?:kind|plan|effort)\**\s*:/im.test(text)) throw new Error("ticket_new: goal: a list item starts with Kind:, Plan: or Effort:, which Arthur reads as its own; give kind as the argument, and word the item another way");
 	}
 }
 

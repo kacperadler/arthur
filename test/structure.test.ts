@@ -54,7 +54,7 @@ const BUDGETS = {
 
 	resources: 840,
 
-	schedule: 621,
+	schedule: 700,
 
 	session: 1062,
 

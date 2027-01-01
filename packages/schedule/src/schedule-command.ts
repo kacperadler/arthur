@@ -114,6 +114,8 @@ function add({ host, configured, registered, file, root }: Schedule, { words, va
 	const entry = JSON.parse(JSON.stringify({ id, at, ...(days === undefined ? {} : { days: days.split(",") }), ...action, ...job }));
 	const problems = entryProblems(entry, "");
 	if (problems.length > 0) throw new Error(`cannot add ${id}: ${problems.map((each) => `${each.path}: ${each.problem}`).join("; ")}`);
+	if (entry.job !== undefined && (kind ?? "worker") === "worker" && !onTicket(entry.job.task) && host.collect("actor").some((each) => each !== undefined))
+		throw new Error(`cannot add ${id}: an agent schedules a worker only on an approved ticket, named on a line Ticket: spec/features/<id>-<slug>/ticket.md, and the task names no file in a ticket's folder: make a ticket with arthur ticket new '<title>', get it approved, then add the entry on it`);
 	const owner = owners(configured, registered).get(id as string);
 	if (owner !== undefined) throw new Error(`cannot add ${id}: its id is taken by ${owner}`);
 	changeEntries(file, root, host.folder, (list) => {
@@ -122,6 +124,10 @@ function add({ host, configured, registered, file, root }: Schedule, { words, va
 	});
 	console.log(`added ${line(host, entry, file)}`);
 }
+
+// Whether a `Ticket:` of `task` names a path in a ticket's folder, read as the core reads it at the spawn (board-jobs.ts). Asked
+// only of an agent (`actor`, AR0927): `arthur run` spawns the entry's job in no agent's session, past orchestration's own check.
+const onTicket = (task: string) => Array.from(task.matchAll(/\bTicket:\s*`?([^\s`]+)/g), (match) => match[1] ?? "").some((path) => /(?:^|\/)spec\/features\/[A-Z]+\d{4,}-[^/]*\//.test(path));
 
 // Why no session `arthur run` keeps (orchestration's list) is the agent of `project`, or its role agent `agent`; undefined when
 // one is, or neither is named.

@@ -454,6 +454,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 
 - Package: schedule.
 - Delivers: `provide("schedule.register")`, through which another plugin registers its entries from its options (ids namespaced by the plugin); `arthur schedule add|list|remove` for hand-added entries in the file.
+- Extended (AR0927): `arthur schedule add` refuses a job of kind `worker` whose task names no ticket from the coordinator's, a project agent's and a role agent's session, as a spawn there is refused (26); the owner's own terminal adds it.
 - Done means: refused: a registered id that clashes, `remove` of a registered entry (it says which plugin's option makes it), an `add` with a time that is not valid. Edge cases: `list` shows both kinds with their source; a plugin disabled after registering leaves no entry behind.
 - Depends on: 39.
 - Size: half a day.

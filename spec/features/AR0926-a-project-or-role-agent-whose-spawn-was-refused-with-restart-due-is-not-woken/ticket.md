@@ -53,3 +53,4 @@ Out:
 
 - 2027-01-01: The owner asked for this ticket in chat.
 - 2027-01-01: Ticket approved by the owner: AR0926, agents whose spawn was refused by a due restart are woken after it, budget $9.87; the owner: "AR-D1034 1" (AR-D1034)
+- 2027-01-01: The line budget of `session` goes from 1100 to 1150: the package counts about 1130 lines with the kept refusals (the worker, at 5edd6330).

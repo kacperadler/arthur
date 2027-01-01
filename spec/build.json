@@ -7525,5 +7525,15 @@
     "status": "planning",
     "path": "spec/features/AR0926-a-project-or-role-agent-whose-spawn-was-refused-with-restart-due-is-not-woken/ticket.md",
     "updated": "2027-01-01T00:29:05.751Z"
+  },
+  {
+    "id": "AR0927",
+    "title": "An agent can still start a worker without a ticket through arthur schedule add",
+    "status": "planning",
+    "path": "spec/features/AR0927-an-agent-can-still-start-a-worker-without-a-ticket-through-arthur-schedule-add/ticket.md",
+    "updated": "2027-01-01T04:49:53.616Z",
+    "after": [
+      "AR0913"
+    ]
   }
 ]

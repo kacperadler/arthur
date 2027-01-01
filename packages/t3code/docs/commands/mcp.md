@@ -36,7 +36,7 @@ Takes the plugin's own entry, `arthur`, out of T3 Code's `~/.t3/userdata/setting
 
 ## ticket_new
 
-Writes a whole ticket on the project's board, its texts as given but for the spaces and empty lines around each. It waits in `planning` until the owner approves it: no argument sets a status, a budget or a decision, and autopilot refuses to pre-approve it (`arthur coordinator --help`, "Autopilot").
+Writes a whole ticket on the project's board, its texts as given but for the spaces and empty lines around each. What the owner reads when he approves it is what the worker reads: a text that a viewer of Markdown would not show whole is refused ("Refused"). It waits in `planning` until the owner approves it: no argument sets a status, a budget or a decision, and autopilot refuses to pre-approve it (`arthur coordinator --help`, "Autopilot").
 
 - `kind`: `feat`, `fix`, `security`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `ux` or `content`. Without `scope_out` the ticket says `- Nothing named.` there.
 - Its one line under Decisions is the plugin's: `- YYYY-MM-DD: Source: written by an agent in a T3 Code thread`.
@@ -62,7 +62,15 @@ A tool's refusal is its answer, with `isError`, and the other tools go on:
   - more than 20,000 characters in all its texts: `ticket_new: <n> characters in all, at most 20000`;
   - an empty text, `scope_out` aside: `ticket_new: <argument> is empty`; a title the board does not take: `a title ...`;
   - a line that starts with `## `, also after up to three spaces, so no text forges a section such as Decisions: `ticket_new: <argument>: a line starts with "## ", ...`; `### ` passes;
-  - a list item of `goal` that starts with `Kind:`, `Plan:` or `Effort:`, which Arthur reads as its own (`- Plan: yes` starts a plan job without asking the owner first, and an `Effort:` line other than `- Effort: high` refuses the ticket's worker): `ticket_new: goal: a list item starts with Kind:, Plan: or Effort:, ...`;
+  - a text that a viewer of Markdown does not show as it is written, `ticket_new: <argument> holds ...`:
+    - `<!--` anywhere, in code too: `an HTML comment, ...`;
+    - a zero-width, control or other character that shows as nothing: `a character that shows as nothing, ...`;
+    - a heading whose words are `Description`, `Goal`, `Done means`, `Scope` or `Decisions`, in any case and emphasis: with any number of `#`, in a list or a quote too, or underlined with `---` or `===`: `a heading with the name of a ticket's section ...`;
+    - a code fence that is not closed in the same text, that starts after a list mark, a quote mark, a tab or four spaces, or whose lines or end are indented less or more than its start allows; one with more after its marks than a language's name of at most 12 characters; and one a viewer draws (`mermaid`, `math`, `geojson`, `topojson`, `stl`): `a code fence ...`;
+    - outside code, an HTML tag, a heading's (`<h2>`) among them: `an HTML tag, ...` or `a line that starts with an HTML tag, ...`;
+    - outside code, a link or an image with its address in parentheses, a line that starts with `[...]:`, a character written as its number (`&#68;`), a formula between dollar signs that holds a command or a `%`, or between double ones, and a table: `a link or an image, ...`, `a line that starts with [...]:, ...`, `a character written as its number; ...`, `a formula ...`, `a table, ...`;
+    - inline code counts as code when it ends on its own line and no backtick of the text is left over;
+  - in `goal`, a list item that starts with `Kind:` or `Plan:`, and a line that opens with Effort in any wording orchestration refuses at the worker's spawn, `- Effort: high` too (`- Plan: yes` starts a plan job without asking the owner first): `ticket_new: goal: a list item starts with Kind: or Plan:, or a line opens with Effort, ...`;
   - a known secret value, one that an answer hides: `ticket_new: <argument> holds a secret value Arthur knows; name its variable instead`.
 
 An unknown tool, resource or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, `remove` too, as every command its role does not need (`arthur help --help`).

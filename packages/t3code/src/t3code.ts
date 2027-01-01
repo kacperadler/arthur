@@ -3,17 +3,18 @@ import { dirname, join, resolve } from "node:path";
 import { holds } from "@arthur/core/lock";
 import type { OptionTable, Tool } from "@arthur/core/option-table";
 import type { OptionProblem, Options, Plugin } from "@arthur/core/plugin";
+import { handOverTools } from "./hand-over.ts";
 import { serve } from "./mcp-server.ts";
 import { readTools } from "./read-tools.ts";
 import { removeEntry, requirements, writeEntry } from "./t3-settings.ts";
 import { inT3Thread } from "./t3-thread.ts";
 
-// The t3code plugin (spec/roadmap.md, entries 137 to 139): `arthur mcp`, the MCP server a T3 Code thread reads Arthur's state
-// from; its entry in T3 Code's settings (t3-settings.ts), written at `arthur run`'s start; the actor `t3code`; and, in a process
-// started from T3 Code, the refusal of every command a job may not run. docs/t3code.md.
+// The t3code plugin (spec/roadmap.md, entries 137 to 140): `arthur mcp`, the MCP server a T3 Code thread reads Arthur's state
+// from and hands over a ticket with; its entry in T3 Code's settings (t3-settings.ts), written at `arthur run`'s start; the actor
+// `t3code`; and, in a process started from T3 Code, the refusal of every command a job may not run. docs/t3code.md.
 
 // Its options file too (`./options`), which `arthur setup` reads: what it is in one line, the tools it runs, its options.
-export const summary = "t3code: arthur mcp, an MCP server over stdio that lets a T3 Code thread read the board, tickets, jobs and open decisions";
+export const summary = "t3code: arthur mcp, an MCP server over stdio that lets a T3 Code thread read the board, tickets, jobs and open decisions, and hand over a new ticket";
 
 export const tools: readonly Tool[] = [];
 
@@ -71,7 +72,8 @@ export function t3code(options: { readonly enabled?: boolean } = {}): Plugin {
 					serving = true;
 					// A client that ends the server by a signal gets the same end as one that closes its stdin, `command-ran` logged.
 					process.once("SIGTERM", () => process.stdin.destroy());
-					await serve(process.stdin, process.stdout, readTools(host, resolve(folder), project), host.secrets);
+					const at = [host, resolve(folder), project] as const;
+					await serve(process.stdin, process.stdout, [...readTools(...at), ...handOverTools(...at)], host.secrets);
 				},
 			});
 		},

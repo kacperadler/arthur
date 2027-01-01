@@ -21,6 +21,7 @@ const echo: Tool = {
 };
 const broken: Tool = { name: "broken", description: "Fails", takes: {}, run: () => { throw new Error("it broke"); } };
 const drawn: Tool = { name: "drawn", description: "Has a view", takes: {}, view: { uri: "ui://x/drawn", name: "drawn view", description: "Draws it", text: "<!doctype html><p>hi</p>" }, run: () => "said" };
+const adds: Tool = { name: "adds", description: "Adds one", takes: {}, writes: true, run: () => "added" };
 
 test("initialize answers the client's protocol version when it is known, else the newest, with the plan's instructions", async () => {
 	const versions = ["2025-11-25", "2025-06-18", "2024-11-05", "2025-03-26", undefined];
@@ -42,6 +43,11 @@ test("ping and tools/list answer; a notification, a client's own answer and an e
 			{ name: "broken", description: "Fails", inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false }, annotations: { readOnlyHint: true } },
 		] } },
 	]);
+});
+
+test("a tool that writes says it is not read-only and destroys nothing; any other says it only reads", async () => {
+	const [answer] = await talk([echo, adds], [request(1, "tools/list")]);
+	assert.deepEqual(answer?.result?.tools?.map((each) => each.annotations), [{ readOnlyHint: true }, { readOnlyHint: false, destructiveHint: false }]);
 });
 
 test("a tool with a view names it, and the view is a ui:// resource of the MCP Apps type; the tool's answer is the same text alone", async () => {

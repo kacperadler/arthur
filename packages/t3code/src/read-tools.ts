@@ -10,14 +10,14 @@ import type { Argument, Tool } from "./mcp-server.ts";
 // What orchestration's `decision.entries` answers, as far as `decisions` shows it (docs/plugin-api.md, "Provided names").
 type Entry = { readonly record: string; readonly id: string; readonly kind: string; readonly ticket?: string; readonly question: string; readonly options: readonly string[] };
 
-const PROJECT: Argument = { type: "string", description: "A project's name; left out, the project whose repository this thread's folder belongs to" };
+export const PROJECT: Argument = { type: "string", description: "A project's name; left out, the project whose repository this thread's folder belongs to" };
 
 // The lines of a log `job_log` gives when the call names no number.
 const LINES = 20;
 
-// `from`: the thread's folder; `given`: the project `arthur mcp --project` names, in place of that folder's.
-export function readTools(host: Host, from: string, given: string | undefined): Tool[] {
-	const projectOf = (asked: unknown): string => {
+// The project a call names, else `given`, the one `arthur mcp --project` names, else the one whose repository `from`, the thread's folder, belongs to.
+export function threadProject(host: Host, from: string, given: string | undefined): (asked: unknown) => string {
+	return (asked) => {
 		const projects = host.board.projects();
 		const names = projects.map((each) => each.name).join(", ");
 		const name = asked ?? given;
@@ -31,6 +31,11 @@ export function readTools(host: Host, from: string, given: string | undefined): 
 		if (only === undefined || more.length > 0) throw new Error(`${from} belongs to the repository of ${only === undefined ? "no project" : `${more.length + 1} projects`}: give project, one of ${names}`);
 		return only.name;
 	};
+}
+
+// `from` and `given` as `threadProject` takes them.
+export function readTools(host: Host, from: string, given: string | undefined): Tool[] {
+	const projectOf = threadProject(host, from, given);
 	return [
 		{
 			name: "board",

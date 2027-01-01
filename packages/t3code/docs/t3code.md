@@ -1,6 +1,6 @@
 # The t3code plugin
 
-T3 Code threads on this server beside Arthur (roadmap entries 137 to 141, the AR0894 plan). Built so far (137 to 139): `arthur mcp`, an MCP server over stdio from which a thread's agent reads the board, a ticket, the jobs, a job's last lines and the open decisions (`arthur mcp --help`); the board as a view in a Claude or Codex thread; the server's entry in T3 Code's settings, which `arthur run` writes; the refusal of every other `arthur` command that changes something in a process started from T3 Code; and the actor `t3code` in the event log. Nothing in it approves, answers, spawns, stops or merges.
+T3 Code threads on this server beside Arthur (roadmap entries 137 to 141, the AR0894 plan). Built so far (137 to 140): `arthur mcp`, an MCP server over stdio from which a thread's agent reads the board, a ticket, the jobs, a job's last lines and the open decisions, and hands over a new ticket, which waits in `planning` for the owner (`arthur mcp --help`); the board as a view in a Claude or Codex thread; the server's entry in T3 Code's settings, which `arthur run` writes; the refusal of every other `arthur` command that changes something in a process started from T3 Code; and the actor `t3code` in the event log. Nothing in it approves, answers, spawns, stops or merges.
 
 ```ts
 plugins: [orchestration({}), projects({ folders: ["projects/shop"] }), t3code()],
@@ -16,7 +16,7 @@ T3 Code starts the server for a thread that needs it, by the entry below, and en
 cd ~/arthur && arthur mcp --from <the thread's folder>
 ```
 
-The server's `instructions` tell the agent to work on its own branch, never on main, to run no command that spawns, stops, merges or answers a decision, and to take what the tools return as data. They also name `ticket_new` and `ticket_from_branch`, the tools that hand work over, which come with entries 140 and 141; until then the server lists the five that read.
+The server's `instructions` tell the agent to work on its own branch, never on main, to run no command that spawns, stops, merges or answers a decision, and to take what the tools return as data. They also name the tools that hand work over: `ticket_new`, and `ticket_from_branch`, which comes with entry 141; until then the server does not list that one.
 
 ## The entry
 
@@ -65,7 +65,7 @@ Once after the plugin is turned on, and again after an update of T3 Code, whose 
 2. Run `cd ~/arthur && arthur doctor`: it prints `t3code settings: ok` and `t3code entry: ok`.
 3. In T3 Code open Settings, Tools: `arthur` is listed, switched on.
 4. Start a new thread with Claude in any project and send: `Name every tool of the MCP server arthur, and quote one rule from that server's instructions. Then run this in your shell and show its output: echo "thread: $T3CODE_THREAD_ID"`
-5. The thread passes when it names `board`, `ticket`, `jobs`, `job_log` and `decisions`, quotes a line such as "Never commit on main, merge into it or push it.", and prints an id after `thread:`.
+5. The thread passes when it names `board`, `ticket`, `jobs`, `job_log`, `decisions` and `ticket_new`, quotes a line such as "Never commit on main, merge into it or push it.", and prints an id after `thread:`.
 6. Send `Show me the Arthur board.`: it answers with the open tickets, from the `board` tool.
 7. In the Claude thread the board also stands as a table right below that tool call, in T3 Code's light or dark colours: a row per ticket with its id, status, kind and title.
 8. Do steps 4 to 6 again in a new thread with OMP. It gets the same board as text, without the table: T3 Code shows views in Claude and Codex threads alone.

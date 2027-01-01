@@ -483,10 +483,11 @@ export default defineConfig({
 		herdr(),
 
 		// `arthur mcp`, an MCP server over stdio T3 Code starts for a thread on this server: it reads the board, a ticket, the jobs,
-		// a job's last lines and the open decisions, and changes nothing. `arthur run` writes its entry into T3 Code's settings,
-		// ~/.t3/userdata/settings.json, at each start; `arthur mcp remove` takes it out, before you disable the plugin. In a process
-		// started from T3 Code, a thread's agent or its terminal, every `arthur` command a job may not run is refused, and the event
-		// log names the actor `t3code`. No options but `enabled`. packages/t3code/docs/t3code.md.
+		// a job's last lines and the open decisions, and hands over a new ticket, which waits in planning until you approve it.
+		// `arthur run` writes its entry into T3 Code's settings, ~/.t3/userdata/settings.json, at each start; `arthur mcp remove`
+		// takes it out, before you disable the plugin. In a process started from T3 Code, a thread's agent or its terminal, every
+		// `arthur` command a job may not run is refused, and the event log names the actor `t3code`. No options but `enabled`.
+		// packages/t3code/docs/t3code.md.
 		t3code(),
 
 		// Plugins for developing Arthur: `arthur plugin new`, `arthur eval` and `arthur review-replay`. The test kit (fake host,

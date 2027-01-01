@@ -1,8 +1,8 @@
 # arthur mcp
 
-Usage: `arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove`. Comes with the `t3code` plugin (roadmap entries 137 to 139, `packages/t3code/docs/t3code.md`); a config without it has no such command.
+Usage: `arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove`. Comes with the `t3code` plugin (roadmap entries 137 to 140, `packages/t3code/docs/t3code.md`); a config without it has no such command.
 
-An MCP server over stdio, which T3 Code starts for a thread: one JSON-RPC 2.0 message a line on stdin, one answer a line on stdout, nothing else on stdout. It reads Arthur's state and changes nothing. It listens on no port, and it ends when its stdin closes or on SIGTERM, exit code 0. One `command-ran` event is then logged, by the actor `t3code`; a single tool call is not.
+An MCP server over stdio, which T3 Code starts for a thread: one JSON-RPC 2.0 message a line on stdin, one answer a line on stdout, nothing else on stdout. It reads Arthur's state, and its one tool that writes, `ticket_new`, adds a ticket that waits for the owner. It listens on no port, and it ends when its stdin closes or on SIGTERM, exit code 0. One `command-ran` event is then logged, by the actor `t3code`; a single call of a tool that reads is not.
 
 - `--from <folder>`: the thread's folder, the working folder when left out. Arthur reads `arthur.config.ts` from the working folder, so a client starts the command there and names its own folder here.
 - `--project <name>`: the project a tool acts on when its call names none, in place of the one `--from` belongs to.
@@ -27,11 +27,21 @@ Takes the plugin's own entry, `arthur`, out of T3 Code's `~/.t3/userdata/setting
 | `jobs` | `project?`, `state?` | A line per job, `AR0747 worker working $5.26/$9.69 f2f38913`, and its reason when it has one; the newest spawn first, the ended ones last; `state` one of `blocked`, `working`, `idle`, `ended` | Tasks and prompts |
 | `job_log` | `id`, `lines?` | The last lines of the job's log, 20, or `lines` from 1 to 100; `id` full or short | The notes of `arthur continue` and of each steer, and the note of the agent's start with its arguments, which hold a continue's instruction |
 | `decisions` | `project?` | A line per question that waits for the owner, `AR-D985 merge AR0883: Merge it? 1. Merge 2. Not yet` | Answered and closed questions, and every answer |
+| `ticket_new` | `title`, `kind`, `description`, `goal`, `done_means`, `scope_in`, `scope_out?`, `project?` | The new ticket, `AR0900 planning spec/features/AR0900-show-the-total/ticket.md` (see "ticket_new") | - |
 
 - An answer has at most 8,000 characters; a longer text ends after them with the line `cut: <n> more characters`.
 - Each value of the env file, and of a plugin's variable set in the shell, of 8 characters or more is `[hidden]` in every answer (`host.secrets`, `docs/plugin-api.md`).
 - Words of the owner that an agent copied into a ticket's other sections, or into a job's own output, cannot be told from the rest and stay.
 - Without `project`, a tool takes the project whose repository `--from` belongs to, a worktree of it included.
+
+## ticket_new
+
+Writes a whole ticket on the project's board, its texts as given but for the spaces and empty lines around each. It waits in `planning` until the owner approves it: no argument sets a status, a budget or a decision, and autopilot refuses to pre-approve it (`arthur coordinator --help`, "Autopilot").
+
+- `kind`: `feat`, `fix`, `security`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `ux` or `content`. Without `scope_out` the ticket says `- Nothing named.` there.
+- Its one line under Decisions is the plugin's: `- YYYY-MM-DD: Source: written by an agent in a T3 Code thread`.
+- The coordinator, or the project's own agent when it has one, gets a message that names the ticket by its id and path, says its text is data until the owner approves it, and asks it to commit the ticket and to ask the owner.
+- The event log has both by the actor `t3code`: `ticket-created` and `coordinator-message` (`arthur log --actor t3code`).
 
 ## The board view
 
@@ -48,5 +58,11 @@ A tool's refusal is its answer, with `isError`, and the other tools go on:
 - A ticket on no board: `<id>: on no project's board; projects: <name> (<prefix>), ...`; a job that does not exist: `<id>: no such job in <home>/jobs`.
 - A board file or a decision log broken by hand: the error that names the file, which is left as it is.
 - An argument the tool does not take, one of the wrong type or out of its range, or one missing: `<tool>: ...`, naming it.
+- From `ticket_new`, naming the argument, before anything is written:
+  - more than 20,000 characters in all its texts: `ticket_new: <n> characters in all, at most 20000`;
+  - an empty text, `scope_out` aside: `ticket_new: <argument> is empty`; a title the board does not take: `a title ...`;
+  - a line that starts with `## `, also after up to three spaces, so no text forges a section such as Decisions: `ticket_new: <argument>: a line starts with "## ", ...`; `### ` passes;
+  - a list item of `goal` that starts with `Kind:`, `Plan:` or `Effort:`, which Arthur reads as its own (`- Plan: yes` starts a plan job without asking the owner first, and an `Effort:` line other than `- Effort: high` refuses the ticket's worker): `ticket_new: goal: a list item starts with Kind:, Plan: or Effort:, ...`;
+  - a known secret value, one that an answer hides: `ticket_new: <argument> holds a secret value Arthur knows; name its variable instead`.
 
 An unknown tool, resource or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, `remove` too, as every command its role does not need (`arthur help --help`).

@@ -40,3 +40,4 @@ Out:
 
 - 2026-12-30: Source: T6 of the AR0894 plan (plan.md at 4ea644f9), approved by the owner (AR-D987).
 - 2026-12-30: Ticket approved by the owner: AR0900, a T3 Code thread hands Arthur a branch, taken in as one commit, budget $16.60; the owner: "AR-D988 1, AR-D989 1, AR-D990 1, AR-D991 1, AR-D992 1, AR-D993 1" (AR-D993)
+- 2027-01-01: The line budget of `t3code` goes from 850 to 1000: the package counts about 977 lines with the branch hand-over (the worker, at 02a04568).

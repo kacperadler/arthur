@@ -37,8 +37,7 @@ export function autopilot(host: Host, own: () => string | undefined): void {
 	});
 }
 
-// `asked` is `--budget`; left out, the ticket's own `budget` (the findings plugin, entry 83, writes it into its JSON block), else
-// `fallback`, `autopilot.budgetUsd`.
+// `asked` is `--budget`; left out, the ticket's own `budget` (the findings plugin, entry 83, writes it there), else `fallback`, `autopilot.budgetUsd`.
 async function preApprove(host: Host, id: string, asked: number | undefined, fallback: number, cap: number): Promise<string> {
 	const ticket = host.board.get(id);
 	if (ticket === undefined) throw new Error(`${id} is not on the board`);
@@ -66,7 +65,7 @@ async function preApprove(host: Host, id: string, asked: number | undefined, fal
 		problems.push("its Done means is missing, the template's guidance or only a quote; state what the fix must do in your own words first");
 	const scope = section(plain, "Scope");
 	const out = scope.findIndex((line) => line.trim() === "Out:");
-	const spans = scope.slice(0, out < 0 ? undefined : out).flatMap((line) => Array.from(line.matchAll(/`([^`]+)`/g), ([, span = ""]) => span.replace(LINE, "")));
+	const spans = scope.slice(0, out < 0 ? undefined : out).flatMap((line) => Array.from(line.matchAll(/`([^`]+)`/g), (match) => (match[1] ?? "").replace(LINE, "")));
 	// A file is a backticked path without spaces that has a `/` or ends in `.<ext>`, each once.
 	const files = [...new Set(spans.filter((span) => !/\s/.test(span) && (span.includes("/") || /\.[A-Za-z0-9]+$/.test(span))))];
 	const loose = files.filter((path) => /[*?[{]/.test(path) || path.endsWith("/") || (existsSync(join(at, path)) && statSync(join(at, path)).isDirectory()));

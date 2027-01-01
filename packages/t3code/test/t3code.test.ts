@@ -28,7 +28,7 @@ function thread(t: TestContext, id: string | undefined): void {
 test("t3code refuses an option it does not know; its options file names no option, no tool and what it is in one line", () => {
 	assert.deepEqual(checkOptions({ nope: 1 }), [{ path: "nope", problem: "unknown option; t3code has no options but enabled" }]);
 	assert.deepEqual([checkOptions({}), table, tools], [[], {}, []]);
-	assert.match(summary, /^\S.*\S$/);
+	assert.match(summary, /^\S.* read the board, tickets, jobs and open decisions, and hand over a new ticket$/);
 	const { check, module } = t3code();
 	assert.deepEqual([check, module], [checkOptions, new URL("../src/t3code.ts", import.meta.url).href], "the host asks its check and watches its package");
 });

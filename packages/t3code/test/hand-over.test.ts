@@ -130,7 +130,7 @@ test("a text with a line that starts a section is refused in every argument, as 
 test("a goal that gives its own Kind or Plan line is refused, in any spelling; the words elsewhere pass", async () => {
 	const { refused, ask } = box();
 	const why = "ticket_new: goal: a list item starts with Kind: or Plan:, which Arthur reads as its own; give kind as the argument, and word the item another way";
-	for (const line of ["- Plan: yes", "- Kind: fix", "  * plan : yes", "1. **Plan**: yes", "– PLAN: tak"]) {
+	for (const line of ["- Plan: yes", "- Kind: fix", "  * plan : yes", "+ Plan: yes", "1. **Plan**: yes", "2) kind: fix", "– PLAN: tak"]) {
 		await refused({ goal: `A buyer pays.\n\n${line}` }, why);
 		await refused({ goal: line }, why);
 	}

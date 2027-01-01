@@ -26,7 +26,7 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
 
 - Kind: ux
 - Found by: 2027-01-01-worker-63b718c8 (worker), 2027-01-01
-- Where: `packages/orchestration/src/inbox.ts:183`
 - Where: `packages/orchestration/src/inbox.ts:182`
+- What: a tell starts with `<from> to <to>:`, a reply is the agent's text alone, told apart only by the bot that posts it. With one bot per agent (T3 of the AR0901 plan) that is enough; with agents on one bot, the replies of all of them look the same there.
 - Suggestion: start a reply in that channel with its session's name, as a tell does. Replies in the owner's channels stay as they are.
 - Status: open

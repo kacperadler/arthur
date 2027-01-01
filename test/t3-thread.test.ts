@@ -6,7 +6,8 @@ import { test } from "node:test";
 import { temporaryFolder } from "@arthur/core/testing";
 
 // AR0896: the t3code plugin beside the real plugins. In a T3 Code thread the real CLI runs what a job may run and refuses the
-// rest, a command's own refusals inside a job included; and no role's prompt says a word of T3 Code, with the plugin or without.
+// rest, a command's own refusals inside a job included; a ticket it hands over (AR0899) is never pre-approved; and no role's prompt
+// says a word of T3 Code, with the plugin or without.
 
 const PACKAGES = join(import.meta.dirname, "..", "packages");
 const PLUGINS = ["orchestration", "projects", "delivery", "develop", "findings", "github", "machines", "manage", "models", "resources", "schedule", "session", "stats"];
@@ -29,9 +30,11 @@ function shop(t3code: string): string {
 	return folder;
 }
 
-function arthur(folder: string, ...args: string[]) {
-	const env = { PATH: process.env.PATH ?? "", HOME: folder, XDG_CONFIG_HOME: join(folder, ".config"), NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_GITHUB_TOKEN: "t", T3CODE_THREAD_ID: "8e37eafb" };
-	return spawnSync(process.execPath, [join(PACKAGES, "core", "src", "cli.ts"), ...args], { cwd: folder, encoding: "utf8", env });
+const THREAD = { T3CODE_THREAD_ID: "8e37eafb" };
+const arthur = (folder: string, ...args: string[]) => started(folder, THREAD, "", ...args);
+function started(folder: string, more: Readonly<Record<string, string>>, input: string, ...args: string[]) {
+	const env = { PATH: process.env.PATH ?? "", HOME: folder, XDG_CONFIG_HOME: join(folder, ".config"), NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ARTHUR_GITHUB_TOKEN: "t", ...more };
+	return spawnSync(process.execPath, [join(PACKAGES, "core", "src", "cli.ts"), ...args], { cwd: folder, encoding: "utf8", input, env });
 }
 
 test("in a T3 thread the commands that change Arthur's state are refused, whole or by their own refusal inside a job, and those that read run", () => {
@@ -58,6 +61,25 @@ test("in a T3 thread the commands that change Arthur's state are refused, whole 
 	assert.match(arthur(folder, "board").stdout, /^SH0001 planned /);
 	assert.equal(arthur(folder, "jobs").stdout, "no jobs\n");
 	assert.equal(JSON.parse(readFileSync(join(folder, "spec", "build.json"), "utf8"))[0].status, "planned");
+});
+
+test("a ticket handed over from a T3 thread is not pre-approved, though it meets every other rule of autopilot; without its source line it is", () => {
+	const folder = shop("t3code()");
+	const values = { title: "Mend it", kind: "fix", description: "d", goal: "g", done_means: "- A test proves it.", scope_in: "- `src/a.ts`: the fix." };
+	const call = `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "ticket_new", arguments: values } })}\n`;
+	const path = "spec/features/SH0002-mend-it/ticket.md";
+	assert.equal(JSON.parse(started(folder, THREAD, call, "mcp").stdout).result.content[0].text, `SH0002 planning ${path}`);
+	// As if the coordinator had named a finding as its source too.
+	writeFileSync(join(folder, "spec/features/SH0001-shop/findings.md"), "## F1. It broke\n");
+	const file = join(folder, path);
+	writeFileSync(file, `${readFileSync(file, "utf8")}- 2026-10-21: Source: F1 of SH0001\n`);
+	const preApproved = () => started(folder, {}, "", "ticket", "status", "SH0002", "planned", "--autopilot");
+	const refused = preApproved();
+	assert.deepEqual([refused.status, refused.stdout, refused.stderr], [1, "", "arthur ticket: SH0002: not pre-approved: its Source is a writer outside Arthur: only the owner's word approves it\n"]);
+	writeFileSync(file, readFileSync(file, "utf8").replace(/^.*Source: written by .*\n/m, ""));
+	const passed = preApproved();
+	assert.deepEqual([passed.status, passed.stderr], [0, ""]);
+	assert.match(passed.stdout, /^SH0002 planned: Pre-approved by policy: fix from F1 of SH0001, /);
 });
 
 test("every role's prompt is the same with t3code, disabled and absent, and names no T3 Code", () => {

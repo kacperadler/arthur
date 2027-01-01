@@ -171,6 +171,16 @@ test("a move the board refuses leaves no record: the ticket.md is as it was", as
 	assert.equal(loaded.status(), "planning");
 });
 
+test("a ticket whose Source was written outside Arthur is refused, also with a finding named beside it; the words elsewhere pass", async () => {
+	const problem = "its Source is a writer outside Arthur: only the owner's word approves it";
+	const [finding, written] = ["- 2026-01-01: Source: F1 of AC0001", "- 2026-01-02: Source: written by an agent of another app"];
+	for (const decisions of [`${written}\n${finding}`, `${finding}\n${written}`]) await refused(await load({ decisions }), [problem]);
+	const alone = await load({ decisions: written });
+	await assert.rejects(alone.preApprove(), (error: Error) => error.message.startsWith("AC0002: not pre-approved: it is not from a finding or an audit: ") && error.message.endsWith(`; ${problem}`));
+	const own = await load({ done: written, decisions: `${finding}\n- 2026-01-02: The owner: the line Source: written by hand stays.` });
+	assert.match(await own.preApprove(), /^AC0002 planned: /);
+});
+
 test("a ticket not on the board is refused", async () => {
 	const { fake } = await load();
 	await assert.rejects(fake.call<Promise<string>>("ticket.autopilot", { id: "AC0009" }), { message: "AC0009 is not on the board" });

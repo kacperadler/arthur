@@ -12,9 +12,10 @@ export const AUTOPILOT_BUDGET = 3;
 export const AUTOPILOT_CAP = 3;
 const SCOPE_FILES = 3;
 const KINDS = ["fix", "refactor", "chore", "docs", "test"];
-// Under its Decisions, where the ticket came from: a finding of another ticket, or an audit's file.
+// Under its Decisions, where the ticket came from: a finding of another ticket, an audit's file, or a writer outside Arthur, which only the owner approves.
 const FINDING = /^- \d{4}-\d\d-\d\d: Source: (F(\d+) of ([A-Z]+\d{4,}))\s*$/;
 const AUDIT = /^- \d{4}-\d\d-\d\d: Source: (audit (spec\/quality\/[\w.-]+\.md))\s*$/;
+const WRITTEN = /^- \d{4}-\d\d-\d\d: Source: written by /;
 // A line number after a path in Scope (`file.ts:42`) is not part of it.
 const LINE = /:\d+(-\d+)?$/;
 
@@ -36,8 +37,7 @@ export function autopilot(host: Host, own: () => string | undefined): void {
 	});
 }
 
-// `asked` is `--budget`; left out, the ticket's own `budget` (the findings plugin, entry 83, writes it into its JSON block), else
-// `fallback`, `autopilot.budgetUsd`.
+// `asked` is `--budget`; left out, the ticket's own `budget` (the findings plugin, entry 83, writes it there), else `fallback`, `autopilot.budgetUsd`.
 async function preApprove(host: Host, id: string, asked: number | undefined, fallback: number, cap: number): Promise<string> {
 	const ticket = host.board.get(id);
 	if (ticket === undefined) throw new Error(`${id} is not on the board`);
@@ -56,6 +56,7 @@ async function preApprove(host: Host, id: string, asked: number | undefined, fal
 	if (ticket.status !== "planning") problems.push(`it is ${ticket.status}; autopilot pre-approves a ticket in planning`);
 	const source = section(text, "Decisions").flatMap((line) => sourceOf(host, at, line) ?? []);
 	if (source.length === 0) problems.push('it is not from a finding or an audit: no "- YYYY-MM-DD: Source: F<n> of <id>" or "Source: audit spec/quality/<file>.md" under its Decisions names one that exists');
+	if (section(text, "Decisions").some((line) => WRITTEN.test(line))) problems.push("its Source is a writer outside Arthur: only the owner's word approves it");
 	const kind = goalKind(text);
 	if (!KINDS.includes(kind ?? "")) problems.push(`its kind is ${kind ?? "missing (- Kind: under its Goal)"}; autopilot pre-approves only ${KINDS.join(" or ")}`);
 	// A guidance comment of the template states no Done means and names no file; a quoted line is a finding's (findings.onMerge), not the coordinator's own.

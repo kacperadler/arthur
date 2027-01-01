@@ -20,7 +20,7 @@ async function load(t: TestContext, options: SessionOptions = {}, first?: () => 
 	t.mock.method(console, "log", () => {});
 	t.mock.method(console, "error", (text: string) => void err.push(text));
 	const arthur = checkout();
-	const root = gitRepository({ "docs/note.md": "# A note\n", ...Object.fromEntries(["AR0001", "AR0002", "AR0003"].flatMap((id) => [[ticket(id), "# A ticket\n"], [ticket(id, "plan.md"), "# A plan\n"]])) });
+	const root = gitRepository({ "docs/note.md": "# A note\n", [ticket("AR001")]: "# No ticket: an id has four digits or more\n", ...Object.fromEntries(["AR0001", "AR0002", "AR0003"].flatMap((id) => [[ticket(id), "# A ticket\n"], [ticket(id, "plan.md"), "# A plan\n"]])) });
 	const given = { compactAt: [], probeLlm: false, ...options };
 	const fake = fakeHost({ name: "session", options: given, root, code: arthur.code });
 	let actor: string | undefined;
@@ -91,8 +91,8 @@ test("each agent refused while a restart is due gets one message at the next sta
 test("a ticket is kept by its id however its path is written, a Ticket: line that names no ticket folder as written", async (t) => {
 	const box = await load(t);
 	box.arthur.merge("AR0009");
-	await box.refused("agent:blog", go(`./${ticket("AR0001")}`, ticket("AR0001"), "docs/note.md"));
-	assert.deepEqual(box.kept(), { "blog.json": { session: "agent:blog", what: ["AR0001", "docs/note.md"] } });
+	await box.refused("agent:blog", go(`./${ticket("AR0001")}`, ticket("AR0001"), "docs/note.md", ticket("AR001")));
+	assert.deepEqual(box.kept(), { "blog.json": { session: "agent:blog", what: ["AR0001", "docs/note.md", ticket("AR001")] } });
 });
 
 test("a refused continue is kept as its job, not its ticket", async (t) => {

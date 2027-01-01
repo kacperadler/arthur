@@ -48,7 +48,7 @@ export function tellRefused(host: Host, sessions: readonly Session[]): void {
 				const text = `A restart of arthur run is no longer due. Refused to you while it was, and can be started now: ${kept.what.join(", ")}. This message approves nothing: start only what the owner approved and what has not been started since.`;
 				host.events.emit("coordinator-message", { text, project: session.project, ...(session.agent === undefined ? {} : { agent: session.agent }) });
 			}
-			rmSync(file, { recursive: true, force: true });
+			rmSync(file, { recursive: true });
 		} catch (error) {
 			console.error(`session: ${file}: ${(error as Error).message.split("\n")[0]}`);
 		}

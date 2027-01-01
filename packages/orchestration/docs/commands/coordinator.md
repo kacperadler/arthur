@@ -38,6 +38,8 @@ Arthur knows which of its agents runs an `arthur` command, so who acted (`docs/p
 
 A check against a slip, not a boundary: an agent that changes the variable, or a process that runs on after its parents up to the agent ended, passes for another. Without the variable, a command also passes as the terminal's when `ps` is missing or fails.
 
+An agent starts no worker without a ticket (AR0913): from the coordinator's session, a project agent's or a role agent's, a spawn of kind `worker` whose task names no file in a ticket's folder (`spec/features/<id>-<slug>/...`) on a `Ticket:` line is refused before any worktree or record exists: `refused by orchestration: an agent starts a worker only on an approved ticket, named on a line Ticket: spec/features/<id>-<slug>/ticket.md; its task names none: make one with arthur ticket new '<title>', get it approved, then spawn on it` (in place of `none`, the files it names that lie in no ticket's folder). Whether the ticket it names is approved is the core's check (`arthur spawn --help`). The session of an agent no project file names any more, which runs on until `arthur run` starts again, is held to it too. The owner's own terminal starts a worker without a ticket, and so does `arthur run` itself for a schedule entry's job (`arthur schedule --help`), whoever added the entry; other kinds of job and `arthur continue` are not checked.
+
 ## The coordinator's inbox
 
 Every message for the coordinator becomes a turn of its conversation, and every turn's last reply goes back out. Each project agent has an inbox that works the same way in its own folder; which messages go there instead: "Project agents".

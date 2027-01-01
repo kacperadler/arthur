@@ -96,6 +96,14 @@ test("a spawn for another project from an agent's eval kernel is refused", async
 	assert.deepEqual(done, { status: 1, stdout: "", stderr: "arthur hire: refused by orchestration: the agent of project shop spawns only shop's jobs, not blog's; the coordinator directs blog\n" });
 });
 
+test("a worker on no ticket from an agent's eval kernel is refused, a project agent's and the coordinator's", async (t) => {
+	const reason = "an agent starts a worker only on an approved ticket, named on a line Ticket: spec/features/<id>-<slug>/ticket.md; its task names none: make one with arthur ticket new '<title>', get it approved, then spawn on it";
+	for (const name of ["shop", undefined]) {
+		const done = await under(t, arthurFolder(), name, cli("hire", "--project", "shop"));
+		assert.deepEqual(done, { status: 1, stdout: "", stderr: `arthur hire: refused by orchestration: ${reason}\n` }, name ?? "the coordinator");
+	}
+});
+
 test("the nearest of several agents above a command is its session", async (t) => {
 	const box = arthurFolder();
 	// This process stands for the coordinator's agent, above every agent the test starts.

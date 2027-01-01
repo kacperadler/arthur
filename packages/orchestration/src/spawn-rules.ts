@@ -2,7 +2,7 @@ import type { Host } from "@arthur/core/plugin";
 import { mcpServers } from "./mcp.ts";
 import { type Coordinator, MAX_AGENTS, QUICK, roleOptions, THINKING } from "./orchestration-options.ts";
 import { ownerOf } from "./owners.ts";
-import { committed, goalKind, section } from "./plans.ts";
+import { committed, FEATURE, goalKind, section } from "./plans.ts";
 import { type Listed, type Session, sessionOf } from "./sessions.ts";
 
 // What the orchestration plugin decides for every spawn and continue of every project (spec/roadmap.md, entry 26): each
@@ -15,7 +15,8 @@ import { type Listed, type Session, sessionOf } from "./sessions.ts";
 // shows. A job's role's MCP servers (mcp.ts) go with its answer as `mcp`, none for the coordinator's, which `supervise` hands
 // its agent itself. From a project agent's session (entry 85), a spawn or continue of another project's job is refused, and
 // from a role agent's a continue of another role agent's (entry 117): a check against a slip, not a boundary, since the agent
-// could unset its variable. A worker's level also depends on its ticket (AR0911, `workerLevels`).
+// could unset its variable. So is the refusal of a worker on no ticket from any agent's session (AR0913). A worker's level also
+// depends on its ticket (AR0911, `workerLevels`).
 
 // `project`'s own cap, `orchestration.project({ maxAgents })` in its file, and its jobs in a run; undefined without a cap.
 export function ownSlots(host: Host, project: string): { readonly max: number; readonly running: readonly string[] } | undefined {
@@ -65,7 +66,7 @@ export function spawnRules(host: Host, coordinator: Coordinator, sessions: reado
 			return model === undefined ? [] : [[model].flat()];
 		}),
 	);
-	host.jobs.beforeSpawn(({ thinking, project, id }) => {
+	host.jobs.beforeSpawn(({ kind, thinking, project, tickets, id }) => {
 		if (thinking !== undefined && !THINKING.includes(thinking)) return `thinking level ${JSON.stringify(thinking)} is not one of ${THINKING.join(", ")}`;
 		const session = sessionOf(sessions);
 		const own = session?.project;
@@ -75,6 +76,10 @@ export function spawnRules(host: Host, coordinator: Coordinator, sessions: reado
 			if (owner.agent !== undefined && owner.name !== session.name)
 				return `${id} is role agent ${owner.project}/${owner.agent}'s job, which it continues, or the lead of ${owner.project}; hand the work to the lead: arthur agent tell ${owner.project} '<what the job needs>'`;
 		}
+		// Only a path in a ticket's folder gets the core's check that the ticket is approved (board-jobs.ts). The variable alone marks
+		// the session of an agent no project file names any more, which runs on until `arthur run` starts again.
+		if (kind === "worker" && id === undefined && (session || process.env.ARTHUR_ORCHESTRATION_FOLDER) && !tickets.some((path) => FEATURE.test(path)))
+			return `an agent starts a worker only on an approved ticket, named on a line Ticket: spec/features/<id>-<slug>/ticket.md; its task names ${tickets.join(", ") || "none"}: make one with arthur ticket new '<title>', get it approved, then spawn on it`;
 		const slots = ownSlots(host, project);
 		return full("", max, host.jobs.running()) ?? (slots && full(` of project ${project}`, slots.max, slots.running));
 	});

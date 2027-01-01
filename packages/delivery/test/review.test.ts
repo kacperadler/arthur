@@ -129,7 +129,7 @@ test("a FAIL moves the ticket back to in-progress and pushes nothing; a fifth re
 	const first = await review("Missing test.\n\nFAIL", job.id);
 	assert.equal(status("AC0001"), "in-progress");
 	assert.deepEqual(pushes, [], "a FAIL pushes nothing");
-	const HANDED = "continues with the findings and a new budget (on a ticket pre-approved by policy, the pre-approved budget in all; once that is spent, or AC0001 is at its money or time cap or its plan is no longer the approved one, the hand-back ends and you are told why)";
+	const HANDED = "continues with the findings and a new budget (on a ticket pre-approved by policy, the pre-approved budget in all, or the total the owner raised it to; once that is spent, or AC0001 is at its money or time cap or its plan is no longer the approved one, the hand-back ends and you are told why)";
 	assert.deepEqual(readdirSync(join(root, FOLDER)), ["ticket.md"], "outside arthur run no hand-back: nothing filed");
 	const wake = (id: string) => String(fake.collect("coordinator.wake", { id, kind: "review" })[0]);
 	const filed = (id: string) => `Delivery files it as the next review-N.md in AC0001's folder; commit that (arthur commit-board 'AC0001: review FAIL'), then arthur prune ${id}.`;

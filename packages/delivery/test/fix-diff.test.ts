@@ -61,6 +61,7 @@ test("a fix of nothing but docs, added test lines and whole // lines gets a shor
 		"a doc changed": () => write("docs/shop.md", "New.\n"),
 		"a doc added": () => write("docs/new.md", "New.\n"),
 		"a doc whose name begins like an agent's": () => write("docs/AGENTS-guide.md", "New.\n"),
+		"a doc whose name ends like an agent's": () => write("docs/OUR-AGENTS.md", "New.\n"),
 		"lines added to a test": () => write("test/shop.test.ts", `${TEST}test("zero", () => {});\n`),
 		"lines added to a test deeper in": () => write("packages/a/test/deep.test.ts", `import a from "a";\n${TEST}`),
 		"a test added": () => write("packages/b/test/new.test.ts", TEST),
@@ -68,6 +69,7 @@ test("a fix of nothing but docs, added test lines and whole // lines gets a shor
 		"// lines changed, added and removed": () => write("src/shop.ts", "// Adds the tax.\n// Twice.\nexport const tax = 1;\nexport const round = 2;\n"),
 		"a // line with a Windows line end": () => write("src/shop.ts", `${CODE}  // Ends.\r\n`),
 		"a source file of // lines added": () => write("src/note.ts", "// Nothing yet.\n"),
+		"a // line in a file whose name Git reads as a pattern that is not itself": () => write("src/[a].ts", "// Nothing yet.\n"),
 		"all at once": () => (write("docs/shop.md", "New.\n"), write("test/new.test.ts", TEST), write("src/shop.ts", `// Head.\n${CODE}`)),
 	};
 	for (const [name, change] of Object.entries(fixes)) assert.equal(fix(change), undefined, name);
@@ -90,9 +92,12 @@ test("any other fix is a full round, the first file that causes it named", () =>
 		["an empty source file", () => write("src/empty.ts", ""), beyond("src/empty.ts")],
 		["a doc of another ending", () => write("docs/shop.MD", "New.\n"), beyond("docs/shop.MD")],
 		["a name that only begins like a folder of tests", () => write("testing/a.ts", "a();\n"), beyond("testing/a.ts")],
+		["a folder whose name only ends like one of tests", () => write("src/latest/pay.ts", "a();\n"), beyond("src/latest/pay.ts")],
+		["such a folder at the top", () => write("contest/pay.ts", "a();\n"), beyond("contest/pay.ts")],
 		["a test outside test/", () => write("src/shop.test.ts", TEST), beyond("src/shop.test.ts")],
 		["a file named test", () => write("src/test", "a();\n"), beyond("src/test")],
-		["a path Git reads as a pattern", () => write("src/*.ts", "a();\n"), beyond("src/*.ts")],
+		// Without `:(literal)` Git reads `:/shop.ts` as shop.ts from the top, and shows that file's lines in its place.
+		["a path Git reads as another's", () => (write(":/shop.ts", "a();\n"), write("shop.ts", "// Sells.\n")), beyond(":/shop.ts")],
 		["a binary file", () => write("logo.png", Uint8Array.of(0, 1, 2)), beyond("logo.png")],
 		["a test line changed", () => write("test/shop.test.ts", TEST.replace("tax, 1", "tax, 2")), loosened("test/shop.test.ts")],
 		["a test line removed", () => write("test/shop.test.ts", TEST.replace("\tassert.equal(tax, 1);\n", "")), loosened("test/shop.test.ts")],

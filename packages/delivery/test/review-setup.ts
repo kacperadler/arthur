@@ -4,6 +4,7 @@ import { delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 import { type AgentRun, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
+import type { DeliveryPiece } from "../src/auto-merge.ts";
 import { delivery } from "../src/delivery.ts";
 
 // The arthur review test files' shared setup: two projects, a worker and a reviewer on the fake host, and a fake merge for arthur run.
@@ -21,7 +22,7 @@ export const TIMEOUT_RULE = "\n- Run each check (the project's tests, its type c
 // with `start` started as `arthur run` starts it, so it hands a FAIL back. `worker(task, file)` runs a worker on AC0001 and
 // commits a file on its branch (`<job>.ts` by default), as a worker would; `review(message, ...args)` runs `arthur review` with
 // the fake agent playing a reviewer whose final message is `message`; `setAutoMerge` sets acme's piece, `delivery.project({ autoMerge })`,
-// and `setPiece` the whole piece.
+// `setPiece` the whole piece, and `setFirst` beta's, which the list then gives before acme.
 export async function load(t: TestContext, { start = false, options }: { start?: boolean; options?: { review?: { budgetUsdPer1000Lines?: number; budgetUsdCap?: number } } } = {}) {
 	const ticket = (path: string, json: string) => `# ${dirname(path)}\n\n\`\`\`json\n${json}\n\`\`\`\n\n## Goal\n\nA change.\n`;
 	const first = ticket(TICKET, '{ "id": "AC0001", "requires": { "os": "macos" } }');
@@ -49,8 +50,12 @@ export async function load(t: TestContext, { start = false, options }: { start?:
 		process.env.PATH = `${dirname(fakeAgent(run))}${delimiter}${process.env.PATH}`;
 	};
 	const fake = fakeHost({ name: "delivery", root });
-	let piece: Parameters<typeof delivery.project>[0] | undefined;
-	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC", pieces: piece === undefined ? {} : delivery.project(piece) }, { name: "beta", path: other, prefix: "BE", pieces: {} }]);
+	let [piece, ahead]: [DeliveryPiece?, DeliveryPiece?] = [];
+	fake.provide("projects", () => {
+		const acme = { name: "acme", path: root, prefix: "AC", pieces: piece === undefined ? {} : delivery.project(piece) };
+		const beta = { name: "beta", path: other, prefix: "BE", pieces: ahead === undefined ? {} : delivery.project(ahead) };
+		return ahead === undefined ? [acme, beta] : [beta, acme];
+	});
 	const plugin = delivery(options);
 	await fake.setup(plugin);
 	if (start) await plugin.start?.();
@@ -91,8 +96,9 @@ export async function load(t: TestContext, { start = false, options }: { start?:
 		const record: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
 		return typeof record === "object" && record !== null && "step" in record ? record.step : undefined;
 	};
-	const setPiece = (value: typeof piece) => void (piece = value);
-	return { root, other, fake, git, worker, review, status, home, state, ended, agent, field, step, plugin, setPiece, setAutoMerge: (value: boolean | undefined) => setPiece(value === undefined ? undefined : { autoMerge: value }) };
+	const setPiece = (value: DeliveryPiece | undefined) => void (piece = value);
+	const setFirst = (value: DeliveryPiece) => void (ahead = value);
+	return { root, other, fake, git, worker, review, status, home, state, ended, agent, field, step, plugin, setPiece, setFirst, setAutoMerge: (value: boolean | undefined) => setPiece(value === undefined ? undefined : { autoMerge: value }) };
 }
 
 export const reviews = (fake: { readonly host: { readonly jobs: { list(): readonly { readonly id: string; readonly kind: string }[] } } }) =>

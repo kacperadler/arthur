@@ -64,7 +64,7 @@ test("after Recheck: fix, arthur review starts a short check: its task holds the
 });
 
 test("a full round follows Recheck: full, no Recheck line, a PASS, or a fix that changes more; the last says which file", async (t) => {
-	const { fake, home, review, setPiece, job, commit, next, base } = await branch(t);
+	const { fake, home, review, setPiece, setFirst, job, commit, next, base } = await branch(t);
 	const isFull = (why: string) => {
 		const [task, tip] = [next(), /^Commit: (\w+)$/m.exec(next())?.[1]];
 		assert.ok(!task.includes("Follows: ") && task.includes(`The range to judge is ${base}..${tip}: `), why);
@@ -87,6 +87,16 @@ test("a full round follows Recheck: full, no Recheck line, a PASS, or a fix that
 	assert.equal(isFull("a published page"), why('changes "README.md", a published page'));
 	setPiece({ autoMerge: false, published: ["site/**"] });
 	assert.ok(next().includes(`Follows: ${id}`), "another page is published");
+	// Another project, listed first, publishes other pages: only the job's own count.
+	setFirst({ autoMerge: false, published: ["docs/**"] });
+	assert.ok(next().includes(`Follows: ${id}`), "another project publishes docs/");
+	setPiece({ autoMerge: false, published: ["README.md"] });
+	assert.equal(isFull("a page the job's project publishes, its project second"), why('changes "README.md", a published page'));
+	setPiece(undefined);
+	assert.ok(next().includes(`Follows: ${id}`), "the job's project publishes nothing");
+	// A review that ends without a verdict changes nothing of what comes next.
+	assert.equal(readReview(fake.host, (await review("Stopped halfway.", job.id)).id)?.verdict, "none");
+	assert.ok(next().includes(`Follows: ${id}`), "the newest review with a verdict counts");
 	// The last line of a diff past Node's 1 MiB for a child's output.
 	commit({ "big.ts": `${"// Sells everything a garden needs, and then some.\n".repeat(24_000)}sell();\n` });
 	assert.equal(isFull("code at the end of a long diff"), why('changes "big.ts" beyond whole // lines'));

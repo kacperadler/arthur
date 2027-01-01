@@ -12,7 +12,7 @@ type Entry = { readonly name: string; readonly pieces?: { readonly delivery?: De
 
 // What the worker's instruction adds to its first line after a `Recheck: fix`; checks-extension.ts reads the commit back from there with FIX_SINCE.
 export const fixNote = (from: string) =>
-	`The review finds the code right: while your fix since ${from} only adds lines to tests, or changes *.md files or whole // lines, npm run mutate need not run again, and the next review checks that fix alone. A merge, a deleted file, a changed or removed line of an existing test, a change to AGENTS.md, CLAUDE.md, a published page or a file on the always-review list, or any other change needs every script on the tip and gets a full review.`;
+	`On npm run mutate this note decides, not the words before it. The review finds the code right: while your fix since ${from} only adds lines to tests, or changes *.md files or whole // lines, npm run mutate need not run again, and the next review checks that fix alone. A merge, a deleted file, a changed or removed line of an existing test, a change to AGENTS.md, CLAUDE.md, a published page or a file on the always-review list, or any other change needs every script on the tip and gets a full review.`;
 export const FIX_SINCE = /^.*: while your fix since (\w+) only adds lines to tests/;
 
 // Why the fix from `from` to `to` needs a full round, naming the first file that says so, or undefined; `rule` says why a path may not

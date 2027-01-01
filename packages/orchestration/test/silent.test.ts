@@ -122,14 +122,18 @@ test("arthur silent off while off answers silent: off and changes nothing; a wro
 	assert.deepEqual(readdirSync(folder).sort(), before);
 });
 
-test("coordinator.silent holds every notice while on, but the one of a job blocked on the owner and the one of a high-impact answer recorded", async (t) => {
-	const { run, silent } = await setup(t);
+test("coordinator.silent holds every notice while on, but the one of a job blocked on the owner, the one of a high-impact answer recorded and the one of a site down", async (t) => {
+	const { fake, run, silent } = await setup(t);
+	// The menu's line says so too, within the 100 characters Discord shows.
+	const about = fake.commands.find((command) => command.name === "silent")?.phone?.about ?? "";
+	assert.deepEqual([about.includes("a site down"), about.length <= 100], [true, true], about);
 	const ordinary = { text: "the coordinator's last 3 turns ended without a reply" };
 	const blocked = { text: "AR1 asks: may I?", blocked: "2026-10-19-worker-00000001" };
 	const recorded = { text: "Recorded as your decision AR-D1 (budget, lets through --budget 0): Go; picked: option 1, \"Go\"; your words: \"AR-D1 yes\"", decision: "AR-D1" };
-	assert.deepEqual([silent(ordinary), silent(blocked), silent(recorded)], [false, false, false], "off: nothing is held");
+	const down = { text: "uptime: https://shop.example/ (project shop) is down", site: "https://shop.example/" };
+	assert.deepEqual([silent(ordinary), silent(blocked), silent(recorded), silent(down)], [false, false, false, false], "off: nothing is held");
 	await run("on", WORK);
-	assert.deepEqual([silent(ordinary), silent(blocked), silent(recorded), silent(undefined), silent({ text: "x", decision: 1 })], [true, false, false, true, true]);
+	assert.deepEqual([silent(ordinary), silent(blocked), silent(recorded), silent(down), silent(undefined), silent({ text: "x", decision: 1 })], [true, false, false, false, true, true]);
 	await run("off");
 	assert.equal(silent(ordinary), false);
 });

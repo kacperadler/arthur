@@ -6,7 +6,7 @@ import { FLAGS, type Parsed } from "./dokploy-args.ts";
 // orchestration's `decision.owner` with a key that names the write: docs/commands/dokploy.md, "The owner's decision".
 
 // A word of a key as it is, else in JSON's quotes, so no two writes share a key; never a ', which ends the --what '<key>' he is asked with.
-const quoted = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word).replaceAll("'", "\\u0027"));
+const quoted = (word: string) => (/^[\w./:-]+$/.test(word) ? word : JSON.stringify(word).replaceAll("'", "\\u0027"));
 
 // `instance` as the write `parsed` calls it, `words` those after its verb, the app's id among them: its first request waits for
 // the decision, checked and used once then, so a refusal of the call's own words uses none. The owner's terminal needs none; one given is checked.

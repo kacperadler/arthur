@@ -37,7 +37,7 @@ export async function dokployCommand(host: Host, servers: readonly Instance[], p
 	// The call that shows how a write goes on, picking the app the way this one did.
 	const next = (then: string, app: string | undefined) => ["arthur dokploy", then, app, named && `--instance ${named}`, name && `--project ${name}`].filter(Boolean).join(" ");
 	// The instance a write calls, `words` those after its verb as the owner's decision names them; a read's as it is.
-	const on = (instance: Instance, words = rest.slice(0, 3)) => (write ? decided(host, instance, parsed, words, name) : instance);
+	const on = (instance: Instance, words = rest) => (write ? decided(host, instance, parsed, words, name) : instance);
 	if (verb === "create") return createApp(on(pick(servers, projects, name, asked)), rest[0] ?? "", one("--dokploy-project") ?? "", one("--environment"), (id) => next("setup", id));
 	if (verb === "postgres") {
 		if (rest[0] === "status") return postgresStatus(pick(servers, projects, name, asked), rest[1] ?? "");

@@ -141,6 +141,9 @@ test("the key tells two writes apart: the project's app by its id, the uploaded 
 	assert.equal(await key("deploy", WEB.id, "--instance", "client"), `dokploy deploy ${WEB.id} on instance client`);
 	assert.equal(await key("create", "it's \u001bWeb", "--dokploy-project", "Shop"), 'dokploy create "it\\u0027s \\u001bWeb" --dokploy-project Shop on instance (unnamed)');
 	assert.notEqual(await key("create", "Web --environment x", "--dokploy-project", "Shop"), await key("create", "Web", "--environment", "x", "--dokploy-project", "Shop"));
+	// An app's id that reads as a read's word is still a write's.
+	assert.equal(await key("deploy", "status"), "dokploy deploy status on instance (unnamed)");
+	assert.equal(await key("postgres", "create", "names", "db"), "dokploy postgres create names db on instance (unnamed)");
 	assert.ok(!(await key("env", WEB.id, "set", "API_KEY"))?.includes(SECRET));
 	const folder = dist();
 	const zip = join(folder, "site.zip");

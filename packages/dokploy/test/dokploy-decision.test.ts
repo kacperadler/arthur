@@ -92,6 +92,8 @@ test("with the owner's decision each write goes out, the decision asked once for
 		gate.why = "";
 		assert.equal(await run("--decision", "SH-D1", ...args), 0, args.join(" "));
 		assert.deepEqual(asked.map(({ id }) => id), ["SH-D1", "SH-D1"], args.join(" "));
+		const key = WRITES.find(([each]) => each === args)?.[1];
+		if (key !== undefined) assert.deepEqual(asked.map(({ what }) => what), [key, key], "the key he was asked with, without the decision's id");
 		assert.ok(requests().some(({ method }) => method === "POST"), args.join(" "));
 	}
 });

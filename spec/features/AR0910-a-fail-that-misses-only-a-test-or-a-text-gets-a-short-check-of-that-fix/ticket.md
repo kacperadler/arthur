@@ -45,3 +45,4 @@ Out:
 - 2026-12-30: A missing test for a security or money rule, where the code itself is right, gets the short check too, which must see the new test fail (AR-D1006).
 - 2026-12-31: Ticket approved by the owner: AR0910, a short check of a fix that only a test or a text was missing, budget $16.60; the owner: "AR-D1013 1" (AR-D1013)
 - 2026-12-31: Published .md files of Arthur: README.md and docs/; a fix in a command help page may get the short check; the owner: "AR-D1024 1" (AR-D1024)
+- 2027-01-01: Delivery's line budget goes from 2666 to 2800, not the plan's 2750: the branch counts 2788 lines; the plan had marked 2750 as an estimate to measure (coordinator).

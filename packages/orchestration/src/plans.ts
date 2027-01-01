@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { Host, Project } from "@arthur/core/plugin";
-import { decisionLine, decisions, readLog } from "./decision-log.ts";
+import { type Answer, decisionLine, decisions, type Entry, readLog } from "./decision-log.ts";
 import { filePlan, filePlanReview } from "./plan-file.ts";
 
 // Planning of large tickets (spec/roadmap.md, entry 28): the kinds `plan` and `plan-review` with their roles and filing, the
@@ -114,21 +114,51 @@ function unplanned(where: Project, folder: string, id: string, lines: readonly s
 	return planned.has(plan) ? undefined : `${id}: the task needs the line Plan: ${plan}, so the worker follows the approved plan`;
 }
 
-// The last `Pre-approved by policy` line's budget, or the higher total the owner raised it to after it (AR0726), undefined when he set no limit. A raise is the
-// line `arthur decision answer` wrote, word for word, for a budget question of this ticket whose later answer is the owner's own, naming his message, and picks
-// option 1, which names the total; the last such line counts, whatever its `--decided` says, and a line written by hand does not.
-function heldBudget(where: Project | undefined, id: string, lines: readonly string[]): number | undefined {
-	const at = lines.findLastIndex((line) => PRE_APPROVED.test(line));
-	if (at < 0) return undefined;
-	const raises = new Map(decisions(where === undefined ? [] : readLog(where)).flatMap(({ ask, answers }) => {
+// What the owner's budget decisions raise ticket `id`'s budget to, each by its answer: to a budget question of this ticket, the later answer the owner's own,
+// naming his message, and picking option 1, which names the total, whatever its `--decided` says.
+function raises(entries: readonly Entry[], id: string): ReadonlyMap<Entry, number> {
+	return new Map(decisions(entries).flatMap(({ ask, answers }): [Answer, number][] => {
 		const [answer, option = ""] = [answers.at(-1), ask.options[0]];
 		if (ask.kind !== "budget" || ask.ticket !== id || answer?.message === undefined || answer.picked !== 1) return [];
 		const total = TOTAL.exec(option)?.[1] ?? (NO_LIMIT.test(option) ? Infinity : undefined);
-		return total === undefined ? [] : [[decisionLine(answer), Number(total)] as const];
+		return total === undefined ? [] : [[answer, Number(total)]];
 	}));
-	const raised = lines.slice(at).flatMap((line) => raises.get(line) ?? []);
+}
+
+// The last `Pre-approved by policy` line's budget, or the higher total the owner raised it to after it (AR0726), undefined when he set no limit. A raise is the
+// line `arthur decision answer` wrote for it, word for word; the last such line counts, and a line written by hand does not.
+function heldBudget(where: Project | undefined, id: string, lines: readonly string[]): number | undefined {
+	const at = lines.findLastIndex((line) => PRE_APPROVED.test(line));
+	if (at < 0) return undefined;
+	const totals = new Map(Array.from(raises(where === undefined ? [] : readLog(where), id), ([answer, total]) => [decisionLine(answer as Answer), total]));
+	const raised = lines.slice(at).flatMap((line) => totals.get(line) ?? []);
 	const held = Math.max(Number(PRE_APPROVED.exec(lines[at] ?? "")?.[1]), ...raised.slice(-1));
 	return held === Infinity ? undefined : held;
+}
+
+// The most the owner lets ticket `id`'s worker have (AR0914): the `--budget` of the plan question he approved last, or the higher total of his last budget
+// decision after it; no limit when none was recorded. An approval he took back counts only when no other stands, so no later answer lifts the limit.
+function approvedBudget(entries: readonly Entry[], id: string): number {
+	const approved = decisions(entries).flatMap(({ ask: { kind, ticket, budgetUsd }, answers }) => {
+		const answer = answers.findLast(({ picked }) => picked === 1);
+		if (kind !== "plan" || ticket !== id || budgetUsd === undefined || answer === undefined) return [];
+		return [{ budgetUsd, at: entries.indexOf(answer), stands: answer === answers.at(-1) }];
+	}).toSorted((a, b) => a.at - b.at);
+	const last = approved.findLast(({ stands }) => stands) ?? approved.at(-1);
+	if (last === undefined) return Infinity;
+	const raised = raises(entries, id);
+	return Math.max(last.budgetUsd, ...entries.slice(last.at).flatMap((each) => raised.get(each) ?? []).slice(-1));
+}
+
+// Why an agent may not give a worker on `tickets` this budget, 0 being no limit: more than the owner approved for one of them (spawn-rules.ts asks).
+export function aboveApproved(where: Project, tickets: readonly string[], budgetUsd: number): string | undefined {
+	const entries = readLog(where);
+	return [...new Set(tickets.flatMap((path) => FEATURE.exec(path)?.[2] ?? []))].flatMap((id) => {
+		const held = approvedBudget(entries, id);
+		if ((budgetUsd || Infinity) <= held) return [];
+		const [asked, option] = budgetUsd === 0 ? ["$0 (no limit)", "No limit"] : [`$${budgetUsd}`, "Raise to $<total>"];
+		return [`the owner approved a budget of $${held} for ${id}, and an agent gives its worker at most that, not ${asked}: --budget ${held}, or his recorded budget decision, its option 1 naming the new total: arthur decision ask --kind budget --ticket ${id} --question '<why>' --option '${option}' --option 'Not yet'`];
+	}).join("; ") || undefined;
 }
 
 // A worker gets at most the held budget, above 0 (0 on a free model, which spends nothing).

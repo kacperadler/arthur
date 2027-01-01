@@ -160,7 +160,7 @@ test("a merge decision lets through only the flags its --what names: one for --u
 		const code = await fake.commands.find((command) => command.name === "decision")?.run({ args: ["ask", "--question", "Go?", "--ticket", "AC0001", ...args], project: undefined });
 		return [code, printed.join("\n").split("\n")[0]];
 	};
-	const usage = "usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--job <id>] [--what --unreviewed|--no-ci|<key>]... [--option <text>]... [--recommend <n or text>]";
+	const usage = "usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--budget <usd>] [--job <id>] [--what --unreviewed|--no-ci|<key>]... [--option <text>]... [--recommend <n or text>]";
 	assert.deepEqual(await ask("--kind", "merge", "--what", "--no-ci", "--what", "--auto"), [2, usage], "--what names a merge flag");
 	assert.deepEqual(await ask("--kind", "budget", "--what", "--no-ci"), [2, usage], "--what only with --kind merge");
 	const take = await owners("merge");

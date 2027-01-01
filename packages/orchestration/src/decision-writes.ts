@@ -21,11 +21,14 @@ export function ask(host: Host, project: Project, asked: Omit<Ask, "record" | "i
 	if ((asked.kind === "plan" || asked.kind === "merge" || asked.kind === "outside") && options.length === 0) throw new Error(`a${asked.kind === "outside" ? "n" : ""} ${asked.kind} question needs --option '<the approval>'`);
 	if (asked.kind === "outside" && (asked.what ?? []).length !== 1) throw new Error("an outside question needs exactly one --what '<key>', the exact key the refused write printed");
 	if (typeof recommend === "number" && !(recommend >= 1 && recommend <= options.length)) throw new Error(`--recommend ${recommend}: no such option; ${options.length} offered (--option)`);
+	const { budgetUsd } = asked;
+	if (budgetUsd !== undefined && !(budgetUsd > 0 && budgetUsd < Infinity)) throw new Error("--budget needs an amount in USD above 0, such as 8.64");
+	if (budgetUsd !== undefined && ticket === undefined) throw new Error("--budget is a ticket's: name it with --ticket <id>");
 	const kind = ticketKind(host, project, asked.ticket);
 	let classes: readonly string[] = [];
 	const { added, unwritten } = change(host, project, (entries, time) => {
 		const next = Math.max(0, ...entries.flatMap((each) => (each.record === "ask" ? [Number(DECISION_ID.exec(each.id)?.[2])] : []))) + 1;
-		const kept = { ...(asked.ticket === undefined ? {} : { ticket: asked.ticket }), ...(asked.job === undefined ? {} : { job: asked.job }), ...(asked.what === undefined ? {} : { what: asked.what }), ...(asked.class === undefined ? {} : { class: asked.class }) };
+		const kept = { ...(asked.ticket === undefined ? {} : { ticket: asked.ticket }), ...(budgetUsd === undefined ? {} : { budgetUsd }), ...(asked.job === undefined ? {} : { job: asked.job }), ...(asked.what === undefined ? {} : { what: asked.what }), ...(asked.class === undefined ? {} : { class: asked.class }) };
 		const said = recommend === undefined ? {} : { recommend: typeof recommend === "number" ? recommend : redact(recommend, host.secrets) };
 		const record = { record: "ask", id: `${project.prefix}-D${next}`, time, project: project.name, kind: asked.kind, question: redact(question, host.secrets), options: options.map((option) => redact(option, host.secrets)), ...said, ...kept } satisfies Ask;
 		const policy = byPolicy(entries, record, kind);
@@ -40,7 +43,8 @@ function impact(ask: Ask, picked: number | undefined): string | undefined {
 	if (ask.class !== undefined) return picked === 1 ? `approves the class ${described(ask.class)}` : undefined;
 	if (ask.kind === "budget") return "lets through --budget 0";
 	if (ask.kind === "outside") return `lets through ${(ask.what ?? []).join(" ")}`;
-	if (ask.kind !== "merge") return ask.kind === "plan" ? `lets through arthur ticket status ${ask.ticket ?? "<id>"} planned` : undefined;
+	if (ask.kind === "plan") return `lets through arthur ticket status ${ask.ticket ?? "<id>"} planned${ask.budgetUsd === undefined ? "" : `, its worker's budget up to $${ask.budgetUsd}`}`;
+	if (ask.kind !== "merge") return undefined;
 	if ((ask.what ?? []).length > 0) return `lets through ${ask.what?.join(" and ")}`;
 	return ask.ticket === undefined && ask.job === undefined ? "lets through arthur take-main" : "lets through arthur merge";
 }

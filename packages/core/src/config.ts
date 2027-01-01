@@ -130,3 +130,5 @@ export { arthurVersion, coreVersion } from "./job-machine.ts";
 
 // systemd's MemoryMax in bytes (job-memory.ts; the check of `jobs.memory`), for the plugins.
 export { memoryBytes } from "./job-memory.ts";
+// The kinds a ticket's `- Kind:` line may name, for a plugin's options by kind (orchestration's `thinkingByKind`).
+export { KINDS as ticketKinds } from "./ticket-template.ts";

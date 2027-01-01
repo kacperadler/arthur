@@ -3,7 +3,7 @@ import { type Filter, inSpan, readSpend, type Spent } from "./spend-read.ts";
 import type { Usage } from "./stats-lines.ts";
 
 // `arthur stats` and `/stats` (spec/roadmap.md, entry 111): the spend of the job runs and coordinator turns in a span, at list
-// price: the total, by role, project, model and day, the most expensive tickets, whether it pays, and what is unknown; `short`
+// price: the total, by role, project, model, thinking level and day, the most expensive tickets, whether it pays, and what is unknown; `short`
 // (`/stats`) the total, by role and the top 3 tickets; with a ticket, its runs one per line. docs/commands/stats.md.
 
 type From = Pick<Host, "folder" | "clock" | "board">;
@@ -80,7 +80,7 @@ function ticketRuns(host: From, filter: Filter, rows: readonly Spent[], scope: s
 		const { date, time } = host.clock.local(new Date(row.time));
 		const share = row.tickets.length > 1 ? `${money(row.cost / row.tickets.length)} (its share of ${money(row.cost)}, ${row.tickets.length} tickets)` : money(row.cost);
 		const models = Object.keys(row.usage).join("+") || "model not recorded";
-		return `- ${date} ${time} ${row.role}, ${models}, ${row.state}: ${row.reason}, ${share}, ${tokens(Object.values(row.usage))}, ${hours(row.seconds)}`;
+		return `- ${date} ${time} ${row.role}, ${models}, thinking ${row.thinking}, ${row.state}: ${row.reason}, ${share}, ${tokens(Object.values(row.usage))}, ${hours(row.seconds)}`;
 	});
 	const spent = cost(rows.map((row) => ({ cost: row.cost / row.tickets.length })));
 	return [`Runs of ${filter.ticket} ${filter.since.label}, ${scope}: ${money(spent)} at list price, ${plural(rows.length, "run")}`, ...runs].join("\n");
@@ -103,6 +103,7 @@ export function spend(host: From, filter: Filter, short = false): string {
 		...roles,
 		...by("By project", rows, (row) => row.project || "no project", all, (its) => `, ${counts(its)}`),
 		...by("By model", models, (part) => part.model, all, (its, spent) => `${spent === 0 ? ", free" : ""}, ${tokens(its.flatMap((part) => part.used))}`),
+		...by("By thinking level", rows, (row) => row.thinking, all, (its) => `, ${counts(its)}`),
 		...by("By day", rows, (row) => host.clock.local(new Date(row.time)).date, all, (its) => `, ${counts(its)}`, true),
 		...topTickets(host, rows, 5),
 		...pays(host, filter, rows),

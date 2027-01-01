@@ -16,6 +16,9 @@ export const FEATURE = /(?:^|\/)(spec\/features\/([A-Z]+\d{4,})-[^/]+)\//;
 const TICKET = /^spec\/features\/[A-Z]+\d{4,}-[^/]+\/ticket\.md$/;
 // Under a ticket's Goal: it gets a plan the owner approves before a worker; any spelling, case or language but `- Plan: yes` is refused.
 const MARK = /^\s*(?:[-*+–]|\d+[.)])\s*\**plan\**\s*:/i;
+// Under it too: a worker at high whatever the kind (spawn-rules.ts). Any other bullet whose first word is Effort is refused, in any case or emphasis, and
+// any other line that opens with Effort and a `:`, a `=` or high, but no quote (`>`), so no such spelling runs the ticket at a lower level (AR0911).
+const EFFORT = /^(?:\s*(?:[\p{Pd}+•]|\*\s|\d+[.)])(?:\[x\]|[^\p{L}>])*effort(?!\p{L})|[^\p{L}>]*effort[\W_]*(?:[:=]|high\b))/iu;
 // Under its Decisions: the owner's approval of the plan.md that commit holds, with the decision id `arthur decision answer` wrote
 // at its end (a cut line's too); and that answer's decision as the log holds it.
 const APPROVED = /^- \d{4}-\d\d-\d\d: Plan approved by the owner: plan\.md at ([0-9a-f]{7,40})\b(?:.*\(([A-Z]+-D\d+)\b[^()]*\)\s*$)?/;
@@ -70,6 +73,8 @@ function planTicket(host: Host, kind: string, at: () => string, tickets: readonl
 function unapproved(where: Project | undefined, task: string, tickets: readonly string[], budgetUsd: number, free: boolean): string | undefined {
 	const planned = new Set(Array.from(task.matchAll(/\bPlan:\s*`?([^\s`]+)/g), (match) => (match[1] ?? "").replace(/[.,;:!?)]+$/, "")));
 	const refused = committed(where?.path ?? "", tickets).flatMap(({ folder, id, text }) => {
+		const effort = section(text, "Goal").find((line) => EFFORT.test(line) && line.trimEnd() !== "- Effort: high");
+		if (effort !== undefined) return [`${id}: its Goal line "${effort.trim()}" is not "- Effort: high", the one accepted form`];
 		const decisions = section(text, "Decisions"), marks = section(text, "Goal").filter((line) => MARK.test(line));
 		return [marks.length > 0 && where !== undefined ? unplanned(where, folder, id, decisions, planned, marks) : undefined, overBudget(id, decisions, budgetUsd, free)].flatMap((reason) => reason ?? []);
 	});
@@ -77,7 +82,7 @@ function unapproved(where: Project | undefined, task: string, tickets: readonly 
 }
 
 // Each ticket `tickets` names, once, with the ticket.md HEAD of the checkout `at` holds; none without one there.
-function committed(at: string, tickets: readonly string[]): { readonly folder: string; readonly id: string; readonly text: string }[] {
+export function committed(at: string, tickets: readonly string[]): { readonly folder: string; readonly id: string; readonly text: string }[] {
 	const folders = new Map(tickets.map((path) => FEATURE.exec(path)?.slice(1, 3) ?? []).flatMap(([folder, id]) => (folder === undefined || id === undefined ? [] : [[folder, id] as const])));
 	return [...folders].flatMap(([folder, id]) => {
 		const shown = spawnSync("git", ["--no-replace-objects", "-C", at, "cat-file", "blob", `HEAD:${folder}/ticket.md`], { encoding: "utf8" });
@@ -135,3 +140,6 @@ export function section(text: string, name: string): string[] {
 	const end = lines.findIndex((line, at) => at > start && line.startsWith("## "));
 	return lines.slice(start + 1, end < 0 ? undefined : end);
 }
+
+// The kind of a ticket.md, its Goal's first `- Kind:` line as written; undefined without one.
+export const goalKind = (text: string): string | undefined => section(text, "Goal").flatMap((line) => /^- Kind:(.*)$/.exec(line)?.[1]?.trim() || [])[0];

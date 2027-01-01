@@ -1,4 +1,4 @@
-import { describe } from "@arthur/core";
+import { describe, ticketKinds } from "@arthur/core";
 import type { Check, OptionTable, Tool } from "@arthur/core/option-table";
 import type { OptionProblem, Options } from "@arthur/core/plugin";
 import { AUTOPILOT_BUDGET, AUTOPILOT_CAP } from "./autopilot.ts";
@@ -20,13 +20,20 @@ export const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "ma
 const text: Check = (value) => (typeof value === "string" && value !== "" ? undefined : "a non-empty string");
 const whole = (min: number): Check => (value) => (Number.isInteger(value) && (value as number) >= min ? undefined : `a whole number of at least ${min}`);
 const usd: Check = (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? undefined : "an amount in USD, 0 or more");
-const thinking: Check = (value) => (typeof value === "string" && THINKING.includes(value) ? undefined : `one of ${THINKING.join(", ")}`);
+const oneOf = (levels: readonly unknown[]): Check => (value) => (levels.includes(value) ? undefined : `one of ${levels.join(", ")}`);
+const thinking = oneOf(THINKING);
 const models: Check = (value) =>
 	text(value) === undefined || (Array.isArray(value) && value.length > 0 && value.every((each) => text(each) === undefined)) ? undefined : "a model name, or a non-empty list of them";
 const role: OptionTable = {
 	model: { about: "The role's model, or an ordered list: the first available at the job's start is used", default: "the agent's own", check: models },
 	thinking: { about: "The role's thinking level", default: "the agent's own", check: thinking },
 };
+// The worker's alone: its level by its ticket's kind (AR0911); a `security` below high is refused, since such a ticket always gets at least high.
+const byKind: OptionTable = {
+	...Object.fromEntries(ticketKinds.map((kind) => [kind, { about: `A worker's thinking level on a ${kind} ticket`, default: "the worker's thinking", check: thinking }])),
+	security: { about: "A worker's thinking level on a security ticket", default: "high, or the worker's thinking when that is higher", check: oneOf(["high", "xhigh", "max"]) },
+};
+const worker: OptionTable = { ...role, thinkingByKind: { about: "The worker's thinking level by its ticket's kind (- Kind: under its Goal), in place of thinking", fields: byKind } };
 // `roles.quick` is not a role: its one model is omp's quick model (`--smol`) for every job and the coordinator.
 export const QUICK = "quick";
 const quick: OptionTable = { model: { about: "omp's quick model (--smol) for every job and the coordinator", default: "the agent's own", check: text } };
@@ -58,7 +65,7 @@ export const table: OptionTable = {
 		about: `Each role's model and thinking by role name (worker, reviewer, planner, ...); ${QUICK} is not a role`,
 		check: (value) => (typeof value === "object" && value !== null && !Array.isArray(value) ? undefined : "one entry per role, e.g. { worker: { model, thinking } }"),
 		each: role,
-		keys: { [QUICK]: { about: "Not a role: omp's quick model for every job and the coordinator", fields: quick } },
+		keys: { worker: { about: "The worker, whose level may depend on its ticket", fields: worker }, [QUICK]: { about: "Not a role: omp's quick model for every job and the coordinator", fields: quick } },
 	},
 	mcp: mcpOption,
 	plan: { about: "Plan jobs (arthur spawn --kind plan)", fields: { budgetUsd: { about: "A plan job's budget in USD; it resumes once at it, doubled", default: String(PLAN_BUDGET), check: usd } } },
@@ -86,7 +93,7 @@ export function checkOptions(options: Options): OptionProblem[] {
 		for (const [name, value] of Object.entries(roles)) {
 			if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push({ path: `roles.${name}`, problem: "expected a role name of lowercase letters, digits and dashes" });
 			else if (name === "coordinator") problems.push({ path: "roles.coordinator", problem: "the coordinator's model and thinking are coordinator.model and coordinator.thinking" });
-			else checkObject(`roles.${name}.`, value, name === QUICK ? quick : role, problems);
+			else checkObject(`roles.${name}.`, value, name === QUICK ? quick : name === "worker" ? worker : role, problems);
 			// A project agent, like the coordinator, starts on one model: no spawn picks from a list for it.
 			if (name === "project" && Array.isArray((value as { readonly model?: unknown } | null)?.model)) problems.push({ path: "roles.project.model", problem: "expected one model name, the project agents' model, not a list" });
 		}
@@ -136,8 +143,9 @@ export function coordinatorOptions(options: Options): Coordinator {
 	};
 }
 
-// One entry of `roles`, checked; empty when it is not there.
-export function roleOptions(options: Options, name: string): { readonly model?: string | readonly string[]; readonly thinking?: string } {
-	const roles = (options.roles ?? {}) as Readonly<Record<string, { model?: string | readonly string[]; thinking?: string }>>;
+// One entry of `roles`, checked; empty when it is not there. Only the worker's has `thinkingByKind`.
+type RoleOptions = { readonly model?: string | readonly string[]; readonly thinking?: string; readonly thinkingByKind?: Readonly<Record<string, string | undefined>> };
+export function roleOptions(options: Options, name: string): RoleOptions {
+	const roles = (options.roles ?? {}) as Readonly<Record<string, RoleOptions>>;
 	return Object.hasOwn(roles, name) ? (roles[name] ?? {}) : {};
 }

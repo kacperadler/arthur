@@ -33,7 +33,7 @@ const totals = (from: Line | JobRecord): Totals => ({ seconds: Number(from.secon
 const add = (a: Totals, b: Totals, sign = 1): Totals => ({ seconds: round(a.seconds + sign * b.seconds), cost: round(a.cost + sign * b.cost), usage: addUsage(a.usage, b.usage, sign) });
 // The ticket ids a record's task names by path (`spec/features/AR0650-<slug>/ticket.md`).
 const ticketIds = (job: JobRecord): string[] => job.tickets.flatMap((path) => /(?:^|\/)([A-Z]+\d{4,})-[^/]*\/[^/]*$/.exec(path)?.[1] ?? []);
-const described = (job: JobRecord) => ({ job: job.id, kind: job.kind, project: job.project, tickets: ticketIds(job), machine: job.machine, state: job.state, reason: job.reason });
+const described = (job: JobRecord) => ({ job: job.id, kind: job.kind, project: job.project, tickets: ticketIds(job), machine: job.machine, thinking: job.thinking, state: job.state, reason: job.reason });
 
 export function stats(options: { readonly enabled?: boolean } = {}): Plugin {
 	let host: Host | undefined;

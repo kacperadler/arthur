@@ -9,6 +9,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 #### Added
 
 - AR0909 Review replays: a reviewer judges old commits again whose verdict is known (f9fa2a28)
+- AR0911 Effort per role and per kind of ticket (73a48863)
 
 #### Fixed
 

@@ -36,8 +36,8 @@ export function decisionUse(host: Host, sessions: readonly Session[]): void {
 function refusal(host: Host, sessions: readonly Session[], { id, what, kind, ticket, job, use, project }: Use): string {
 	const outside = kind === "outside";
 	const [flag, approves] = [use.startsWith("merge ") && what.startsWith("--"), kind === "plan" || kind === "merge" || outside];
-	const of = `${approves ? " --option '<the approval>'" : ""}${ticket !== undefined ? ` --ticket ${ticket}` : job !== undefined ? ` --job ${job}` : ""}`;
-	if (id === "") return `${what} needs the owner's decision: arthur decision ask --kind ${kind}${flag ? ` --what ${what}` : outside ? ` --what '${what}'` : ""} --question '<what he decides>'${of}, his answer recorded with arthur decision answer${approves ? " <its id> --picked 1" : ""}, then ${what} --decision <its id>`;
+	const of = `${approves ? " --option '<the approval>'" : ""}${ticket !== undefined ? ` --ticket ${ticket}` : job !== undefined ? ` --job ${job}` : project !== undefined ? ` --project ${project}` : ""}`;
+	if (id === "") return `${what} needs the owner's decision: arthur decision ask --kind ${kind}${flag ? ` --what ${what}` : outside ? ` --what '${what}'` : ""} --question '<what he decides>'${of}, his answer recorded with arthur decision answer${approves ? " <its id> --picked 1" : ""}, then ${outside ? "the same command with" : what} --decision <its id>`;
 	const upper = id.toUpperCase();
 	let found: Decision | undefined;
 	try {
@@ -63,7 +63,7 @@ function refusal(host: Host, sessions: readonly Session[], { id, what, kind, tic
 	if (approves && picked !== 1) return `${upper} picked option ${picked ?? "none"}, not option 1, its approval "${ask.options[0] ?? ""}"`;
 	if ((flag || outside) && !(ask.what ?? []).includes(what)) {
 		const held = `${upper} lets through ${ask.what?.join(" and ") || (outside ? "no key" : "no merge flag")}, not ${what}: `;
-		return held + (outside ? `the draft, time or post changed since his yes; ask the owner again with --what '${what}'` : `ask the owner for ${what} with arthur decision ask --kind merge --what ${what}`);
+		return held + (outside ? `this write is not the one he approved; ask the owner again with --what '${what}'` : `ask the owner for ${what} with arthur decision ask --kind merge --what ${what}`);
 	}
 	const mark = join(host.folder, "used", upper);
 	const held = existsSync(mark) ? readFileSync(mark, "utf8") : undefined;

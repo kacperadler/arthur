@@ -5874,9 +5874,9 @@
   {
     "id": "AR0726",
     "title": "An owner's budget decision on a pre-approved ticket does not lift its autopilot cap unless its words say 'the owner approved'",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0726-an-owner-s-budget-decision-on-a-pre-approved-ticket-does-not-lift-its-autopilot/ticket.md",
-    "updated": "2027-01-01T21:35:37.698Z"
+    "updated": "2027-01-01T21:47:54.560Z"
   },
   {
     "id": "AR0727",

@@ -18,6 +18,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 #### Fixed
 
+- AR0726 An owner's budget decision on a pre-approved ticket does not lift its autopilot cap unless its words say 'the owner approved' (4fb3a0c2)
 - AR0913 An agent cannot start a worker without a ticket (9c8e4a32)
 - AR0924 Three eval scenarios fail because the test world contradicts itself, not because the coordinator misses a rule (c9ede4d7)
 - AR0926 A project or role agent whose spawn was refused with restart due is not woken after the restart, so its approved tickets wait for the owner (51673d65)

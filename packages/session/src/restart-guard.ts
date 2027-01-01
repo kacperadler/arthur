@@ -2,7 +2,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
+import { keepRefused } from "./refused.ts";
 import { put } from "./request.ts";
+import type { Session } from "./sessions.ts";
 
 // The restart guard (spec/roadmap.md, entry 37): at its start `arthur run` notes the commit of Arthur's own checkout and the
 // code it loaded, the `src/` of the core and of each enabled plugin (`host.code`); a commit since then that changed that code
@@ -60,16 +62,28 @@ function parse(text: string): Loaded | undefined {
 	return undefined;
 }
 
-// `beforeSpawn`, of `arthur continue` too, and the coordinator's context; with `restartGuard: false` neither is registered.
-export function registerGuard(host: Host): void {
+// `beforeSpawn`, of `arthur continue` too, which keeps what it refuses an agent (refused.ts), a broken note's refusal included,
+// and the coordinator's context; with `restartGuard: false` neither is registered.
+export function registerGuard(host: Host, sessions: readonly Session[]): void {
 	const since = (loaded: Loaded) => {
 		const { date, time } = host.clock.local(new Date(loaded.at));
 		return `since arthur run started ${date} ${time} at ${loaded.commit.slice(0, 7)}`;
 	};
-	host.jobs.beforeSpawn(({ ignoreRestart }) => {
-		const state = ignoreRestart ? undefined : restartDue(host.folder);
+	const refusal = () => {
+		const state = restartDue(host.folder);
 		if (state === undefined || state.due.length === 0) return undefined;
 		return `restart due: ${state.due.join(", ")} changed Arthur's code ${since(state.loaded)}; restart arthur run once no job and no merge runs, or pass --ignore-restart`;
+	};
+	host.jobs.beforeSpawn((spawn) => {
+		if (spawn.ignoreRestart) return undefined;
+		let refused = true;
+		try {
+			const why = refusal();
+			refused = why !== undefined;
+			return why;
+		} finally {
+			if (refused) keepRefused(host, sessions, spawn);
+		}
 	});
 	host.provide("coordinator.context", () => {
 		const state = restartDue(host.folder);

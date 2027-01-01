@@ -56,7 +56,7 @@ const BUDGETS = {
 
 	schedule: 700,
 
-	session: 1062,
+	session: 1150,
 
 	speak: 471,
 

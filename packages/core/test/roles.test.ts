@@ -290,6 +290,26 @@ test("the role's model, thinking and quick model come from roles.model; --model 
 	nothingMade(other.root, other.home);
 });
 
+// AR0911: orchestration sets a worker's level by its ticket, so a spawn names the job's project and tickets; `arthur roles` has none to name.
+test("roles.model is asked with the job's project and tickets at a spawn, with the role alone by arthur roles; a wrong thinkingByKind refuses", async () => {
+	const { root, home } = repository();
+	const names = registry();
+	const asked: unknown[][] = [];
+	names.provide("orchestration", "roles.model", (...args: unknown[]) => (asked.push(args), { thinkingByKind: { docs: "low" } }));
+	const jobs = runner(root, home, names);
+	await jobs.spawn({ task: "Ticket: README.md. Go." });
+	const [worker] = await jobs.roles();
+	assert.deepEqual(asked, [["worker", { project: "acme", tickets: ["README.md"] }], ["worker"]]);
+	assert.deepEqual([worker?.thinking, worker?.thinkingByKind], [undefined, { docs: "low" }]);
+	const other = repository();
+	for (const thinkingByKind of [null, "low", ["low"], { docs: "" }, { docs: 3 }]) {
+		const bad = registry();
+		bad.provide("orchestration", "roles.model", () => ({ thinkingByKind }));
+		await assert.rejects(runner(other.root, other.home, bad).spawn({ task: "Go." }), { message: "roles.model: the thinkingByKind of role worker must be an object of non-empty strings by ticket kind, or undefined" }, JSON.stringify(thinkingByKind));
+	}
+	nothingMade(other.root, other.home);
+});
+
 test("registerRole refuses a role registered twice, a bad name, a file that is no file URL, criteria that are not names, and a personality not a boolean", () => {
 	const { root, home } = repository();
 	const jobs = runner(root, home);
@@ -314,7 +334,7 @@ const CONFIG = `export default { plugins: [{ name: "orchestration", setup(host) 
 	host.jobs.registerRole({ name: "reviewer", file: new URL("./reviewer.md", import.meta.url), criteria: ["styleguide", "review", "policy"] });
 	host.jobs.registerKind({ name: "review", readOnly: true, role: "reviewer" });
 	host.jobs.registerRole({ name: "auditor", file: new URL("./auditor.md", import.meta.url), criteria: ["audit"], personality: true });
-	host.provide("roles.model", (role) => (role === "reviewer" ? { model: "anthropic/sonnet", thinking: "medium", quick: "anthropic/haiku" } : undefined));
+	host.provide("roles.model", (role) => (role === "reviewer" ? { model: "anthropic/sonnet", thinking: "medium", quick: "anthropic/haiku", thinkingByKind: {} } : role === "worker" ? { thinkingByKind: { docs: "low", security: "high" } } : undefined));
 } }] };
 `;
 
@@ -337,7 +357,7 @@ test("arthur roles prints each role, its model, and the files it reads in the ma
 	assert.equal(
 		run.stdout,
 		[
-			"worker: model the agent's default, thinking the agent's default, quick model the agent's default; kinds worker; from core",
+			"worker: model the agent's default, thinking the agent's default (by ticket kind: docs low, security high), quick model the agent's default; kinds worker; from core",
 			`  role     ${WORKER_FILE}`,
 			`  override ${ROLES}/worker.md`,
 			`  criteria ${CRITERIA}/styleguide.md`,

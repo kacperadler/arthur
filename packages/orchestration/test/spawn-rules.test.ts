@@ -118,7 +118,7 @@ test("a role without a model, and no roles at all, start the agent without --mod
 test("a role's model list goes to the core as written, which refuses it before any record without the models plugin; models.lists has each", async (t) => {
 	const roles = { worker: { model: ["mac/qwen3-coder", "anthropic/haiku"] }, reviewer: { model: "anthropic/sonnet" }, planner: { thinking: "high" as const }, quick: { model: "anthropic/haiku" } };
 	const { jobs, records, collect } = await load(t, { roles });
-	assert.deepEqual(collect("roles.model", "worker"), [{ model: ["mac/qwen3-coder", "anthropic/haiku"], thinking: undefined, quick: "anthropic/haiku" }]);
+	assert.deepEqual(collect("roles.model", "worker"), [{ model: ["mac/qwen3-coder", "anthropic/haiku"], thinking: undefined, quick: "anthropic/haiku", thinkingByKind: { security: "high" } }]);
 	await assert.rejects(jobs.spawn({ task: "Go." }), { message: "a model list needs the models plugin" });
 	assert.deepEqual(records(), []);
 	assert.deepEqual(collect("models.lists"), [[["mac/qwen3-coder", "anthropic/haiku"], ["anthropic/sonnet"]]], "the quick model and a role without a model are no list");
@@ -174,5 +174,5 @@ test("each job gets its role's MCP servers, all or its own, read-only tools unch
 	const bare = await load(t, {});
 	const plain = await bare.jobs.spawn({ task: "Go." });
 	await until("the start", () => bare.starts().length === 1);
-	assert.deepEqual([flags(bare.starts()[0] ?? []), existsSync(join(bare.home, "jobs", plain.id, "mcp")), bare.collect("roles.model", "worker")], [["--tools", "read,edit,write,bash,grep,glob"], false, [{ model: undefined, thinking: undefined, quick: undefined }]]);
+	assert.deepEqual([flags(bare.starts()[0] ?? []), existsSync(join(bare.home, "jobs", plain.id, "mcp")), "mcp" in (bare.collect<object>("roles.model", "worker")[0] ?? {})], [["--tools", "read,edit,write,bash,grep,glob"], false, false]);
 });

@@ -16,12 +16,13 @@ const run = (time: string, kind: string, project: string, tickets: readonly stri
 	JSON.stringify({ seq: 1, time, job: `2026-11-10-${kind}-0000000a`, kind, project, tickets, machine: "local", state: "ended", reason, seconds, cost, usage, ...more });
 const turn = (time: string, seconds: number, cost: number, more: object = {}) => JSON.stringify({ time, session: "coordinator", seconds, until: 1, cost, usage: { [OPUS]: used(cost, 1, 10) }, ...more });
 
+// Each run's thinking level as AR0911 keeps it; an older line has none, as the audit's here, and `""` is a job on the agent's default.
 const RUNS = [
-	run("2026-11-12T09:00:00Z", "worker", "acme", ["AC0012"], "finished", 1260, 6, { [OPUS]: used(6, 100, 2000, 1_000_000, 50_000) }),
-	run("2026-11-12T11:00:00Z", "review", "acme", ["AC0012"], "finished", 120, 2, { [OPUS]: used(2, 50, 500, 200_000, 0) }),
-	run("2026-11-11T08:00:00Z", "worker", "acme", ["AC0013", "AC0014"], "failed: no verdict", 600, 3, { [OPUS]: used(3, 10, 100), "ollama/qwen": used(0, 40, 4) }),
+	run("2026-11-12T09:00:00Z", "worker", "acme", ["AC0012"], "finished", 1260, 6, { [OPUS]: used(6, 100, 2000, 1_000_000, 50_000) }, { thinking: "high" }),
+	run("2026-11-12T11:00:00Z", "review", "acme", ["AC0012"], "finished", 120, 2, { [OPUS]: used(2, 50, 500, 200_000, 0) }, { thinking: "medium" }),
+	run("2026-11-11T08:00:00Z", "worker", "acme", ["AC0013", "AC0014"], "failed: no verdict", 600, 3, { [OPUS]: used(3, 10, 100), "ollama/qwen": used(0, 40, 4) }, { thinking: "medium" }),
 	run("2026-11-10T10:00:00Z", "audit", "other", [], "stopped", 60, 1, {}, { backfill: true }),
-	run("2026-11-12T13:00:00Z", "plan", "other", ["OT0001"], "finished", 30, 0.5, { [OPUS]: used(0.5) }),
+	run("2026-11-12T13:00:00Z", "plan", "other", ["OT0001"], "finished", 30, 0.5, { [OPUS]: used(0.5) }, { thinking: "" }),
 	run("2026-11-12T12:00:00Z", "worker", "acme", [], "finished", 0, 0, {}, { missing: true }),
 	run("2026-11-01T10:00:00Z", "worker", "acme", ["AC0012"], "finished", 60, 100, { [OPUS]: used(100) }),
 	'{"seq":9,"job":"',
@@ -86,6 +87,11 @@ test("bare: the last 7 days of every project, each section; a line not read and 
 		`- ${OPUS}: $16.00 (94%), 162 in, 2.6K out, 1.2M cache read, 50K cache write`,
 		"- not recorded: $1.00 (6%), 0 in, 0 out, 0 cache read, 0 cache write",
 		"- ollama/qwen: $0.00 (0%), free, 40 in, 4 out, 0 cache read, 0 cache write",
+		"By thinking level:",
+		"- high: $6.00 (35%), 1 run (0 failed or stopped)",
+		"- not recorded: $5.50 (32%), 2 runs (1 failed or stopped), 1 turn",
+		"- medium: $5.00 (29%), 2 runs (1 failed or stopped)",
+		"- the agent's default: $0.50 (3%), 1 run (0 failed or stopped)",
 		"By day:",
 		"- 2026-11-10: $1.00 (6%), 1 run (1 failed or stopped)",
 		"- 2026-11-11: $3.00 (18%), 1 run (1 failed or stopped)",
@@ -126,7 +132,7 @@ test("each filter narrows every section: project, role, model, ticket; a run of 
 	assert.deepEqual(await first("--project", "other"), [`Spend ${SINCE}, project other: $1.50 at list price, 2 runs (1 failed or stopped), 0h01m`, "Tokens: 0 in, 0 out, 0 cache read, 0 cache write"]);
 	assert.deepEqual((await cli("--ticket", "AC0013")).out.split("\n"), [
 		`Runs of AC0013 ${SINCE}, every project: $1.50 at list price, 1 run`,
-		`- 2026-11-11 09:00 worker, ${OPUS}+ollama/qwen, ended: failed: no verdict, $1.50 (its share of $3.00, 2 tickets), 50 in, 104 out, 0 cache read, 0 cache write, 0h10m`,
+		`- 2026-11-11 09:00 worker, ${OPUS}+ollama/qwen, thinking medium, ended: failed: no verdict, $1.50 (its share of $3.00, 2 tickets), 50 in, 104 out, 0 cache read, 0 cache write, 0h10m`,
 	]);
 	assert.deepEqual((await cli("--ticket", "OT0001", "--role", "worker")).out, `Runs of OT0001 ${SINCE}, every project, role worker: $0.00 at list price, 0 runs`);
 });
@@ -153,6 +159,8 @@ test("whether it pays: a ticket merged before the span is not merged in it, none
 		"- acme: $2.00 (100%), 2 runs (1 failed or stopped)",
 		"By model:",
 		`- ${OPUS}: $2.00 (100%), 0 in, 0 out, 0 cache read, 0 cache write`,
+		"By thinking level:",
+		"- not recorded: $2.00 (100%), 2 runs (1 failed or stopped)",
 		"By day:",
 		"- 2026-11-12: $2.00 (100%), 2 runs (1 failed or stopped)",
 		"Most expensive tickets:",
@@ -195,9 +203,9 @@ test("/stats answers the total, by role and the top 3 tickets, or a ticket's run
 	const thirty = await fake.host.commands.route("/stats AC0012 30d");
 	assert.deepEqual(thirty.split("\n"), [
 		"Runs of AC0012 since 2026-10-14 12:00 (30 days), every project: $108.00 at list price, 3 runs",
-		`- 2026-11-01 11:00 worker, ${OPUS}, ended: finished, $100.00, 0 in, 0 out, 0 cache read, 0 cache write, 0h01m`,
-		`- 2026-11-12 10:00 worker, ${OPUS}, ended: finished, $6.00, 100 in, 2K out, 1M cache read, 50K cache write, 0h21m`,
-		`- 2026-11-12 12:00 review, ${OPUS}, ended: finished, $2.00, 50 in, 500 out, 200K cache read, 0 cache write, 0h02m`,
+		`- 2026-11-01 11:00 worker, ${OPUS}, thinking not recorded, ended: finished, $100.00, 0 in, 0 out, 0 cache read, 0 cache write, 0h01m`,
+		`- 2026-11-12 10:00 worker, ${OPUS}, thinking high, ended: finished, $6.00, 100 in, 2K out, 1M cache read, 50K cache write, 0h21m`,
+		`- 2026-11-12 12:00 review, ${OPUS}, thinking medium, ended: finished, $2.00, 50 in, 500 out, 200K cache read, 0 cache write, 0h02m`,
 	], "the oldest first, though the file holds the oldest last; summer time then");
 	// Since yesterday: two tickets, AC0012 and OT0001.
 	const full = (await cli("--since", "yesterday")).out.split("\n");

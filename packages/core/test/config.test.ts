@@ -1,7 +1,7 @@
-import { loadConfig } from "@arthur/core";
+import { loadConfig, ticketKinds } from "@arthur/core";
 import { everyOption, type OptionTable } from "@arthur/core/option-table";
 import { table } from "@arthur/core/options";
-import { jobSlice } from "@arthur/core/testing";
+import { fakeHost, jobSlice } from "@arthur/core/testing";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -221,4 +221,10 @@ test("a config file that throws names the file and its error", async () => {
 	await assert.rejects(loadConfig(throwing), { message: `config file ${throwing} failed to load: ARTHUR_HOME is not a path` });
 	const broken = configFile("export default { core: { ;\n");
 	await assert.rejects(loadConfig(broken), (error: Error) => error.message.startsWith(`config file ${broken} failed to load: `));
+});
+
+// A plugin checks its options before any host exists (orchestration's `thinkingByKind`), so it reads the kinds here (AR0911).
+test("ticketKinds is the board's kinds, security among them", () => {
+	assert.deepEqual(ticketKinds, fakeHost({ name: "kinds" }).host.board.kinds);
+	assert.ok(ticketKinds.includes("security"));
 });

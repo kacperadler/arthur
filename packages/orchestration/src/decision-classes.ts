@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Host, Project } from "@arthur/core/plugin";
 import type { Answer, Ask, Entry, Revoke } from "./decision-log.ts";
-import { section } from "./plans.ts";
+import { goalKind } from "./plans.ts";
 
 // Decision classes (spec/roadmap.md, entry 97): a proposal is an `ask` of kind `class` in the decision log, approved by the owner's answer picking option 1,
 // refused by one picking 2, the later answer or `revoke` counting. An approved class answers each later question of its kind that names all its words, of its
@@ -67,7 +67,7 @@ export function ticketKind(host: Host, project: Project, id: string | undefined)
 	const ticket = id === undefined ? undefined : host.board.get(id);
 	const file = ticket === undefined ? "" : join(project.path, ticket.path);
 	if (!existsSync(file)) return undefined;
-	return section(readFileSync(file, "utf8"), "Goal").flatMap((line) => /^- Kind:(.*)$/.exec(line)?.[1]?.trim() || [])[0];
+	return goalKind(readFileSync(file, "utf8"));
 }
 
 // A class in one line: `plan questions naming "approve plan" (feature tickets) → <decided>`.

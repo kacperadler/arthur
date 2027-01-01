@@ -318,11 +318,13 @@ function configured(): string {
 	return folder;
 }
 
-test("arthur roles lists the coordinator, the plugin it is from, its model and the files it reads", () => {
+test("arthur roles lists the coordinator, the plugin it is from, its model and the files it reads, and the worker's levels by ticket kind", () => {
 	const folder = configured();
-	writeFileSync(join(folder, "arthur.config.ts"), readFileSync(join(folder, "arthur.config.ts"), "utf8").replace("orchestration()", 'orchestration({ coordinator: { model: "anthropic/opus", thinking: "high" } })'));
+	const options = '{ coordinator: { model: "anthropic/opus", thinking: "high" }, roles: { worker: { thinking: "medium", thinkingByKind: { docs: "low" } } } }';
+	writeFileSync(join(folder, "arthur.config.ts"), readFileSync(join(folder, "arthur.config.ts"), "utf8").replace("orchestration()", `orchestration(${options})`));
 	const run = spawnSync(process.execPath, [CLI, "roles"], { cwd: folder, encoding: "utf8", env: { PATH: process.env.PATH ?? "", XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } });
 	assert.deepEqual([run.status, run.stderr], [0, ""]);
+	assert.match(run.stdout, /^worker: model the agent's default, thinking medium \(by ticket kind: docs low, security high\), quick model the agent's default; kinds worker; from core$/m);
 	assert.ok(
 		run.stdout.includes(
 			[
@@ -337,6 +339,21 @@ test("arthur roles lists the coordinator, the plugin it is from, its model and t
 		),
 		run.stdout,
 	);
+});
+
+// AR0911: a level omp does not know must not wait for a spawn to be found.
+test("arthur config check refuses a worker's level by ticket kind omp does not know, naming the kind, and passes the ones it knows", () => {
+	const folder = configured();
+	const file = join(folder, "arthur.config.ts");
+	const text = readFileSync(file, "utf8");
+	const check = (docs: string) => {
+		writeFileSync(file, text.replace("orchestration()", `orchestration({ roles: { worker: { thinkingByKind: { docs: "${docs}" } } } })`));
+		return spawnSync(process.execPath, [CLI, "config", "check"], { cwd: folder, encoding: "utf8", env: { PATH: process.env.PATH ?? "", XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } });
+	};
+	const wrong = check("huge");
+	assert.equal(wrong.status, 1);
+	assert.match(wrong.stdout + wrong.stderr, /orchestration\.roles\.worker\.thinkingByKind\.docs: expected one of off, minimal, low, medium, high, xhigh, max, auto, got "huge"/);
+	assert.equal(check("low").status, 0);
 });
 
 // The fake agent playing `steps` with the context extension, as the coordinator's `omp` runs it; a second extension sends a

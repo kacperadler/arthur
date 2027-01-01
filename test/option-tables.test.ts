@@ -7,7 +7,7 @@ import { activity } from "@arthur/activity";
 import * as activityFile from "@arthur/activity/options";
 import { commitRules } from "@arthur/commit-rules";
 import * as commitRulesFile from "@arthur/commit-rules/options";
-import { loadConfig } from "@arthur/core";
+import { loadConfig, ticketKinds } from "@arthur/core";
 import { everyOption, type OptionEntry, type OptionTable, type Tool } from "@arthur/core/option-table";
 import * as core from "@arthur/core/options";
 import type { Plugin } from "@arthur/core/plugin";
@@ -208,10 +208,11 @@ test("an option two levels deep has its meaning like a top-level one, after its 
 	const coordinator = paths(orchestrationFile.table);
 	assert.deepEqual(coordinator.slice(0, 7), ["maxAgents", "coordinator", "coordinator.model", "coordinator.thinking", "coordinator.tmux", "coordinator.tmux.session", "coordinator.tmux.socket"]);
 	assert.equal(about(orchestrationFile.table, "coordinator.tmux.session"), "The tmux session's name");
+	const worker = ["model", "thinking", "thinkingByKind", ...ticketKinds.map((kind) => `thinkingByKind.${kind}`)].map((key) => `roles.worker.${key}`);
 	assert.deepEqual(
 		coordinator.filter((path) => path.startsWith("roles")),
-		["roles", "roles.*.model", "roles.*.thinking", "roles.quick", "roles.quick.model"],
-		"roles.quick, no role, its own line after each role's (AR0178)",
+		["roles", "roles.*.model", "roles.*.thinking", "roles.worker", ...worker, "roles.quick", "roles.quick.model"],
+		"roles.worker, the one role with keys of its own (AR0911), and roles.quick, no role, each its own lines after each role's (AR0178)",
 	);
 	assert.equal(about(orchestrationFile.table, "roles.quick.model"), "omp's quick model (--smol) for every job and the coordinator");
 	assert.ok(paths(machinesFile.table).includes("list.*.labels.os"), "a machine's os, three levels down");

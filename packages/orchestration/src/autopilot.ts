@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { queueLock } from "@arthur/core/lock";
 import type { Host } from "@arthur/core/plugin";
-import { section } from "./plans.ts";
+import { goalKind, section } from "./plans.ts";
 
 // Autopilot (spec/roadmap.md, entry 29): `arthur ticket status <id> planned --autopilot [--budget <usd>]`, which the core hands
 // to `ticket.autopilot`: a ticket pre-approved by policy instead of the owner's word. docs/commands/coordinator.md, "Autopilot".
@@ -56,7 +56,7 @@ async function preApprove(host: Host, id: string, asked: number | undefined, fal
 	if (ticket.status !== "planning") problems.push(`it is ${ticket.status}; autopilot pre-approves a ticket in planning`);
 	const source = section(text, "Decisions").flatMap((line) => sourceOf(host, at, line) ?? []);
 	if (source.length === 0) problems.push('it is not from a finding or an audit: no "- YYYY-MM-DD: Source: F<n> of <id>" or "Source: audit spec/quality/<file>.md" under its Decisions names one that exists');
-	const kind = section(text, "Goal").flatMap((line) => /^- Kind:(.*)$/.exec(line)?.[1]?.trim() || [])[0];
+	const kind = goalKind(text);
 	if (!KINDS.includes(kind ?? "")) problems.push(`its kind is ${kind ?? "missing (- Kind: under its Goal)"}; autopilot pre-approves only ${KINDS.join(" or ")}`);
 	// A guidance comment of the template states no Done means and names no file; a quoted line is a finding's (findings.onMerge), not the coordinator's own.
 	const plain = text.replace(/<!--[\s\S]*?-->/g, "");

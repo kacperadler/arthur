@@ -1,3 +1,4 @@
+import { ticketKinds } from "@arthur/core";
 import { everyOption, type OptionTable } from "@arthur/core/option-table";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -13,7 +14,7 @@ test("the options of arthur.config.example.ts pass, and none at all pass with th
 		maxAgents: 3,
 		coordinator: { model: "anthropic/claude-opus-5-5", thinking: "high", tmux: { session: "arthur", socket: "arthur" }, exitWaitSeconds: 60, restartDelaySeconds: 5 },
 		roles: {
-			worker: { model: ["mac/qwen3-coder", "anthropic/claude-haiku-5-5"], thinking: undefined },
+			worker: { model: ["mac/qwen3-coder", "anthropic/claude-haiku-5-5"], thinking: undefined, thinkingByKind: { docs: "low", feat: "medium" } },
 			reviewer: { model: "anthropic/claude-sonnet-5", thinking: "medium" },
 			planner: { model: undefined, thinking: undefined },
 			project: { model: "anthropic/claude-opus-5-5", thinking: "high" },
@@ -54,7 +55,9 @@ function valueDefaults(table: OptionTable, words: readonly string[]): Record<str
 
 test("each default the option table writes as a value is the one the code applies with nothing set", () => {
 	const coordinator = coordinatorOptions({});
-	assert.deepEqual(valueDefaults(table, ["coordinator.model", "coordinator.thinking", "roles.*.model", "roles.*.thinking", "roles.quick.model", "mcp.all", "mcp.roles"]), {
+	const words = ["model", "thinking"].flatMap((key) => [`coordinator.${key}`, `roles.*.${key}`, `roles.worker.${key}`]);
+	const kinds = ticketKinds.map((kind) => `roles.worker.thinkingByKind.${kind}`);
+	assert.deepEqual(valueDefaults(table, [...words, ...kinds, "roles.quick.model", "mcp.all", "mcp.roles"]), {
 		maxAgents: MAX_AGENTS,
 		"coordinator.tmux.session": coordinator.session,
 		"coordinator.tmux.socket": coordinator.socket,
@@ -70,6 +73,13 @@ test("each default the option table writes as a value is the one the code applie
 // AR0892: `arthur setup` shows this line, the one place there that tells of a cap set in a project's file, not here.
 test("the line of maxAgents in the option table says a project's file may cap its own jobs", () => {
 	assert.match(table.maxAgents?.about ?? "", /across every project .*; a project's file may cap its own jobs below it$/);
+});
+
+// AR0911: the table is where a person finds that the worker alone has levels by ticket kind, and roles.quick no role's keys.
+test("the option table holds the keys of roles.worker, a level for each ticket kind in them, and of roles.quick", () => {
+	const own = everyOption(table).flatMap(({ path }) => (/^roles\.(?:worker|quick)\./.test(path) ? [path] : []));
+	const kinds = ticketKinds.map((kind) => `roles.worker.thinkingByKind.${kind}`);
+	assert.deepEqual(own, ["roles.worker.model", "roles.worker.thinking", "roles.worker.thinkingByKind", ...kinds, "roles.quick.model"]);
 });
 
 test("each wrong option is refused, naming its path", () => {
@@ -98,7 +108,7 @@ test("each wrong option is refused, naming its path", () => {
 			'morningReport.at: expected "HH:MM", 00:00 to 23:59, got "24:00"',
 			"roles.Worker: expected a role name of lowercase letters, digits and dashes",
 			"roles.worker.model: expected a model name, or a non-empty list of them, got a list",
-			"roles.worker.budget: unknown key; keys: model, thinking",
+			"roles.worker.budget: unknown key; keys: model, thinking, thinkingByKind",
 			'roles.reviewer: expected an object with model, thinking, got "fast"',
 			"roles.quick.model: expected a non-empty string, got a list",
 			"roles.quick.thinking: unknown key; keys: model",
@@ -108,6 +118,18 @@ test("each wrong option is refused, naming its path", () => {
 	assert.deepEqual(paths({ roles: { coordinator: { model: "anthropic/opus" } } }), [
 		"roles.coordinator: the coordinator's model and thinking are coordinator.model and coordinator.thinking",
 	]);
+	// The worker's levels by ticket kind (AR0911), checked at `arthur config check`; no other role has them.
+	const byKind = (thinkingByKind: unknown) => paths({ roles: { worker: { thinkingByKind } } });
+	assert.deepEqual(byKind(Object.fromEntries(ticketKinds.map((kind) => [kind, "xhigh"]))), []);
+	assert.deepEqual(byKind({ docs: "off", security: "high", feat: undefined }), []);
+	assert.deepEqual(byKind({ docs: "huge", secruity: "high", security: "medium", constructor: "high" }), [
+		'roles.worker.thinkingByKind.docs: expected one of off, minimal, low, medium, high, xhigh, max, auto, got "huge"',
+		`roles.worker.thinkingByKind.secruity: unknown key; keys: ${ticketKinds.join(", ")}`,
+		'roles.worker.thinkingByKind.security: expected one of high, xhigh, max, got "medium"',
+		`roles.worker.thinkingByKind.constructor: unknown key; keys: ${ticketKinds.join(", ")}`,
+	]);
+	assert.deepEqual(byKind("low"), [`roles.worker.thinkingByKind: expected an object with ${ticketKinds.join(", ")}, got "low"`]);
+	assert.deepEqual(paths({ roles: { reviewer: { thinkingByKind: { docs: "low" } } } }), ["roles.reviewer.thinkingByKind: unknown key; keys: model, thinking"]);
 });
 
 test("mcp: a list naming an unknown server, a server without or with both command and url, and each wrong key or value are refused, naming the path", () => {

@@ -27,6 +27,7 @@ const job = (id: string, minutes: number, more: Partial<JobRecord> = {}): JobRec
 	since: ago(minutes),
 	branch: `arthur/${id}`,
 	machine: "local",
+	thinking: "",
 	cost: "0.5",
 	budget: "2",
 	usage: {},

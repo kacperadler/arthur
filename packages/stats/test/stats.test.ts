@@ -46,11 +46,11 @@ test("stats sets up on the fake host and refuses an option it does not know", as
 
 test("a job-ended heard before start is written at start, a process that never starts writes nothing, and each run is what it added", async () => {
 	const box = await load();
-	job(box.fake, W1, { usage: JSON.stringify({ "anthropic/m1": usage(100, 20, 0.5) }) });
+	job(box.fake, W1, { thinking: "high", usage: JSON.stringify({ "anthropic/m1": usage(100, 20, 0.5) }) });
 	const first = box.end(W1);
 	assert.deepEqual(box.runs(), [], "nothing before start");
 	await box.plugin.start?.();
-	const base = { job: W1, kind: "worker", project: "acme", tickets: ["AC0012"], machine: "local", state: "ended", reason: "finished" };
+	const base = { job: W1, kind: "worker", project: "acme", tickets: ["AC0012"], machine: "local", thinking: "high", state: "ended", reason: "finished" };
 	assert.deepEqual(box.runs(), [{ seq: first.seq, time: first.time, ...base, seconds: 60, cost: 0.5, usage: { "anthropic/m1": usage(100, 20, 0.5) } }]);
 	// `arthur continue`: the record's totals grow, the second run's line holds what it added.
 	job(box.fake, W1, { ran: "90", cost: "0.7500", usage: JSON.stringify({ "anthropic/m1": usage(150, 30, 0.6, 2), "ollama/qwen": usage(40, 4, 0) }) });
@@ -102,8 +102,8 @@ test("the first start backfills every record whose run is over, once; the ends h
 	await box.plugin.start?.();
 	const runs = box.runs();
 	assert.deepEqual(runs.slice(0, 2).toSorted((a, b) => String(a.job).localeCompare(String(b.job))), [
-		{ time: "2026-11-05T09:00:00.000Z", job: W2, kind: "review", project: "acme", tickets: [], machine: "local", state: "blocked", reason: "user: which?", seconds: 12, cost: 0.1, usage: {}, backfill: true },
-		{ time: "2026-11-06T10:00:00.000Z", job: W1, kind: "worker", project: "acme", tickets: ["AC0012"], machine: "local", state: "ended", reason: "finished", seconds: 60, cost: 0.5, usage: { "anthropic/m1": usage(10, 2, 0.5) }, backfill: true },
+		{ time: "2026-11-05T09:00:00.000Z", job: W2, kind: "review", project: "acme", tickets: [], machine: "local", thinking: "", state: "blocked", reason: "user: which?", seconds: 12, cost: 0.1, usage: {}, backfill: true },
+		{ time: "2026-11-06T10:00:00.000Z", job: W1, kind: "worker", project: "acme", tickets: ["AC0012"], machine: "local", thinking: "", state: "ended", reason: "finished", seconds: 60, cost: 0.5, usage: { "anthropic/m1": usage(10, 2, 0.5) }, backfill: true },
 	]);
 	assert.deepEqual([runs.length, runs[2]?.job, runs[2]?.cost, runs[2]?.seconds], [3, W1, 0, 0]);
 	const again = await load(box.fake);

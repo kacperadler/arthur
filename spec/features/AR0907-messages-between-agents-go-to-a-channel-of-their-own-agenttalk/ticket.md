@@ -45,3 +45,4 @@ Out:
 - 2026-12-30: The owner, on approving the plan (AR-D995): "do not merge the personality texts or the role change from T4 between an AR0903 eval measurement and the one it is compared with, so each result has one cause." So this ticket does not start, and does not merge, while a measurement of AR0903 waits for its comparison; the coordinator starts it in a gap that AR0903's plan names.
 - 2026-12-30: Ticket approved by the owner: AR0907, messages between agents in a channel of their own, budget $16.60, only in a gap between compared AR0903 measurements; the owner: "D1002 1, AR-D1003 1, AR-D1004 1" (AR-D1004)
 - 2027-01-01: Line budget of `orchestration` 3950 to 4050 (4023 lines counted): main already stood at 3950, and the 3950 above was written before that.
+- 2027-01-01: Merge AR0907 (messages between agents go to a channel of their own) into main; the owner: "AR-D1041 1" (AR-D1041)

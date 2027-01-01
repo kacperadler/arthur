@@ -44,3 +44,4 @@ Out:
 ## Decisions
 
 - 2027-01-01: Source: F1 and F2 of AR0899, and a note of its first review.
+- 2027-01-01: Ticket approved by the owner: AR0928, a handed-over ticket with text the owner would not see is refused, budget $8.64; the owner: "AR-D1038 1" (AR-D1038)

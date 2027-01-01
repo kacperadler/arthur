@@ -39,3 +39,4 @@ Out:
 
 - 2026-12-31: Ticket approved by the owner: AR0726, a recorded budget answer lifts the cap of a pre-approved ticket, budget $9.87; the owner: "AR-D1017 1" (AR-D1017)
 - 2026-12-31: The line budget of orchestration goes from 3900 to 3950 (3912 lines), for the read of the owner's recorded raise. The branch also changes one line in both agent roles, outside the Scope, so its merge waits for the owner and is asked only after the medium-effort eval of AR0903 (M1), which must read the same role text as the one before it.
+- 2027-01-01: Merge AR0726 (a recorded budget answer lifts the cap of a pre-approved ticket) into main; the owner: "AR-D1035 1" (AR-D1035)

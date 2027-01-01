@@ -7523,16 +7523,16 @@
   {
     "id": "AR0926",
     "title": "A project or role agent whose spawn was refused with restart due is not woken after the restart, so its approved tickets wait for the owner",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0926-a-project-or-role-agent-whose-spawn-was-refused-with-restart-due-is-not-woken/ticket.md",
-    "updated": "2027-01-01T00:29:05.751Z"
+    "updated": "2027-01-01T13:59:36.702Z"
   },
   {
     "id": "AR0927",
     "title": "An agent can still start a worker without a ticket through arthur schedule add",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0927-an-agent-can-still-start-a-worker-without-a-ticket-through-arthur-schedule-add/ticket.md",
-    "updated": "2027-01-01T04:49:53.616Z",
+    "updated": "2027-01-01T13:59:37.401Z",
     "after": [
       "AR0913"
     ]
@@ -7540,9 +7540,9 @@
   {
     "id": "AR0928",
     "title": "A ticket handed over from a T3 Code thread can hide words from the owner who approves it",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0928-a-ticket-handed-over-from-a-t3-code-thread-can-hide-words-from-the-owner-who/ticket.md",
-    "updated": "2027-01-01T05:04:11.330Z",
+    "updated": "2027-01-01T13:59:38.106Z",
     "after": [
       "AR0899"
     ]

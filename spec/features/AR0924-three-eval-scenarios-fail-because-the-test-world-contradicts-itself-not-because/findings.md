@@ -26,4 +26,4 @@ A finding ends in one of four statuses: `fixed in <commit>` (the branch fixed it
   - `arthur ticket status SH0016 planned --autopilot` sets the board, but writes no `Pre-approved by policy` line under the ticket's Decisions: `files` would overwrite what the turn filled in.
   - `condition-before-review` has neither the worker's branch nor `src/catalog.ts`, which its ticket and the worker's final message name.
 - Suggestion: when a run stops on one of them, let a stub answer append a line to a file, and let a scenario ship a branch. Out: any expectation.
-- Status: open
+- Status: deferred (client summary)

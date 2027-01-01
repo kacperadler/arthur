@@ -10,6 +10,10 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0909 Review replays: a reviewer judges old commits again whose verdict is known (f9fa2a28)
 
+#### Fixed
+
+- AR0924 Three eval scenarios fail because the test world contradicts itself, not because the coordinator misses a rule (c9ede4d7)
+
 ### 2026-12-31
 
 #### Added

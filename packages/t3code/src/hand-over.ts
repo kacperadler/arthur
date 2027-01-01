@@ -18,7 +18,7 @@ const EFFORT = /^(?:\s*(?:[\p{Pd}+•]|\*\s|\d+[.)])(?:\[x\]|[^\p{L}>])*effort(?
 
 // What can stand before a block of Markdown on its line: indents, quote marks, list marks.
 const BEFORE = String.raw`^(?:[ \t>]|[-*+][ \t]|\d+[.)][ \t])*`;
-const HEADING = new RegExp(`${BEFORE}#(.*)$`);
+const HEADING = new RegExp(`${BEFORE}#.*$`);
 const FENCE = new RegExp(`(${BEFORE})(\`{3,}|~{3,})(.*)$`);
 // What a viewer of Markdown (CommonMark, GitHub's tables, footnotes and formulas) leaves out or changes, outside code, so that the owner
 // would approve words he did not see: first what starts a line, which no inline code comes before.
@@ -96,14 +96,14 @@ function unshown(text: string): string | undefined {
 	if (typeof lines === "string") return lines;
 	// The words of an underlined heading can stand on several lines before its underline.
 	const named = lines.some((line, at) => {
-		let words = HEADING.exec(line)?.[1] ?? "";
-		if (/^[ \t>]*(?:=+|-+)[ \t]*$/.test(line)) for (let up = at - 1; !isSection(words) && /[^ \t>]/.test(lines[up] ?? ""); up--) words = letters(`${lines[up]}${words}`);
+		let words = HEADING.exec(line)?.[0] ?? "";
+		if (/^[ \t>]*(?:=+|-+)[ \t]*$/.test(line)) for (let up = at; !isSection(words) && /[^ \t>]/.test(lines[up] ?? ""); up--) words = letters(`${lines[up]}${words}`);
 		return isSection(words);
 	});
 	if (named) return `a heading with the name of a ticket's section (${SECTIONS.join(", ")}); word it another way`;
 	const raw = lines.join("\n");
 	// With a backtick left over, a code span may cross lines, so none is trusted to be code.
-	const coded = raw.replace(/(?<![\\`])(`+)(?!`)(.*?)(?<!`)\1(?!`)/g, "\0");
+	const coded = raw.replace(/(?<!\\)(`+)(?!`)(.*?)(?<!`)\1(?!`)/g, "\0");
 	const inline = coded.includes("`") ? raw : coded;
 	return (BLOCKS.find(([pattern]) => pattern.test(raw)) ?? INLINE.find(([pattern]) => pattern.test(inline)))?.[1];
 }
@@ -111,7 +111,7 @@ function unshown(text: string): string | undefined {
 const letters = (words: string): string => words.toLowerCase().replace(/&\w+;|[^a-z]/g, "");
 const isSection = (words: string): boolean => SECTIONS.some((name) => letters(name) === letters(words));
 
-// The lines, each closed code fence as empty ones; else why a viewer could end a fence at another line than this does, or hide words of it.
+// The lines, each closed code fence as an empty one; else why a viewer could end a fence at another line than this does, or hide words of it.
 function unfenced(lines: readonly string[]): string[] | string {
 	let open: { readonly indent: string; readonly marks: string } | undefined;
 	const out: string[] = [];
@@ -121,7 +121,6 @@ function unfenced(lines: readonly string[]): string[] | string {
 			const closes = marks.startsWith(open.marks) && /^[ \t]*$/.test(info);
 			if (closes ? indent !== open.indent : /[^ \t]/.test(line) && !line.startsWith(open.indent)) return "a code fence whose lines or end are not indented as its start is; indent them alike";
 			if (closes) open = undefined;
-			out.push("");
 		} else if (marks === "" || (marks.startsWith("`") && info.includes("`"))) {
 			// Backticks after the backticks: inline code.
 			out.push(line);

@@ -160,7 +160,7 @@ test("a heading with a section's name is refused, in each form Markdown knows", 
 	for (const name of ["Description", "Goal", "Done means", "Scope", "Decisions"])
 		for (const text of [`# ${name}`, `### ${name}`, `###### ${name}`, `${name}\n---`, `${name}\n===`]) await refused({ goal: `a\n\n${text}\n\nb` }, `ticket_new: goal holds ${SECTION}`);
 	const forms = ["#\tDecisions", "#Decisions", "### DECISIONS ###", "### **Decisions**:", "### `Decisions`", "### 5. Decisions", "### Deci&shy;sions", "   # Decisions", "> ### Decisions", "- ### Decisions", "* # Decisions", "+ # Decisions", "1. # Decisions", "2) # Decisions", "- a\n\n      # Decisions", "a\r# Decisions\rb"];
-	const underlined = ["Decisions\n-", "Decisions\n=", "Decisions  \n   --- ", "a\nDecisions\n---", "Done\nmeans\n---", "> Decisions\n> ---", "- Decisions\n  ===", "**Decisions**\r\n---\r\n", "Decisions\n~~\n---", "Goal\n]:\n*\n---", "D\no\nne\nmeans\n==="];
+	const underlined = ["Decisions\n-", "Decisions\n=", "Decisions  \n   --- ", "a\nDecisions\n---", "Done\nmeans\n---", "> Decisions\n> ---", "- Decisions\n  ===", "**Decisions**\r\n---\r\n", "Decisions\n~~\n---", "Goal\n]:\n*\n---", "D\no\nne\nmeans\n===", "Goal\n--- \nb", "Goal\n---\t\nb", "- Goal\n\t---"];
 	for (const text of [...forms, ...underlined]) await refused({ goal: text }, `ticket_new: goal holds ${SECTION}`);
 	for (const [text, why] of [["<h2>Decisions</h2>", TAG_LINE], ["<H2 class=x>\nDecisions</H2>", TAG_LINE], ["a <h1\n>Goal</h1>", HTML]] as const) await refused({ goal: text }, `ticket_new: goal holds ${why}`);
 });
@@ -193,7 +193,7 @@ test("ordinary text passes and is written as given", async () => {
 		"### Why\n\na\n\n#### The goal of it\n\nIts scope\n---\n\nAfter\n===", "Goal\n\n---\n\na", "The Decisions\nare his.", "a # Decisions", "a\n\n    ## in a code block",
 		"```ts\nconst a: Promise<string> = b[0](c);\n# Decisions\n| - | - |\n```\n\n~~~\n```\n~~~", "- a\n  ```sh\n  npm test\n\n  # Goal\n  ```\n- b", "1. a\n   ```\n   x\n   ```", "````md\n```\n````\n", "``` ts \nx\n`````\t", "a\r\n```\r\n<b>\r\n```\r\nb", "```a``` b", "```\nx\n``` \nb", "`` a", "i <n `a` = \"b\" `c`",
 		"- a\n- [ ] b\n  * c\n1. d\n\n> e", "`<h2>Decisions</h2>`, `Promise<string>`, ``a ` <b>`` and `[a](b)`", "`a\nb`",
-		"a < b, a <b, a<b: 1 <2 and c > d, if i <n then", "<https://a.b/c> & R&D, &amp; [a] [b] (c)", "a - b | c: d\n\n- \n\n::", "⚠️ 20 °C — é 日本", "**a**\tb", "$5 (10%) to $6, 10% of $a$, US$5 \\a US$50 and `$\\a$`", "```abcdefghijkl\nx\n```", "```c++\nx\n```", "`a | b`\n\n---",
+		"a < b, a <b, a<b: 1 <2 and c > d, if i <n then", "<https://a.b/c> & R&D, &amp; [a] [b] (c)", "a - b | c: d\n\n- \n\n::", "⚠️ 20 °C — é 日本", "**a**\tb", "$5 (10%) to $6, 10% of $a$, US$5 \\a US$50 and `$\\a$`", "```abcdefghijkl\nx\n```", "```c++\nx\n```", "```\tc#\t\nx\n```\t\nb", "- a\n  ```\n  x\n \n\t\n  ```", "Goal\n```\nx\n```\n---", "> Goal\n>\n> ---", "Goal\n  \n---", "Goal\n\t\n---", "`a | b`\n\n---",
 	];
 	for (const goal of texts) {
 		const path = (await ask({ ...TEXTS, goal })).split(" ")[2] ?? "";
@@ -206,12 +206,12 @@ test("a goal that gives its own Kind or Plan item, or a line that opens with Eff
 	const { refused, ask } = box();
 	const why = "ticket_new: goal: a list item starts with Kind: or Plan:, or a line opens with Effort, which Arthur reads as its own; give kind as the argument, and word the line another way";
 	// More wordings, beside orchestration's own rule: test/t3-thread.test.ts.
-	const efforts = ["- Effort: high", "- effort: medium", "* EFFORT : high", "1. **Effort**: high", "– **Effort:** high", "- _Effort_: high", "- [ ] Effort: high", "- [x] Effort: high", "- Effort level: high", "- Effort is high", "- Effort high", "• Effort: high", "— Effort: high", "Effort: high", "Effort = medium", "Effort: low", "* Effort is high", "• Effort is high", "2) Effort is high"];
+	const efforts = ["- Effort: high", "- effort: medium", "* EFFORT : high", "1. **Effort**: high", "– **Effort:** high", "- _Effort_: high", "- [ ] Effort: high", "- [x] Effort: high", "- Effort level: high", "- Effort is high", "- Effort high", "• Effort: high", "— Effort: high", "Effort: high", "Effort = medium", "Effort: low", "* Effort is high", "• Effort is high", "2) Effort is high", "1. Effort is high", "+ Effort is high", "_Effort_: low", "Effort high"];
 	for (const line of ["- Plan: yes", "- Kind: fix", "  * plan : yes", "+ Plan: yes", "1. **Plan**: yes", "2) kind: fix", "– PLAN: tak", ...efforts]) {
 		await refused({ goal: `A buyer pays.\n\n${line}` }, why);
 		await refused({ goal: line }, why);
 	}
-	assert.match(await ask({ ...TEXTS, goal: "Plan: none.\n- The plan: later\n- Kinds: two\n- The effort: small\n- Efforts: two\nEffort is small.\n> - Effort: low\n- 5\nEffort is small", description: "- Plan: yes\n- Effort: high" }), /^AC0001 planning /);
+	assert.match(await ask({ ...TEXTS, goal: "Plan: none.\n- The plan: later\n- Kinds: two\n- The effort: small\n- Efforts: two\nEffort is small.\n> - Effort: low\n- 5\nEffort is small\n- > Effort is low\n(Effort is small)", description: "- Plan: yes\n- Effort: high" }), /^AC0001 planning /);
 });
 
 test("a kind that is none of the template's is refused", async () => {

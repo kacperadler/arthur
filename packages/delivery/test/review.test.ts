@@ -4,9 +4,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { arthurVersion } from "@arthur/core";
+import type { Host } from "@arthur/core/plugin";
 import { fakeAgent, temporaryFolder, until } from "@arthur/core/testing";
 import { reviewTask, worker as workerOf } from "../src/review-command.ts";
-import { saveReview, verdictOf } from "../src/review-records.ts";
+import { type Review, saveReview, settled, verdictOf } from "../src/review-records.ts";
 import { FOLDER, load, OTHER, PATH, PROCEDURE, TICKET, TIMEOUT_RULE } from "./review-setup.ts";
 
 // arthur review (review-setup.ts): its verdict, its task and diff, where it runs, and its refusals.
@@ -23,6 +24,24 @@ test("the verdict is the last line, exactly PASS or FAIL; anything else is none"
 		["", "none"],
 	] as const)
 		assert.equal(verdictOf(message), verdict, JSON.stringify(message));
+});
+
+test("a review's record takes its verdict once its run ended, a FAIL's label with it, and keeps it; a run that goes on leaves it without, one that did not finish has none", () => {
+	const review: Review = { id: "r", ticket: "AC0001", branch: "arthur/w", commit: "9c1d2e3", at: 1 };
+	const read = (job: object, result: string, kept: Review = review, running: readonly string[] = []) => {
+		const jobs = { list: () => [{ id: "r", state: "ended", reason: "finished", cost: "1", ...job }], running: () => running, result: () => result };
+		const { id, ticket, branch, commit, at, cost, ...rest } = settled({ folder: temporaryFolder(), jobs } as unknown as Host, kept);
+		return rest;
+	};
+	const fix = "A test is missing.\n\nRecheck: fix\nFAIL";
+	assert.deepEqual(read({}, `${fix}\n`), { verdict: "FAIL", recheck: "fix", findings: fix });
+	assert.deepEqual(read({}, "Wrong.\n\nFAIL"), { verdict: "FAIL", recheck: "full" });
+	assert.deepEqual(read({}, "Recheck: fix\nPASS"), { verdict: "PASS" }, "a PASS has no next review");
+	assert.deepEqual(read({}, "PASS", { ...review, verdict: "FAIL" }), { verdict: "FAIL" }, "a verdict kept is not read again");
+	assert.deepEqual(read({}, fix, review, ["r"]), {}, "in a run");
+	assert.deepEqual(read({ id: "other" }, fix), {}, "its job's record gone");
+	assert.deepEqual(read({ state: "blocked" }, fix), { verdict: "none" });
+	assert.deepEqual(read({ reason: "limit: budget" }, fix), { verdict: "none" });
 });
 
 test("a PASS review runs on the branch's tip with its ticket, moves the ticket to review and then done, asks github.push to push the branch, and files once", async (t) => {
@@ -86,7 +105,9 @@ test("a review in no home, an eval's, is worded from the record its data names a
 		"no filing and no merge of the coordinator's, which would race the merge on main",
 	);
 	assert.match(String(wake(ended, "Rounds each line.\n\nFAIL")), new RegExp(`^Review verdict: FAIL on ${branch} at 9c1d2e3, 1 since its last PASS; AC0001 moves back to in-progress\\. .* It hands the branch back: `));
+	assert.match(String(wake(ended, "A test is missing.\n\nRecheck: fix\nFAIL")), /, and a short check of that fix alone \(a full review when it changes more than tests and texts\) starts when it ends; /);
 	assert.match(String(wake(ended, "PASS\n\nAll good.")), new RegExp(`^Review ${id}: no verdict, so the review failed: `));
+	assert.match(String(wake(ended, undefined)), new RegExp(`^Review ${id}: no verdict, `), "no final message given");
 	assert.match(String(wake({ ...ended, reason: "limit: budget" }, "Clean.\n\nPASS")), new RegExp(`^Review ${id}: no verdict, `), "a run that did not finish has none");
 	assert.match(String(wake({ ...ended, state: "blocked" }, "Clean.\n\nPASS")), new RegExp(`^Review ${id}: no verdict, `), "nor one blocked");
 	assert.match(String(wake({ ...ended, reason: "stopped" }, "")), new RegExp(`^Review ${id} was stopped, `));
@@ -189,6 +210,8 @@ test("refused before any job: not a worker, in a run, no ticket, nothing to revi
 	await assert.rejects(fake.host.jobs.spawn({ task: `Ticket: ${OTHER}\nBranch: ${job.branch}\nCommit: ${job.commit}`, kind: "review" }), {
 		message: "refused by delivery: AC0002 is planned; a review is of a ticket in-progress, review or done",
 	});
+	for (const length of [6, 41])
+		await assert.rejects(fake.host.jobs.spawn({ task: `Ticket: ${TICKET}\nBranch: ${job.branch}\nCommit: ${"f".repeat(length)}`, kind: "review" }), { message: /^refused by delivery: a review names the branch and commit it reviews on lines / }, `a commit of ${length} digits`);
 	await assert.rejects(fake.host.jobs.spawn({ task: `Ticket: ${TICKET}\nBranch: ${job.branch}\nCommit: ${"f".repeat(40)}`, kind: "review" }), {
 		message: "refused by delivery: a review's task is what arthur review writes; spawn it with arthur review <worker job>",
 	});

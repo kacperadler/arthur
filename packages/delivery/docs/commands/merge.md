@@ -2,6 +2,8 @@
 
 Usage: `arthur merge <job> (--auto | [--unreviewed] [--no-ci] --decision <id>)`. Comes with the `delivery` plugin, `delivery()` in `arthur.config.ts`; its option is `merge.stepSeconds`, the time limit of each check on main (below, "Steps"), and `--auto` reads the project's piece, `delivery.project({ autoMerge: true })` in its project file (`arthur projects --help`, "A project's file"); a piece of another shape is refused at load, before the setup: `plugin delivery: setup failed: project <name>: delivery.project(...): expected { autoMerge }, true or false`.
 
+The piece may also hold `published`, the project's `*.md` pages its users read, as glob patterns from its root, which the merge does not read: a fix that changes one gets no short check (`arthur review --help`, "A short check"). A wrong one is refused the same way, `... delivery.project(...): published: expected a list of glob patterns from a project's root, such as "**/env.ts"`.
+
 Merges an ended job's branch into the branch its project's checkout has checked out, main, then does the rest of a merge's mechanical part. The job is its full id or the 8 hex digits that end it: a worker, or any job with a branch, an onboarding included. It commits the merge, then its ticket's side as `spec: <id> merged`; main is pushed only by the plugin that provides `github.push`, when one is loaded; then the job and its ticket's other jobs are pruned (below, "Steps"). The procedure it prints last says what the coordinator does next.
 
 ## The PASS

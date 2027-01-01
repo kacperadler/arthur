@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Command, Host, JobRecord } from "@arthur/core/plugin";
 import { budgetLine, type BudgetScale, reviewBudget } from "./review-budget.ts";
+import { shortCheck } from "./fix-diff.ts";
 import { failsSincePass, LIMIT, noReview } from "./review-records.ts";
 
 // `arthur review <worker job> [--round <n>] [--ignore-restart]` (spec/roadmap.md, entry 52): a review of a worker's branch at its tip, its task built
@@ -26,12 +27,12 @@ export function reviewCommand(host: Host, procedure: URL, scale: BudgetScale): C
 			const at = branchOf(host, job);
 			const answer = noReview(host, job.id, at.commit);
 			if (answer !== undefined) throw new Error(`arthur review-needed answered "${answer}" for ${job.branch}'s tip: it merges without a review; no review starts`);
-			const { task, commit } = reviewTask(host, job, parsed.round);
-			const { budgetUsd, lines } = reviewBudget(at, host.jobs.defaultBudgetUsd, scale);
+			const asked = reviewTask(host, job, parsed.round);
+			const { budgetUsd, lines } = reviewBudget(asked, host.jobs.defaultBudgetUsd, scale);
 			let started;
 			try {
 				// The tip goes to the review's machine with its base, so the review checks it out there wherever the worker ran.
-				started = await host.jobs.spawn({ task, kind: "review", project: job.project, fetch: commit, budgetUsd, ignoreRestart: args.includes("--ignore-restart") });
+				started = await host.jobs.spawn({ task: asked.task, kind: "review", project: job.project, fetch: asked.commit, budgetUsd, ignoreRestart: args.includes("--ignore-restart") });
 			} catch (error) {
 				console.error(`arthur review: ${error instanceof Error ? error.message : String(error)}`);
 				if (parsed.round === undefined && failsSincePass(host, job.branch).length >= LIMIT) console.error(`\n${readFileSync(procedure, "utf8").trim()}`);
@@ -79,20 +80,32 @@ export function worker(host: Host, name: string): JobRecord {
 	return job;
 }
 
-// The review's task: its head, the lines the plugin and placement read (the one `Ticket:`, `Branch:`, `Commit:`, `Round:` past
-// the limit), then the range to judge and the worker's final message, whose own `Ticket:` words are escaped so the core and
-// placement read the review's ticket alone; the hand-back's next review is built the same way.
-export function reviewTask(host: Host, job: JobRecord, round: number | undefined): { readonly task: string; readonly commit: string } {
-	const { folder, commit, base, head, git, conflicts } = branchOf(host, job);
-	const [gap, range] = [untested(host, job, { git, commit, conflicts }), `${base}..${commit}`];
+// The review's task: its head, the lines the plugin and placement read (the one `Ticket:`, `Branch:`, `Commit:`, `Follows:` in a
+// short check, `Round:` past the limit), then the range to judge, which starts at `base`, and the worker's final message, whose own
+// `Ticket:` words are escaped so the core and placement read the review's ticket alone; the hand-back's next review is built the
+// same way. Where `shortCheck` allows it (AR0910) the range is the fix of the last FAIL alone, and its findings come with it.
+export function reviewTask(host: Host, job: JobRecord, round: number | undefined): { readonly task: string; readonly commit: string; readonly base: string; readonly git: (...args: string[]) => string } {
+	const at = branchOf(host, job);
+	const { folder, commit, head, git } = at;
+	const { follows, why } = shortCheck(host, job, at);
+	const gap = untested(host, job, at, follows !== undefined);
 	if (gap !== undefined) throw new Error(gap);
-	const result = host.jobs.result(job.id).trim().replaceAll(/\bTicket:/g, "Ticket\\:");
+	const base = follows?.commit ?? at.base;
+	const range = `${base}..${commit}`;
+	const quoted = (text: string) => text.trim().replaceAll(/\bTicket:/g, "Ticket\\:") || "None.";
+	const where = `\`git diff --text --no-ext-diff --no-textconv ${range}\` and \`git log --oneline ${range}\`. Read the ticket as main holds it: \`git show ${head}:${folder}/ticket.md\`.`;
+	const asked = follows === undefined
+		? [`Review the branch ${job.branch} at ${commit}: your worktree is a detached checkout of that commit. The range to judge is ${range}: ${where}`, ...(why === undefined ? [] : [quoted(why)])]
+		: [
+				`Check the fix of a FAIL on the branch ${job.branch}, not the whole branch (your role, "A short check"): your worktree is a detached checkout of ${commit}. The branch before the fix, ${at.base}..${base}, is judged already. The range to judge is ${range}: ${where}`,
+				`## The findings to check (review ${follows.id})\n\n${quoted(follows.findings ?? "")}`,
+			];
 	const task = [
-		[`Ticket: ${folder}/ticket.md`, `Branch: ${job.branch}`, `Commit: ${commit}`, ...(round === undefined ? [] : [`Round: ${round}`])].join("\n"),
-		`Review the branch ${job.branch} at ${commit}: your worktree is a detached checkout of that commit. The range to judge is ${range}: \`git diff --text --no-ext-diff --no-textconv ${range}\` and \`git log --oneline ${range}\`. Read the ticket as main holds it: \`git show ${head}:${folder}/ticket.md\`.`,
-		`## The worker's final message (job ${job.id})\n\n${result === "" ? "None." : result}`,
+		[`Ticket: ${folder}/ticket.md`, `Branch: ${job.branch}`, `Commit: ${commit}`, ...(follows === undefined ? [] : [`Follows: ${follows.follows ?? follows.id}`]), ...(round === undefined ? [] : [`Round: ${round}`])].join("\n"),
+		...asked,
+		`## The worker's final message (job ${job.id})\n\n${quoted(host.jobs.result(job.id))}`,
 	].join("\n\n");
-	return { task, commit };
+	return { task, commit, base, git };
 }
 
 // What a review and `arthur review-needed` judge of an ended worker: its one ticket's folder, its project's main checkout, its branch's tip
@@ -104,7 +117,8 @@ export function branchOf(host: Host, job: JobRecord): { readonly folder: string;
 	const root = host.board.projects().find((project) => project.name === job.project)?.path;
 	if (root === undefined) throw new Error(`${job.id}'s project ${job.project} is not in the project list`);
 	// No hook or fsmonitor the main checkout's config names runs, nor a replacement (refs/replace): a program a job runs may have set them (AR0330, AR0384).
-	const run = (...args: string[]) => spawnSync("git", ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", root, ...args], { encoding: "utf8" });
+	// The output whole: cut at Node's default of 1 MiB, a diff would hide its last lines from `fullRound` (fix-diff.ts).
+	const run = (...args: string[]) => spawnSync("git", ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", root, ...args], { encoding: "utf8", maxBuffer: Infinity });
 	const git = (...args: string[]) => run(...args).stdout.trim();
 	const commit = git("rev-parse", "--verify", "--quiet", `${job.branch}^{commit}`);
 	if (commit === "") throw new Error(`${job.branch} is not in ${root}: pruned, or not brought back from its machine`);
@@ -133,10 +147,12 @@ export function tipChecks(git: (...words: string[]) => string, tip: string, chec
 
 // Why no review of the worker's tip starts yet, or undefined: its conflict with HEAD (AR0809), then each script of `tipChecks` on its clean tree (AR0580),
 // `check` and `test` passing, `mutate` with its counts, not capped below min(100, all its mutants) (AR0637, AR0696), any survivors named by the worker.
-export function untested(host: Host, job: JobRecord, { git, commit: tip, conflicts }: { readonly git: (...words: string[]) => string; readonly commit: string; readonly conflicts?: string } = branchOf(host, job)): string | undefined {
+// Before a short check (`short`, AR0910) `mutate` need not run again: the full review it follows started only after it, and the fix changes no code.
+export function untested(host: Host, job: JobRecord, at: { readonly git: (...words: string[]) => string; readonly commit: string; readonly conflicts?: string | undefined } = branchOf(host, job), short = shortCheck(host, job, at).follows !== undefined): string | undefined {
+	const { git, commit: tip, conflicts } = at;
 	if (conflicts !== undefined) return conflicts;
 	const file = join(host.folder, job.id, "checks");
-	const latest = job.machine === "local" ? tipChecks(git, tip, existsSync(file) ? readFileSync(file, "utf8") : "") : [];
+	const latest = job.machine === "local" ? tipChecks(git, tip, existsSync(file) ? readFileSync(file, "utf8") : "").filter(([script]) => !short || script !== "mutate") : [];
 	const gaps = latest.flatMap(([script, words]) => {
 		if (words === undefined) return [`no ${script}`];
 		if (`${words.at(-2)} ${words.at(-1)}` !== `${tip} clean`) return [`${script} ran on ${words.at(-2) === tip ? "a dirty tree" : `${words.at(-2)?.slice(0, 7)}, not the tip`}`];

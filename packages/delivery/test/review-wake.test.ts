@@ -20,9 +20,9 @@ test("a FAIL's line is the wording beside the limit's procedure, each placeholde
 	const folder = join(temporaryFolder(), "coordinator");
 	mkdirSync(folder);
 	writeFileSync(join(folder, "review-limit.md"), "Ask the owner.\n");
-	writeFileSync(join(folder, "review-failed.md"), "{branch} {commit} {fails} {ticket} {review} {worker}; {branch} again; {other}\n");
+	writeFileSync(join(folder, "review-failed.md"), "{branch} {commit} {fails} {ticket} {review} {worker}; {branch} again; {other}; {next}\n");
 	writeFileSync(join(folder, "review-failed-limit.md"), "Stop {worker} at {fails}.\n");
 	const procedure = pathToFileURL(join(folder, "review-limit.md"));
-	assert.equal(wake(failed(2, "arthur/w$&"), procedure), "arthur/w$& 9c1d2e3 2 AC0001 r w$&; arthur/w$& again; {other}");
+	assert.equal(wake(failed(2, "arthur/w$&"), procedure), "arthur/w$& 9c1d2e3 2 AC0001 r w$&; arthur/w$& again; {other}; the next review");
 	assert.equal(wake(failed(4), procedure), "Stop w at 4.\n\nAsk the owner.");
 });

@@ -600,7 +600,7 @@ export default defineConfig({
 // projects/arthur/project.config.ts
 //	export default [
 //		projects.project({ title: "Arthur", about: "Runs coding agents in Git worktrees for one human, with a ticket board and plugins from one config.", path: "../..", prefix: "AR" }),
-//		delivery.project({ autoMerge: true }), // arthur run merges after a PASS or a no review, and green CI, without asking
+//		delivery.project({ autoMerge: true, published: ["README.md", "docs/**"] }), // arthur run merges after a PASS or a no review, and green CI, without asking; `published`, optional: the *.md pages users read, whose fix after a FAIL always gets a full review
 //		youtrack.project({ project: "ART" }),
 //		github.project({ workflow: "ci.yml" }),
 //		commitRules.project({ regex: "^(?=.{1,72}$)(feat|fix|refactor|perf|test|docs|build|ci|chore|revert)(\\([\\w-]+\\))?!?: .+$" }),

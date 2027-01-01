@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { matchesGlob } from "node:path";
 import type { Host, JobRecord } from "@arthur/core/plugin";
 import { type CiRun, startWait } from "./ci-wait.ts";
+import { globs } from "./delivery-options.ts";
 import { FEATURE } from "./review-command.ts";
 import { noReview, reviewsOf } from "./review-records.ts";
 
@@ -10,10 +11,15 @@ import { noReview, reviewsOf } from "./review-records.ts";
 // in the branch but a role, criteria or vision file its ticket's Scope names (AR0693), and CI passed on it as `github.ci` answers; never with `--no-ci`, which
 // only the owner's decision lifts (AR0503). CI not passed yet leaves a wait (ci-wait.ts). A plain merge asks CI too (AR0362). docs/commands/merge.md.
 
-// A project's piece: whether a branch with a PASS review and green CI merges on its own.
-export type DeliveryPiece = { readonly autoMerge: boolean };
-export const autoMergePiece = (value: unknown): string | undefined =>
-	typeof value === "object" && value !== null && Object.keys(value).join() === "autoMerge" && typeof (value as DeliveryPiece).autoMerge === "boolean" ? undefined : "expected { autoMerge }, true or false";
+// A project's piece: whether a branch with a PASS review and green CI merges on its own, and its `*.md` pages its users read, as
+// glob patterns, whose change gets no short check (fix-diff.ts).
+export type DeliveryPiece = { readonly autoMerge: boolean; readonly published?: readonly string[] };
+export function deliveryPiece(value: unknown): string | undefined {
+	const { autoMerge, published = [], ...rest } = Object(value) as Readonly<Record<string, unknown>>;
+	if (typeof autoMerge !== "boolean" || Object.keys(rest).length > 0) return "expected { autoMerge }, true or false";
+	const said = globs(published);
+	return said && `published: expected ${said}`;
+}
 type Entry = { readonly name: string; readonly prompts?: { readonly rolesDir?: string; readonly criteriaDir?: string }; readonly pieces?: { readonly delivery?: DeliveryPiece } };
 // The project's role overrides and criteria files when its `prompts` names none, as the core reads them.
 const [ROLES_DIR, CRITERIA_DIR] = [".agents/arthur/roles", ".agents/arthur/criteria"];

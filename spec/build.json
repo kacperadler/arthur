@@ -7275,9 +7275,9 @@
   {
     "id": "AR0899",
     "title": "t3code plugin: ticket_new hands Arthur a new ticket from a T3 Code thread, always in planning",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0899-t3code-plugin-ticket-new-hands-arthur-a-new-ticket-from-a-t3-code-thread-always/ticket.md",
-    "updated": "2027-01-01T04:11:06.950Z",
+    "updated": "2027-01-01T05:03:43.628Z",
     "after": [
       "AR0898"
     ]
@@ -7289,7 +7289,8 @@
     "path": "spec/features/AR0900-t3code-plugin-ticket-from-branch-hands-arthur-a-branch-made-in-a-t3-code-thread/ticket.md",
     "updated": "2026-12-30T09:19:11.263Z",
     "after": [
-      "AR0899"
+      "AR0899",
+      "AR0928"
     ]
   },
   {
@@ -7487,9 +7488,9 @@
   {
     "id": "AR0922",
     "title": "A Dokploy deploy, a new app or an env change needs the owner's recorded decision",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0922-a-dokploy-deploy-a-new-app-or-an-env-change-needs-the-owner-s-recorded-decision/ticket.md",
-    "updated": "2026-12-31T10:20:03.338Z"
+    "updated": "2027-01-01T05:04:10.377Z"
   },
   {
     "id": "AR0923",
@@ -7534,6 +7535,16 @@
     "updated": "2027-01-01T04:49:53.616Z",
     "after": [
       "AR0913"
+    ]
+  },
+  {
+    "id": "AR0928",
+    "title": "A ticket handed over from a T3 Code thread can hide words from the owner who approves it",
+    "status": "planning",
+    "path": "spec/features/AR0928-a-ticket-handed-over-from-a-t3-code-thread-can-hide-words-from-the-owner-who/ticket.md",
+    "updated": "2027-01-01T05:04:11.330Z",
+    "after": [
+      "AR0899"
     ]
   }
 ]

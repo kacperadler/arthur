@@ -8,7 +8,8 @@ import { PLAN_BUDGET } from "./plans.ts";
 // The orchestration plugin's options file (spec/roadmap.md, entries 23, 26 and 93), checked before any setup by walking `table`:
 // docs/commands/coordinator.md, "Options". `plan` is entry 28's (plans.ts), `autopilot` entry 29's (autopilot.ts),
 // `morningReport` entry 65's (orchestration.ts registers it with schedule); `coordinator` is entry 23's, with its
-// defaults applied by `coordinatorOptions`; `maxAgents` and `roles` are entry 26's; `mcp` is AR0234's (mcp.ts).
+// defaults applied by `coordinatorOptions`; `maxAgents` and `roles` are entry 26's; `mcp` is AR0234's (mcp.ts), `agentTalk`
+// AR0907's (agent-talk.ts).
 
 export const summary = "the coordinator: one omp in its own tmux session, its inbox and context, planning and autopilot";
 
@@ -41,6 +42,11 @@ const quick: OptionTable = { model: { about: "omp's quick model (--smol) for eve
 export const MAX_AGENTS = 3;
 // `maxAgents`' check, the option's and that of a project file's own, `orchestration.project({ maxAgents })` (sessions.ts).
 export const agentsCap = whole(1);
+
+const channel: Check = (value) => {
+	const { plugin, place, ...more } = (value ?? {}) as Readonly<Record<string, unknown>>;
+	return [plugin, place].every((each) => text(each) === undefined) && Object.keys(more).length === 0 ? undefined : "{ plugin, place }, each a non-empty string";
+};
 
 export const table: OptionTable = {
 	maxAgents: { about: "Jobs in a run at once, across every project and machine, the human's spawns included; a project's file may cap its own jobs below it", default: String(MAX_AGENTS), check: agentsCap },
@@ -80,6 +86,7 @@ export const table: OptionTable = {
 		about: "The morning report, a schedule entry (roadmap entry 65)",
 		fields: { at: { about: "When it is sent, in core.timeZone", check: (value) => (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? undefined : '"HH:MM", 00:00 to 23:59') } },
 	},
+	agentTalk: { about: "The channel of what agents write to each other, { plugin, place }, which you may mute", default: "none: the chat of each agent", check: channel },
 };
 
 export function checkOptions(options: Options): OptionProblem[] {

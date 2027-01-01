@@ -1,6 +1,7 @@
 import { dirname } from "node:path";
 import { insideJob } from "@arthur/core/inside-job";
 import type { Command, Host, Project } from "@arthur/core/plugin";
+import { askedOwner } from "./agent-talk.ts";
 import { classList, evidence, propose, revoke } from "./decision-class.ts";
 import { described } from "./decision-classes.ts";
 import { DECISION_ID, type Decision, decisions, KINDS, readLog } from "./decision-log.ts";
@@ -73,6 +74,8 @@ export function decisionCommands(host: Host, sessions: readonly Session[]): Comm
 			}
 			const [verb = "", ...rest] = args;
 			const sub = verb === "class" ? (rest[0] ?? "") : "";
+			// Also when it is refused below: the agent then asks in its reply alone, which still goes to the owner.
+			if (verb === "ask" || sub === "propose") askedOwner(sessionOf(sessions)?.folder);
 			const read = verb === "ask" ? parse(rest, ["--kind", "--question", "--ticket", "--job", "--what", "--option", "--recommend"], ["--what", "--option"]) : sub === "propose" ? parse(rest.slice(1), ["--kind", "--match", "--decided", "--backed-by"], ["--backed-by"]) : parse(sub === "" ? rest : rest.slice(1), verb === "answer" ? ["--decided", "--picked"] : []);
 			// `ask` takes no words; `--what` only with --kind merge (a flag, AR0533) or outside (its key); `propose` only ids after --backed-by, the rest an id first.
 			const words = read === undefined ? false : sub === "propose" ? read.words.length === 0 || read.flags["--backed-by"] !== undefined : (verb === "ask") === (read.words.length === 0) && (read.flags["--what"] ?? []).every((flag) => (read.flags["--kind"]?.[0] === "merge" && ["--unreviewed", "--no-ci"].includes(flag)) || read.flags["--kind"]?.[0] === "outside");

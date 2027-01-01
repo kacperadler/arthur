@@ -46,7 +46,7 @@ const BUDGETS = {
 
 	nvm: 98,
 
-	orchestration: 4000,
+	orchestration: 4050,
 
 	projects: 600,
 

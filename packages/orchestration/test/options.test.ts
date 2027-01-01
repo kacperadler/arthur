@@ -31,6 +31,7 @@ test("the options of arthur.config.example.ts pass, and none at all pass with th
 		plan: { budgetUsd: 5 },
 		autopilot: { budgetUsd: 3, budgetMaxUsd: 3 },
 		morningReport: { at: "08:00" },
+		agentTalk: { plugin: "discord", place: "1234567890123456789" },
 	};
 	assert.deepEqual(paths(example), []);
 	assert.deepEqual(paths({}), []);
@@ -57,7 +58,7 @@ test("each default the option table writes as a value is the one the code applie
 	const coordinator = coordinatorOptions({});
 	const words = ["model", "thinking"].flatMap((key) => [`coordinator.${key}`, `roles.*.${key}`, `roles.worker.${key}`]);
 	const kinds = ticketKinds.map((kind) => `roles.worker.thinkingByKind.${kind}`);
-	assert.deepEqual(valueDefaults(table, [...words, ...kinds, "roles.quick.model", "mcp.all", "mcp.roles"]), {
+	assert.deepEqual(valueDefaults(table, [...words, ...kinds, "roles.quick.model", "mcp.all", "mcp.roles", "agentTalk"]), {
 		maxAgents: MAX_AGENTS,
 		"coordinator.tmux.session": coordinator.session,
 		"coordinator.tmux.socket": coordinator.socket,
@@ -94,7 +95,7 @@ test("each wrong option is refused, naming its path", () => {
 			morningReport: { at: "24:00" },
 		}),
 		[
-			"maxAgent: unknown option; options: maxAgents, coordinator, roles, mcp, plan, autopilot, morningReport",
+			"maxAgent: unknown option; options: maxAgents, coordinator, roles, mcp, plan, autopilot, morningReport, agentTalk",
 			"maxAgents: expected a whole number of at least 1, got 0",
 			"coordinator.thinking: expected one of off, minimal, low, medium, high, xhigh, max, auto, got \"huge\"",
 			'coordinator.tmux.session: expected letters, digits, _ and -, got "a:b"',
@@ -118,6 +119,9 @@ test("each wrong option is refused, naming its path", () => {
 	assert.deepEqual(paths({ roles: { coordinator: { model: "anthropic/opus" } } }), [
 		"roles.coordinator: the coordinator's model and thinking are coordinator.model and coordinator.thinking",
 	]);
+	// The agents' own channel (AR0907): both of its keys, and no bot, each tell going by its sender's.
+	for (const agentTalk of [null, "discord", {}, { plugin: "discord" }, { place: "9" }, { plugin: "", place: "9" }, { plugin: "discord", place: 9 }, { plugin: "discord", place: "9", instance: "lead" }])
+		assert.deepEqual(paths({ agentTalk }).map((each) => each.replace(/, got .*/, "")), ["agentTalk: expected { plugin, place }, each a non-empty string"], JSON.stringify(agentTalk));
 	// The worker's levels by ticket kind (AR0911), checked at `arthur config check`; no other role has them.
 	const byKind = (thinkingByKind: unknown) => paths({ roles: { worker: { thinkingByKind } } });
 	assert.deepEqual(byKind(Object.fromEntries(ticketKinds.map((kind) => [kind, "xhigh"]))), []);

@@ -22,5 +22,6 @@ plugins: [
 - `plan.budgetUsd`: a plan job's budget in USD; it resumes once at it, doubled. Default 5.
 - `autopilot.budgetUsd`, `autopilot.budgetMaxUsd`: a ticket set planned by policy, its worker's budget unless `--budget` or the ticket gives one (default 3), and the most `--budget` may give (default 3).
 - `morningReport.at`: when the morning report, a schedule entry, is sent, in `core.timeZone`.
+- `agentTalk`: `{ plugin, place }`, the channel of what agents write to each other (`arthur agent tell`, and the replies to it), which you can mute. Left out, each goes to an agent's own chat.
 
 Each command's page, what `arthur <command> --help` prints, is in [`commands/`](commands/); `arthur coordinator --help` holds the coordinator's process, its context and its options.

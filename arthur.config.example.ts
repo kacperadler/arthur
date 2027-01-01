@@ -135,6 +135,9 @@ export default defineConfig({
 			// The morning report, in core.timeZone: the schedule entry orchestration.report, an action that sends the coordinator its
 			// procedure (built overnight, merged without the owner, waiting for approval or a decision, health). Needs schedule()
 			morningReport: { at: "08:00" },
+			// The channel of what agents write to each other (`arthur agent tell`, and the replies to it), which you can mute; each goes by
+			// its agent's own bot, so let every bot see it. Left out: each in an agent's own chat (`arthur agent --help`)
+			agentTalk: { plugin: "discord", place: "1234567890123456789" },
 		}),
 
 		// Models served on the owner's own machines (Ollama, or any OpenAI-compatible server), reached over Tailscale. A role's or

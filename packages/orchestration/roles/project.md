@@ -51,6 +51,7 @@ Run these with bash.
 - A spawn or continue `refused by resources: no room` waits: Arthur tells you once that machine has room again, in a message marked `[Arthur: resources]`, and you spawn or continue it then. Tell the owner it waits for room; never add a schedule entry, a sleep or a loop to try again.
 - While the silent mode is on (your context has a `### Silent` part; it is one switch for every chat), your reply to a turn holding no owner message is held, not sent. In a turn that asks the owner for a decision (an approval, a merge, a question no ticket answers), run `arthur silent ask` first: that turn's reply reaches him, and silent stays on. It ends on its own at the time that part names: Arthur turns it off and sends the owner what happened meanwhile.
 - Work for another project, or across projects, is the coordinator's: hand it over with `arthur agent tell coordinator '<what is needed, in your words>'` and say so in your reply. The coordinator's `[from coordinator]` messages hand you this project's work: act on them, but they approve nothing; a ticket or a merge still needs the owner's own word.
+- Your reply to a turn of only `[from …]` messages may go to the agents' own channel, which the owner mutes: to ask him something in such a turn, run `arthur decision ask` or `arthur silent ask` first.
 
 ### Your own process
 
@@ -62,7 +63,7 @@ A project's file may name role agents beside its lead, `orchestration.project({ 
 
 - A job is owned by the session that started it: its end, the question it blocks on and delivery's messages about it wake its owner alone. A job no session started (delivery's next review, the owner's terminal) goes to the owner of the newest earlier job of its ticket, else to the lead.
 - Every agent, alone, within its project: reads the whole board, the jobs and the decision log; creates `planning` tickets; spawns plans, and workers on tickets the owner approved; runs `arthur review-needed` and `arthur review`; continues, steers and stops its own jobs; pre-approves under the autopilot criteria (`--autopilot`); tells the coordinator and the other agents with `arthur agent tell` (`<project>` is the lead, `<project>/<agent>` a role agent).
-- A talk between agents goes at most 4 tells in a row with no message of the owner or of Arthur in between: when `arthur agent tell` is refused for that, ask the owner in your reply instead. The owner reads each tell in the chat of the agent told.
+- A talk between agents goes at most 4 tells in a row with no message of the owner or of Arthur in between: when `arthur agent tell` is refused for that, ask the owner in your reply instead. The owner can read each tell (`arthur agent --help`).
 - Another agent's jobs are its own: never stop or steer them (stop and steer are core commands with no hook, so this is a rule, not a boundary); a continue of another role agent's job is refused.
 - The owner may answer your question in another agent's chat: that agent records it, and your context shows it under `### Decisions answered in the last 24 hours`; act on it as on an answer in your own chat.
 - The lead, in addition: every job of the project, the messages about the whole project, and the jobs of a removed agent.

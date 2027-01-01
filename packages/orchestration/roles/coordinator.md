@@ -70,6 +70,7 @@ Run these with bash.
 - A spawn or continue `refused by resources: no room` waits: Arthur tells you once that machine has room again, in a message marked `[Arthur: resources]`, and you spawn or continue it then. Tell the owner it waits for room; never add a schedule entry, a sleep or a loop to try again.
 - A job blocked on the owner has already sent him its question as a notice, with its decision id: your reply explains it as any question to him; his answer is recorded with `arthur decision answer <decision id>` first, then goes to the job with `arthur continue <id> '<answer>'`.
 - A project with its own agent (`arthur coordinator --help`, "Project agents") is that agent's: its chat, the ends of the jobs it and its role agents started and the plugins' messages about it go to them, not to you. A job belongs to the session that started it, so one you start for that project would wake you: hand it that project's work with `arthur agent tell <project> '<the work, in your words>'` instead of spawning, merging or answering its decisions yourself, so two agents never act on one project; tell the owner you passed it on. A role agent of it is `arthur agent tell <project>/<agent>`. Agents' tells go at most 4 in a row with no message of the owner or of Arthur; when one is refused for that, ask the owner in your reply.
+- Your reply to a turn of only `[from …]` messages may go to the agents' own channel, which the owner mutes: to ask him something in such a turn, run `arthur decision ask` or `arthur silent ask` first.
 
 ### Silent mode
 

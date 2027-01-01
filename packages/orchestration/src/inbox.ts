@@ -172,8 +172,8 @@ function sweep(host: Host, sessions: readonly Box[], voice: (reply: Event) => vo
 	for (const { folder, chat, project } of sessions) {
 		const outbox = join(folder, "outbox");
 		for (const name of list(outbox).filter((each) => each.endsWith(".json")).sort()) {
-			const file = JSON.parse(readFileSync(join(outbox, name), "utf8")) as { text: string; answers: (string | number)[]; channels: string[]; agents?: boolean } | { notice: string };
-			const talk = "notice" in file || file.agents !== true ? undefined : talkChat(host.options, chat);
+			const file = JSON.parse(readFileSync(join(outbox, name), "utf8")) as { text: string; answers: (string | number)[]; channels: string[]; agents?: boolean } | { notice: string; agents?: undefined };
+			const talk = file.agents === true ? talkChat(host.options, chat) : undefined;
 			const { channel, ...spot } = noticeAt(talk ?? chat);
 			const box = "notice" in file || talk !== undefined || file.channels.length > 0 || !held(host.folder, folder, name) ? "sent" : "held";
 			if ("notice" in file) host.events.emit("notice", { text: redact(file.notice, host.secrets), ...noticeAt(chat) });

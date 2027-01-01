@@ -20,7 +20,8 @@ export const TIMEOUT_RULE = "\n- Run each check (the project's tests, its type c
 // BE), whose HEAD holds AC0001's ticket file and no board entry; delivery set up on the fake host with its project list, and
 // with `start` started as `arthur run` starts it, so it hands a FAIL back. `worker(task, file)` runs a worker on AC0001 and
 // commits a file on its branch (`<job>.ts` by default), as a worker would; `review(message, ...args)` runs `arthur review` with
-// the fake agent playing a reviewer whose final message is `message`; `setAutoMerge` sets acme's piece, `delivery.project({ autoMerge })`.
+// the fake agent playing a reviewer whose final message is `message`; `setAutoMerge` sets acme's piece, `delivery.project({ autoMerge })`,
+// and `setPiece` the whole piece.
 export async function load(t: TestContext, { start = false, options }: { start?: boolean; options?: { review?: { budgetUsdPer1000Lines?: number; budgetUsdCap?: number } } } = {}) {
 	const ticket = (path: string, json: string) => `# ${dirname(path)}\n\n\`\`\`json\n${json}\n\`\`\`\n\n## Goal\n\nA change.\n`;
 	const first = ticket(TICKET, '{ "id": "AC0001", "requires": { "os": "macos" } }');
@@ -48,8 +49,8 @@ export async function load(t: TestContext, { start = false, options }: { start?:
 		process.env.PATH = `${dirname(fakeAgent(run))}${delimiter}${process.env.PATH}`;
 	};
 	const fake = fakeHost({ name: "delivery", root });
-	let autoMerge: boolean | undefined;
-	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC", pieces: autoMerge === undefined ? {} : delivery.project({ autoMerge }) }, { name: "beta", path: other, prefix: "BE", pieces: {} }]);
+	let piece: Parameters<typeof delivery.project>[0] | undefined;
+	fake.provide("projects", () => [{ name: "acme", path: root, prefix: "AC", pieces: piece === undefined ? {} : delivery.project(piece) }, { name: "beta", path: other, prefix: "BE", pieces: {} }]);
 	const plugin = delivery(options);
 	await fake.setup(plugin);
 	if (start) await plugin.start?.();
@@ -90,7 +91,8 @@ export async function load(t: TestContext, { start = false, options }: { start?:
 		const record: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
 		return typeof record === "object" && record !== null && "step" in record ? record.step : undefined;
 	};
-	return { root, other, fake, git, worker, review, status, home, state, ended, agent, field, step, plugin, setAutoMerge: (value: boolean | undefined) => void (autoMerge = value) };
+	const setPiece = (value: typeof piece) => void (piece = value);
+	return { root, other, fake, git, worker, review, status, home, state, ended, agent, field, step, plugin, setPiece, setAutoMerge: (value: boolean | undefined) => setPiece(value === undefined ? undefined : { autoMerge: value }) };
 }
 
 export const reviews = (fake: { readonly host: { readonly jobs: { list(): readonly { readonly id: string; readonly kind: string }[] } } }) =>

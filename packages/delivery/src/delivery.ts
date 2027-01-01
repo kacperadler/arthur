@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { basename, join, matchesGlob } from "node:path";
 import type { Host, Job, Plugin } from "@arthur/core/plugin";
-import { autoMergePiece, type DeliveryPiece } from "./auto-merge.ts";
+import { type DeliveryPiece, deliveryPiece } from "./auto-merge.ts";
 import { changelogCommand } from "./changelog.ts";
 import { type CiEnd, type CiWaits, ciEnded, ciWaits } from "./ci-wait.ts";
 import { type Commit, commitBoardCommand, commitPaths } from "./commit-board.ts";
@@ -14,7 +14,7 @@ import { type PassForward, passForward } from "./pass-forward.ts";
 import { FEATURE, reviewCommand, reviewTask, worker } from "./review-command.ts";
 import { reviewFiler } from "./review-file.ts";
 import { reviewNeededCommand } from "./review-needed.ts";
-import { failsSincePass, LIMIT, readReview, saveReview, settle } from "./review-records.ts";
+import { failsSincePass, LIMIT, readReview, saveReview, settled } from "./review-records.ts";
 import { named, recorded, wake } from "./review-wake.ts";
 import { takeMainCommand } from "./take-main.ts";
 import { pruneTicket } from "./ticket-prune.ts";
@@ -27,7 +27,7 @@ import { workerCriteria } from "./worker-criteria.ts";
 // on the owner's word, and the wake of the fourth FAIL carries the procedure. docs/commands/review.md. Entry 53: `arthur
 // review-needed`, the always-review list it and autopilot ask (`delivery.alwaysReview`), and the extension that records each
 // job's checks: docs/commands/review-needed.md. Entry 54: `arthur merge`: docs/commands/merge.md. Entry 55: the hand-back after
-// a FAIL (hand-back.ts): docs/commands/review.md, "Hand-back". Entry 56: `arthur changelog`: docs/commands/changelog.md. Entry
+// a FAIL (hand-back.ts): docs/commands/review.md, "Hand-back"; AR0910: the short check of its fix (fix-diff.ts). Entry 56: `arthur changelog`: docs/commands/changelog.md. Entry
 // 59: `arthur merge --auto`, and the CI waits it leaves, polled while `arthur run` runs (ci-wait.ts); AR0576: the merge on its
 // own after a PASS, a `no review` or CI passed (pass-forward.ts); a project file's piece, `delivery.project({ autoMerge: true })`.
 
@@ -46,7 +46,7 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 		options,
 		after: ["projects"],
 		check: checkOptions,
-		piece: autoMergePiece,
+		piece: deliveryPiece,
 		start: () => [loop, waits, passes].forEach((each) => each?.start()),
 		stop: () => [waits, passes].forEach((each) => each?.stop()),
 		setup(host) {
@@ -66,11 +66,11 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 			host.jobs.beforeSpawn(({ kind, task, tickets, project }) => (kind === REVIEW ? refusal(host, task, tickets, project) : undefined));
 			host.jobs.prepare(async (job, _env, continued) => {
 				if (job.kind !== REVIEW || continued) return;
-				const { branch = "", commit = "" } = head(job.task);
+				const { branch = "", commit = "", follows } = head(job.task);
 				// No hook or fsmonitor the repository's shared config names runs, nor a replacement (refs/replace): a program a job runs may have set them (AR0330, AR0384).
 				const ran = await host.jobs.run(job.machine, ["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", job.worktree, "checkout", "--quiet", "--detach", commit]);
 				if (ran.code !== 0) throw new Error(`${branch} at ${commit} cannot be checked out on machine ${job.machine}: ${ran.stderr.trim().split("\n").at(-1) ?? ""}`);
-				saveReview(host, { id: job.id, ticket: TICKET.exec(job.tickets[0] ?? "")?.[1] ?? "", branch, commit, at: Date.now() });
+				saveReview(host, { id: job.id, ticket: TICKET.exec(job.tickets[0] ?? "")?.[1] ?? "", branch, commit, at: Date.now(), follows });
 			});
 			host.events.on("job-started", ({ data }) => {
 				const review = readReview(host, typeof data === "object" && data !== null && "id" in data ? data.id : undefined);
@@ -81,7 +81,7 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 			host.events.on("job-ended", ({ data }) => {
 				const id = typeof data === "object" && data !== null && "id" in data ? data.id : undefined;
 				const review = readReview(host, id);
-				const verdict = review && settle(host, review);
+				const verdict = review && settled(host, review).verdict;
 				// Every run's end goes to the hand-back (queued, so it acts after the moves below); a PASS's branch is pushed.
 				if (typeof id === "string") back.ended(id, review, verdict);
 				// A dropped ticket's job is pruned as the drop prunes, once every handler of this end has read it (orchestration's wake
@@ -138,11 +138,11 @@ export function delivery(options: { readonly enabled?: boolean; readonly review?
 	};
 }
 
-// The lines `arthur review` writes in a review's task before its first blank line: `Branch:`, `Commit:` and `Round:`.
-function head(task: string): { readonly branch?: string; readonly commit?: string; readonly round?: number } {
+// The lines `arthur review` writes in a review's task before its first blank line: `Branch:`, `Commit:`, `Follows:` and `Round:`.
+function head(task: string): { readonly branch?: string; readonly commit?: string; readonly follows?: string; readonly round?: number } {
 	const lines = task.split(/\n\s*\n/)[0] ?? "";
 	const round = /^Round: ([1-9]\d*)$/m.exec(lines)?.[1];
-	return { branch: /^Branch: (arthur\/\S+)$/m.exec(lines)?.[1], commit: /^Commit: ([0-9a-f]{7,40})$/m.exec(lines)?.[1], round: round === undefined ? undefined : Number(round) };
+	return { branch: /^Branch: (arthur\/\S+)$/m.exec(lines)?.[1], commit: /^Commit: ([0-9a-f]{7,40})$/m.exec(lines)?.[1], follows: /^Follows: ([\w-]+)$/m.exec(lines)?.[1], round: round === undefined ? undefined : Number(round) };
 }
 
 // Why a review may not start, if it may not: its one ticket, on the board and started; its branch and commit; its round; and its task, only what `reviewTask` builds now for the ended worker its branch names, at its tip (AR0357), in that worker's project (AR0431).

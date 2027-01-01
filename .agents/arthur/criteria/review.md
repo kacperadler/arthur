@@ -9,7 +9,7 @@ Can the owner merge this branch as it is? Judge the branch against its instructi
 ## PASS when all hold
 
 - The diff does what the instruction and its `Ticket:` ask, end to end, and meets every Done means point they name, edge cases included.
-- `npm run check` and `npm test` pass when you run them yourself, as `verify.md` says.
+- `npm run check` and `npm test` pass when you run them yourself, as `verify.md` says; in a short check (a `Follows:` line in the task), the checks your role names instead.
 - Everything the worker's final message claims (checks, behavior, files) matches what you see.
 - The diff changes nothing outside the instruction, unless the final message gives a reason for it.
 

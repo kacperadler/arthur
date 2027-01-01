@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
+import { fixNote } from "./fix-diff.ts";
 import { type BudgetScale, reviewBudget } from "./review-budget.ts";
-import { branchOf, reviewTask, untested, worker } from "./review-command.ts";
-import { failsSincePass, LIMIT, type Review, type Verdict } from "./review-records.ts";
+import { reviewTask, untested, worker } from "./review-command.ts";
+import { failsSincePass, LIMIT, readReview, type Review, type Verdict } from "./review-records.ts";
 
 // The hand-back after a FAIL review (spec/roadmap.md, entry 55), in `arthur run` alone, so one process acts: the FAIL filed, its
 // worker continued with the findings and a new budget (`resume`), the next review spawned when the worker's run finished, each through
@@ -85,13 +86,13 @@ export function handBack(host: Host, scale: BudgetScale): HandBack {
 			if (record.step !== "review") continue;
 			// A tip that conflicts with main (AR0809) or lacks its checks (AR0580), once a round: an error reading it is `reviewTask`'s, below, which throws it again.
 			const gap = record.missed === true ? undefined : await Promise.try(() => untested(host, worker(host, record.worker))).catch(() => undefined);
-			if (gap !== undefined) await step({ ...record, missed: true }, () => resume(host, record, `Arthur starts no review yet: ${gap}. Commit your work, then run the project's check, test and mutate scripts (npm run check, npm test, npm run mutate) on the committed tip, change nothing after them, name each mutant that survives in your final message, and end: Arthur reviews the branch when you end.`), "continued");
+			if (gap !== undefined) await step({ ...record, missed: true }, () => resume(host, record, `Arthur starts no review yet: ${gap}. Commit your work, then run the project's check, test and mutate scripts (npm run check, npm test, npm run mutate) on the committed tip, change nothing after them, name each mutant that survives in your final message, and end: Arthur reviews the branch when you end.`, ""), "continued");
 			else await step(record, async () => {
 				const job = worker(host, record.worker);
-				const { task, commit } = reviewTask(host, job, undefined);
-				// The same budget arthur review would give the branch's diff now (AR0788).
-				const { budgetUsd } = reviewBudget(branchOf(host, job), host.jobs.defaultBudgetUsd, scale);
-				return (await host.jobs.spawn({ task, kind: "review", project: job.project, fetch: commit, budgetUsd })).id;
+				const asked = reviewTask(host, job, undefined);
+				// The same budget arthur review would give the range now (AR0788).
+				const { budgetUsd } = reviewBudget(asked, host.jobs.defaultBudgetUsd, scale);
+				return (await host.jobs.spawn({ task: asked.task, kind: "review", project: job.project, fetch: asked.commit, budgetUsd })).id;
 			}, "reviewing");
 		}
 	};
@@ -150,15 +151,18 @@ export function handBack(host: Host, scale: BudgetScale): HandBack {
 	}
 }
 
-// The worker continued with the review's findings, or `instruction`, and a new budget: its budget again on top of what it spent, no
-// limit staying none. A ticket pre-approved by policy gets the pre-approved budget in all, never more (AR0881); the core refuses a spent one.
-async function resume(host: Host, record: Pending, instruction = `Review ${record.review} of your branch arthur/${record.worker} says FAIL. Fix every finding below, run the project's checks, commit, and end: Arthur reviews the branch again when you end.\n\n## The review's final message\n\n${record.findings}`): Promise<string> {
+// The worker continued with the review's findings, or `instruction` and no `findings`, what a `Recheck: fix` spares it (AR0910), and a
+// new budget: its budget again on top of what it spent, no limit staying none. A ticket pre-approved by policy gets the pre-approved
+// budget in all, never more (AR0881); the core refuses a spent one.
+async function resume(host: Host, record: Pending, instruction = `Review ${record.review} of your branch arthur/${record.worker} says FAIL. Fix every finding below, run the project's checks, commit, and end: Arthur reviews the branch again when you end.`, findings = `\n\n## The review's final message\n\n${record.findings}`): Promise<string> {
+	const review = readReview(host, record.review);
+	const note = review?.recheck === "fix" ? ` ${fixNote(review.commit)}` : "";
 	const job = host.jobs.list().find((each) => each.id === record.worker);
 	const [cost, budget] = [Number(job?.cost) || 0, Number(job?.budget) || 0];
 	const [held] = host.collect<number | undefined>("ticket.preApproved", { project: job?.project, tickets: job?.tickets });
 	// Only a line by hand holds $0, and a budget of 0 is no limit, which orchestration refuses at every try.
 	if (held === 0 && budget > 0) throw new Error("its pre-approved budget is $0");
-	const failed = await host.jobs.continue(record.worker, instruction, held ?? (budget > 0 ? Math.round((cost + budget) * 100) / 100 : undefined));
+	const failed = await host.jobs.continue(record.worker, `${instruction}${note}${findings}`, held ?? (budget > 0 ? Math.round((cost + budget) * 100) / 100 : undefined));
 	if (failed !== undefined) throw new Error(`its continue did not start: ${failed}`);
 	return record.worker;
 }

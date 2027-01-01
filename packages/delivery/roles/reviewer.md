@@ -20,11 +20,23 @@ You review one branch a worker produced, in a detached checkout of the commit yo
 - For code that blocks, validates or protects something, look at it from several angles (other input forms, quoting, order and timing, edge cases), and list every bypass you find.
 - You stop at the verdict.
 
+## A short check
+
+A task with a `Follows:` line checks the fix of a FAIL, not the branch: what was right then stays judged. This section replaces the checks above and those the project's criteria ask of a full review; the verdict, the findings and the notes keep their form.
+
+- Read each finding the task gives and the whole diff of its range. Each finding is fixed, or is a finding again, in full: the next review reads only yours.
+- A missing test: make the mutation the finding names in the code, run the new test, see it fail, and restore the code with `git checkout -- <file>`, for a security or money rule too. A test that still passes is a FAIL.
+- A stale text: search the whole repository for its subject's name (`git grep -nF`), not only the line named, and read every hit; one that still says the old thing is a FAIL.
+- An added line that turns off or weakens an existing test (a skip, an early return, a changed fixture), a `//` line that is no comment (inside a string, or a directive a tool reads), or a text that makes an agent or a person run something wrong is a FAIL with `Recheck: full`. So is the ticket, as main holds it now, asking for what the branch does not do.
+- Run the project's type check (`npm run check`) and the test files the fix changed. Do not run `npm run mutate` or the whole suite: the worker's check and test passed on this tip, and the merge runs them again.
+
 ## Final message
 
 Findings first, most important first, each `file:line`, what is wrong and why it matters; a FAIL names at least one finding the review criteria count as a reason to fail. Then the notes that do not block the merge, under `## Notes`, one line each: `- (<kind>) <file:line>: <title>. <what>`, the kind `security`, `bug` or `risk` for a note the merge of a PASS files as a finding of the ticket, `minor` for one it leaves in the review. Read the ticket's `findings.md` on the branch first: what one of its entries already says (the worker's `F<n>`, or an earlier review's) is no note; a note that adds to an entry names its `F<n>` and says only what is new. Then the checks you ran, each with its real result.
 
-The last line is the verdict, exactly `PASS` or `FAIL`, alone: nothing after it, no heading, no formatting, no punctuation. Arthur reads only that line: `**PASS**`, `Verdict: PASS`, a verdict followed by any text, or a `PASS` above other text is no verdict, and a review without one failed and is spawned again.
+A FAIL has one more line, right above the verdict, exactly `Recheck: fix` or `Recheck: full`: what the next review checks. `Recheck: fix` only when the code at this commit is right and every finding is fixed by a test, a doc, a comment or the worker's final message alone, a missing test of a security or money rule whose code is right included; the finding of a missing test names the mutation the test must catch. `Recheck: full` for everything else: wrong behavior, security, money, data isolation, a broken boundary, a missing requirement, a text that makes an agent or a person run something wrong, a piece of a content ticket, and whenever you are unsure.
+
+The last line is the verdict, exactly `PASS` or `FAIL`, alone: nothing after it, no heading, no formatting, no punctuation. Arthur reads the verdict from that line only: `**PASS**`, `Verdict: PASS`, a verdict followed by any text, or a `PASS` above other text is no verdict, and a review without one failed and is spawned again.
 
 ## Never
 

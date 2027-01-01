@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Host, JobRecord } from "@arthur/core/plugin";
+import { FIX_SINCE, fullRound } from "./fix-diff.ts";
 import { leftProcesses } from "./processes-extension.ts";
 import { untested } from "./review-command.ts";
 
@@ -51,11 +52,15 @@ export default function checks(pi: ExtensionApi): void {
 		// `untested` (review-command.ts) reads only these of the host and the job; outside Git no package.json, so no checks due.
 		const [host, job] = [{ folder: dirname(dirname(file)) } as Host, { id: basename(record), branch: field("branch"), machine: field("machine") || "local" } as JobRecord];
 		const tip = git(cwd, "rev-parse", "HEAD").stdout.trim();
-		const missing = untested(host, job, { git: (...words) => git(cwd, ...words).stdout.trim(), commit: tip });
+		const read = (...words: string[]) => git(cwd, ...words).stdout.trim();
+		// After a `Recheck: fix` (AR0910) `mutate` is not due while the fix changes no code; the always-review list and the published pages are not known here.
+		const since = FIX_SINCE.exec(field("continue"));
+		const short = since !== null && fullRound(read, since[1] ?? "", tip) === undefined;
+		const missing = untested(host, job, { git: read, commit: tip }, short);
 		if (missing === undefined) return undefined;
 		const ran = /ran on (\w+), not the tip/.exec(missing)?.[1];
 		const moved = ran === undefined ? "" : ` Your checks ran on ${ran}, and your tip is now ${tip.slice(0, 7)}: any commit after them needs them run again.`;
-		return `[Arthur] Before your run ends: Arthur starts no review yet: ${missing}.${moved} Commit your work, then run npm run check && npm test in one bash call and npm run mutate in another, on the committed tip; change nothing after them, name each mutant that survives, and end with your final message again, whole. A run that stopped with a Blocked: line ends again with it.`;
+		return `[Arthur] Before your run ends: Arthur starts no review yet: ${missing}.${moved} Commit your work, then run npm run check && npm test in one bash call${short ? "" : " and npm run mutate in another"}, on the committed tip; change nothing after them, name each mutant that survives, and end with your final message again, whole. A run that stopped with a Blocked: line ends again with it.`;
 	};
 	// The one answer to the run's end, as omp keeps only the first continuation its handlers give (AR0675): the reminders due, the checks'
 	// then the processes' (processes-extension.ts), each given at most once per run, one omp process: its third end at the latest is its end.

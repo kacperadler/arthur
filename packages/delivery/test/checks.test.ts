@@ -7,6 +7,7 @@ import { type TestContext, test } from "node:test";
 import { fakeHost, gitRepository, temporaryFolder } from "@arthur/core/testing";
 import checks from "../src/checks-extension.ts";
 import { delivery } from "../src/delivery.ts";
+import { fixNote } from "../src/fix-diff.ts";
 
 const SUMMARY = (passed: number, failed: number) => `✔ a\nℹ tests ${passed + failed}\nℹ suites 0\nℹ pass ${passed}\nℹ fail ${failed}\nℹ duration_ms 5\n`;
 const BOTH = JSON.stringify({ scripts: { check: "tsc", test: "node --test" } });
@@ -312,6 +313,28 @@ test("a worker's run that ends before check, test and mutate passed on its clean
 	const gaps = `check ran on ${checked}, not the tip, test ran on ${checked}, not the tip, mutate ran on ${checked}, not the tip`;
 	const moved = `Your checks ran on ${checked}, and your tip is now ${now}: any commit after them needs them run again.`;
 	assert.deepEqual(later.stop(), [{ continue: true, additionalContext: `[Arthur] Before your run ends: Arthur starts no review yet: ${BRANCH} at ${now}${why.slice(why.indexOf(" is reviewed"))}: ${gaps}. ${moved} ${ASK}` }], "a commit after the checks (AR0687)");
+});
+
+// The hand-back's instruction after a `Recheck: fix` (AR0910), whose first line names the commit reviewed.
+test("a worker that fixes a Recheck: fix is not told of mutate while its fix is docs, added test lines and // lines; one that changes code is", (t) => {
+	// The end of a run that committed `path`, then made `calls`; `gap` stands between the instruction's start and its note.
+	const end = (path: string, calls: readonly Call[], gap = " ") => {
+		const { run, stop, job, worktree, git } = load(t, ALL);
+		job({ kind: "worker", branch: BRANCH, continue: `Review r says FAIL.${gap}${fixNote(git("rev-parse", "HEAD"))}\n\n## The review's final message\n\nA test is missing.` });
+		mkdirSync(join(worktree, "test"));
+		writeFileSync(join(worktree, path), "a();\n");
+		git("add", "--all");
+		git("commit", "--quiet", "-m", "fix");
+		run(...calls);
+		return stop();
+	};
+	const both = bash("npm run check && npm test", SUMMARY(3, 0));
+	assert.deepEqual(end("test/a.test.ts", [both]), [undefined]);
+	assert.deepEqual(missing(end("a.ts", [both])), ["no mutate"]);
+	assert.deepEqual(missing(end("test/a.test.ts", [both], "\n\n")), ["no mutate"], "a commit named below the first line, in the findings, is not the instruction's");
+	const [answer] = end("test/a.test.ts", []) as [{ readonly additionalContext: string }];
+	assert.deepEqual(missing([answer]), ["no check, no test"]);
+	assert.ok(answer.additionalContext.endsWith(` ${ASK.replace(" and npm run mutate in another", "")}`), answer.additionalContext);
 });
 
 test("a run whose tip has its checks passed clean, a job of another kind or on another machine, and a worktree outside Git, are not told", (t) => {

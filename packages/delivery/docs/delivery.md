@@ -15,6 +15,8 @@ plugins: [orchestration({}), projects({ folders: [...] }), delivery({ review: { 
 
 An unknown option or key, a pattern that is empty or starts with `/`, a `stepSeconds` that is no whole number of 1 or more, or a `budgetUsdPer1000Lines` or `budgetUsdCap` that is no finite number of 0 or more, refuses the load.
 
+A project's piece, `delivery.project({ autoMerge, published })` in its project file: `autoMerge`, `true` or `false`, whether its branches merge on their own (`arthur merge --help`, "On its own"); `published`, optional, the `*.md` pages its users read, as glob patterns from its root, whose change in the fix of a FAIL always gets a full review (`arthur review --help`, "A short check").
+
 Each command's page, what `arthur <command> --help` prints, is in [`commands/`](commands/).
 
 ## A ticket's jobs

@@ -159,6 +159,21 @@ test("doctor: a chat whose plugin provides no channel.send is a critical line, a
 	assert.deepEqual(alone.fake.collect("doctor"), [], "no chat: no line");
 });
 
+// AR0907: a reply for agents alone goes by the channel's plugin and no other, so one that cannot send would lose it.
+test("doctor: agentTalk's plugin provides no channel.send is a critical line before the chats'; none without the option or without a project agent", async (t) => {
+	const agentTalk = { plugin: "discord", place: "9" };
+	const { fake } = await load(t, { shop: chat("test", "4") }, { agentTalk });
+	const talk = (check: string) => ["agentTalk", check, "the replies between agents, and arthur run", "enable the discord plugin in arthur.config.ts, or name a channel plugin in orchestration's agentTalk", true];
+	assert.deepEqual(shown(fake)[0], talk("missing: discord provides no channel.send; plugins that do: none"));
+	fake.provide("channel.send", noFile);
+	assert.deepEqual(shown(fake), [talk("missing: discord provides no channel.send; plugins that do: test"), line("shop", "test", "ok")]);
+	const here = await load(t, { shop: chat("test", "4") }, { agentTalk: { plugin: "test", place: "9" } });
+	here.fake.provide("channel.send", noFile);
+	assert.deepEqual(shown(here.fake).map(([name, check]) => [name, check]), [["agentTalk", "ok"], ["chat of shop", "ok"]]);
+	const alone = await load(t, { docs: undefined }, { agentTalk });
+	assert.deepEqual(alone.fake.collect("doctor"), [], "no project agent: no talk");
+});
+
 test("no project with a chat: only the coordinator starts, as before, with no project's variables", async (t) => {
 	const { fake, plugin, tmux, of } = await load(t, { docs: undefined, blog: undefined });
 	await plugin.start?.();

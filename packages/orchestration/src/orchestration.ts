@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Host, PhoneFrom, Plugin } from "@arthur/core/plugin";
 import { actor } from "./actor.ts";
 import { agentCommand } from "./agent-command.ts";
+import { talkDoctor } from "./agent-talk.ts";
 import { autopilot } from "./autopilot.ts";
 import { blockedNotice } from "./blocked-notice.ts";
 import { boardCommands } from "./board-commands.ts";
@@ -36,7 +37,7 @@ import { stuckLines, watchdog } from "./watchdog.ts";
 // and the decision log (entry 96, decision-log.ts), `arthur decision` and `arthur decisions`, with what only the owner's decision lets through (decision-use.ts); the merge's check of a worker's branch (paper-check.ts); `actor`, who acts in a session (entry 99, actor.ts);
 // and a project agent per project whose file holds `orchestration.project({ chat })`, its `arthur doctor` line that its chat's plugin sends and no other agent has its chat (entry 85, sessions.ts);
 // its chat's and plugin messages and `arthur agent tell`'s, at most 4 in a row, in its inbox (entries 86 and 118, inbox.ts, agent-command.ts, hops.ts);
-// role agents beside the lead, `orchestration.project({ chat, agents })`, each one more supervised omp in its own chat with the role `agent-<name>` (entry 116, sessions.ts);
+// role agents beside the lead, `orchestration.project({ chat, agents })`, each one more supervised omp in its own chat with the role `agent-<name>` (entry 116, sessions.ts); with `agentTalk`, what agents write to each other in a channel of its own (agent-talk.ts);
 // each job owned by the session that started it, which gets its end, its blocked notice and the messages naming it (entry 117, owners.ts);
 // and for the session plugin, the list of sessions and the restart of each by its name (entries 88 and 116); and the watchdog of
 // `arthur run`, with its lines of what is stuck for `/jobs` and `/restart` (AR0799, watchdog.ts).
@@ -58,6 +59,7 @@ export type OrchestrationOptions = {
 	readonly plan?: { readonly budgetUsd?: number };
 	readonly autopilot?: { readonly budgetUsd?: number; readonly budgetMaxUsd?: number };
 	readonly morningReport?: { readonly at?: string };
+	readonly agentTalk?: { readonly plugin: string; readonly place: string };
 };
 
 export function orchestration(options: OrchestrationOptions = {}): Plugin {
@@ -140,7 +142,7 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 			};
 			if (chats.length > 0)
 				host.provide("doctor", () =>
-					chats.map(({ project, ...chat }) => ({
+					talkDoctor(host.options, senders).concat(chats.map(({ project, ...chat }) => ({
 						name: `chat of ${project}`,
 						check: () => {
 							const [main, { plugin }] = [mainBots(host), chat];
@@ -155,7 +157,7 @@ export function orchestration(options: OrchestrationOptions = {}): Plugin {
 							return `enable the ${chat.plugin} plugin in arthur.config.ts, or name a channel plugin in the chat of ${project}'s orchestration.project(...)`;
 						},
 						critical: true,
-					})),
+					}))),
 				);
 			for (const command of [...coordinatorCommands(host, sessions), agentCommand(host, sessions)]) host.commands.register(command);
 			// For the session plugin (roadmap 88 and 116): each session `arthur run` keeps, the coordinator's first,

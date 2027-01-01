@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Host } from "@arthur/core/plugin";
+import { askedOwner } from "./agent-talk.ts";
 import { CLASS } from "./decision-classes.ts";
 import type { Answer, Ask } from "./decision-log.ts";
 import { type Session, sessionOf } from "./sessions.ts";
@@ -87,7 +88,10 @@ export function silentMode(host: Host, sessions: readonly Session[]): void {
 		const holding = typeof state === "object" ? `; ${replies(heldSince(sessions, state.since))} since ${when(host, state.since)}` : "";
 		if (verb === "") return answer(state === undefined ? "on" : "off", "");
 		if (verb === "ask") {
-			if (state !== undefined) writeFileSync(join(sessionOf(sessions)?.folder ?? folder, ASK), String(Date.now()));
+			const session = sessionOf(sessions)?.folder;
+			// Also while off: the reply of a turn of agents' messages alone then goes to the owner, not to their own channel.
+			askedOwner(session);
+			if (state !== undefined) writeFileSync(join(session ?? folder, ASK), String(Date.now()));
 			return state === undefined ? "silent: off" : `silent: on; the reply of this turn goes to the owner${holding}`;
 		}
 		if (verb === "on") {

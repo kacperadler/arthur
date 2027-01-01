@@ -2,6 +2,7 @@ import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync,
 import { join } from "node:path";
 import { type Received, received, turnText } from "@arthur/core/parts";
 import type { Event, Host } from "@arthur/core/plugin";
+import { talkChat } from "./agent-talk.ts";
 import { byState, jobsNow } from "./context.ts";
 import { redact } from "./credential.ts";
 import { ownerOf } from "./owners.ts";
@@ -164,15 +165,17 @@ function footer(host: Host, sessions: readonly Box[]): void {
 // First the silent mode's own end, once it came (silent-end.ts). Then each reply or notice the extensions wrote, oldest first per
 // session, emitted and then moved to `outbox/sent/`, a sent reply with `jobsNow` under it, then without it to `voice`
 // (voice-reply.ts); while silent is on, a reply of a turn holding no owner message is not emitted but moved to
-// `outbox/held/`, unless its own session ran `arthur silent ask` (silent.ts). An agent's reply and notice go to its chat alone.
+// `outbox/held/`, unless its own session ran `arthur silent ask` (silent.ts). An agent's reply and notice go to its chat alone, and
+// with `agentTalk` a reply for agents alone (`agents`, agent-talk.ts) to that channel, silent or not.
 function sweep(host: Host, sessions: readonly Box[], voice: (reply: Event) => void): void {
 	silentEnd(host, sessions);
 	for (const { folder, chat, project } of sessions) {
 		const outbox = join(folder, "outbox");
-		const { channel, ...spot } = noticeAt(chat);
 		for (const name of list(outbox).filter((each) => each.endsWith(".json")).sort()) {
-			const file = JSON.parse(readFileSync(join(outbox, name), "utf8")) as { text: string; answers: (string | number)[]; channels: string[] } | { notice: string };
-			const box = "notice" in file || file.channels.length > 0 || !held(host.folder, folder, name) ? "sent" : "held";
+			const file = JSON.parse(readFileSync(join(outbox, name), "utf8")) as { text: string; answers: (string | number)[]; channels: string[]; agents?: boolean } | { notice: string };
+			const talk = "notice" in file || file.agents !== true ? undefined : talkChat(host.options, chat);
+			const { channel, ...spot } = noticeAt(talk ?? chat);
+			const box = "notice" in file || talk !== undefined || file.channels.length > 0 || !held(host.folder, folder, name) ? "sent" : "held";
 			if ("notice" in file) host.events.emit("notice", { text: redact(file.notice, host.secrets), ...noticeAt(chat) });
 			else if (box === "sent") {
 				// The event names the event numbers its files hold.

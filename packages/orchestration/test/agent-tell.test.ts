@@ -5,22 +5,27 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type AgentStep, fakeAgent, fakeHost, temporaryFolder, until } from "@arthur/core/testing";
+import { type AgentStep, fakeAgent, fakeHost, gitRepository, temporaryFolder, until } from "@arthur/core/testing";
 import { agentCommand } from "../src/agent-command.ts";
+import { decisionCommands } from "../src/decision-commands.ts";
 import extension from "../src/inbox-extension.ts";
 import { inbox, type Message, queue } from "../src/inbox.ts";
 import type { Chat, Session } from "../src/sessions.ts";
 import { silentMode } from "../src/silent.ts";
 
 // AR0851 (roadmap 118): `arthur agent tell` between any two sessions and its hop limit, on a fake host, each session's inbox
-// extension in this process or in a fake agent, so a tell goes out, is queued, handed over in a turn, and answered from that turn.
+// extension in this process or in a fake agent, so a tell goes out, is queued, handed over in a turn, and answered from that turn;
+// and AR0907: with `agentTalk`, where each tell and each reply to one is shown.
 
 const INBOX = fileURLToPath(new URL("../src/inbox-extension.ts", import.meta.url));
 const SECRET = "hunter2-hunter2";
-const chat = (place: string): Chat => ({ plugin: "telegram", place });
+const chat = (place: string, instance?: string): Chat => ({ plugin: "telegram", place, ...(instance === undefined ? {} : { instance }) });
 // `<session as tell names it>`: its chat.
 const SESSIONS = { coordinator: undefined, shop: chat("42"), "shop/marketing": chat("31"), blog: chat("7") };
 type Named = keyof typeof SESSIONS;
+// Each agent with a bot of its own, blog's on another channel than the agents' talk, AR0907's option.
+const BOTS: Readonly<Record<Named, Chat | undefined>> = { coordinator: undefined, shop: chat("42", "lead"), "shop/marketing": chat("31", "ads"), blog: { plugin: "discord", instance: "writer", place: "7" } };
+const TALK = { agentTalk: { plugin: "telegram", place: "99" } };
 type Handler = (event: object, ctx: object) => unknown;
 type Agent = { readonly handed: string[]; fire(event: string, data?: object, hasUI?: boolean): void; tick(): void };
 
@@ -32,10 +37,10 @@ const queued = (to: string, from: string) => ({ code: 0, line: `arthur agent tel
 const refused = (why: string) => ({ code: 1, line: `arthur agent tell: refused: ${why}` });
 const pastLimit = (...chain: string[]) => refused(`hop 5 of a talk between agents with no message of the owner or of Arthur in it, past the limit of 4: ${chain.join(" -> ")}; ask the owner in your reply instead`);
 
-function talk(t: TestContext) {
-	const fake = fakeHost({ name: "orchestration", env: { SHOP_API_TOKEN: SECRET } });
+function talk(t: TestContext, options = {}, chats: Readonly<Record<Named, Chat | undefined>> = SESSIONS) {
+	const fake = fakeHost({ name: "orchestration", options, env: { SHOP_API_TOKEN: SECRET } });
 	const folder = (name: Named) => (name === "coordinator" ? fake.host.folder : join(fake.host.folder, "agents", name.replace("/", "+")));
-	const sessions = Object.entries(SESSIONS).map(([name, at]): Session => {
+	const sessions = Object.entries(chats).map(([name, at]): Session => {
 		const [project, role] = name.split("/");
 		const rest = { folder: folder(name as Named), coordinator: {} as Session["coordinator"] };
 		return at === undefined ? { name, ...rest } : { name: `agent:${name}`, project, agent: role, chat: at, ...rest };
@@ -97,7 +102,7 @@ function talk(t: TestContext) {
 			assert.match(turn(to), new RegExp(`^\\[from agent:${from}\\]\n> Over to you\\.`));
 		}
 	};
-	return { fake, run, folder, agent, turn, end, tell, say, emitted, fourHops };
+	return { fake, run, folder, sessions, agent, turn, end, tell, say, emitted, fourHops };
 }
 
 test("two agents telling each other pass hops 1 to 4 and the fifth is refused, naming the chain: to anyone, and after the turn too", async (t) => {
@@ -199,6 +204,173 @@ test("each tell is a one-line notice in the chat of the session told, cut at 300
 	mkdirSync(box.folder("coordinator"), { recursive: true });
 	writeFileSync(join(box.folder("coordinator"), "silent.json"), JSON.stringify({ since: "2026-01-01T00:00:00.000Z", seq: 0, work: "the cart" }));
 	assert.equal(box.fake.call("coordinator.silent", notices()[0]), true);
+});
+
+// AR0907: the agents with a bot each and `agentTalk`; `shell` runs `arthur decision` or `arthur silent` in a session, its exit
+// code; `replied` sends what the outboxes hold and lists where each reply since went: `<channels>/<bot>/<place>`.
+function talking(t: TestContext) {
+	const saved = process.env.ARTHUR_JOB;
+	delete process.env.ARTHUR_JOB;
+	t.after(() => void (saved !== undefined && (process.env.ARTHUR_JOB = saved)));
+	const box = talk(t, TALK, BOTS);
+	const root = gitRepository();
+	box.fake.provide("projects", () => [{ name: "shop", path: root, prefix: "SH" }]);
+	silentMode(box.fake.host, box.sessions);
+	for (const command of decisionCommands(box.fake.host, box.sessions)) box.fake.host.commands.register(command);
+	let seen = 0;
+	return {
+		...box,
+		shell: async (from: Named, name: string, ...args: string[]) => {
+			process.env.ARTHUR_ORCHESTRATION_FOLDER = box.folder(from);
+			return (await box.fake.commands.find((each) => each.name === name)?.run({ args, project: undefined })) ?? 0;
+		},
+		replied: () => {
+			box.run.stop();
+			const since = box.emitted("coordinator-replied").slice(seen);
+			seen += since.length;
+			return since.map(({ channels, instance, place }) => `${channels}/${instance}/${place}`);
+		},
+	};
+}
+const [AGENTS, OWNER] = ["telegram/lead/99", "telegram/lead/42"];
+const HI: Message = { from: "coordinator", chain: ["coordinator"], text: "Hi." };
+const ASK = ["ask", "--kind", "question", "--question", "Blue or red?"];
+const FAILED = { messages: [{ role: "assistant", stopReason: "error" }] };
+
+test("with agentTalk each tell goes whole to that channel alone, its lines and all but a secret, by the sender's bot there, else the main one", async (t) => {
+	const box = talking(t);
+	const long = `${"Draft the two posts.\n".repeat(50)}End.`;
+	assert.equal(long.length > 1000, true);
+	await box.tell("shop", "shop/marketing", long);
+	await box.tell("shop/marketing", "shop", `The key is ${SECRET}.`);
+	await box.tell("coordinator", "shop", "Go.");
+	await box.tell("blog", "shop", "Hi.");
+	const at = { channel: "telegram", place: "99" };
+	assert.deepEqual(box.emitted("notice"), [
+		{ text: `agent:shop to agent:shop/marketing: ${long}`, agentTalk: "agent:shop", ...at, instance: "lead" },
+		{ text: "agent:shop/marketing to agent:shop: The key is [redacted].", agentTalk: "agent:shop/marketing", ...at, instance: "ads" },
+		{ text: "coordinator to agent:shop: Go.", agentTalk: "coordinator", ...at },
+		{ text: "agent:blog to agent:shop: Hi.", agentTalk: "agent:blog", ...at },
+	]);
+});
+
+test("with agentTalk the reply to a turn of tells alone goes to that channel, by its session's bot; one that held another message, reached the limit or asked the owner to its session's own", async (t) => {
+	type Talking = ReturnType<typeof talking>;
+	const hop = (n: number): Message => ({ from: "coordinator", chain: Array.from({ length: n }, () => "coordinator"), text: "Hi." });
+	const cases: [string, Message[], string, ((box: Talking) => unknown)?][] = [
+		["one tell", [HI], AGENTS],
+		["a tell from before hops were counted", [{ from: "coordinator", text: "Hi." }], AGENTS],
+		["hop 3", [hop(3), HI], AGENTS],
+		["hop 4, the limit", [HI, hop(4)], OWNER],
+		["Arthur's message beside it", [HI, { text: "A job ended." }], OWNER],
+		["the owner's beside it", [HI, { channel: "telegram", text: "And this." }], OWNER],
+		["the owner's that joined the turn", [HI], OWNER, (box) => (box.say("shop", { channel: "telegram", text: "Wait." }), box.agent("shop").fire("tool_result"))],
+		["decision ask", [HI], OWNER, async (box) => assert.equal(await box.shell("shop", "decision", ...ASK), 0)],
+		["decision ask, refused", [HI], OWNER, async (box) => assert.equal(await box.shell("shop", "decision", "ask", "--kind", "question"), 1)],
+		["decision class propose, refused", [HI], OWNER, async (box) => assert.equal(await box.shell("shop", "decision", "class", "propose", "--kind", "question"), 1)],
+		["silent ask while silent is off", [HI], OWNER, async (box) => assert.equal(await box.shell("shop", "silent", "ask"), 0)],
+		["commands that ask nothing", [HI], AGENTS, async (box) => assert.deepEqual([await box.shell("shop", "decision", "close", "SH-D1", "gone"), await box.shell("shop", "decisions"), await box.shell("shop", "silent", "off")], [1, 0, 0])],
+		["another session's ask", [HI], AGENTS, (box) => box.shell("shop/marketing", "decision", ...ASK)],
+	];
+	for (const [name, messages, where, act] of cases) {
+		const box = talking(t);
+		for (const message of messages) box.say("shop", message);
+		box.turn("shop");
+		await act?.(box);
+		box.end("shop");
+		assert.deepEqual(box.replied(), [where], name);
+	}
+	// The coordinator's goes there too, by the main bot, and its reply to the owner to the channel he wrote from.
+	const box = talking(t);
+	for (const message of [{ from: "agent:shop", text: "Done." }, { channel: "discord", text: "And?" }]) {
+		box.say("coordinator", message);
+		box.turn("coordinator");
+		box.end("coordinator");
+	}
+	assert.deepEqual(box.replied(), ["telegram/undefined/99", "discord/undefined/undefined"]);
+});
+
+test("an ask holds for its own turn: also once that turn's messages go again after it failed, and not for the next turn, nor does one run after the reply", async (t) => {
+	const box = talking(t);
+	box.say("shop", HI);
+	box.turn("shop");
+	await box.shell("shop", "decision", ...ASK);
+	box.agent("shop").fire("agent_end", FAILED);
+	assert.deepEqual(box.replied(), [], "a failed turn has no reply");
+	const reply = () => (box.turn("shop"), box.end("shop"), box.replied());
+	assert.deepEqual(reply(), [OWNER], "its messages again");
+	box.say("shop", HI);
+	assert.deepEqual(reply(), [AGENTS], "the next turn");
+	// Left running in the background past the reply.
+	await box.shell("shop", "decision", ...ASK);
+	box.say("shop", HI);
+	assert.deepEqual(reply(), [AGENTS]);
+});
+
+test("with agentTalk a tell refused past the limit is a notice in its sender's own channel, cut at 300 characters with no secret; the coordinator's on every channel", async (t) => {
+	const box = talking(t);
+	for (const name of ["shop", "coordinator"] as const) {
+		box.say(name, { from: "agent:blog", chain: ["a", "b", "c", "agent:blog"], text: "Hop 4." });
+		box.turn(name);
+	}
+	assert.equal((await box.tell("shop", "blog", `${"a".repeat(295)}${SECRET}`)).code, 1);
+	assert.equal((await box.tell("coordinator", "blog", "One\nmore.")).code, 1);
+	const refusal = (from: string) => `${from} to agent:blog: not sent, past the limit of 4 messages between agents with none of yours: `;
+	assert.deepEqual(box.emitted("notice"), [
+		{ text: `${refusal("agent:shop")}${"a".repeat(295)}[reda`, channel: "telegram", instance: "lead", place: "42" },
+		{ text: `${refusal("coordinator")}One more.` },
+	]);
+	assert.deepEqual(box.emitted("agent-told"), [], "nothing queued");
+});
+
+test("silent mode holds neither a tell nor a reply in agentTalk's channel, which uses up no silent ask; it holds the refusal's notice and a reply to Arthur's messages", async (t) => {
+	const box = talking(t);
+	const reply = () => (box.turn("shop"), box.end("shop"), box.replied());
+	await box.shell("coordinator", "silent", "on", "the cart");
+	await box.tell("coordinator", "shop", "Ship it.");
+	assert.equal(box.fake.call("coordinator.silent", box.emitted("notice")[0]), false);
+	// An ask whose reply is still to come.
+	writeFileSync(join(box.folder("shop"), "silent-ask"), "0");
+	assert.deepEqual(reply(), [AGENTS]);
+	assert.equal(existsSync(join(box.folder("shop"), "silent-ask")), true);
+	box.say("shop", { text: "A job ended." });
+	assert.deepEqual(reply(), [OWNER], "the ask's");
+	box.say("shop", { text: "Another ended." });
+	assert.deepEqual(reply(), [], "held");
+	// In a turn of tells, silent ask brings the reply to the owner.
+	box.say("shop", HI);
+	box.turn("shop");
+	await box.shell("shop", "silent", "ask");
+	box.end("shop");
+	assert.deepEqual(box.replied(), [OWNER]);
+	box.say("shop", { from: "agent:blog", chain: ["a", "b", "c", "agent:blog"], text: "Hop 4." });
+	box.turn("shop");
+	await box.tell("shop", "blog", "Once more.");
+	assert.equal(box.fake.call("coordinator.silent", box.emitted("notice")[1]), true);
+});
+
+test("without agentTalk a talk's events are as before it: each tell a cut notice to the session told, each reply to its own chat, a refusal past the limit none", async (t) => {
+	const box = talk(t, {}, BOTS);
+	await box.fourHops();
+	await box.tell("shop", "shop/marketing", "Once more.");
+	box.end("shop");
+	box.run.stop();
+	const [lead, ads] = [{ instance: "lead", place: "42" }, { instance: "ads", place: "31" }];
+	const told = (hop: number, from: string, to: string, at: object) => [
+		["agent-told", { to, from, text: "Over to you.", hop, chain: PING_PONG.slice(0, hop) }],
+		["notice", { text: `${from} to ${to}: Over to you.`, channel: "telegram", ...at }],
+	];
+	// The event number of each message answered: the owner's, then each tell's own event.
+	const replied = (answer: number, at: object) => ["coordinator-replied", { text: "Done.\n\nJobs now: none", answers: [answer], channels: ["telegram"], ...at }];
+	const tells = box.fake.emitted.filter((event) => event.name === "agent-told").map((event) => event.seq);
+	assert.deepEqual(box.fake.emitted.map(({ name, data }) => [name, data]), [
+		...told(1, "agent:shop", "agent:shop/marketing", ads),
+		...told(2, "agent:shop/marketing", "agent:shop", lead),
+		...told(3, "agent:shop", "agent:shop/marketing", ads),
+		...told(4, "agent:shop/marketing", "agent:shop", lead),
+		...[1001, tells[1] ?? 0, tells[3] ?? 0].map((answer) => replied(answer, lead)),
+		...[tells[0] ?? 0, tells[2] ?? 0].map((answer) => replied(answer, ads)),
+	]);
 });
 
 test("a tell queued for a role agent removed since reaches its lead with its chain", (t) => {

@@ -347,6 +347,7 @@ test("arthur coordinator stop <project> is refused while a job of that project r
 test("from a project agent's session a spawn or continue of another project's job is refused; its own and any outside a session go on", async (t) => {
 	const box = await load(t, { shop: chat("telegram", "4"), blog: chat("telegram", "5"), docs: undefined });
 	t.after(() => delete process.env.ARTHUR_ORCHESTRATION_FOLDER);
+	box.fake.host.jobs.registerKind({ name: "look", readOnly: true, role: "worker" });
 	const ended = await box.fake.host.jobs.spawn({ task: "Go.", project: "blog" });
 	box.tmux.releaseJobs();
 	await until("blog's job ended", () => box.fake.host.jobs.running().length === 0);
@@ -354,9 +355,9 @@ test("from a project agent's session a spawn or continue of another project's jo
 	for (const project of ["blog", "docs"])
 		await assert.rejects(box.fake.host.jobs.spawn({ task: "Go.", project }), { message: `refused by orchestration: the agent of project shop spawns only shop's jobs, not ${project}'s; the coordinator directs ${project}` });
 	await assert.rejects(box.fake.host.jobs.continue(ended.id, "Go on."), { message: "refused by orchestration: the agent of project shop continues only shop's jobs, not blog's; the coordinator directs blog" });
-	assert.equal((await box.fake.host.jobs.spawn({ task: "Go.", project: "shop" })).project, "shop");
+	assert.equal((await box.fake.host.jobs.spawn({ task: "Go.", project: "shop", kind: "look" })).project, "shop");
 	process.env.ARTHUR_ORCHESTRATION_FOLDER = box.fake.host.folder;
-	assert.equal((await box.fake.host.jobs.spawn({ task: "Go.", project: "blog" })).project, "blog", "the coordinator's session spawns for every project");
+	assert.equal((await box.fake.host.jobs.spawn({ task: "Go.", project: "blog", kind: "look" })).project, "blog", "the coordinator's session spawns for every project");
 });
 
 test("arthur agent tell: from one session to another, marked [from]; refused outside a session, to itself and to an unknown agent, naming those that exist", async (t) => {

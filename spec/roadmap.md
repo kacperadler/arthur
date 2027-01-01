@@ -289,6 +289,7 @@ The host API, as these entries build it (entry 51 fixed it in `docs/plugin-api.m
 - Delivers: `maxAgents` enforced through `beforeSpawn` across all projects, for every spawn, the human's included; the model and thinking level of each role and the quick model from `roles`; `--model` on a spawn wins.
 - Extended (AR0892): a project may cap its own jobs below `maxAgents` with `orchestration.project({ maxAgents })` in its project file (103); a spawn or continue at it is refused, naming the cap and that project's running jobs, and the global one still holds for all projects together.
 - Extended (AR0911, AR0903's approved plan, T5): `roles.worker.thinkingByKind` gives a worker's level by its ticket's `- Kind:`, else `roles.worker.thinking`; a `security` ticket, a `- Plan: yes` one and one with `- Effort: high` under its Goal (it touches money, data isolation between customers, or messages sent to customers) get at least high; `--thinking` on a spawn wins; any other line there that names Effort refuses the worker. `arthur roles` shows the levels by kind.
+- Extended (AR0913, AR0903's approved plan, T7): a worker whose task names no ticket is refused from the coordinator's, a project agent's and a role agent's session; the owner's own terminal starts it.
 - Done means: refused: a spawn when `maxAgents` jobs run (the message names them); an invalid thinking level, before any job record exists. Edge cases: `maxAgents` of 1; a job ending frees its slot at once; a role without a model uses the agent's default.
 - Depends on: 23.
 - Size: half a day.

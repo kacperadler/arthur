@@ -47,3 +47,4 @@ Out:
 
 - 2027-01-01: Source: F1 of AR0913.
 - 2027-01-01: Ticket approved by the owner: AR0927, the schedule cannot start a worker without a ticket, budget $8.64; the owner: "AR-D1036 1" (AR-D1036)
+- 2027-01-01: The line budget of `schedule` goes from 650 to 700: its `src/` counts 656 lines with the refusal (the worker, at 43381e76).

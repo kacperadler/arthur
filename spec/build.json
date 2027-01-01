@@ -7275,9 +7275,9 @@
   {
     "id": "AR0899",
     "title": "t3code plugin: ticket_new hands Arthur a new ticket from a T3 Code thread, always in planning",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0899-t3code-plugin-ticket-new-hands-arthur-a-new-ticket-from-a-t3-code-thread-always/ticket.md",
-    "updated": "2027-01-01T05:03:43.628Z",
+    "updated": "2027-01-01T14:04:42.986Z",
     "after": [
       "AR0898"
     ]

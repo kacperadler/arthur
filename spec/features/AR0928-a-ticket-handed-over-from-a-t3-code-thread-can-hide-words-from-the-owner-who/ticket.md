@@ -45,3 +45,4 @@ Out:
 
 - 2027-01-01: Source: F1 and F2 of AR0899, and a note of its first review.
 - 2027-01-01: Ticket approved by the owner: AR0928, a handed-over ticket with text the owner would not see is refused, budget $8.64; the owner: "AR-D1038 1" (AR-D1038)
+- 2027-01-01: t3code's line budget goes from 800 to 850, the package counts 850: the checks that refuse hidden text took it past 800 (coordinator).

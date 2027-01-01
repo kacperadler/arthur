@@ -7343,9 +7343,9 @@
   {
     "id": "AR0907",
     "title": "Messages between agents go to a channel of their own (agentTalk)",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0907-messages-between-agents-go-to-a-channel-of-their-own-agenttalk/ticket.md",
-    "updated": "2027-01-01T14:11:07.302Z",
+    "updated": "2027-01-01T15:10:40.554Z",
     "after": [
       "AR0908",
       "AR0923",
@@ -7540,9 +7540,9 @@
   {
     "id": "AR0928",
     "title": "A ticket handed over from a T3 Code thread can hide words from the owner who approves it",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0928-a-ticket-handed-over-from-a-t3-code-thread-can-hide-words-from-the-owner-who/ticket.md",
-    "updated": "2027-01-01T14:51:29.034Z",
+    "updated": "2027-01-01T15:56:10.503Z",
     "after": [
       "AR0899"
     ]

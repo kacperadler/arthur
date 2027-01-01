@@ -7343,9 +7343,9 @@
   {
     "id": "AR0907",
     "title": "Messages between agents go to a channel of their own (agentTalk)",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0907-messages-between-agents-go-to-a-channel-of-their-own-agenttalk/ticket.md",
-    "updated": "2027-01-01T09:08:13.857Z",
+    "updated": "2027-01-01T14:11:07.302Z",
     "after": [
       "AR0908",
       "AR0923",
@@ -7545,6 +7545,16 @@
     "updated": "2027-01-01T13:59:38.106Z",
     "after": [
       "AR0899"
+    ]
+  },
+  {
+    "id": "AR0929",
+    "title": "A site that is down is told in the chat of its project, also while the silent mode is on",
+    "status": "planning",
+    "path": "spec/features/AR0929-a-site-that-is-down-is-told-in-the-chat-of-its-project-also-while-the-silent/ticket.md",
+    "updated": "2027-01-01T14:41:37.084Z",
+    "after": [
+      "AR0907"
     ]
   }
 ]

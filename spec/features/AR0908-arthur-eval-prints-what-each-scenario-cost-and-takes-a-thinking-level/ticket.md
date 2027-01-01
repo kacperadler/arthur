@@ -39,3 +39,4 @@ Out:
 
 - 2026-12-30: Source: T1 of the AR0903 plan (plan.md at 8620a792), approved by the owner (AR-D1005).
 - 2026-12-31: Ticket approved by the owner: AR0908, arthur eval prints costs and takes an effort level, budget $16.60; the owner: "AR-D1011 1" (AR-D1011)
+- 2027-01-01: The open Done point holds: `delivery/check-failed` at high, 3 runs, printed $1.7008, and the jq sum of its three `stream.jsonl` is 1.7008178 (measured by the coordinator).

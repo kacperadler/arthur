@@ -312,17 +312,17 @@ test("a decision taken while the checks ran refuses the spawn at its start; noth
 	assert.deepEqual([used(one), fake.host.jobs.list()], [`merge ${JOB}`, []], "the earlier use keeps the mark; the record the spawn wrote is gone");
 });
 
-// Entry 123: a write to Meta goes out only on the owner's recorded `outside` answer whose key is among the ask's
-// `--what`, picking the approval, used once; a policy or recommendation answer, another kind, another key (an edited
+// Entry 123 and AR0922: a write to Meta or Dokploy goes out only on the owner's recorded `outside` answer whose key is among the
+// ask's `--what`, picking the approval, used once; a policy or recommendation answer, another kind, another key (an edited
 // draft, another project in the key) or a second use lets nothing through.
-test("an outside key lets a Meta write through only on the owner's own yes to that exact key, used once", async (t) => {
+test("an outside key lets a write through only on the owner's own yes to that exact key, used once", async (t) => {
 	const { fake, decision, owners, used } = await setup(t);
 	const key = "meta publish acme/3 3f9a0c1d2b4e";
 	const call = (id: string, what = key, use = "meta publish acme/3") => fake.host.call<string>("decision.owner", { id, what, kind: "outside", use });
-	assert.equal(
-		call(""),
-		`${key} needs the owner's decision: arthur decision ask --kind outside --what '${key}' --question '<what he decides>' --option '<the approval>', his answer recorded with arthur decision answer <its id> --picked 1, then ${key} --decision <its id>`,
-	);
+	const how = (what: string, of = "") => `${what} needs the owner's decision: arthur decision ask --kind outside --what '${what}' --question '<what he decides>' --option '<the approval>'${of}, his answer recorded with arthur decision answer <its id> --picked 1, then the same command with --decision <its id>`;
+	assert.equal(call(""), how(key));
+	const deploy = "dokploy deploy kXx3web07 on instance (unnamed)";
+	assert.equal(fake.host.call<string>("decision.owner", { id: "", what: deploy, kind: "outside", use: deploy, project: "acme" }), how(deploy, " --project acme"), "the log the write's decision belongs in");
 	const merge = await owners("merge", "--ticket", "AC0001");
 	assert.equal(call(merge), `${merge} is a merge question, not outside: ${key} takes an outside decision`);
 	const outside = await owners("outside", "--what", key);
@@ -332,9 +332,9 @@ test("an outside key lets a Meta write through only on the owner's own yes to th
 	await decision("answer", open, "--decided", "Not yet", "--picked", "2", `${open} nie`);
 	assert.equal(call(open), `${open} picked option 2, not option 1, its approval "Publish it"`);
 	const edited = "meta publish acme/3 aaaaaaaaaaaa";
-	assert.equal(call(outside, edited), `${outside} lets through ${key}, not ${edited}: the draft, time or post changed since his yes; ask the owner again with --what '${edited}'`);
+	assert.equal(call(outside, edited), `${outside} lets through ${key}, not ${edited}: this write is not the one he approved; ask the owner again with --what '${edited}'`);
 	const elsewhere = "meta publish shop/3 3f9a0c1d2b4e";
-	assert.equal(call(outside, elsewhere), `${outside} lets through ${key}, not ${elsewhere}: the draft, time or post changed since his yes; ask the owner again with --what '${elsewhere}'`, "a key of another project never matches");
+	assert.equal(call(outside, elsewhere), `${outside} lets through ${key}, not ${elsewhere}: this write is not the one he approved; ask the owner again with --what '${elsewhere}'`, "a key of another project never matches");
 	assert.deepEqual([used(outside), used(open)], [undefined, undefined], "a refusal uses no decision");
 	assert.equal(call(outside), "", "the owner's own yes to this exact key");
 	assert.equal(used(outside), "meta publish acme/3");

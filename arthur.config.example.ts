@@ -313,8 +313,8 @@ export default defineConfig({
 		// `upload|deploy` sends an app a file or folder or starts its deploy, `create|setup|env` creates an app and sets its
 		// build type, domain, volume and env, `source` connects an app to its GitHub repository, `postgres create` makes a
 		// Postgres beside an app, its URL in the app's env, and `postgres backup` schedules its backups to an S3 destination,
-		// on the owner's word, the coordinator only; a project's app is its `dokploy.project({ instance?, app })`.
-		// packages/dokploy/docs/dokploy.md.
+		// on the owner's word (from an agent's session, his recorded decision to that write), the coordinator only; a project's app
+		// is its `dokploy.project({ instance?, app })`. packages/dokploy/docs/dokploy.md.
 		dokploy({
 			instances: [
 				{ url: "https://dokploy.example.com", tokenEnv: "ARTHUR_DOKPLOY_TOKEN" },

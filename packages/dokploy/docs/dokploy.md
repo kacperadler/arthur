@@ -2,6 +2,8 @@
 
 The owner's Dokploy servers (AR0588), one entry per server, named or unnamed, each with its address and the variable holding its API key, so no key passes through a chat; a project picks its server and application with its piece, `dokploy.project({ instance?, app })` in its project file. `arthur dokploy apps|app|status` reads each server's projects, applications and deployments; `arthur dokploy upload|deploy` sends an application a file or folder or starts its deploy (AR0603); `arthur dokploy create|setup|env` creates an application and sets its build type, domain, volume and environment (AR0654); `arthur dokploy source` connects an application to its GitHub repository, so a push to its branch deploys it (AR0680); `arthur dokploy postgres create|status` makes a Postgres beside an application, its URL in the application's env, and shows it (AR0681); `arthur dokploy postgres backup` schedules its backups to an S3 destination (AR0682); each write on the owner's word. Only the coordinator runs it; a job never does. A token never appears in an error, and an env value, a database password or a destination's S3 keys never in the output.
 
+From an agent's session each write needs the owner's recorded decision to that exact write, given with `--decision <id>` and used once (AR0922); the reads and his own terminal need none: [`commands/dokploy.md`](commands/dokploy.md), "The owner's decision".
+
 ```ts
 // arthur.config.ts
 dokploy({

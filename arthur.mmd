@@ -96,7 +96,7 @@ flowchart TD
       meta ~~~ reels ~~~ umami
     end
 
-    t3code[t3code<br/>arthur mcp: a T3 Code thread reads the board,<br/>a ticket, jobs, open decisions<br/>and hands over a ticket, in planning<br/>refuses the rest in a T3 thread<br/>its own entry in T3 Code's settings]
+    t3code[t3code<br/>arthur mcp: a T3 Code thread reads the board,<br/>a ticket, jobs, open decisions<br/>and hands over a ticket or a branch, in planning<br/>refuses the rest in a T3 thread<br/>its own entry in T3 Code's settings]
 
     subgraph LATER[Later plugins]
       signal[signal<br/>a channel, signal-cli]
@@ -293,7 +293,7 @@ flowchart TD
 
   class t3 outside;
 
-  class t3code partial;
+  class t3code built;
 
   class telegram built;
 

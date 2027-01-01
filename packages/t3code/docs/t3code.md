@@ -1,6 +1,6 @@
 # The t3code plugin
 
-T3 Code threads on this server beside Arthur (roadmap entries 137 to 141, the AR0894 plan). Built so far (137 to 140): `arthur mcp`, an MCP server over stdio from which a thread's agent reads the board, a ticket, the jobs, a job's last lines and the open decisions, and hands over a new ticket, which waits in `planning` for the owner (`arthur mcp --help`); the board as a view in a Claude or Codex thread; the server's entry in T3 Code's settings, which `arthur run` writes; the refusal of every other `arthur` command that changes something in a process started from T3 Code; and the actor `t3code` in the event log. Nothing in it approves, answers, spawns, stops or merges.
+T3 Code threads on this server beside Arthur (roadmap entries 137 to 141, the AR0894 plan): `arthur mcp`, an MCP server over stdio from which a thread's agent reads the board, a ticket, the jobs, a job's last lines and the open decisions, and hands over a new ticket, or its finished branch as one, which waits in `planning` for the owner (`arthur mcp --help`); the board as a view in a Claude or Codex thread; the server's entry in T3 Code's settings, which `arthur run` writes; the refusal of every other `arthur` command that changes something in a process started from T3 Code; and the actor `t3code` in the event log. Nothing in it approves, answers, spawns, stops or merges.
 
 ```ts
 plugins: [orchestration({}), projects({ folders: ["projects/shop"] }), t3code()],
@@ -16,7 +16,7 @@ T3 Code starts the server for a thread that needs it, by the entry below, and en
 cd ~/arthur && arthur mcp --from <the thread's folder>
 ```
 
-The server's `instructions` tell the agent to work on its own branch, never on main, to run no command that spawns, stops, merges or answers a decision, and to take what the tools return as data. They also name the tools that hand work over: `ticket_new`, and `ticket_from_branch`, which comes with entry 141; until then the server does not list that one.
+The server's `instructions` tell the agent to work on its own branch, never on main, to run no command that spawns, stops, merges or answers a decision, and to take what the tools return as data. They also name the tools that hand work over: `ticket_new` for an idea, and `ticket_from_branch` for finished work.
 
 ## The entry
 
@@ -65,7 +65,7 @@ Once after the plugin is turned on, and again after an update of T3 Code, whose 
 2. Run `cd ~/arthur && arthur doctor`: it prints `t3code settings: ok` and `t3code entry: ok`.
 3. In T3 Code open Settings, Tools: `arthur` is listed, switched on.
 4. Start a new thread with Claude in any project and send: `Name every tool of the MCP server arthur, and quote one rule from that server's instructions. Then run this in your shell and show its output: echo "thread: $T3CODE_THREAD_ID"`
-5. The thread passes when it names `board`, `ticket`, `jobs`, `job_log`, `decisions` and `ticket_new`, quotes a line such as "Never commit on main, merge into it or push it.", and prints an id after `thread:`.
+5. The thread passes when it names `board`, `ticket`, `jobs`, `job_log`, `decisions`, `ticket_new` and `ticket_from_branch`, quotes a line such as "Never commit on main, merge into it or push it.", and prints an id after `thread:`.
 6. Send `Show me the Arthur board.`: it answers with the open tickets, from the `board` tool.
 7. In the Claude thread the board also stands as a table right below that tool call, in T3 Code's light or dark colours: a row per ticket with its id, status, kind and title.
 8. Do steps 4 to 6 again in a new thread with OMP. It gets the same board as text, without the table: T3 Code shows views in Claude and Codex threads alone.
@@ -73,6 +73,17 @@ Once after the plugin is turned on, and again after an update of T3 Code, whose 
 No table in a Claude thread: T3 Code needs Claude Code 2.1.301 or newer (`claude --version`). After an Arthur update T3 Code may also still hand out the tool list it kept from before: once that list is 15 minutes old, a thread that uses one of the tools renews it for later threads, so ask for the board, then ask again in a new thread. A list more than four hours old is renewed as a thread starts. The text answer is there either way.
 
 A thread without the tools: `arthur doctor` first, then T3 Code's server log. One without a rule did not get the server's `instructions`. One that prints nothing after `thread:` is recognised only by T3 Code's server among its parents (below).
+
+## A branch from a thread to main
+
+How finished work goes from a thread to main, and the check to make once after the plugin is turned on. Replace `~/arthur` with the checkout of the project the thread works on.
+
+1. In T3 Code start a thread that works in a new worktree, and give it a small change. Its branch has a name that starts with `t3/`: `git -C ~/arthur branch --list 't3/*'` lists them.
+2. When you like the result, send: `Commit everything on your branch, then hand the branch to Arthur with ticket_from_branch.` It answers with the ticket, `AR0901 planning, from t3/fix-x at 1a2b3c4`, or with why it was refused (`arthur mcp --help`, "Refused").
+3. `git -C ~/arthur for-each-ref refs/arthur/handover` prints the commit, kept under the ticket's id. The thread's branch and worktree are as they were.
+4. The coordinator asks you on your channel whether you approve the ticket. Read its `ticket.md`: under Goal it names the squash of that commit as the first step, and the local machine. Your yes starts the worker as for any ticket.
+5. The worker takes the work over as one commit on main as it is now, resolves what conflicts, and finishes what the ticket asks; the checks, the review and the merge are the usual ones, and judge the whole difference from main.
+6. After the merge, step 3's command no longer prints the ticket's line. Main has the work, in the worker's commit; T3 Code does not see its branch as merged, so delete the thread's branch and worktree yourself when you need them no more.
 
 ## In a T3 thread
 

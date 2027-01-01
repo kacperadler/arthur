@@ -3,18 +3,18 @@ import { dirname, join, resolve } from "node:path";
 import { holds } from "@arthur/core/lock";
 import type { OptionTable, Tool } from "@arthur/core/option-table";
 import type { OptionProblem, Options, Plugin } from "@arthur/core/plugin";
-import { handOverTools } from "./hand-over.ts";
+import { handOverTools, letGoClosed } from "./hand-over.ts";
 import { serve } from "./mcp-server.ts";
 import { readTools } from "./read-tools.ts";
 import { removeEntry, requirements, writeEntry } from "./t3-settings.ts";
 import { inT3Thread } from "./t3-thread.ts";
 
-// The t3code plugin (spec/roadmap.md, entries 137 to 140): `arthur mcp`, the MCP server a T3 Code thread reads Arthur's state
-// from and hands over a ticket with; its entry in T3 Code's settings (t3-settings.ts), written at `arthur run`'s start; the actor
-// `t3code`; and, in a process started from T3 Code, the refusal of every command a job may not run. docs/t3code.md.
+// The t3code plugin (spec/roadmap.md, entries 137 to 141): `arthur mcp`, the MCP server a T3 Code thread reads Arthur's state
+// from and hands over a ticket or a branch with; its entry in T3 Code's settings (t3-settings.ts), written at `arthur run`'s start; the
+// actor `t3code`; and, in a process started from T3 Code, the refusal of every command a job may not run. docs/t3code.md.
 
 // Its options file too (`./options`), which `arthur setup` reads: what it is in one line, the tools it runs, its options.
-export const summary = "t3code: arthur mcp, an MCP server over stdio that lets a T3 Code thread read the board, tickets, jobs and open decisions, and hand over a new ticket";
+export const summary = "t3code: arthur mcp, an MCP server over stdio that lets a T3 Code thread read the board, tickets, jobs and open decisions, and hand over a new ticket or a branch";
 
 export const tools: readonly Tool[] = [];
 
@@ -56,6 +56,8 @@ export function t3code(options: { readonly enabled?: boolean } = {}): Plugin {
 				// A command a job may run refuses what a job may not do with it by itself (`arthur schedule add`), asking `insideJob`: so it does here.
 				process.env.ARTHUR_JOB ||= "t3code-thread";
 			});
+			// Also in the command that moved the ticket, so no `arthur run` is needed for it.
+			host.events.on("ticket-moved", ({ data }) => letGoClosed(host, data));
 			host.commands.register({
 				name: "mcp",
 				doc: new URL("../docs/commands/mcp.md", import.meta.url),

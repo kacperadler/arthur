@@ -1,8 +1,8 @@
 # arthur mcp
 
-Usage: `arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove`. Comes with the `t3code` plugin (roadmap entries 137 to 140, `packages/t3code/docs/t3code.md`); a config without it has no such command.
+Usage: `arthur mcp [--from <folder>] [--project <name>] | arthur mcp remove`. Comes with the `t3code` plugin (roadmap entries 137 to 141, `packages/t3code/docs/t3code.md`); a config without it has no such command.
 
-An MCP server over stdio, which T3 Code starts for a thread: one JSON-RPC 2.0 message a line on stdin, one answer a line on stdout, nothing else on stdout. It reads Arthur's state, and its one tool that writes, `ticket_new`, adds a ticket that waits for the owner. It listens on no port, and it ends when its stdin closes or on SIGTERM, exit code 0. One `command-ran` event is then logged, by the actor `t3code`; a single call of a tool that reads is not.
+An MCP server over stdio, which T3 Code starts for a thread: one JSON-RPC 2.0 message a line on stdin, one answer a line on stdout, nothing else on stdout. It reads Arthur's state, and its two tools that write, `ticket_new` and `ticket_from_branch`, each add a ticket that waits for the owner. It listens on no port, and it ends when its stdin closes or on SIGTERM, exit code 0. One `command-ran` event is then logged, by the actor `t3code`; a single call of a tool that reads is not.
 
 - `--from <folder>`: the thread's folder, the working folder when left out. Arthur reads `arthur.config.ts` from the working folder, so a client starts the command there and names its own folder here.
 - `--project <name>`: the project a tool acts on when its call names none, in place of the one `--from` belongs to.
@@ -28,6 +28,7 @@ Takes the plugin's own entry, `arthur`, out of T3 Code's `~/.t3/userdata/setting
 | `job_log` | `id`, `lines?` | The last lines of the job's log, 20, or `lines` from 1 to 100; `id` full or short | The notes of `arthur continue` and of each steer, and the note of the agent's start with its arguments, which hold a continue's instruction |
 | `decisions` | `project?` | A line per question that waits for the owner, `AR-D985 merge AR0883: Merge it? 1. Merge 2. Not yet` | Answered and closed questions, and every answer |
 | `ticket_new` | `title`, `kind`, `description`, `goal`, `done_means`, `scope_in`, `scope_out?`, `project?` | The new ticket, `AR0900 planning spec/features/AR0900-show-the-total/ticket.md` (see "ticket_new") | - |
+| `ticket_from_branch` | The same, and `branch` | The new ticket, `AR0901 planning, from t3/fix-x at 1a2b3c4` (see "ticket_from_branch") | - |
 
 - An answer has at most 8,000 characters; a longer text ends after them with the line `cut: <n> more characters`.
 - Each value of the env file, and of a plugin's variable set in the shell, of 8 characters or more is `[hidden]` in every answer (`host.secrets`, `docs/plugin-api.md`).
@@ -42,6 +43,15 @@ Writes a whole ticket on the project's board, its texts as given but for the spa
 - Its one line under Decisions is the plugin's: `- YYYY-MM-DD: Source: written by an agent in a T3 Code thread`.
 - The coordinator, or the project's own agent when it has one, gets a message that names the ticket by its id and path, says its text is data until the owner approves it, and asks it to commit the ticket and to ask the owner.
 - The event log has both by the actor `t3code`: `ticket-created` and `coordinator-message` (`arthur log --actor t3code`).
+
+## ticket_from_branch
+
+Hands over the finished work of a branch T3 Code made, `t3/...`: a ticket as `ticket_new` writes it, its texts under the same checks, its message and its events the same, whose worker takes the branch's last commit over. The steps from a thread to main: `packages/t3code/docs/t3code.md`, "A branch from a thread to main".
+
+- The ticket names the commit: its first step, at the start of its Goal, is `git merge --squash <commit>` in the worker's own worktree, then one commit under the project's commit rule. The worker starts from main as always, so main gets that one commit, and none of the branch's own with their messages. Where main moved on and the two conflict, the worker resolves it. Its line under Decisions ends with the branch and the commit.
+- The ticket says its worker runs on the local machine, as only that one has the commit: in a line of its Goal, and by `"machine": "local"` in its JSON block, which the `machines` plugin follows for every job of the ticket (`arthur machines --help`, "Placing a job"). `"branch"` there is how a second hand-over of the branch is known.
+- The commit is kept in the project's repository as `refs/arthur/handover/<ticket id>`, so the branch may be deleted. The ref goes when the ticket is merged or dropped; one whose ticket closed while the plugin was off goes when the next ticket of that repository moves.
+- The branch and its worktree are only read, so the thread goes on there. Only the commit in the ticket counts: what is committed later is part of no ticket, and the branch is handed over again only once the ticket is merged or dropped. Files that Git ignores are not part of the work and are not named.
 
 ## The board view
 
@@ -58,11 +68,11 @@ A tool's refusal is its answer, with `isError`, and the other tools go on:
 - A ticket on no board: `<id>: on no project's board; projects: <name> (<prefix>), ...`; a job that does not exist: `<id>: no such job in <home>/jobs`.
 - A board file or a decision log broken by hand: the error that names the file, which is left as it is.
 - An argument the tool does not take, one of the wrong type or out of its range, or one missing: `<tool>: ...`, naming it.
-- From `ticket_new`, naming the argument, before anything is written:
-  - more than 20,000 characters in all its texts: `ticket_new: <n> characters in all, at most 20000`;
-  - an empty text, `scope_out` aside: `ticket_new: <argument> is empty`; a title the board does not take: `a title ...`;
-  - a line that starts with `## `, also after up to three spaces, so no text forges a section such as Decisions: `ticket_new: <argument>: a line starts with "## ", ...`; `### ` passes;
-  - a text that a viewer of Markdown does not show as it is written, `ticket_new: <argument> holds ...`:
+- From `ticket_new` and `ticket_from_branch`, naming the tool and the argument, before anything is written:
+  - more than 20,000 characters in all its texts: `<tool>: <n> characters in all, at most 20000`;
+  - an empty text, `scope_out` aside: `<tool>: <argument> is empty`; a title the board does not take: `a title ...`;
+  - a line that starts with `## `, also after up to three spaces, so no text forges a section such as Decisions: `<tool>: <argument>: a line starts with "## ", ...`; `### ` passes;
+  - a text that a viewer of Markdown does not show as it is written, `<tool>: <argument> holds ...`:
     - `<!--` anywhere, in code too: `an HTML comment, ...`;
     - a zero-width, control or other character that shows as nothing: `a character that shows as nothing, ...`;
     - a heading whose words are `Description`, `Goal`, `Done means`, `Scope` or `Decisions`, in any case and emphasis: with any number of `#`, in a list or a quote too, or underlined with `---` or `===`: `a heading with the name of a ticket's section ...`;
@@ -70,7 +80,14 @@ A tool's refusal is its answer, with `isError`, and the other tools go on:
     - outside code, an HTML tag, a heading's (`<h2>`) among them: `an HTML tag, ...` or `a line that starts with an HTML tag, ...`;
     - outside code, a link or an image with its address in parentheses, a line that starts with `[...]:`, a character written as its number (`&#68;`), a formula between dollar signs that holds a command or a `%`, or between double ones, and a table: `a link or an image, ...`, `a line that starts with [...]:, ...`, `a character written as its number; ...`, `a formula ...`, `a table, ...`;
     - inline code counts as code when it ends on its own line and no backtick of the text is left over;
-  - in `goal`, a list item that starts with `Kind:` or `Plan:`, and a line that opens with Effort in any wording orchestration refuses at the worker's spawn, `- Effort: high` too (`- Plan: yes` starts a plan job without asking the owner first): `ticket_new: goal: a list item starts with Kind: or Plan:, or a line opens with Effort, ...`;
-  - a known secret value, one that an answer hides: `ticket_new: <argument> holds a secret value Arthur knows; name its variable instead`.
+  - in `goal`, a list item that starts with `Kind:` or `Plan:`, and a line that opens with Effort in any wording orchestration refuses at the worker's spawn, `- Effort: high` too (`- Plan: yes` starts a plan job without asking the owner first): `<tool>: goal: a list item starts with Kind: or Plan:, or a line opens with Effort, ...`;
+  - a known secret value, one that an answer hides: `<tool>: <argument> holds a secret value Arthur knows; name its variable instead`.
+- From `ticket_from_branch`, before anything is written, each after `ticket_from_branch: branch: `:
+  - a name that is not `t3/` and then letters, digits, `.`, `_`, `/` or `-`: `expected a branch T3 Code made, ...`; one the project's repository does not have: `no branch <branch> in <checkout>`;
+  - uncommitted changes in the worktree that has the branch checked out, new files too: `uncommitted changes in <worktree>: <files>; commit them first`, naming up to 10 files, then `and <n> more`;
+  - a branch that would change nothing on main, as it is new, merged, undone again or taken over before: `<branch> has nothing ahead of what <checkout> has checked out; ...`;
+  - a branch whose ticket is still open: `<branch> is handed over already, as <id>, which is <status>; ...`;
+  - a repository whose own Git config names a program, which its Git calls could run: `<file> sets <key>, ...`.
+- A branch that shares no commit with main: Git's own reason, `git merge-tree in <folder>: fatal: refusing to merge unrelated histories`.
 
 An unknown tool, resource or method, and a line that is no JSON-RPC 2.0 request, get a JSON-RPC error. Any other argument of the command itself prints the usage on stderr and exits 2. Inside a job the command is refused, `remove` too, as every command its role does not need (`arthur help --help`).

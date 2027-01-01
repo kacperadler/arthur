@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe } from "@arthur/core";
 import type { Host, OptionProblem, Options, Plugin } from "@arthur/core/plugin";
 import { alive, put, REQUEST, type Request, readRequest } from "./request.ts";
-import { restarts } from "./restart.ts";
+import { tellRefused } from "./refused.ts";
+import { due, restarts } from "./restart.ts";
 import { registerRestart } from "./restart-command.ts";
 import { noteLoaded, registerGuard } from "./restart-guard.ts";
 import { noteService, SERVICE, serviceRequirements } from "./service.ts";
@@ -18,8 +19,9 @@ import { startNotice, turnFailures } from "./start-notice.ts";
 // agent), restarted on `/restart`, each after a handoff its agent writes and the next conversation reads first. `arthur run`
 // asks for each in the session's `request.json` and acts on its outcome (restart.ts for restarts); the handoff extension, which
 // orchestration loads into each session's agent, does the agent's part; the restart guard (restart-guard.ts) holds spawns once
-// a commit changed the code `arthur run` loaded; at each start each session's model is probed and its start notice sent, the
-// coordinator's opening with the lines `arthur doctor` found missing, and a turn that fails before any text is told
+// a commit changed the code `arthur run` loaded, and the start that clears it tells each agent what it was refused (refused.ts);
+// at each start each session's model is probed and its start notice sent, the coordinator's opening with the lines
+// `arthur doctor` found missing, and a turn that fails before any text is told
 // (start-notice.ts); the user service and linger as its `arthur doctor` requirements, and whether this `arthur run` is the
 // service's (service.ts): docs/session.md.
 
@@ -69,7 +71,7 @@ export function session(options: SessionOptions = {}, tickMs = 500): Plugin {
 				missing = Array.isArray(lines) ? lines.filter((line) => typeof line === "string") : [];
 			});
 			registerRestart(given, sessions);
-			if (options.restartGuard ?? DEFAULTS.restartGuard) registerGuard(given);
+			if (options.restartGuard ?? DEFAULTS.restartGuard) registerGuard(given, sessions);
 		},
 		async start() {
 			if (host === undefined) return;
@@ -77,6 +79,8 @@ export function session(options: SessionOptions = {}, tickMs = 500): Plugin {
 			for (const { folder } of sessions) for (const file of [REQUEST, CONTEXT_USE]) rmSync(join(folder, file), { force: true });
 			if (options.restartGuard ?? DEFAULTS.restartGuard) noteLoaded(host);
 			await noteService(host.folder);
+			// The code is noted anew; a commit that changed it since holds the spawns again, so the records wait.
+			if (due(host) === undefined) tellRefused(host, sessions);
 			stopProbe = startNotice(host, sessions, options.probeLlm ?? DEFAULTS.probeLlm, missing);
 			const at = host;
 			const ticks = sessions.flatMap((one) => [["compaction", compactions(at, one, sessions)], ["restart", restarts(at, one)], ["turn notice", turnFailures(at, one)]] as const);

@@ -8,8 +8,8 @@ import { schedule } from "../src/schedule.ts";
 // AR0927: an agent's session schedules no worker on no ticket; the owner's own terminal does.
 
 const [APPROVED, PLANNING] = ["spec/features/SH0001-cart/ticket.md", "spec/features/SH0002-logo/ticket.md"];
-// Tasks that name no file in a ticket's folder: no `Ticket:`, the path without it, and files of no ticket.
-const LOOSE = ["Fix the cart.", `Fix ${APPROVED}`, "Ticket:", `NoTicket: ${APPROVED}`, ...["README.md", "spec/features/SH0001-cart.md", "spec/features/SH001-x/ticket.md", "myspec/features/SH0001-cart/ticket.md"].map((path) => `Ticket: ${path}`)];
+// Tasks that name no file in a ticket's folder: no `Ticket:`, the path without it or past the closing backtick, and files of no ticket.
+const LOOSE = ["Fix the cart.", `Fix ${APPROVED}`, "Ticket:", `NoTicket: ${APPROVED}`, `Ticket: \`README.md\`/${APPROVED}`, ...["README.md", "spec/features/SH0001-cart.md", "spec/features/SH001-x/ticket.md", "myspec/features/SH0001-cart/ticket.md"].map((path) => `Ticket: ${path}`)];
 const ON_TICKET = [`Ticket: ${APPROVED}`, `Fix it.\nTicket: \`${APPROVED}\`.`, `Ticket: README.md\nTicket: ${APPROVED}`, `Ticket: ./${APPROVED}`];
 const REFUSED = {
 	message: "cannot add fix: an agent schedules a worker only on an approved ticket, named on a line Ticket: spec/features/<id>-<slug>/ticket.md, and the task names no file in a ticket's folder: make a ticket with arthur ticket new '<title>', get it approved, then add the entry on it",

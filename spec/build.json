@@ -5874,9 +5874,9 @@
   {
     "id": "AR0726",
     "title": "An owner's budget decision on a pre-approved ticket does not lift its autopilot cap unless its words say 'the owner approved'",
-    "status": "review",
+    "status": "done",
     "path": "spec/features/AR0726-an-owner-s-budget-decision-on-a-pre-approved-ticket-does-not-lift-its-autopilot/ticket.md",
-    "updated": "2027-01-01T21:09:49.198Z"
+    "updated": "2027-01-01T21:35:37.698Z"
   },
   {
     "id": "AR0727",
@@ -7488,9 +7488,9 @@
   {
     "id": "AR0922",
     "title": "A Dokploy deploy, a new app or an env change needs the owner's recorded decision",
-    "status": "done",
+    "status": "in-progress",
     "path": "spec/features/AR0922-a-dokploy-deploy-a-new-app-or-an-env-change-needs-the-owner-s-recorded-decision/ticket.md",
-    "updated": "2027-01-01T14:51:11.306Z"
+    "updated": "2027-01-01T21:36:35.486Z"
   },
   {
     "id": "AR0923",
@@ -7550,9 +7550,9 @@
   {
     "id": "AR0929",
     "title": "A site that is down is told in the chat of its project, also while the silent mode is on",
-    "status": "review",
+    "status": "merged",
     "path": "spec/features/AR0929-a-site-that-is-down-is-told-in-the-chat-of-its-project-also-while-the-silent/ticket.md",
-    "updated": "2027-01-01T20:42:14.799Z",
+    "updated": "2027-01-01T21:43:02.249Z",
     "after": [
       "AR0907"
     ]

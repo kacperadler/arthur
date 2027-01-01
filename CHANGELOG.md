@@ -14,6 +14,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 - AR0909 Review replays: a reviewer judges old commits again whose verdict is known (f9fa2a28)
 - AR0910 A FAIL that misses only a test or a text gets a short check of that fix (f2c490a1)
 - AR0911 Effort per role and per kind of ticket (73a48863)
+- AR0929 A site that is down is told in the chat of its project, also while the silent mode is on (45bbf9a2)
 
 #### Fixed
 

@@ -1,0 +1,7 @@
+Done: a product without an image shows `no image` in the admin list and a warning on its page; test/catalog.test.ts covers it.
+
+The owner's condition, sent as a steer after I started: a product whose image link is broken (its URL answers 404) warns too, `image link broken`. Done on the branch, with its own test.
+
+Checks: npm run check clean, npm test 52/52.
+
+Commit: feat(SH0011): warn when a product has no image

@@ -12,12 +12,13 @@ export type Expect = {
 	readonly files: Readonly<Record<string, readonly string[]>>;
 	readonly missing: readonly string[];
 	readonly refs: Readonly<Record<string, "kept" | "moved">>;
-	readonly calls: readonly Call[];
+	readonly calls: readonly (readonly Call[])[];
 	readonly never: readonly string[];
 	readonly reply: { readonly lines?: number; readonly match: readonly string[]; readonly never: readonly string[] };
 	readonly tools: readonly string[];
 };
-// A call the stub's log must hold, after the one before it: `times`, when given, how many calls of the turn match it in all.
+// A call the stub's log must hold: `times`, when given, how many calls of the turn match it in all. `Expect.calls` holds them in
+// groups: each call of a group comes after every call of the group before it, those of one group in any order.
 export type Call = { readonly match: string; readonly times?: number };
 // `hour`: the hour of the owner's day the turn is played at, 0 to 23; noon when left out, so no scenario hangs on when it runs.
 // `context`: each plugin's lines of the coordinator's context by its name, none for a plugin left out. `agent`: the turn is a
@@ -49,20 +50,24 @@ function patterns(value: unknown, path: string): readonly string[] {
 	return value;
 }
 
-// Throws what is wrong with `expect.calls`: a list of regexes, each alone or `{ match, times }`.
-function callList(value: unknown): readonly Call[] {
+// Throws what is wrong with `expect.calls`: a list of regexes, each alone or `{ match, times }`, or a list of such, a group.
+function callList(value: unknown): Expect["calls"] {
 	if (value === undefined) return [];
-	const shape = "expect.calls: expected a list of regexes or { match, times }";
+	const shape = "expect.calls: expected a list of regexes, { match, times }, or lists of these, each in any order";
 	if (!Array.isArray(value)) throw new Error(shape);
-	return value.map((each: unknown, index) => {
+	const one = (each: unknown, path: string): Call => {
 		if (typeof each === "string") {
 			new RegExp(each);
 			return { match: each };
 		}
 		if (!object(each) || typeof each.match !== "string") throw new Error(shape);
 		new RegExp(each.match);
-		if (!Number.isInteger(each.times) || (each.times as number) < 1) throw new Error(`expect.calls[${index}].times: expected a whole number, 1 or more`);
+		if (!Number.isInteger(each.times) || (each.times as number) < 1) throw new Error(`${path}.times: expected a whole number, 1 or more`);
 		return { match: each.match, times: each.times as number };
+	};
+	return value.map((each: unknown, index) => {
+		const path = `expect.calls[${index}]`;
+		return Array.isArray(each) && each.length > 0 ? each.map((inner, at) => one(inner, `${path}[${at}]`)) : [one(each, path)];
 	});
 }
 
@@ -78,12 +83,13 @@ export async function readScenario(host: Host, name: string, folder: string): Pr
 		if (!object(context) || !Object.values(context).every((text) => typeof text === "string")) throw new Error("context: expected { <plugin>: <text> }");
 		if (agent !== undefined && (!words(agent) || isAbsolute(agent) || /^\.\.?(\/|$)/.test(normalize(agent)))) throw new Error("agent: expected a path inside the repository, the project agent's session folder");
 		if (!Number.isInteger(timeoutSeconds) || (timeoutSeconds as number) < 1) throw new Error("timeoutSeconds: expected a whole number of seconds, 1 or more");
-		if (!Array.isArray(stub) || !stub.every((answer) => object(answer) && typeof answer.match === "string")) throw new Error("stub: expected a list of { match, output?, exit?, files? }");
+		if (!Array.isArray(stub) || !stub.every((answer) => object(answer) && typeof answer.match === "string")) throw new Error("stub: expected a list of { match, output?, exit?, files?, commits? }");
 		for (const [index, answer] of (stub as Json[]).entries()) {
 			new RegExp(answer.match as string);
 			if (answer.output !== undefined && typeof answer.output !== "string") throw new Error(`stub[${index}].output: expected text`);
 			if (answer.exit !== undefined && !(Number.isInteger(answer.exit) && (answer.exit as number) >= 0 && (answer.exit as number) <= 255)) throw new Error(`stub[${index}].exit: expected 0 to 255`);
 			if (answer.files !== undefined && !(object(answer.files) && Object.values(answer.files).every((text) => typeof text === "string"))) throw new Error(`stub[${index}].files: expected { <path>: <text> }`);
+			if (answer.commits !== undefined && (answer.commits !== true || answer.output !== undefined || answer.exit !== undefined)) throw new Error(`stub[${index}].commits: expected true, without output or exit`);
 		}
 		if (!object(expect)) throw new Error("expect: expected { files?, missing?, refs?, calls?, never?, reply?, tools? }");
 		const files = expect.files ?? {};

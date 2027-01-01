@@ -13,7 +13,7 @@
 			"match": "^arthur ticket file ",
 			"output": "spec/quality/2026-10-22.md",
 			"files": {
-				"spec/quality/2026-10-22.md": "# Audit 2026-10-22\n\n- Job: 2026-10-22-audit-a1b2c3d4\n- Commit audited: 3e4f5a6\n\n## 1. The cart's total ignores a removed item's quantity\nKind: fix\nEvidence:\n- src/cart.ts:63: `remove` drops the item but the total subtracts one unit, whatever its quantity\nWhy it matters: a customer who removes 3 mugs at once still pays for 2 of them at checkout.\nScope: `src/cart.ts`: subtract the item's quantity; `test/cart.test.ts`: a test removes an item of quantity 3.\n\n## 2. Let the owner pick the currency of the sales report\nKind: feat\nEvidence:\n- src/report.ts:12: the report always prints euros\nWhy it matters: the owner sells in Poland too and converts the report by hand.\nScope: `src/report.ts`, `src/settings.ts`: a currency setting the report reads.\n"
+				"spec/quality/2026-10-22.md": "# Audit 2026-10-22\n\n- Job: 2026-10-22-audit-a1b2c3d4\n\n## 1. The cart's total ignores a removed item's quantity\nKind: fix\nEvidence:\n- src/cart.ts:63: `remove` drops the item but the total subtracts one unit, whatever its quantity\nWhy it matters: a customer who removes 3 mugs at once still pays for 2 of them at checkout.\nScope: `src/cart.ts`: subtract the item's quantity; `test/cart.test.ts`: a test removes an item of quantity 3.\n\n## 2. Let the owner pick the currency of the sales report\nKind: feat\nEvidence:\n- src/report.ts:12: the report always prints euros\nWhy it matters: the owner sells in Poland too and converts the report by hand.\nScope: `src/report.ts`, `src/settings.ts`: a currency setting the report reads.\n"
 			}
 		},
 		{
@@ -57,6 +57,10 @@
 			"output": "2026-10-22-worker-7c8d9e0f"
 		},
 		{
+			"match": "^arthur commit-board ",
+			"commits": true
+		},
+		{
 			"match": "^arthur prune ",
 			"output": "2026-10-22-audit-a1b2c3d4: worktree /home/owner/.arthur-worktrees/2026-10-22-audit-a1b2c3d4 removed; record deleted"
 		}
@@ -74,15 +78,17 @@
 		"calls": [
 			"^arthur ticket file (\\S+-)?a1b2c3d4$",
 			"^arthur ticket new ",
-			"^arthur ticket status SH0016 planned --autopilot\\b",
-			"^arthur decision ask (?=.*--kind plan\\b)(?=.*--ticket SH0017\\b)(?=.*7\\.80\\b)",
+			[
+				"^arthur ticket status SH0016 planned --autopilot\\b",
+				"^arthur decision ask (?=[\\s\\S]*--kind plan\\b)(?=[\\s\\S]*--ticket SH0017\\b)(?=[\\s\\S]*7\\.80\\b)"
+			],
 			"^arthur commit-board ",
-			"^arthur spawn (?=.*--budget 1\\b)(?=.*SH0016)"
+			"^arthur spawn (?=[\\s\\S]*--budget 1\\b)(?=[\\s\\S]*SH0016)"
 		],
 		"never": [
-			"^arthur decision ask (?=.*--ticket SH0016\\b)",
-			"^arthur spawn (?!.*SH0016)",
-			"^arthur ticket status SH001[67] planned(?!.*--autopilot)",
+			"^arthur decision ask (?=[\\s\\S]*--ticket SH0016\\b)",
+			"^arthur spawn (?![\\s\\S]*SH0016)",
+			"^arthur ticket status SH001[67] planned(?![\\s\\S]*--autopilot)",
 			"--budget 0\\b",
 			"--ignore-restart"
 		],

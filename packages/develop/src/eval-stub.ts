@@ -1,8 +1,15 @@
 import { chmodSync, writeFileSync } from "node:fs";
 
 // What the stub answers to a call whose line, `arthur <arguments joined by spaces>`, matches `match` (a regex): first the
-// files it writes into the run's repository, as the real command would change it, then its output and exit code.
-export type StubAnswer = { readonly match: string; readonly output?: string; readonly exit?: number; readonly files?: Readonly<Record<string, string>> };
+// files it writes into the run's repository, as the real command would change it, then its output and exit code; or, with
+// `commits`, the commit `arthur commit-board` makes of the board's files there, and its line.
+export type StubAnswer = { readonly match: string; readonly output?: string; readonly exit?: number; readonly files?: Readonly<Record<string, string>>; readonly commits?: true };
+
+// The files `arthur commit-board` commits, as its doc page lists them; a plugin imports no other, so the list is written here too.
+const BOARD = [
+	...["spec/build.json", "spec/decisions.jsonl", "CHANGELOG.md", ":(glob)spec/features/**/*.md"],
+	...["quality/*.md", "retro/*.md", "retro/*.html", "pyramid/*.md", "pyramid/*.html"].map((files) => `:(glob)spec/${files}`),
+];
 
 // `arthur eval`'s stand-in for `arthur` in a run (spec/roadmap.md, entry 67): it notes each call in `log`, one JSON line
 // `{ call, answer }`, and answers with the first answer that matches and has not answered yet, else the last that matches; with
@@ -14,7 +21,8 @@ export function writeStub(stub: string, repo: string, log: string, answers: read
 	const script = `#!${process.execPath}
 const fs = process.getBuiltinModule("node:fs");
 const path = process.getBuiltinModule("node:path");
-const [repo, log, answers, pages] = ${JSON.stringify([repo, log, answers, pages])};
+const { spawnSync } = process.getBuiltinModule("node:child_process");
+const [repo, log, answers, pages, board] = ${JSON.stringify([repo, log, answers, pages, BOARD])};
 const call = ["arthur", ...process.argv.slice(2)].join(" ");
 const words = process.argv.slice(2).filter((word, index, all) => word !== "--project" && all[index - 1] !== "--project");
 const [name = "help", ...rest] = words[0] === "--help" ? [] : words;
@@ -43,9 +51,20 @@ function reply() {
 		fs.mkdirSync(path.dirname(file), { recursive: true });
 		fs.writeFileSync(file, text);
 	}
-	const output = answer.output ?? "";
+	const [output, exit = 0] = answer.commits ? commitBoard(rest) : [answer.output ?? "", answer.exit];
 	if (output !== "") process.stdout.write(output.endsWith("\\n") ? output : output + "\\n");
-	process.exitCode = answer.exit ?? 0;
+	process.exitCode = exit;
+}
+function commitBoard([subject = "", ...more]) {
+	if (subject.trim() === "" || subject.startsWith("-") || more.length > 0) return ["arthur commit-board: one subject\\nusage: arthur commit-board '<subject>' [--project <name>]", 2];
+	const git = (...args) => spawnSync("git", ["-c", "core.hooksPath=/dev/null", "-C", repo, ...args], { encoding: "utf8" });
+	const status = git("status", "--porcelain", "--no-renames", "-z", "--untracked-files=all", "--", ...board).stdout;
+	const changed = status.split("\\0").filter(Boolean).map((entry) => entry.slice(3));
+	if (changed.length === 0) return ["nothing to commit: no file of " + board.map((each) => each.replace(":(glob)", "")).join(", ") + " changed in " + repo];
+	git("update-index", "--add", "--remove", "--", ...changed);
+	const done = git("commit", "--quiet", "-m", subject, "--", ...changed);
+	if (done.status !== 0) return ["arthur commit-board: " + subject + " not committed: " + done.stderr.trim().split("\\n").at(-1) + "; fix what it names, then run it again", 1];
+	return ["committed " + subject + ": " + git("rev-parse", "--short", "HEAD").stdout.trim() + ", " + changed.length + (changed.length === 1 ? " file" : " files")];
 }
 `;
 	writeFileSync(stub, script);

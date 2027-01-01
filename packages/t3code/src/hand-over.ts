@@ -18,7 +18,7 @@ const EFFORT = /^(?:\s*(?:[\p{Pd}+•]|\*\s|\d+[.)])(?:\[x\]|[^\p{L}>])*effort(?
 
 // What can stand before a block of Markdown on its line: indents, quote marks, list marks.
 const BEFORE = String.raw`^(?:[ \t>]|[-*+][ \t]|\d+[.)][ \t])*`;
-const HEADING = new RegExp(`${BEFORE}#{1,6}(.*)$`);
+const HEADING = new RegExp(`${BEFORE}#(.*)$`);
 const FENCE = new RegExp(`(${BEFORE})(\`{3,}|~{3,})(.*)$`);
 // What a viewer of Markdown (CommonMark, GitHub's tables, footnotes and formulas) leaves out or changes, outside code, so that the owner
 // would approve words he did not see: first what starts a line, which no inline code comes before.
@@ -29,7 +29,7 @@ const BLOCKS: readonly (readonly [RegExp, string])[] = [
 ];
 // Inline code is a "\0" here: one inside a tag's attribute, an address or a formula is no code to a viewer.
 const INLINE: readonly (readonly [RegExp, string])[] = [
-	[/<\?|<![a-z[]|<\/?[a-z][a-z\d-]*(?:[\s/][^>]*)?>|<[a-z][^\s>]*\0|<[a-z][a-z\d-]*[\s/](?=[^>\0]*=\s*["'])[^>\0]*\0/i, "an HTML tag, which a viewer does not show; put code in backticks"],
+	[/<\?|<![a-z[]|<\/?[a-z][a-z\d-]*(?:[\s/][^>]*)?>|<[a-z][^\s>]*\0|<[a-z][a-z\d-]*[\s/](?=[^>\0]*=\s*["'])[^>]*\0/i, "an HTML tag, which a viewer does not show; put code in backticks"],
 	[/\]\(/, "a link or an image, whose address a viewer does not show; write the address itself"],
 	[/&#(?:\d+|x[\da-f]+);/i, "a character written as its number; write the character itself"],
 	[/\$\$|\$\0\$|\$(?!\s)[^$]*(?:\\[a-z]|%)[^$]*(?<!\s)\$(?!\d)/i, "a formula between dollar signs, which can hide words; put it in backticks"],

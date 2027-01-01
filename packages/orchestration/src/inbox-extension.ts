@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { forAgents, newTurn } from "./agent-talk.ts";
 import { handOver } from "./hand-over.ts";
 import { keepChain } from "./hops.ts";
 import type { Message } from "./inbox.ts";
@@ -122,8 +123,9 @@ export default function inbox(pi: ExtensionApi): void {
 		}
 		[unanswered, resume] = [0, 0];
 		const text = (last.content ?? []).flatMap((block) => (block.type === "text" ? [block.text ?? ""] : [])).join("\n");
-		const channels = [...new Set(turn.flatMap((name) => read(TURN, name).channel ?? []))];
-		write({ text, answers: turn, channels });
+		const messages = turn.map((name) => read(TURN, name));
+		const channels = [...new Set(messages.flatMap((message) => message.channel ?? []))];
+		write({ text, answers: turn, channels, ...(forAgents(folder, messages) ? { agents: true } : {}) });
 		for (const name of turn) move(name, TURN, ANSWERED);
 	};
 	const tick = (ctx: Context) => {
@@ -143,6 +145,8 @@ export default function inbox(pi: ExtensionApi): void {
 		if (names.join() !== queued) [queued, since] = [names.join(), Date.now()];
 		if (Date.now() < resume && names.some((name) => read(QUEUED, name).channel !== undefined)) resume = 0;
 		if (Date.now() < resume || (waiting.size === 0 && (names.length === 0 || Date.now() - since < SETTLE_MS))) return;
+		// A turn that failed or was cut keeps its ask for the one its messages go again in.
+		if (waiting.size === 0) newTurn(folder);
 		live = hand([...waiting.keys(), ...claim(false)].sort(order), "", false);
 		quiet = live ? Date.now() : 0;
 	};

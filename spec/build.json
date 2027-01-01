@@ -7369,9 +7369,9 @@
   {
     "id": "AR0910",
     "title": "A FAIL that misses only a test or a text gets a short check of that fix",
-    "status": "review",
+    "status": "in-progress",
     "path": "spec/features/AR0910-a-fail-that-misses-only-a-test-or-a-text-gets-a-short-check-of-that-fix/ticket.md",
-    "updated": "2027-01-01T12:12:48.737Z",
+    "updated": "2027-01-01T16:06:30.817Z",
     "after": [
       "AR0909"
     ]

@@ -7285,9 +7285,9 @@
   {
     "id": "AR0900",
     "title": "t3code plugin: ticket_from_branch hands Arthur a branch made in a T3 Code thread, which a worker takes over as one commit",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0900-t3code-plugin-ticket-from-branch-hands-arthur-a-branch-made-in-a-t3-code-thread/ticket.md",
-    "updated": "2026-12-30T09:19:11.263Z",
+    "updated": "2027-01-01T17:38:03.394Z",
     "after": [
       "AR0899",
       "AR0928"
@@ -7369,9 +7369,9 @@
   {
     "id": "AR0910",
     "title": "A FAIL that misses only a test or a text gets a short check of that fix",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0910-a-fail-that-misses-only-a-test-or-a-text-gets-a-short-check-of-that-fix/ticket.md",
-    "updated": "2027-01-01T16:06:30.817Z",
+    "updated": "2027-01-01T17:20:14.727Z",
     "after": [
       "AR0909"
     ]
@@ -7523,16 +7523,16 @@
   {
     "id": "AR0926",
     "title": "A project or role agent whose spawn was refused with restart due is not woken after the restart, so its approved tickets wait for the owner",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0926-a-project-or-role-agent-whose-spawn-was-refused-with-restart-due-is-not-woken/ticket.md",
-    "updated": "2027-01-01T16:27:52.801Z"
+    "updated": "2027-01-01T17:43:28.445Z"
   },
   {
     "id": "AR0927",
     "title": "An agent can still start a worker without a ticket through arthur schedule add",
-    "status": "in-progress",
+    "status": "merged",
     "path": "spec/features/AR0927-an-agent-can-still-start-a-worker-without-a-ticket-through-arthur-schedule-add/ticket.md",
-    "updated": "2027-01-01T16:25:04.849Z",
+    "updated": "2027-01-01T17:47:46.386Z",
     "after": [
       "AR0913"
     ]

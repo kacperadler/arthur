@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Retro 2027-01-01</title><style>:root{--ink:#0a0a0a;--paper:#ffffff;--grey:#f2f2f2;--blue:#0033ff;--red:#d40000}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,"Helvetica Neue",Arial,sans-serif}header{background:var(--ink);color:var(--paper);padding:32px 18px 24px;text-align:center;border-bottom:6px solid var(--blue)}header ul{list-style:none;padding:0}header h1{margin:0 auto;max-width:860px;font-size:30px;line-height:1.1;font-weight:800}header p{margin:12px auto 0;max-width:720px;color:#cfcfcf}main{max-width:900px;margin:0 auto;padding:0 16px 48px}li{margin:.3em 0}li.sub{margin-left:1.5em;list-style:circle}.red{color:var(--red)}h2{font-size:22px;line-height:1.2;font-weight:800;margin:40px 0 6px;padding-bottom:6px;border-bottom:3px solid var(--ink);text-align:center}code{font:13px ui-monospace,Menlo,monospace;background:var(--grey);color:var(--ink);padding:1px 4px;overflow-wrap:anywhere}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}.cols>div{border:2px solid var(--ink);padding:0 14px}.cols>div.after{border-color:var(--blue)}.cols p{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace}@media (max-width:640px){.cols{grid-template-columns:1fr}}.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper);color:var(--ink)}.tag.code{background:var(--ink);color:var(--paper)}.tag.static{border-color:var(--blue);color:var(--blue)}.tag.prose{border-color:#555555;color:#555555}.tag.you{border-color:var(--red);color:var(--red)}</style></head>
+<body>
+<header>
+<h1>Retro 2027-01-01</h1>
+<ul>
+<li>Job: 2027-01-01-retro-9cae3b08</li>
+<li>Merges up to: 036b778280e2281eadbe1f485267f57ed2e6176f</li>
+</ul>
+</header>
+<main>
+<h2>Period</h2>
+<ul>
+<li>25 December to 1 January: 62 tickets merged for about $424, or $6.85 each (the last retro: $13 each).</li>
+<li><strong>Built:</strong> the T3 Code plugin (AR0895 to AR0900, AR0928), role agents that own their jobs and talk to each other (AR0850, AR0851, AR0907), and Facebook Reels (AR0847).</li>
+<li><strong>Also built:</strong> safer Meta ads (AR0866 to AR0885), the first steps of the simpler prompts plan (AR0908 to AR0913), and all five tickets of the last retro.</li>
+<li><strong>Reviews:</strong> 59 tickets reviewed, 50 passed the first round (85%), 11 FAILs. AR0850 failed three times.</li>
+<li><strong>Why they failed:</strong> five reviews named behaviour no test held. Five named an outdated text, and none of those came after AR0876 (search by name) merged on 28 December. One named a false doc line.</li>
+<li><strong>Most expensive:</strong> AR0850 $29, AR0909 $24, AR0890 $23.</li>
+<li><strong>Went well:</strong> all 111 scored answers matched the recommendation. AR0910 now lets a fix of only a test or a text get a short check.</li>
+<li><strong>Went badly:</strong> you got 20 merge questions and said yes to each. About 14 steers told a worker that main had moved and its branch conflicted. Six jobs were cut at the 4-hour limit.</li>
+</ul>
+<h2>1. A ticket names the role and criteria files it will change, so its merge needs no second yes</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>All 20 merge questions of the period were answered "Merge it". I compared each merged branch with its ticket's Scope. In ten, the only held files I found were role, criteria or vision pages the Scope did not name.</li>
+<li>AR0877, AR0729, AR0876 and AR0851 (AR-D949 to AR-D952): each waited 31 to 32 hours after its PASS. AR0729 and AR0876 then merged within the same 80 minutes, and AR0876 had to resolve a conflict in <code>verify.md</code>.</li>
+<li>AR0899, AR0913, AR0847 and AR0907 (AR-D1037, AR-D1039, AR-D948, AR-D1041): waited 8.9, 8.6, 5.6 and 4.8 hours.</li>
+<li>AR0881 and AR0873 (AR-D957, AR-D958): waited 1.7 hours each.</li>
+<li><code>arthur merge --auto</code> already lets such a page in when the ticket's Scope names its exact path (AR0693). Neither the ticket template nor the coordinator's role says so.</li>
+</ul>
+<p>Why it matters: you approve the ticket, then approve the same change again hours later, while main moves on. With this, your approval of the ticket covers the pages it names, and the question tells you so. It has to be a sentence, because which pages a change makes outdated is a judgement. No class can do it: merge questions always go to you (AR-D603, AR0779).</p>
+<p>Scope: <code>packages/core/templates/ticket.md</code>, the guidance under <code>In:</code> in <code>## Scope</code></p>
+<div class="cols">
+<div><h3>Before</h3>
+<p><code>In:</code>
+<code>&lt;!-- - </code>path/to/file.ts<code>: what changes there. --&gt;</code></p></div>
+<div class="after"><h3>After</h3>
+<p><code>In:</code>
+<code>&lt;!-- - </code>path/to/file.ts<code>: what changes there. Search the roles, the criteria and the vision for the name of what changes, and name each such page the ticket will touch by its exact path in backticks, one line each; say in the approval question that it changes them. Where autoMerge is on, a page named here merges without a second question; one left out makes the merge wait for the owner. --&gt;</code></p></div>
+</div>
+<h2>2. The plugin API page stops growing a list that every branch appends to</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>I replayed the period's merges: 18 conflicted, 8 of them in <code>docs/plugin-api.md</code>, more than in any other file.</li>
+<li>Five of the 8 were two branches each adding a last line to "Changes since entry 51": AR0882 with AR0881, AR0746 with AR0882, AR0883 with AR0888, AR0890 with AR0895, and AR0911 with AR0912. In four of them it was the only conflicting file.</li>
+<li>Corrections: five steers name this file, two of them on branches that had already passed review.</li>
+<li>AR0882 and AR0883: each needed a second review, and they cost $11.33 and $12.27.</li>
+</ul>
+<p>Why it matters: each conflict makes a finished worker reload its conversation, merge main and rerun every check. The list repeats what the tables on the same page and the ticket's Decisions say. Git's automatic "keep both lines" merge is not safe here: the other three conflicts were in table rows, which it would silently duplicate.</p>
+<p>Scope: <code>docs/plugin-api.md</code>, the first paragraph under "Changes since entry 51"</p>
+<div class="cols">
+<div><h3>Before</h3>
+<p>Each decided in the ticket that made it.</p></div>
+<div class="after"><h3>After</h3>
+<p>Each decided in the ticket that made it. The list is closed: add no entry, since two branches that each add a last line conflict. A change from now on goes into the table row or paragraph of the member, type, event, name or module it changes, with its ticket's id there, and into that ticket's Decisions.</p></div>
+</div>
+<h2>3. A worker breaks by hand what <code>mutate</code> cannot, not only conditions</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>AR0866 review-1.md, F1: a note had to be written before the request went out. Moving it after the request passed all 226 tests; <code>mutate</code> reported 63 of 63 caught.</li>
+<li>AR0879 review-1.md, F1: the upper limit of a character range was off by one in no test; <code>mutate</code> reported 23 of 23 caught.</li>
+<li>AR0904 review-1.md, F1: the branch changed what a test's calls print, and so blinded that test for a line it had not touched.</li>
+<li>AR0909 review-1.md, F1: <code>machine: "local"</code> could be removed from a call, because the test checked a value that is also the default.</li>
+<li>AR0910 review-1.md, F1 to F4: a project lookup, the start of a folder name, a Git path prefix and a skipped review were each untested.</li>
+</ul>
+<p>Why it matters: these are five of the 11 FAILs, and in each the worker trusted a nearly clean <code>mutate</code> result. I tried code first and added two kinds of mutant to a copy of <code>mutate</code>. The ones for AR0909 and AR0910 came out at numbers 186 of 240 and 176 of 362, past the worker's 100, so they would not have prevented either FAIL. The sentence exists already but names only conditions.</p>
+<p>Scope: <code>.agents/arthur/criteria/verify.md</code>, the last sentence of step 3</p>
+<div class="cols">
+<div><h3>Before</h3>
+<p>For a condition it does not reach: invert or remove it, run that package's test files that import it, see one fail, and restore it with <code>git checkout -- &lt;file&gt;</code>.</p></div>
+<div class="after"><h3>After</h3>
+<p>A clean count does not cover what it never tries, so for each key behavior of the ticket, before the final message, break by hand: a condition it does not reach (invert or remove it); two steps whose order matters (swap them); an option or argument passed on (remove it, and check that the test's expected value is not also the default); the end of a range and the start or end of a pattern (move or drop it); and, where you changed a test's input or a fake, the older behavior that test held. Each time run that package's test files that import it, see one fail, and restore it with <code>git checkout -- &lt;file&gt;</code>; name in the final message what you broke and the test that failed.</p></div>
+</div>
+<h2>4. A job's default time limit goes from 4 to 8 hours</h2>
+<p>Kind: chore</p>
+<p>Evidence:</p>
+<ul>
+<li>Corrections: six continues follow a stop at the 240-minute limit, five of them naming <code>npm run mutate</code> ("42 mutants left", "on the clean tip").</li>
+<li>AR0884 (AR-D986): out of time during <code>mutate</code>. Reloading its conversation cost $2.92 and led to a budget question to you.</li>
+<li>AR0910 review-1.md: two calls of 25 minutes tried 18 mutants. At that speed the 100 a worker must run take about 4.6 hours, more than the whole limit.</li>
+<li>AR0905's review: five calls for its 100 mutants.</li>
+<li>AR0751 raised the limit from 2 to 4 hours for this same reason in November.</li>
+</ul>
+<p>Why it matters: a cut job has done its work and pays again only to reload. Risk: a stuck job could hold one of the 6 slots for 8 hours. Its budget and the loop stop still end it, and Arthur's own work is capped at 3 slots. This is the second raise, so if 8 hours is not enough either, <code>mutate</code> itself must get faster.</p>
+<p>Scope: <code>packages/core/src/config.ts</code>, the <code>timeoutMinutes</code> default in the <code>jobs</code> block</p>
+<div class="cols">
+<div><h3>Before</h3>
+<p><code>timeoutMinutes: core.jobs?.timeoutMinutes ?? 240,</code></p></div>
+<div class="after"><h3>After</h3>
+<p><code>timeoutMinutes: core.jobs?.timeoutMinutes ?? 480,</code></p></div>
+</div>
+<h2>Dead sentences</h2>
+<p>I judged these from the period's reviews, findings, corrections and board, and did not read every shipped role in full, so the list may be incomplete.</p>
+<ul>
+<li><code>packages/delivery/roles/coordinator/review-limit.md</code> and <code>review-failed-limit.md</code>: both whole. No branch reached four FAILs.</li>
+<li><code>packages/delivery/roles/content-review.md</code>: the whole role. No content ticket merged.</li>
+<li><code>packages/projects/roles/onboarding.md</code> and <code>packages/projects/roles/coordinator/onboarding-ended.md</code>: both whole. [INFERENCE] No review, finding or correction shows an onboarding.</li>
+<li><code>packages/orchestration/roles/coordinator/reply-not-sent.md</code>: its one sentence. [INFERENCE] Nothing in the period names it.</li>
+<li><code>packages/orchestration/roles/coordinator.md:44-45</code>: the two YouTrack lines. [INFERENCE]</li>
+<li><code>packages/delivery/roles/reviewer.md</code>: "A file it still shows as binary (<code>Binary files ... differ</code>) you read on disk in your checkout, every changed line of it; a file you did not read that way fails the review."</li>
+<li><code>.agents/arthur/criteria/review.md</code>: "Something listens on a public address, or a text that is not English reaches code, docs or the user."</li>
+<li><code>packages/core/roles/worker.md</code>: "…and never symlink another checkout into it."</li>
+</ul>
+</main>
+</body></html>

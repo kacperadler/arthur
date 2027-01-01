@@ -16,9 +16,9 @@ export const FEATURE = /(?:^|\/)(spec\/features\/([A-Z]+\d{4,})-[^/]+)\//;
 const TICKET = /^spec\/features\/[A-Z]+\d{4,}-[^/]+\/ticket\.md$/;
 // Under a ticket's Goal: it gets a plan the owner approves before a worker; any spelling, case or language but `- Plan: yes` is refused.
 const MARK = /^\s*(?:[-*+–]|\d+[.)])\s*\**plan\**\s*:/i;
-// Under it too: a worker at high whatever the kind (spawn-rules.ts). Any other line that opens with Effort and a `:`, a `=` or high, whatever stands
-// before it but a quote's `>`, is refused, so no spelling runs the ticket at a lower level (AR0911).
-const EFFORT = /^[^\p{L}>]*effort(?:\**\s*[:=]|\W+high\b)/iu;
+// Under it too: a worker at high whatever the kind (spawn-rules.ts). Any other bullet whose first word is Effort is refused, in any case or emphasis, and
+// any other line that opens with Effort and a `:`, a `=` or high, but no quote (`>`), so no such spelling runs the ticket at a lower level (AR0911).
+const EFFORT = /^(?:\s*(?:[\p{Pd}+•]|\*\s|\d+[.)])(?:\[x\]|[^\p{L}>])*effort(?!\p{L})|[^\p{L}>]*effort[\W_]*(?:[:=]|high\b))/iu;
 // Under its Decisions: the owner's approval of the plan.md that commit holds, with the decision id `arthur decision answer` wrote
 // at its end (a cut line's too); and that answer's decision as the log holds it.
 const APPROVED = /^- \d{4}-\d\d-\d\d: Plan approved by the owner: plan\.md at ([0-9a-f]{7,40})\b(?:.*\(([A-Z]+-D\d+)\b[^()]*\)\s*$)?/;

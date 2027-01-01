@@ -98,7 +98,10 @@ test("roles.model without a ticket gives the worker's own level and its levels b
 test("a line under the Goal that opens with Effort and is not exactly - Effort: high refuses the worker, whatever its spelling; prose and a quote do not", async (t) => {
 	const bullets = ["* Effort: high", "• Effort: high", "1. Effort: high", "- [ ] Effort: high", "  - Effort: high", "Effort: high", "`- Effort: high`"];
 	const wrong = [...bullets, "- Effort: High", "- effort: high", "- EFFORT: HIGH", "- **Effort**: high", "- **Effort:** high", "- Effort:high", "- Effort : high", "- Effort = medium", "- Effort high", "- Effort: medium", "- Effort: high for the payments", "- Effort:"];
-	const fine = ["No Effort line here.", "Effort is small, the highest risk is the date.", "We judged the effort: small.", "> - Effort: low", "- Efforts: none"];
+	// A bullet whose first word is Effort, whatever follows it; the first five are the spellings the review of AR0911 found.
+	const worded = ["- _Effort_: high", "- __Effort__: high", "- Effort level: high", "- Effort (money): high", "- Effort is high", "- Effort", "- ***EFFORT*** level: high", "- ~~Effort~~ is high", "- [x] Effort: high", "- [ ] Effort is high"];
+	wrong.push(...worded, ...["*", "+", "•", "–", "—", "1.", "2)", "  -", "-\t"].map((bullet) => `${bullet} Effort is high`), "_Effort_: high", "__Effort__ high");
+	const fine = ["No Effort line here.", "Effort is small, the highest risk is the date.", "**Effort** is small.", "We judged the effort: small.", "- We judged the effort: small.", "> - Effort: low", "> - Effort is low", "- Efforts: none"];
 	const { fake, jobs, home, task } = await load(t, { thinking: "medium" }, [...wrong, ...fine, "- Effort: high\n- Effort: low"].map((line) => `- Kind: feat\n${line}`));
 	const reason = (number: number, line: string) => `AC${String(number).padStart(4, "0")}: its Goal line "${line.trim()}" is not "- Effort: high", the one accepted form`;
 	for (const [index, line] of wrong.entries()) await assert.rejects(jobs.spawn({ task: task(index + 1) }), { message: `refused by orchestration: ${reason(index + 1, line)}` }, line);

@@ -48,3 +48,5 @@ Out:
 ## Decisions
 
 - 2027-01-01: The owner asked for this in a project's chat; that project's agent passed it on.
+- 2027-01-01: Ticket approved by the owner: AR0929, alerts that a site is down go to the chat of its project, also in silent mode, budget $16.65; and the check of the API he asked for is switched on; the owner: "AR-D1042 1, AR-D1043 1, AR-D1044 1" (AR-D1042)
+- 2027-01-01: An alert that a site is down comes without a sound at night, as every message does; the owner: "AR-D1042 1, AR-D1043 1, AR-D1044 1" (AR-D1043)

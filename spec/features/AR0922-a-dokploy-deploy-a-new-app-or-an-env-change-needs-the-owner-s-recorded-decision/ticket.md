@@ -43,3 +43,4 @@ Out:
 - 2026-12-31: Ticket approved by the owner: AR0922, a Dokploy write needs the recorded yes of the owner, budget $8.64; the owner: "AR-D1023 1" (AR-D1023)
 - 2027-01-01: Line budget of `dokploy` 900 to 950 (945 lines counted); `orchestration` stays at 3950, full to its last line.
 - 2027-01-01: A review's budget goes from $2 to $3; a larger budget of a big change stays as it is; the owner: "AR-D1040 1" (AR-D1040)
+- 2027-01-01: Merge AR0922 (a Dokploy deploy, a new app or an env change needs his recorded yes) into main; the owner: "AR-D1042 1, AR-D1043 1, AR-D1044 1" (AR-D1044)

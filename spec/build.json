@@ -7550,9 +7550,9 @@
   {
     "id": "AR0929",
     "title": "A site that is down is told in the chat of its project, also while the silent mode is on",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0929-a-site-that-is-down-is-told-in-the-chat-of-its-project-also-while-the-silent/ticket.md",
-    "updated": "2027-01-01T14:41:37.084Z",
+    "updated": "2027-01-01T18:05:57.854Z",
     "after": [
       "AR0907"
     ]

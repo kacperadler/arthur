@@ -29,7 +29,7 @@ async function load(t: TestContext, url: string, timeZone = "UTC") {
 	const uses: unknown[] = [];
 	fake.provide("decision.owner", (use: { readonly id: string; readonly what: string }) => {
 		uses.push(use);
-		if (gate.approved !== undefined && use.what !== gate.approved) return `${use.id} lets through ${gate.approved}, not ${use.what}: the draft, time or post changed since his yes; ask the owner again with --what '${use.what}'`;
+		if (gate.approved !== undefined && use.what !== gate.approved) return `${use.id} lets through ${gate.approved}, not ${use.what}: this write is not the one he approved; ask the owner again with --what '${use.what}'`;
 		return gate.why;
 	});
 	await fake.setup(plugin);
@@ -323,7 +323,7 @@ test("unschedule keys the scheduled post's id; an id rewritten in draft.json aft
 	writeFileSync(path, JSON.stringify({ ...draft, states: { ...draft.states, facebook: { ...draft.states.facebook, id: `${PAGE.id}_666` } } }));
 	graph.seen.length = 0;
 	const edited = key.replace(post, `${PAGE.id}_666`);
-	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D2")), `SH-D2 lets through ${key}, not ${edited}: the draft, time or post changed since his yes; ask the owner again with --what '${edited}'`);
+	assert.equal(await refusal(run("unschedule", "1", "--decision", "SH-D2")), `SH-D2 lets through ${key}, not ${edited}: this write is not the one he approved; ask the owner again with --what '${edited}'`);
 	assert.equal(graph.seen.length, 0, "the fake Graph API gets no request");
 	assert.equal(state("1")?.id, `${PAGE.id}_666`, "the draft stays as the hand left it");
 	// With the id the owner saw back in place, the same yes deletes that post alone.

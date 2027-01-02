@@ -11,6 +11,8 @@ export type Instance = {
 	readonly base: string;
 	readonly token: string;
 	readonly timeoutSeconds: number;
+	// A write's: throws unless the owner's decision lets it through (dokploy-decision.ts), asked before its first request.
+	readonly ask?: () => void;
 };
 
 // A Dokploy id (nanoid's alphabet), as `source` checks the GitHub app's: all a command puts into a query, besides `source`'s `--repo`.
@@ -21,6 +23,7 @@ export const NOTHING = "nothing was asked of Dokploy";
 // The JSON `procedure` (e.g. `application.one`) answers with `query`, or to `send` posted; `what` names what was asked, for a
 // 404 and any other refusal; `hide`: values sent that Dokploy's error text must not show (a database error quotes its input).
 export async function call(instance: Instance, procedure: string, query: Readonly<Record<string, string>>, what: string, send?: FormData | Readonly<Record<string, unknown>>, hide: readonly string[] = []): Promise<unknown> {
+	instance.ask?.();
 	const { label, tokenEnv, token, base, timeoutSeconds } = instance;
 	const url = new URL(`${base}/api/${procedure}`);
 	for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);

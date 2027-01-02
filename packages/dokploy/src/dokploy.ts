@@ -6,7 +6,8 @@ import { checkOptions } from "./dokploy-options.ts";
 // The dokploy plugin (AR0588): the owner's Dokploy servers as instances, each project's `dokploy.project({ instance?, app })`
 // picking one and its application; `arthur dokploy` reads them, and uploads or deploys (AR0603), creates and sets up an app
 // (AR0654), connects it to its GitHub repository (AR0680), makes a Postgres beside it (AR0681) and schedules its backups (AR0682)
-// on the owner's word: docs/commands/dokploy.md. The coordinator only: the command runs in no job. It needs the project list: `projects` first.
+// on the owner's word, his recorded decision from an agent's session (AR0922): docs/commands/dokploy.md. The coordinator only: the
+// command runs in no job. It needs the project list: `projects` first.
 
 export type InstanceOptions = { readonly name?: string; readonly url: string; readonly tokenEnv: string };
 // A project's piece: its Dokploy application, on the instance it names, else the unnamed one.
@@ -45,7 +46,7 @@ export function dokploy(options: DokployOptions): Plugin {
 			});
 			// A value typed by mistake after `env <app> set`, as `<NAME>=<value>` too, or after `env set <NAME>`, is past the 3 words logged (AR0764, AR0769).
 			const doc = new URL("../docs/commands/dokploy.md", import.meta.url);
-			host.commands.register({ name: "dokploy", doc, loggedWords: 3, run: ({ args, project }) => dokployCommand(servers, projects, args, project) });
+			host.commands.register({ name: "dokploy", doc, loggedWords: 3, run: ({ args, project }) => dokployCommand(host, servers, projects, args, project) });
 		},
 	};
 }

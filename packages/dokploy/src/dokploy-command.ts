@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+import type { Host } from "@arthur/core/plugin";
 import { call, field, ID, type Instance, NOTHING, text } from "./dokploy-api.ts";
 import { parseArgs, USAGE } from "./dokploy-args.ts";
+import { decided } from "./dokploy-decision.ts";
 import { envCommand } from "./dokploy-env.ts";
 import { backupPostgres, createPostgres, postgresStatus } from "./dokploy-postgres.ts";
 import { createApp, setupApp } from "./dokploy-setup.ts";
@@ -9,8 +12,8 @@ import { zipOf } from "./dokploy-zip.ts";
 // `arthur dokploy apps|app|status|upload|deploy|create|setup|env|source|postgres` (AR0588, AR0603, AR0654, AR0680, AR0681,
 // AR0682): the projects, applications and deployments of the owner's Dokploy servers, on the instance a call names or a project's
 // `dokploy.project(...)` picks, and an upload, a deploy, a new app, its setup, its source and a Postgres beside it, with its
-// backups, on the owner's word: docs/commands/dokploy.md. Every refusal of the call's words comes before the first request, so a
-// refused call asks Dokploy nothing.
+// backups, on the owner's word, his recorded decision from an agent's session (AR0922): docs/commands/dokploy.md. Every refusal
+// of the call's words comes before the first request, so a refused call asks Dokploy nothing.
 
 // A project of the list, and what its `dokploy.project(...)` names: the instance and the application's id.
 export type Deployed = { readonly name: string; readonly app: { readonly instance: Instance; readonly id: string } | undefined };
@@ -19,13 +22,13 @@ export type Deployed = { readonly name: string; readonly app: { readonly instanc
 const SHOWN = 5;
 
 // Writes its output; a refusal throws, wrong usage is exit code 2.
-export async function dokployCommand(servers: readonly Instance[], projects: readonly Deployed[], args: readonly string[], name: string | undefined): Promise<number> {
+export async function dokployCommand(host: Host, servers: readonly Instance[], projects: readonly Deployed[], args: readonly string[], name: string | undefined): Promise<number> {
 	const parsed = parseArgs(args);
 	if (parsed === undefined) {
 		console.error(USAGE);
 		return 2;
 	}
-	const { verb, rest, one } = parsed;
+	const { verb, write, rest, one } = parsed;
 	const named = one("--instance");
 	const names = servers.map((each) => each.label).join(", ");
 	const asked = named === undefined ? undefined : servers.find((each) => each.name === named);
@@ -33,15 +36,22 @@ export async function dokployCommand(servers: readonly Instance[], projects: rea
 	if (verb === "apps") return apps(asked === undefined ? servers : [asked]);
 	// The call that shows how a write goes on, picking the app the way this one did.
 	const next = (then: string, app: string | undefined) => ["arthur dokploy", then, app, named && `--instance ${named}`, name && `--project ${name}`].filter(Boolean).join(" ");
-	if (verb === "create") return createApp(pick(servers, projects, name, asked), rest[0] ?? "", one("--dokploy-project") ?? "", one("--environment"), (id) => next("setup", id));
+	// The instance a write calls, `words` those after its verb as the owner's decision names them; a read's as it is.
+	const on = (instance: Instance, words = rest) => (write ? decided(host, instance, parsed, words, name) : instance);
+	if (verb === "create") return createApp(on(pick(servers, projects, name, asked)), rest[0] ?? "", one("--dokploy-project") ?? "", one("--environment"), (id) => next("setup", id));
 	if (verb === "postgres") {
 		if (rest[0] === "status") return postgresStatus(pick(servers, projects, name, asked), rest[1] ?? "");
 		const backup = { destination: one("--destination") ?? "", schedule: one("--schedule") ?? "", keep: one("--keep") };
-		if (rest[0] === "backup") return backupPostgres(pick(servers, projects, name, asked), rest[1] ?? "", backup, next);
-		return createPostgres(...target(servers, projects, name, asked, rest[1]), rest[2] ?? "", { version: one("--version"), env: one("--env") }, next);
+		if (rest[0] === "backup") return backupPostgres(on(pick(servers, projects, name, asked)), rest[1] ?? "", backup, next);
+		const [server, beside] = target(servers, projects, name, asked, rest[1]);
+		return createPostgres(on(server), beside, rest[2] ?? "", { version: one("--version"), env: one("--env") }, next);
 	}
 	const app = verb === "upload" ? rest.slice(0, -1)[0] : rest[0];
-	const [instance, id] = target(servers, projects, name, asked, app);
+	const [server, id] = target(servers, projects, name, asked, app);
+	const upload = verb === "upload" ? zipOf(rest.at(-1) ?? "") : undefined;
+	// What is uploaded is named by its bytes too: a file changed after his yes is another upload.
+	const sent = upload === undefined ? [] : [rest.at(-1) ?? "", `sha256:${createHash("sha256").update(upload.zip).digest("hex").slice(0, 12)}`];
+	const instance = on(server, verb === "upload" || verb === "deploy" ? [id, ...sent] : undefined);
 	const follow = (then: string) => next(then, app);
 	if (verb === "setup") return setupApp(instance, id, { dockerfile: one("--dockerfile"), context: one("--context"), domain: one("--domain"), port: one("--port"), volume: one("--volume") }, follow);
 	if (verb === "env") return envCommand(instance, id, rest.slice(1), follow);
@@ -51,7 +61,6 @@ export async function dokployCommand(servers: readonly Instance[], projects: rea
 		console.log(`app ${id} on instance ${instance.label}: Dokploy queued a deployment; to follow it: ${follow("status")}`);
 		return 0;
 	}
-	const upload = verb === "upload" ? zipOf(rest.at(-1) ?? "") : undefined;
 	const item = await call(instance, "application.one", { applicationId: id }, `app ${id}`);
 	const heading = `${text(field(item, "name"))} (${id}) on instance ${instance.label}`;
 	if (upload !== undefined) {

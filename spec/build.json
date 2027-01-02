@@ -7403,9 +7403,9 @@
   {
     "id": "AR0914",
     "title": "The approved budget of a ticket is recorded, and a spawn above it is refused",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0914-the-approved-budget-of-a-ticket-is-recorded-and-a-spawn-above-it-is-refused/ticket.md",
-    "updated": "2027-01-02T02:12:32.119Z",
+    "updated": "2027-01-02T10:16:50.503Z",
     "after": [
       "AR0726",
       "AR0913"

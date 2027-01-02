@@ -7403,9 +7403,9 @@
   {
     "id": "AR0914",
     "title": "The approved budget of a ticket is recorded, and a spawn above it is refused",
-    "status": "planned",
+    "status": "in-progress",
     "path": "spec/features/AR0914-the-approved-budget-of-a-ticket-is-recorded-and-a-spawn-above-it-is-refused/ticket.md",
-    "updated": "2026-12-31T10:19:59.993Z",
+    "updated": "2027-01-01T22:04:24.239Z",
     "after": [
       "AR0726",
       "AR0913"
@@ -7488,9 +7488,9 @@
   {
     "id": "AR0922",
     "title": "A Dokploy deploy, a new app or an env change needs the owner's recorded decision",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0922-a-dokploy-deploy-a-new-app-or-an-env-change-needs-the-owner-s-recorded-decision/ticket.md",
-    "updated": "2027-01-01T21:36:35.486Z"
+    "updated": "2027-01-01T22:45:20.013Z"
   },
   {
     "id": "AR0923",

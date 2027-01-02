@@ -39,3 +39,4 @@ Out:
 
 - 2026-12-30: Source: T8 of the AR0903 plan (plan.md at 8620a792), approved by the owner (AR-D1005).
 - 2026-12-31: Ticket approved by the owner: AR0914, the approved budget is recorded and a spawn above it refused, budget $8.64; the owner: "AR-D1018 1" (AR-D1018)
+- 2027-01-02: The line budget of `orchestration` goes from 4050 to 4100: the package already counted 4044 before this change (the worker, at 5d937749).

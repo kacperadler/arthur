@@ -36,7 +36,7 @@ export function decisionUse(host: Host, sessions: readonly Session[]): void {
 function refusal(host: Host, sessions: readonly Session[], { id, what, kind, ticket, job, use, project }: Use): string {
 	const outside = kind === "outside";
 	const [flag, approves] = [use.startsWith("merge ") && what.startsWith("--"), kind === "plan" || kind === "merge" || outside];
-	const of = `${approves ? " --option '<the approval>'" : ""}${ticket !== undefined ? ` --ticket ${ticket}` : job !== undefined ? ` --job ${job}` : project !== undefined ? ` --project ${project}` : ""}`;
+	const of = `${approves ? " --option '<the approval>'" : ""}${ticket !== undefined ? ` --ticket ${ticket}` : job !== undefined ? ` --job ${job}` : project !== undefined ? ` --project ${project}` : ""}${kind === "plan" ? " --budget <usd>" : ""}`;
 	if (id === "") return `${what} needs the owner's decision: arthur decision ask --kind ${kind}${flag ? ` --what ${what}` : outside ? ` --what '${what}'` : ""} --question '<what he decides>'${of}, his answer recorded with arthur decision answer${approves ? " <its id> --picked 1" : ""}, then ${outside ? "the same command with" : what} --decision <its id>`;
 	const upper = id.toUpperCase();
 	let found: Decision | undefined;

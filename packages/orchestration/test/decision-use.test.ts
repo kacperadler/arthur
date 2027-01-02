@@ -181,7 +181,7 @@ test("a plain merge takes any owner's merge decision of its ticket, flags or non
 	assert.equal(call({ ...plain, id: flagged }), "", "one for --no-ci lets the merge with CI through too");
 	assert.equal(used(none), `merge ${JOB}`);
 	const planned = (id: string, ticket = "AC0001") => fake.host.call<string>("decision.owner", { id, what: `arthur ticket status ${ticket} planned`, kind: "plan", ticket, use: `planned ${ticket}` });
-	assert.equal(planned(""), "arthur ticket status AC0001 planned needs the owner's decision: arthur decision ask --kind plan --question '<what he decides>' --option '<the approval>' --ticket AC0001, his answer recorded with arthur decision answer <its id> --picked 1, then arthur ticket status AC0001 planned --decision <its id>");
+	assert.equal(planned(""), "arthur ticket status AC0001 planned needs the owner's decision: arthur decision ask --kind plan --question '<what he decides>' --option '<the approval>' --ticket AC0001 --budget <usd>, his answer recorded with arthur decision answer <its id> --picked 1, then arthur ticket status AC0001 planned --decision <its id>");
 	const question = await owners("question", "--ticket", "AC0001");
 	assert.equal(planned(question), `${question} is a question question, not plan: arthur ticket status AC0001 planned takes a plan decision`);
 	const approval = await owners("plan", "--ticket", "AC0001");

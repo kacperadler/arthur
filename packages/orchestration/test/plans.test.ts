@@ -240,7 +240,7 @@ test("a plan approval counts only as the owner's own answer, in his message, to 
 	const proved = await approve(filed);
 	const line = (id?: string) => `- 2026-01-01: Plan approved by the owner: plan.md at ${filed}; the owner: "ok"${id === undefined ? "" : ` (${id})`}\n`;
 	const refused = (ids: string) =>
-		`refused by orchestration: AC0001: the approval of its plan.md (${ids}) is no plan decision of AC0001 in the decision log that the owner answered in his own message, picking option 1 and approving that commit; ask him: arthur decision ask --kind plan --ticket AC0001`;
+		`refused by orchestration: AC0001: the approval of its plan.md (${ids}) is no plan decision of AC0001 in the decision log that the owner answered in his own message, picking option 1 and approving that commit; ask him: arthur decision ask --kind plan --ticket AC0001 --budget <usd>`;
 	for (const [decisions, ids] of [
 		[line(), "no decision id"],
 		[line("AC-D99"), "AC-D99"],

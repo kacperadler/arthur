@@ -91,6 +91,9 @@ export function sessionOf(list: readonly Session[], env: NodeJS.ProcessEnv = pro
 	return ancestors().map((each) => agents.get(each)).find((each) => each !== undefined);
 }
 
+// Whether this process runs in an agent's session; the variable alone marks that of a removed agent, which runs on until `arthur run` starts again.
+export const inAgent = (list: readonly Session[]): boolean => Boolean(process.env.ARTHUR_ORCHESTRATION_FOLDER) || sessionOf(list) !== undefined;
+
 // The agent a session's pid file names, `<pid> <start time>` (coordinator.ts); "" without a file that reads.
 function agentOf(folder: string): string {
 	try {

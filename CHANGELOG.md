@@ -4,6 +4,12 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 ## Unreleased
 
+### 2027-01-02
+
+#### Fixed
+
+- AR0922 A Dokploy deploy, a new app or an env change needs the owner's recorded decision (6a6dbe12)
+
 ### 2027-01-01
 
 #### Added

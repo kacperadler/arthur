@@ -7488,9 +7488,9 @@
   {
     "id": "AR0922",
     "title": "A Dokploy deploy, a new app or an env change needs the owner's recorded decision",
-    "status": "done",
+    "status": "merged",
     "path": "spec/features/AR0922-a-dokploy-deploy-a-new-app-or-an-env-change-needs-the-owner-s-recorded-decision/ticket.md",
-    "updated": "2027-01-01T22:45:20.013Z"
+    "updated": "2027-01-02T00:20:41.495Z"
   },
   {
     "id": "AR0923",

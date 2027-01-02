@@ -10,6 +10,7 @@ Generated from the merged tickets of `spec/build.json` by `arthur changelog`; a 
 
 - AR0914 The approved budget of a ticket is recorded, and a spawn above it is refused (d367a7db)
 - AR0922 A Dokploy deploy, a new app or an env change needs the owner's recorded decision (6a6dbe12)
+- AR0930 An agent can still ask for a ticket approval without a budget, and that ticket then has no limit (22221779)
 
 ### 2027-01-01
 

@@ -7403,9 +7403,9 @@
   {
     "id": "AR0914",
     "title": "The approved budget of a ticket is recorded, and a spawn above it is refused",
-    "status": "in-progress",
+    "status": "done",
     "path": "spec/features/AR0914-the-approved-budget-of-a-ticket-is-recorded-and-a-spawn-above-it-is-refused/ticket.md",
-    "updated": "2027-01-01T22:04:24.239Z",
+    "updated": "2027-01-02T02:12:32.119Z",
     "after": [
       "AR0726",
       "AR0913"
@@ -7555,6 +7555,16 @@
     "updated": "2027-01-01T21:43:02.249Z",
     "after": [
       "AR0907"
+    ]
+  },
+  {
+    "id": "AR0930",
+    "title": "An agent can still ask for a ticket approval without a budget, and that ticket then has no limit",
+    "status": "planning",
+    "path": "spec/features/AR0930-an-agent-can-still-ask-for-a-ticket-approval-without-a-budget-and-that-ticket/ticket.md",
+    "updated": "2027-01-02T02:12:53.596Z",
+    "after": [
+      "AR0914"
     ]
   }
 ]

@@ -7560,11 +7560,21 @@
   {
     "id": "AR0930",
     "title": "An agent can still ask for a ticket approval without a budget, and that ticket then has no limit",
-    "status": "in-progress",
+    "status": "review",
     "path": "spec/features/AR0930-an-agent-can-still-ask-for-a-ticket-approval-without-a-budget-and-that-ticket/ticket.md",
-    "updated": "2027-01-02T10:17:28.404Z",
+    "updated": "2027-01-02T12:09:09.394Z",
     "after": [
       "AR0914"
+    ]
+  },
+  {
+    "id": "AR0931",
+    "title": "An agent can start a worker on a ticket the owner has not approved by writing its path with two dots",
+    "status": "planning",
+    "path": "spec/features/AR0931-an-agent-can-start-a-worker-on-a-ticket-the-owner-has-not-approved-by-writing/ticket.md",
+    "updated": "2027-01-02T12:09:28.140Z",
+    "after": [
+      "AR0930"
     ]
   }
 ]

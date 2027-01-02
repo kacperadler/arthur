@@ -7560,9 +7560,9 @@
   {
     "id": "AR0930",
     "title": "An agent can still ask for a ticket approval without a budget, and that ticket then has no limit",
-    "status": "planning",
+    "status": "planned",
     "path": "spec/features/AR0930-an-agent-can-still-ask-for-a-ticket-approval-without-a-budget-and-that-ticket/ticket.md",
-    "updated": "2027-01-02T02:12:53.596Z",
+    "updated": "2027-01-02T10:12:21.671Z",
     "after": [
       "AR0914"
     ]

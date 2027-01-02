@@ -42,3 +42,4 @@ Out:
 ## Decisions
 
 - 2027-01-02: Source: F1 of AR0914, and two notes of its review (2027-01-02-review-64909631).
+- 2027-01-02: Ticket approved by the owner: AR0930, an approval question of an agent must name the budget, budget $8.64; the owner: "AR-D1046 1, AR-D1047 1" (AR-D1047)

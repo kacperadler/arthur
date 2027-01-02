@@ -19,7 +19,8 @@ export const DECISION_ID = /^([A-Z]+)-D(\d+)$/;
 // The longest Decisions line; a longer one has the owner's words cut.
 export const LINE = 400;
 
-export type Ask = { readonly record: "ask"; readonly id: string; readonly time: string; readonly project: string; readonly kind: string; readonly question: string; readonly options: readonly string[]; readonly recommend?: number | string; readonly ticket?: string; readonly job?: string; readonly what?: readonly string[]; readonly class?: Class };
+// `budgetUsd` the most the ticket's worker may have once the owner approves a plan question (plans.ts, AR0914).
+export type Ask = { readonly record: "ask"; readonly id: string; readonly time: string; readonly project: string; readonly kind: string; readonly question: string; readonly options: readonly string[]; readonly recommend?: number | string; readonly ticket?: string; readonly budgetUsd?: number; readonly job?: string; readonly what?: readonly string[]; readonly class?: Class };
 // `message` the number of the owner's channel message that holds his words (decision-proof.ts), on his own answers since AR0664.
 export type Answer = { readonly record: "answer"; readonly id: string; readonly time: string; readonly decided: string; readonly picked?: number; readonly words: string; readonly message?: number };
 export type Close = { readonly record: "close"; readonly id: string; readonly time: string; readonly reason: string };
@@ -64,6 +65,7 @@ function problem(value: unknown, asked: ReadonlyMap<string, string>, prefix: str
 		if ([each.options, each.what ?? []].some((list) => !Array.isArray(list) || !list.every((one) => typeof one === "string"))) return "options or what not a list of texts";
 		if (["ticket", "job"].some((key) => key in each && !text(key))) return "a ticket or job not a text";
 		if ("recommend" in each && !(text("recommend") || Number.isInteger(each.recommend))) return "recommend neither a number nor a text";
+		if ("budgetUsd" in each && !(typeof each.budgetUsd === "number" && each.budgetUsd > 0)) return "budgetUsd not a number above 0";
 		return classProblem(each, asked, KINDS);
 	}
 	if (!asked.has(each.id)) return `no ask of ${each.id} above it`;

@@ -14,7 +14,7 @@ import { type Session, sessionOf } from "./sessions.ts";
 // docs/commands/decision.md and decisions.md.
 
 const USAGE = [
-	"usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--job <id>] [--what --unreviewed|--no-ci|<key>]... [--option <text>]... [--recommend <n or text>]",
+	"usage: arthur decision ask --kind <kind> --question <text> [--ticket <id>] [--budget <usd>] [--job <id>] [--what --unreviewed|--no-ci|<key>]... [--option <text>]... [--recommend <n or text>]",
 	"       arthur decision answer <id> --decided <one line> [--picked <n>] <the owner's words>",
 	"       arthur decision close <id> <reason>",
 	"       arthur decision class propose --kind <kind> --match <text> --decided <one line> --backed-by <id>...",
@@ -76,9 +76,9 @@ export function decisionCommands(host: Host, sessions: readonly Session[]): Comm
 			const sub = verb === "class" ? (rest[0] ?? "") : "";
 			// Also when it is refused below: the agent then asks in its reply alone, which still goes to the owner.
 			if (verb === "ask" || sub === "propose") askedOwner(sessionOf(sessions)?.folder);
-			const read = verb === "ask" ? parse(rest, ["--kind", "--question", "--ticket", "--job", "--what", "--option", "--recommend"], ["--what", "--option"]) : sub === "propose" ? parse(rest.slice(1), ["--kind", "--match", "--decided", "--backed-by"], ["--backed-by"]) : parse(sub === "" ? rest : rest.slice(1), verb === "answer" ? ["--decided", "--picked"] : []);
-			// `ask` takes no words; `--what` only with --kind merge (a flag, AR0533) or outside (its key); `propose` only ids after --backed-by, the rest an id first.
-			const words = read === undefined ? false : sub === "propose" ? read.words.length === 0 || read.flags["--backed-by"] !== undefined : (verb === "ask") === (read.words.length === 0) && (read.flags["--what"] ?? []).every((flag) => (read.flags["--kind"]?.[0] === "merge" && ["--unreviewed", "--no-ci"].includes(flag)) || read.flags["--kind"]?.[0] === "outside");
+			const read = verb === "ask" ? parse(rest, ["--kind", "--question", "--ticket", "--budget", "--job", "--what", "--option", "--recommend"], ["--what", "--option"]) : sub === "propose" ? parse(rest.slice(1), ["--kind", "--match", "--decided", "--backed-by"], ["--backed-by"]) : parse(sub === "" ? rest : rest.slice(1), verb === "answer" ? ["--decided", "--picked"] : []);
+			// `ask` takes no words; `--budget` only with --kind plan (AR0914), `--what` only with merge (a flag, AR0533) or outside (its key); `propose` only ids after --backed-by, the rest an id first.
+			const words = read === undefined ? false : sub === "propose" ? read.words.length === 0 || read.flags["--backed-by"] !== undefined : (verb === "ask") === (read.words.length === 0) && (read.flags["--budget"] === undefined || read.flags["--kind"]?.[0] === "plan") && (read.flags["--what"] ?? []).every((flag) => (read.flags["--kind"]?.[0] === "merge" && ["--unreviewed", "--no-ci"].includes(flag)) || read.flags["--kind"]?.[0] === "outside");
 			if (read === undefined || !words || !["ask", "answer", "close", "class"].includes(verb) || (verb === "class" && !["propose", "revoke"].includes(sub))) {
 				console.error(USAGE);
 				return 2;
@@ -93,8 +93,8 @@ export function decisionCommands(host: Host, sessions: readonly Session[]): Comm
 			};
 			try {
 				if (verb === "ask") {
-					const [recommend, ticket, job, what] = [one("--recommend"), one("--ticket")?.toUpperCase(), one("--job"), read.flags["--what"]];
-					const optional = { ...(recommend === undefined ? {} : { recommend: /^\d+$/.test(recommend) ? Number(recommend) : recommend }), ...(ticket === undefined ? {} : { ticket }), ...(job === undefined ? {} : { job }), ...(what === undefined ? {} : { what }) };
+					const [recommend, ticket, budget, job, what] = [one("--recommend"), one("--ticket")?.toUpperCase(), one("--budget"), one("--job"), read.flags["--what"]];
+					const optional = { ...(recommend === undefined ? {} : { recommend: /^\d+$/.test(recommend) ? Number(recommend) : recommend }), ...(ticket === undefined ? {} : { ticket }), ...(budget === undefined ? {} : { budgetUsd: Number(budget) }), ...(job === undefined ? {} : { job }), ...(what === undefined ? {} : { what }) };
 					const { id, policy, classes, unwritten } = ask(host, projectNamed(host, project), { kind: one("--kind") ?? "", question: one("--question") ?? "", options: read.flags["--option"] ?? [], ...optional });
 					// `by policy: <class id>` or `by recommendation: <grant id>` (silent.ts).
 					const by = policy === undefined ? "" : `\n${id} answered ${policy.words.replace(/^(by \w+): /, "$1 (")}): ${policy.decided}; act on it as on the owner's answer, and say so in your reply`;

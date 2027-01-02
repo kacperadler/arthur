@@ -25,6 +25,7 @@ export function whole(host: Host, project: Project, decision: Decision, entries:
 	const option = (n: number | undefined) => (n === undefined ? "" : `${n} (${ask.options[n - 1] ?? "no such option"})`);
 	const lines = [`${ask.id}: ${ask.kind}, asked ${ask.time}${ask.ticket === undefined ? "" : `, ticket ${ask.ticket}`}${ask.job === undefined ? "" : `, job ${ask.job}`}`, `Question: ${ask.question}`];
 	if (ask.class !== undefined) lines.push(`Class: ${described(ask.class)}; ${evidence(ask.class)}`);
+	if (ask.budgetUsd !== undefined) lines.push(`Budget of the ticket's worker: $${ask.budgetUsd}`);
 	if (ask.options.length > 0) lines.push(`Options: ${ask.options.map((each, at) => `${at + 1}. ${each}`).join("; ")}`);
 	if (ask.recommend !== undefined) lines.push(`Recommended: ${typeof ask.recommend === "number" ? option(ask.recommend) : ask.recommend}`);
 	for (const each of answers) lines.push(`Answered ${each.time}: ${each.decided}${each.picked === undefined ? "" : `; picked ${option(each.picked)}`}${policyOf(each) === undefined ? `; the owner: "${each.words}"` : `; by policy (${policyOf(each)})`}${each.message === undefined ? "" : ` (message ${each.message})`}`);

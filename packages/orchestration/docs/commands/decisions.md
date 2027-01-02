@@ -29,4 +29,6 @@ None matching prints `no decision matches`.
 
 None says `no classes yet`.
 
+`arthur decisions <id>` of a plan question asked with `--budget` also prints `Budget of the ticket's worker: $<usd>`.
+
 Refused, exit 1: a log with a line that is not a record (`arthur decision --help`), naming the line; an id the log does not hold, or whose prefix no project has; a `--kind` other than the seven; an unknown `--project`. Wrong usage (an unknown flag, a flag without its value or given twice, `--classes` with words or another flag) prints the usage and exits 2.

@@ -10,8 +10,9 @@ import { orchestration } from "@arthur/orchestration";
 import { resources } from "@arthur/resources";
 
 // Delivery's hand-back (roadmap entry 55) with the plugins that refuse its continue (AR0883): resources at a ticket's cap and
-// orchestration for its plan answer `refusal.lasting`, at `maxAgents` it does not. A plugin's own tests never load another
-// plugin; this one, outside every package, loads three.
+// orchestration for its plan answer `refusal.lasting`, at `maxAgents` it does not; and one above the budget the owner approved,
+// which orchestration refuses an agent alone (AR0914). A plugin's own tests never load another plugin; this one, outside every
+// package, loads three.
 
 const FOLDER = "spec/features/AC0001-shop";
 const TICKET = `${FOLDER}/ticket.md`;
@@ -59,7 +60,7 @@ async function load(t: TestContext, spent: string) {
 	const kept = () => existsSync(join(fake.host.folder, "hand-backs", `${worker.id}.json`));
 	const told = () => fake.emitted.flatMap(({ name, data }) => (name === "coordinator-message" ? [data as { readonly text: string; readonly job?: string }] : []));
 	const end = (id: string) => fake.emit("job-ended", { id, state: "ended" });
-	return { home, worker, review, ticket, commit: (message: string) => commit(root, message), kept, told, end, tries: () => tries - before };
+	return { root, home, jobs: fake.host.jobs, folder: fake.host.folder, worker, review, ticket, commit: (message: string) => commit(root, message), kept, told, end, over, tries: () => tries - before };
 }
 
 const refusal = (at: { readonly worker: { readonly id: string }; readonly review: string }, reason: string) =>
@@ -92,4 +93,24 @@ test("the hand-back kept at orchestration's maxAgents ends once a slot is free a
 	await until("the owner told", () => at.told().length > 0);
 	assert.deepEqual(at.told().map(({ text }) => text), [refusal(at, `AC0001 says "- Plan: yes" and has no committed plan.md; plan it first: arthur spawn --kind plan 'Ticket: ${TICKET}', then the owner's ok`)]);
 	assert.equal(at.kept(), false);
+});
+
+test("the hand-back raises its worker's budget above the one the owner approved for the ticket; an agent's own continue of it is refused (AR0914)", async (t) => {
+	const at = await load(t, "1");
+	const time = "2026-01-01T00:00:00+00:00";
+	const log = [
+		{ record: "ask", id: "AC-D1", time, project: "acme", kind: "plan", question: "Approve AC0001?", options: ["Approve"], ticket: "AC0001", budgetUsd: 2 },
+		{ record: "answer", id: "AC-D1", time, decided: "Approved", picked: 1, words: "AC-D1 yes", message: 1 },
+	];
+	writeFileSync(join(at.root, "spec/decisions.jsonl"), log.map((each) => `${JSON.stringify(each)}\n`).join(""));
+	const budget = () => readFileSync(join(at.home, "jobs", at.worker.id, "budget"), "utf8");
+	assert.equal(budget(), "2");
+	at.end(at.review);
+	await until("the worker continued", () => at.kept() && readFileSync(join(at.folder, "hand-backs", `${at.worker.id}.json`), "utf8").includes('"continued"'));
+	assert.equal(budget(), "3", "its cost and its budget again");
+	await at.over(at.worker.id);
+	assert.deepEqual(at.told(), []);
+	process.env.ARTHUR_ORCHESTRATION_FOLDER = at.folder;
+	t.after(() => void delete process.env.ARTHUR_ORCHESTRATION_FOLDER);
+	await assert.rejects(at.jobs.continue(at.worker.id, "Go on."), /^Error: refused by others: the owner approved a budget of \$2 for AC0001, and an agent gives its worker at most that, not \$3: /);
 });

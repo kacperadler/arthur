@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { normalize } from "node:path";
 import type { Host, Project } from "@arthur/core/plugin";
 import { type Answer, decisionLine, decisions, type Entry, readLog } from "./decision-log.ts";
 import { filePlan, filePlanReview } from "./plan-file.ts";
@@ -83,9 +84,12 @@ function unapproved(where: Project | undefined, task: string, tickets: readonly 
 	return refused.length > 0 ? refused.join("; ") : undefined;
 }
 
+// Each path as written, by which the core counts the job, and with its `..` followed (AR0930), as Git does for one that starts with `./`.
+const paths = (tickets: readonly string[]): string[] => tickets.flatMap((path) => [path, normalize(path)]);
+
 // Each ticket `tickets` names, once, with the ticket.md HEAD of the checkout `at` holds; none without one there.
 export function committed(at: string, tickets: readonly string[]): { readonly folder: string; readonly id: string; readonly text: string }[] {
-	const folders = new Map(tickets.map((path) => FEATURE.exec(path)?.slice(1, 3) ?? []).flatMap(([folder, id]) => (folder === undefined || id === undefined ? [] : [[folder, id] as const])));
+	const folders = new Map(paths(tickets).map((path) => FEATURE.exec(path)?.slice(1, 3) ?? []).flatMap(([folder, id]) => (folder === undefined || id === undefined ? [] : [[folder, id] as const])));
 	return [...folders].flatMap(([folder, id]) => {
 		const shown = spawnSync("git", ["--no-replace-objects", "-C", at, "cat-file", "blob", `HEAD:${folder}/ticket.md`], { encoding: "utf8" });
 		return shown.status === 0 ? [{ folder, id, text: shown.stdout }] : [];
@@ -110,7 +114,7 @@ function unplanned(where: Project, folder: string, id: string, lines: readonly s
 		return found?.ask.kind === "plan" && found.ask.ticket === id && answer?.message !== undefined && DECIDED.exec(answer.decided)?.[1] === commit;
 	});
 	if (!proved)
-		return `${id}: the approval of its plan.md (${approvals.map(([, , decision]) => decision ?? "no decision id").join(", ")}) is no plan decision of ${id} in the decision log that the owner answered in his own message, picking option 1 and approving that commit; ask him: arthur decision ask --kind plan --ticket ${id}`;
+		return `${id}: the approval of its plan.md (${approvals.map(([, , decision]) => decision ?? "no decision id").join(", ")}) is no plan decision of ${id} in the decision log that the owner answered in his own message, picking option 1 and approving that commit; ask him: arthur decision ask --kind plan --ticket ${id} --budget <usd>`;
 	return planned.has(plan) ? undefined : `${id}: the task needs the line Plan: ${plan}, so the worker follows the approved plan`;
 }
 
@@ -153,7 +157,7 @@ function approvedBudget(entries: readonly Entry[], id: string): number {
 // Why an agent may not give a worker on `tickets` this budget, 0 being no limit: more than the owner approved for one of them (spawn-rules.ts asks).
 export function aboveApproved(where: Project, tickets: readonly string[], budgetUsd: number): string | undefined {
 	const entries = readLog(where);
-	return [...new Set(tickets.flatMap((path) => FEATURE.exec(path)?.[2] ?? []))].flatMap((id) => {
+	return [...new Set(paths(tickets).flatMap((path) => FEATURE.exec(path)?.[2] ?? []))].flatMap((id) => {
 		const held = approvedBudget(entries, id);
 		if ((budgetUsd || Infinity) <= held) return [];
 		const [asked, option] = budgetUsd === 0 ? ["$0 (no limit)", "No limit"] : [`$${budgetUsd}`, "Raise to $<total>"];

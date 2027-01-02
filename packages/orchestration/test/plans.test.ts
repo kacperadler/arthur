@@ -240,7 +240,7 @@ test("a plan approval counts only as the owner's own answer, in his message, to 
 	const proved = await approve(filed);
 	const line = (id?: string) => `- 2026-01-01: Plan approved by the owner: plan.md at ${filed}; the owner: "ok"${id === undefined ? "" : ` (${id})`}\n`;
 	const refused = (ids: string) =>
-		`refused by orchestration: AC0001: the approval of its plan.md (${ids}) is no plan decision of AC0001 in the decision log that the owner answered in his own message, picking option 1 and approving that commit; ask him: arthur decision ask --kind plan --ticket AC0001`;
+		`refused by orchestration: AC0001: the approval of its plan.md (${ids}) is no plan decision of AC0001 in the decision log that the owner answered in his own message, picking option 1 and approving that commit; ask him: arthur decision ask --kind plan --ticket AC0001 --budget <usd>`;
 	for (const [decisions, ids] of [
 		[line(), "no decision id"],
 		[line("AC-D99"), "AC-D99"],
@@ -309,6 +309,7 @@ test("a worker or a continue on a pre-approved ticket needs a budget above 0 and
 	commit("pre-approved");
 	const over = (got: string) => ({ message: `refused by orchestration: AC0002 is pre-approved by policy; its worker gets at most $1.5, above 0, not $${got}: --budget 1.5, or the owner's recorded and committed budget decision, its option 1 naming the new total: arthur decision ask --kind budget --ticket AC0002 --question '<why>' --option 'Raise to $<total>' --option 'Not yet'` });
 	await assert.rejects(jobs.spawn({ task }), over("2"), "the jobs' default budget");
+	await assert.rejects(jobs.spawn({ task: "Ticket: ./spec/features/x/../AC0002-small/ticket.md" }), over("2"), "a path with .. that leads to it (AR0930)");
 	await assert.rejects(jobs.spawn({ task, budgetUsd: 1.51 }), over("1.51"));
 	await assert.rejects(jobs.spawn({ task, budgetUsd: 0 }), over("0 (no limit)"));
 	assert.equal((await jobs.spawn({ task, budgetUsd: 1 })).budgetUsd, 1, "$1 is below the recorded budget");

@@ -5,7 +5,7 @@ import { mcpServers } from "./mcp.ts";
 import { type Coordinator, MAX_AGENTS, QUICK, roleOptions, THINKING } from "./orchestration-options.ts";
 import { ownerOf } from "./owners.ts";
 import { aboveApproved, committed, FEATURE, goalKind, section } from "./plans.ts";
-import { type Listed, type Session, sessionOf } from "./sessions.ts";
+import { inAgent, type Listed, type Session, sessionOf } from "./sessions.ts";
 
 // What the orchestration plugin decides for every spawn and continue of every project (spec/roadmap.md, entry 26): each
 // role's model (one name or an ordered list, as written: the core has the models plugin pick from it at spawn, entry 82, so
@@ -80,8 +80,7 @@ export function spawnRules(host: Host, coordinator: Coordinator, sessions: reado
 				return `${id} is role agent ${owner.project}/${owner.agent}'s job, which it continues, or the lead of ${owner.project}; hand the work to the lead: arthur agent tell ${owner.project} '<what the job needs>'`;
 		}
 		if (kind === "worker") {
-			// The variable alone marks the session of an agent no project file names any more, which runs on until `arthur run` starts again.
-			const agent = session !== undefined || Boolean(process.env.ARTHUR_ORCHESTRATION_FOLDER);
+			const agent = inAgent(sessions);
 			// Only a path in a ticket's folder gets the core's check that the ticket is approved (board-jobs.ts).
 			if (agent && id === undefined && !tickets.some((path) => FEATURE.test(path)))
 				return `an agent starts a worker only on an approved ticket, named on a line Ticket: spec/features/<id>-<slug>/ticket.md; its task names ${tickets.join(", ") || "none"}: make one with arthur ticket new '<title>', get it approved, then spawn on it`;

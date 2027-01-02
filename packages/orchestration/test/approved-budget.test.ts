@@ -61,7 +61,14 @@ async function load(t: TestContext) {
 		const [code, printed] = await run("decision", "answer", id, "--decided", "Go", ...pick, "ok, go");
 		assert.equal(code, 0, printed);
 	};
-	const plan = (budget?: string, ticket = "SH0001") => ask("--kind", "plan", "--ticket", ticket, ...(budget === undefined ? [] : ["--budget", budget]), "--option", "Approve", "--option", "Not yet");
+	// Without a budget it is asked as the owner's own terminal asks, which alone may (AR0930).
+	const plan = async (budget?: string, ticket = "SH0001") => {
+		const session = process.env.ARTHUR_ORCHESTRATION_FOLDER;
+		if (budget === undefined) delete process.env.ARTHUR_ORCHESTRATION_FOLDER;
+		const id = await ask("--kind", "plan", "--ticket", ticket, ...(budget === undefined ? [] : ["--budget", budget]), "--option", "Approve", "--option", "Not yet");
+		if (session !== undefined) process.env.ARTHUR_ORCHESTRATION_FOLDER = session;
+		return id;
+	};
 	const raise = (option: string, ticket = "SH0001") => ask("--kind", "budget", "--ticket", ticket, "--option", option, "--option", "Not yet");
 	const pick = async (id: string, option = "1") => answer(id, "--picked", option);
 	const notices = () => fake.emitted.flatMap(({ name, data }) => (name === "notice" ? [(data as { readonly text: string }).text] : []));
@@ -142,6 +149,18 @@ test("the budget holds for its own ticket, by whatever file of its folder, and f
 	assert.deepEqual([free.budgetUsd, free.free], [0, true]);
 });
 
+test("a path with .. in it is held to the budget of the ticket it leads to, and to that of the one it is written in (AR0930)", async (t) => {
+	const { spawn, plan, pick } = await load(t);
+	await pick(await plan("3"));
+	const [cart, logo] = [dirname(CART), dirname(LOGO)];
+	for (const path of [`./${logo}/../SH0001-cart/ticket.md`, `./${logo}/../SH0001-cart/notes.md`, `./${logo}/../../../${CART}`, `./${logo}/.././SH0001-cart//ticket.md`, `./${cart}/../SH0002-logo/ticket.md`]) {
+		await assert.rejects(spawn(4, `Ticket: ${path}`), refused("3", "4"), path);
+		assert.equal((await spawn(3, `Ticket: ${path}`)).budgetUsd, 3, path);
+	}
+	await assert.rejects(spawn(4, `Ticket: ${LOGO}\nTicket: ./spec/features//SH0001-cart/ticket.md`), refused("3", "4"), "a doubled slash, beside another ticket");
+	assert.equal((await spawn(50, `Ticket: ./${logo}/../SH0002-logo/ticket.md`)).budgetUsd, 50, "a ticket with no recorded budget");
+});
+
 test("the owner's budget decision after his approval raises it to the total of its option 1, the last one counting; another ticket's, one not picked or taken back, and a lower one do not", async (t) => {
 	const { jobs, spawn, plan, raise, pick, answer } = await load(t);
 	const held = async (usd: number, why: string) => {
@@ -195,6 +214,29 @@ test("the budget approved last counts; one taken back leaves the one that stands
 	await held("5");
 	await answer(second);
 	await held("3");
+});
+
+for (const [who, session] of [["the coordinator's", ""], ["a project agent's", "agents/shop"], ["a role agent's", "agents/shop+app"], ["a removed agent's", "agents/gone"]] as const)
+	test(`from ${who} session a plan question on a ticket without --budget is refused, nothing recorded; with it, or on no ticket, it is recorded (AR0930)`, async (t) => {
+		const { enter, run, log } = await load(t);
+		enter(session);
+		const args = ["ask", "--kind", "plan", "--question", "Go on?", "--option", "Approve"];
+		for (const ticket of ["SH0001", "sh0001"])
+			assert.deepEqual(await run("decision", ...args, "--ticket", ticket), [1, "arthur decision ask: refused: a plan question on a ticket needs the budget of its worker: --budget <usd>, the 9 in 10 within figure arthur stats budget prints for the ticket's kind"], ticket);
+		assert.equal(existsSync(log), false);
+		assert.deepEqual(await run("decision", ...args, "--ticket", "SH0001", "--budget", "8.64"), [0, "SH-D1"]);
+		const { ticket, budgetUsd } = JSON.parse(readFileSync(log, "utf8"));
+		assert.deepEqual([ticket, budgetUsd], ["SH0001", 8.64]);
+		assert.deepEqual(await run("decision", ...args), [0, "SH-D2"], "no ticket, which sets none planned");
+		assert.deepEqual(await run("decision", "ask", "--kind", "question", "--question", "Go on?", "--ticket", "SH0001"), [0, "SH-D3"], "another kind");
+	});
+
+test("from the owner's own terminal a plan question on a ticket is recorded without --budget (AR0930)", async (t) => {
+	const { run, log } = await load(t);
+	delete process.env.ARTHUR_ORCHESTRATION_FOLDER;
+	assert.deepEqual(await run("decision", "ask", "--kind", "plan", "--ticket", "SH0001", "--question", "Go on?", "--option", "Approve"), [0, "SH-D1"]);
+	const { ticket, budgetUsd } = JSON.parse(readFileSync(log, "utf8"));
+	assert.deepEqual([ticket, budgetUsd], ["SH0001", undefined]);
 });
 
 test("--budget is an amount above 0 of a plan question's ticket, kept with the question and told to the owner when he answers", async (t) => {
